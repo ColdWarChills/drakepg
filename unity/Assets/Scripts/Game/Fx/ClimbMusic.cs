@@ -122,6 +122,8 @@ namespace Drakepg
                     want = ReferenceEquals(bossRun, run) ? Track.Boss : Track.Climb1 + Mathf.Clamp(run.Tier, 1, 3) - 1;
                 }
             }
+            // Between two fights the three rest.
+            else if (screen is RoadScreen rests && rests.Resting) want = Track.Room;
             else if (screen is RoadScreen r)
             {
                 if (!ReferenceEquals(r, road)) { road = r; restart = true; }

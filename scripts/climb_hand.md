@@ -11,7 +11,7 @@ unity/Build/MaskClimb/MaskClimb.exe -hand C:/somewhere/hand1 -dev
 - Start it in the background, with a full path for the folder. `-dev` is optional: F8 opens the cheats (start at any floor, no damage).
 - `-handsave <file>` begins from a copy of that progress file instead of a new player's.
 - The window is 1280x720 and need not be in front. The PC's own mouse and keys do nothing in it.
-- It is ready when `out/000.txt` is there; `out/000.jpg` is the title. A folder used before is moved aside to `before-<time>` first.
+- It is ready when `out/000.txt` is there; `out/000.jpg` is the first screen: the road, the three standing there. A folder used before is moved aside to `before-<time>` first.
 
 ## Each step
 
@@ -42,4 +42,6 @@ shows what the block under the pointer would hit. Then
 click 640 610
 wait 1.5
 ```
-casts it, and the strip shows the cast. The blocks lie along y 610, the first at x 182, each 93 further.
+casts it, and the strip shows the cast. On the road the blocks lie along y 636, the first at x 217, each 106 further, and the keys 1 to 9 press them too. Between two fights "Go" is at 1120 470 (or Space), the three cards' slots are at 240, 538 and 833, all at y 672, the menu at 1220 35.
+
+In the Old climb (menu, "Old climb", then "Play") they lie along y 610, the first at x 182, each 93 further. `play S` knows only that one: on the road it presses nothing.

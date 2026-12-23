@@ -81,8 +81,8 @@ namespace Drakepg
             menu = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             menu.pickingMode = PickingMode.Ignore;
             float y = 316;
-            Entry(y, "Play", Road, "title-road", 40);
-            Entry(y += 66, "Old climb", Play, "title-play", 30);
+            Entry(y, "Play", Play, "title-play", 40);
+            Entry(y += 66, "The road", Road, "title-road", 30);
             Entry(y += 54, "Settings", Settings, "title-settings", 30);
             Entry(y + 54, "Quit", Application.Quit, "title-quit", 30);
             TestLink();

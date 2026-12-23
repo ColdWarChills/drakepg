@@ -11,6 +11,8 @@ namespace Drakepg.Rules
     {
         /// <summary>Scraps not given yet; giants beaten; fights so far.</summary>
         public int Paper, Giants, Fights;
+        /// <summary>How far he has got since the last giant fell (RoadFight.Reached): 0 to 1 the way to the next one, 1 to 2 his health.</summary>
+        public double Far;
         /// <summary>How often each mask was made stronger, by its number (MaskClimb.Bow 0 ... Fang 9).</summary>
         public int[] Steps = new int[MaskClimb.Kinds];
 
@@ -35,12 +37,14 @@ namespace Drakepg.Rules
         /// <summary>The stretch his next fight is on: behind the last giant that fell, as far as the road goes.</summary>
         public int Stretch => Math.Min(Giants, RoadKits.Stretches.Length - 1);
 
-        /// <summary>A fight is over: what fell stays, and a giant who fell stays down.</summary>
+        /// <summary>A fight is over: what fell stays, how far they got is kept, and a giant who fell stays down.</summary>
         public void Bank(RoadFight fight, int stretch)
         {
             Paper += fight.Paper;
             Fights++;
-            if (fight.Won) Giants = Math.Max(Giants, stretch + 1);
+            if (stretch < Giants) return;
+            Far = fight.Won ? 0 : Math.Max(Far, fight.Reached);
+            if (fight.Won) Giants = stretch + 1;
         }
     }
 }

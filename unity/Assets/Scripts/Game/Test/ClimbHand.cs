@@ -71,8 +71,8 @@ namespace Drakepg
             if (!Array.Exists(Environment.GetCommandLineArgs(), a => a.StartsWith("-screen-"))) Screen.SetResolution(PicW, PicH, FullScreenMode.Windowed);
             StopGhosting();
             TakeInput();
-            GameRoot.I.Go(new MaskClimbTitle(), 0);
-            // The title as it is once it stands: picture 000, so the reader sees where he is before the first command.
+            GameRoot.I.Go(new RoadScreen(), 0);
+            // The first screen as it is once it stands: picture 000, so the reader sees where he is before the first command.
             total = 4 * Rate;
             done = 0;
             yield return Frames(total / 2);

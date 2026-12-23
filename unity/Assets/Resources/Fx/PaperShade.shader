@@ -50,10 +50,10 @@ Shader "Drakepg/PaperShade"
                 return o;
             }
 
-            float Ink(float2 uv)
+            float Ink(float2 uv, float2 gx, float2 gy)
             {
                 float2 in_ = step(_ShadeUv.xy, uv) * step(uv, _ShadeUv.zw);
-                return tex2Dlod(_MainTex, float4(uv, 0, 1)).a * in_.x * in_.y;
+                return tex2Dgrad(_MainTex, uv, gx, gy).a * in_.x * in_.y;
             }
 
             fixed4 frag(v2f i) : SV_Target
@@ -63,13 +63,16 @@ Shader "Drakepg/PaperShade"
                 float perPx = max(1e-4, length(ddx(i.at)));
                 float far = saturate(i.high / max(1, _ShadeOf.z));
                 float r = lerp(1.2, _ShadeAt.w, far) / perPx;
-                float a = Ink(i.uv) * 2;
-                [unroll] for (int k = 0; k < 12; k++)
+                // Each look takes the picture's smaller copy that is as coarse as the gap to the next look: no steps to be seen.
+                float gap = max(1, r * .55);
+                float2 gx = dx * gap, gy = dy * gap;
+                float a = Ink(i.uv, gx, gy) * 2;
+                [unroll] for (int k = 0; k < 16; k++)
                 {
-                    float t = k * 2.39996, q = r * sqrt((k + .7) / 12.0);
-                    a += Ink(i.uv + (dx * cos(t) + dy * sin(t)) * q);
+                    float t = k * 2.39996, q = r * sqrt((k + .7) / 16.0);
+                    a += Ink(i.uv + (dx * cos(t) + dy * sin(t)) * q, gx, gy);
                 }
-                a /= 14;
+                a /= 18;
                 // Gone where no light comes from the middle anyway, and thinner toward the far end.
                 a *= _ShadeOf.w * (1 - .45 * far) * saturate(PaperFall(i.at) * 2.4);
                 return fixed4(lerp(1, _ShadeTint.rgb, a), 1);

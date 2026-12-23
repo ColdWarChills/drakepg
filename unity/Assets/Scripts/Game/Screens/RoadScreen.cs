@@ -13,9 +13,10 @@ namespace Drakepg
     /// <summary>
     /// The heroes' road (2026-12-23, his "followed crusaders quest and build from it"): three masks go right and fight by
     /// themselves, the blocks of the row are their skills, a giant stands at the road's end. The rules are RoadFight, the place
-    /// RoadStage, who walks on it RoadHero and RoadFoe, what they do RoadFx. What falls is kept won or lost (RoadStore), after the
-    /// fight he gives it to a mask (RoadGift), and a giant who is down stays behind them. How he played goes into the play
-    /// record (PlayLog.RoadEnd).
+    /// RoadStage, who walks on it RoadHero and RoadFoe, what they do RoadFx. It is one place (the same day, his "connect the
+    /// progression and UI revamp"): the game opens on the road with the three standing on it and comes back there after every
+    /// fight; what fell is kept won or lost (RoadStore), there he gives it to a mask (RoadRest), and "Go" sends them into the next
+    /// fight without a cut. How he played goes into the play record (PlayLog.RoadEnd).
     /// </summary>
     public sealed class RoadScreen : GameScreen
     {
@@ -29,14 +30,28 @@ namespace Drakepg
         RoadFx fx;
         RoadNumbers numbers;
         RoadPaper paper;
-        RoadGift gift;
+        RoadWay way;
+        RoadMenu menu;
+        ClimbSettingsPanel settings;
         readonly RoadGains gains;
-        VisualElement hud, veil, again, againQuiet;
+        VisualElement hud, veil, dusk, plateBox;
+        Label plate;
         int priorRate;
-        float over, lead;
+        float over, lead, since, bars;
         bool leaving, ended, kept, priorLook, focused;
-        Action main;
+        readonly bool named;
 
+        /// <summary>px between two of them while they rest: each stands over his own card.</summary>
+        internal const double Apart = 245;
+        /// <summary>The game's name has hung over them since it was started.</summary>
+        internal static bool Hung;
+        /// <summary>The paper the last fight brought: back on their road he sees it go into the cards, once.</summary>
+        internal static int Brought;
+
+        /// <summary>They stand between two fights, until he sends them off.</summary>
+        public bool Resting { get; private set; } = true;
+        /// <summary>What stands round them there; null once they are on their way.</summary>
+        internal RoadRest Rest { get; private set; }
         public bool Paused { get; private set; }
         /// <summary>Won or lost; the last one has come.</summary>
         public bool Over => Fight.Won || Fight.Lost;
@@ -49,13 +64,18 @@ namespace Drakepg
         {
             gains = RoadStore.Gains;
             Stretch = gains.Stretch;
-            Fight = new RoadFight(groups: RoadKits.Stretches[Stretch], seed: seed != 0 ? seed : Environment.TickCount, steps: gains.Steps);
+            named = !Hung;
+            Hung = true;
+            Fight = new RoadFight(groups: RoadKits.Stretches[Stretch], seed: seed != 0 ? seed : Environment.TickCount, steps: gains.Steps, apart: Apart);
         }
 
         public override void Enter()
         {
+            Saves.SelectMage(false);
+            FusedFace.Show((-1, -1));
             priorRate = Application.targetFrameRate;
-            if (priorRate == 60) Application.targetFrameRate = ClimbSettings.MovingCap(priorRate);
+            ClimbSettings.Changed += Cap;
+            Cap();
             // The older cream look is the old climb's alone.
             priorLook = MaskClimbScreen.PaperLook;
             MaskClimbScreen.PaperLook = false;
@@ -64,10 +84,18 @@ namespace Drakepg
             Root.AddToClassList(FeltPass.Keep);
             PaperMonster.CardBorder = 4.5f;
             foreach (var f in Fight.Foes) Art.Preload(f.Of.Art);
-            Stage = new RoadStage(World, (float)Fight.Heroes[0].X, (float)Fight.End, Stretch);
+            // The first day there is nothing to give yet, and nothing to count.
+            bool begun = gains.Fights > 0 || gains.Paper > 0;
+            foreach (var h in Fight.Heroes) begun |= h.Steps > 0;
+            Stage = new RoadStage(World, (float)Fight.Heroes[0].X, (float)Fight.End, Stretch, true, begun);
             hud = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             hud.pickingMode = PickingMode.Ignore;
             fx = new RoadFx(World, Fight, RoadStage.Look(Stretch));
+            // The night falls in from the top, under everything that is written there.
+            dusk = Ui.Rect(Root, 0, 0, 1280, 180, Color.clear);
+            dusk.pickingMode = PickingMode.Ignore;
+            dusk.generateVisualContent += ctx => RoadCut.Dusk(ctx, 180);
+            way = new RoadWay(Root, Fight, gains, Stretch, true);
             paper = new RoadPaper(Root, Stage, gains.Paper);
             var layer = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             layer.pickingMode = PickingMode.Ignore;
@@ -78,14 +106,24 @@ namespace Drakepg
             // One of each kind behind the black, so that no figure is built while they fight.
             var kinds = new HashSet<int>();
             foreach (var f in Foes) if (kinds.Add(f.Of.Kind) || f.Of.X < 1400) f.Make();
-            Row = new RoadRow(Root, Fight, seat => { var h = Heroes[seat]; return Stage.Hud(h.At.x, h.At.y); });
+            Row = new RoadRow(Root, Fight, seat => { var h = Heroes[seat]; return Stage.Hud(h.At.x, h.At.y); }, true);
             MakeHud();
+            paper.On = begun;
+            Rest = new RoadRest(Root, Heroes, gains, Stage, paper, named, begun, Mathf.Min(Brought, gains.Paper), Given, Go);
+            Brought = 0;
             Step(0);
+        }
+
+        /// <summary>How many frames a second it may draw, as he has set it.</summary>
+        void Cap()
+        {
+            if (priorRate == 60) Application.targetFrameRate = ClimbSettings.MovingCap(priorRate);
         }
 
         public override void Exit()
         {
             Left();
+            ClimbSettings.Changed -= Cap;
             Stage.Drop();
             PaperMonster.CardBorder = 0;
             MaskClimbScreen.PaperLook = priorLook;
@@ -93,9 +131,30 @@ namespace Drakepg
             Application.targetFrameRate = priorRate;
         }
 
-        /// <summary>Stopped before its end sheet (left, or the game shut): what fell is his, and the play record gets it all the same.</summary>
+        /// <summary>He gave the paper to this mask: they set off with it, and it is kept.</summary>
+        void Given(int kind)
+        {
+            Fight.Stronger(kind, gains.StepsOf(kind));
+            RoadStore.Save();
+            PlayLog.RoadGift(kind, gains);
+        }
+
+        /// <summary>They walk off into the fight: what stood round them folds away, the row comes up.</summary>
+        public void Go()
+        {
+            if (!Resting || leaving || menu != null || !InputEnabled || !Rest.Ready) return;
+            Resting = Stage.Resting = false;
+            Rest.Fold();
+            paper.On = true;
+            plate.text = "Pause";
+            Sfx.Play("click");
+            Sfx.Play("swish", .8f);
+        }
+
+        /// <summary>Stopped before its end (left, or the game shut): what fell is his, and the play record gets it all the same.</summary>
         internal void Left()
         {
+            if (Resting) return;
             Keep();
             if (ended) return;
             ended = true;
@@ -108,6 +167,7 @@ namespace Drakepg
             if (kept) return;
             kept = true;
             gains.Bank(Fight, Stretch);
+            Brought = Fight.Paper;
             RoadStore.Save();
         }
 
@@ -125,31 +185,44 @@ namespace Drakepg
         {
             if (!InputEnabled) return;
             var keys = NoteBox.Busy ? null : Keyboard.current;
-            if (keys != null)
-            {
-                if (keys.escapeKey.wasPressedThisFrame && !ended) { if (Paused) Resume(); else Pause(); }
-                if (main != null && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame)) { main(); return; }
-                if (!Paused)
-                    for (int i = 0; i < RoadFight.Places; i++)
-                        if (keys[Key.Digit1 + i].wasPressedThisFrame || keys[Key.Numpad1 + i].wasPressedThisFrame) Row.PressPlace(i);
-            }
-            // He went to another window: it waits for him.
+            if (keys != null) Keys(keys);
+            // He went to another window: the fight waits for him.
             if (Application.isFocused) focused = true;
-            else if (focused && !Over && !PlayLog.Driven) { focused = false; Pause(); }
-            if (Paused) return;
-            Step(Mathf.Min(dt, .05f));
-            gift?.Step(dt);
+            else if (focused && !Resting && !Over && !PlayLog.Driven) { Pause(); if (Paused) focused = false; }
+            menu?.Step(dt);
+            if (!Paused) Step(Mathf.Min(dt, .05f));
+        }
+
+        void Keys(Keyboard keys)
+        {
+            if (keys.escapeKey.wasPressedThisFrame)
+            {
+                if (settings != null) settings.Close();
+                else if (menu != null) Back();
+                else Stop();
+                return;
+            }
+            if (menu != null || settings != null) return;
+            // Alt and Enter together are the window's, not his answer.
+            if (!keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) { if (Resting) Go(); else if (Read) Home(); return; }
+            if (Resting) return;
+            for (int i = 0; i < RoadFight.Places; i++)
+                if (keys[Key.Digit1 + i].wasPressedThisFrame || keys[Key.Numpad1 + i].wasPressedThisFrame) Row.PressPlace(i);
         }
 
         /// <summary>One frame of it, `dt` seconds on.</summary>
         internal void Step(float dt)
         {
-            Fight.Step(dt);
-            Meet();
-            foreach (var e in Fight.Events) Tell(e);
-            Fight.Events.Clear();
-            // What the block under the pointer would do: its hero lifts, those it will hit stand out.
-            int seat = Row.HoveredSeat;
+            if (!Resting)
+            {
+                since += dt;
+                Fight.Step(dt);
+                Meet();
+                foreach (var e in Fight.Events) Tell(e);
+                Fight.Events.Clear();
+            }
+            // What the block under the pointer would do: its hero lifts, those it will hit stand out. At rest: whose card it is on.
+            int seat = Resting ? Rest.HoveredSeat : Row.HoveredSeat;
             aimed.Clear();
             if (Row.Hovered != 0) foreach (int id in Fight.Aim(Row.Hovered)) aimed.Add(id);
             foreach (var h in Heroes) h.Step(dt, h.Of.Seat == seat);
@@ -174,12 +247,17 @@ namespace Drakepg
             paper.Hurry = Over;
             paper.Step(dt);
             numbers.Step(dt, Stage);
+            // The cards go first, then the row comes up in their place.
+            Row.Down = Resting || Over || since < .32f;
             Row.Step(dt);
+            Rest?.Step(dt);
+            if (Rest != null && Rest.Gone) { Rest.RemoveFromHierarchy(); Rest = null; }
             StepHud(dt);
             if (!Over) return;
-            over += dt;
-            Row.Down = true;
+            // The last words wait for him while he is in another window.
+            if (!ended || Application.isFocused || PlayLog.Driven) over += dt;
             if (over > (Fight.Won ? 2 : 1.5f) && !ended) End();
+            if (ended && over > endedAt + 2.6f) Home();
         }
 
         void Tell(RoadEvent e)
@@ -277,33 +355,33 @@ namespace Drakepg
         readonly List<int> gone = new List<int>();
         Bar bossBar;
         Label bossName;
-        RoadWay way;
-        float bossIn, wayGone;
+        float bossIn;
 
         void MakeHud()
         {
             foreach (var h in Heroes) heroBars.Add(new Bar(hud, 92, 9));
-            way = new RoadWay(Root, Fight, Stretch);
             bossBar = new Bar(Root, 520, 15);
             bossBar.At(new Vector2(640, 40));
             bossName = Ui.Text(Root, 640, 26, Who[Fight.Boss.Kind], 21, ClimbSkin.Words, false, .5f, .5f, stroke: true);
             Fonts.Title(bossName);
             bossBar.On = false;
             bossName.style.display = DisplayStyle.None;
-            PaperUi.Button(Root, 1240, 36, "II", Pause, 46, 42, 17, ClimbSkin.Gold, ClimbSkin.Words, false).name = "road-pause";
+            plateBox = RoadCut.Plate(Root, 1221, 36, 80, 35, "Menu", 18.7f, Stop, "road-menu", out plate);
         }
 
         static readonly Color Well = Design.Hex(0x9ad65c), Weak = Design.Hex(0xff6a45), Foe = Design.Hex(0xe8593c);
 
         void StepHud(float dt)
         {
+            bars = Mathf.MoveTowards(bars, Resting ? 0 : 1, dt * 2.5f);
             for (int i = 0; i < Heroes.Count; i++)
             {
                 var h = Heroes[i];
                 var b = heroBars[i];
                 float part = (float)(h.Of.Hp / h.Of.MaxHp);
                 b.Set(part, Color.Lerp(Weak, Well, Mathf.Clamp01((part - .2f) / .3f)), dt);
-                b.On = !h.Of.Down;
+                b.On = !h.Of.Down && bars > 0;
+                b.Box.style.opacity = bars;
                 b.At(Stage.Hud(h.At.x, h.At.y - h.Side * .5f - 22));
             }
             gone.Clear();
@@ -332,196 +410,154 @@ namespace Drakepg
                 bossBar.Set((float)(Fight.Boss.Hp / Fight.Boss.MaxHp), Foe, dt);
                 bossBar.Box.style.opacity = bossName.style.opacity = bossIn;
             }
-            // Gone with the giant's bar, and under the end sheet, whose word would stand on it.
-            wayGone = Mathf.MoveTowards(wayGone, BossUp || ended ? 1 : 0, dt * 2.5f);
-            way.style.opacity = 1 - wayGone;
-            way.Step(lead);
+            // Not under the game's name, not beside the giant's own bar, not under the last words.
+            way.Step(dt, lead, Resting, Resting && named || BossUp || ended);
         }
 
         // --- Stopping, the end ---
 
+        /// <summary>The plate at the top right, or Esc: the menu between two fights, a stop in one.</summary>
+        void Stop()
+        {
+            if (Resting) Menu(); else Pause();
+        }
+
+        void Menu()
+        {
+            if (menu != null || leaving || !Rest.Ready) return;
+            Sfx.Play("page");
+            menu = new RoadMenu(Root, "Menu", ("Back", "road-back", true, Back), ("Settings", "road-settings", false, Settings),
+                ("Old climb", "road-old", false, () => Leave(new MaskClimbTitle())), ("Quit", "road-quit", false, Quit));
+            if (!ClimbDev.On) return;
+            float asked = -1;
+            menu.Small("Start over", "road-reset", () =>
+            {
+                // Everything won on the road goes: it takes a second press, and a double click is only the first.
+                if (asked < 0) asked = Time.unscaledTime;
+                if (Time.unscaledTime < asked + .8f) return "Sure? All you won is gone";
+                RoadStore.Reset();
+                Hung = false;
+                Home();
+                return "";
+            });
+        }
+
         public void Pause()
         {
-            // Once it is won or lost the end sheet comes by itself.
-            if (Paused || Over || ended || leaving || Fight.Time < .3) return;
+            // Once it is won or lost the end comes by itself.
+            if (Paused || Resting || Over || ended || leaving) return;
             Paused = Row.Still = true;
             Anim.TimeScale = 0;
             Sfx.Play("page");
-            Veil(.72f);
-            Head("Paused", 236);
-            Press("Go on", Resume, 330, true, "road-resume");
-            Press("Again", Again, 404, false, "road-again");
-            Press("Title", ToTitle, 478, false, "road-title");
-            main = null;
+            menu = new RoadMenu(Root, "Paused", ("Go on", "road-resume", true, Back), ("Settings", "road-settings", false, Settings), ("End the fight", "road-leave", false, Home));
         }
 
-        public void Resume()
+        /// <summary>The sheet goes; a stopped fight goes on.</summary>
+        void Back()
         {
-            if (!Paused || leaving) return;
+            if (leaving) return;
+            menu?.RemoveFromHierarchy();
+            menu = null;
+            if (!Paused) return;
             Paused = Row.Still = false;
             Anim.TimeScale = 1;
-            veil?.RemoveFromHierarchy();
-            veil = null;
+        }
+
+        void Settings()
+        {
+            if (leaving || settings != null) return;
+            settings = ClimbSettingsPanel.OnCard(Root, () => settings = null);
+        }
+
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         // By their numbers in RoadKits.Foes.
-        static readonly string[] Who = { "The sprouts", "The mosslings", "The bandits", "The boar", "Thornheart", "The tadpoles", "The toads", "The lurkers", "The revenant", "Bogmother" };
+        internal static readonly string[] Who = { "The sprouts", "The mosslings", "The bandits", "The boar", "Thornheart", "The tadpoles", "The toads", "The lurkers", "The revenant", "Bogmother" };
 
-        internal RoadGift Gift => gift;
+        /// <summary>What is left of a giant in whole percent, the same everywhere; never 0 while he stands.</summary>
+        internal static int Percent(double part) => Mathf.Clamp(Mathf.CeilToInt((float)(part * 100) - .01f), 1, 100);
 
+        float endedAt;
+        /// <summary>The last words have stood long enough: he may still have been at his blocks when they came.</summary>
+        bool Read => ended && over > endedAt + .55f;
+
+        /// <summary>The last words: how it went and what it brought. Then they stand on their road again, or at once with a press. They
+        /// stand where nobody does: lost, the giant is on the right; won, the three are on the left.</summary>
         void End()
         {
             ended = true;
-            bool further = Stretch + 1 < RoadKits.Stretches.Length;
+            endedAt = over;
             Keep();
             PlayLog.RoadEnd(Fight, Row.Casts, Fight.Won ? "won" : "lost", Stretch, gains);
-            paper.On = false;
-            Veil(.76f);
-            Head(Fight.Won ? "Won" : "Lost", 62);
-            if (Fight.Won)
-                Under(further ? $"From now on you begin behind {Who[Fight.Boss.Kind]}" : "The road ends here for now");
-            else if (BossUp && Fight.Boss.Awake) Rest();
+            bool won = Fight.Won;
+            float mid = won ? 980 : 300;
+            veil = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
+            veil.name = "road-end";
+            veil.pickingMode = PickingMode.Position;
+            veil.generateVisualContent += ctx => RoadCut.Side(ctx, !won);
+            veil.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0 && Read) Home(); });
+            for (int i = 5; i >= 0; i--)
+            {
+                var l = RoadCut.Word(veil, mid, 176 + i, won ? "Won" : "Lost", 118, i == 0 ? Design.Hex(0xfaf0da) : Design.Hex(0x8a6f56), .5f, true);
+                l.style.letterSpacing = 4;
+                if (i == 5) l.style.textShadow = new TextShadow { offset = new Vector2(0, 5), blurRadius = 8, color = new Color(0, 0, 0, .6f) };
+            }
+            string giant = Who[Fight.Boss.Kind];
+            if (won) RoadCut.Lamp(veil, mid, 270, giant + " is down", 25, RoadCut.Cream, .5f);
+            else if (Fight.Boss.Awake)
+            {
+                // His bar as it stood, the same as on the line where they rest.
+                float part = Mathf.Clamp01((float)(Fight.Boss.Hp / Fight.Boss.MaxHp));
+                const float wide = 300, high = 16, y = 290;
+                RoadCut.Lamp(veil, mid, 266, $"{giant}: {Percent(part)}% left", 25, RoadCut.Cream, .5f);
+                var bar = Ui.Rect(veil, mid - wide * .5f, y, wide, high, Color.clear);
+                bar.pickingMode = PickingMode.Ignore;
+                bar.generateVisualContent += ctx =>
+                {
+                    var box = RoadCut.Box(0, 0, wide, high, 3);
+                    RoadCut.Fill(ctx, box, new Color(.05f, .035f, .07f, .95f));
+                    RoadCut.Fill(ctx, RoadCut.Box(2, 2, Mathf.Max(5, (wide - 4) * part), high - 4, 1.5f), Foe);
+                    RoadCut.Rim(ctx, box, new Color(.96f, .92f, .83f, .55f), 1.2f);
+                };
+            }
             else
             {
                 int worst = 0;
                 for (int i = 1; i < Fight.Took.Length; i++) if (Fight.Took[i] > Fight.Took[worst]) worst = i;
-                Under($"{Who[worst]} hurt you most");
+                RoadCut.Lamp(veil, mid, 270, $"{Who[worst]} hurt you most", 25, RoadCut.Cream, .5f);
             }
-            gift = new RoadGift(veil, Fight.Heroes, gains, Fight.Paper, kind =>
+            if (Fight.Paper > 0)
             {
-                RoadStore.Save();
-                PlayLog.RoadGift(kind, gains);
-                Ready();
-            });
-            string on = Fight.Won && further ? "Go on" : "Again";
-            // They lie where the blocks were, and he may still be at his blocks: the first half second takes no press, as on the cards.
-            float open = over + .55f;
-            VisualElement Button(string text, Action act, float x, float wide, bool filled, string id)
-            {
-                var b = PaperUi.Button(veil, x, 606, text, () => { if (over > open) act(); }, wide, 60, 26, ClimbSkin.Gold, ClimbSkin.Words, filled);
-                b.name = id;
-                return b;
+                // Lost or won, it is his: said once, here. The count at the top is gone meanwhile.
+                const float y = 362;
+                var sign = new PaperScrap(veil, 0, y, 42);
+                var got = RoadCut.Lamp(veil, mid + 25, y, $"You keep {Fight.Paper} paper", 33, Design.Hex(0xffdc85), .5f, true);
+                got.RegisterCallback<GeometryChangedEvent>(e => sign.style.left = mid + 25 - e.newRect.width * .5f - 11 - 42);
             }
-            Button("Title", ToTitle, 496, 170, false, "road-title");
-            again = Button(on, Again, 740, 290, true, "road-again");
-            againQuiet = Button(on, Again, 740, 290, false, "road-again-quiet");
-            Ready();
-            main = () => { if (over > open) Again(); };
+            paper.Away();
+            plateBox.pickingMode = PickingMode.Ignore;
             veil.style.opacity = 0;
             var v = veil;
-            Anim.Float(0, 1, .3f, u => v.style.opacity = u);
+            var p = plateBox;
+            Anim.Float(0, 1, .3f, u => { v.style.opacity = u; p.style.opacity = 1 - u; });
         }
 
-        // As long as a mask can still be made stronger the gold is on the cards.
-        void Ready()
-        {
-            again.style.display = gift.CanGive ? DisplayStyle.None : DisplayStyle.Flex;
-            againQuiet.style.display = gift.CanGive ? DisplayStyle.Flex : DisplayStyle.None;
-        }
+        /// <summary>Back to the road where they rest: the next fight waits there.</summary>
+        internal void Home() => Leave(new RoadScreen());
 
-        void Under(string text) => Ui.Text(veil, 640, 116, text, 23, ClimbSkin.Quiet, false, .5f, .5f);
-
-        /// <summary>How much of the giant was left: his bar as it stood.</summary>
-        void Rest()
-        {
-            float part = Mathf.Clamp01((float)(Fight.Boss.Hp / Fight.Boss.MaxHp));
-            var l = Ui.Text(veil, 640, 108, Who[Fight.Boss.Kind], 21, ClimbSkin.Words, false, .5f, .5f);
-            Fonts.Title(l);
-            Ui.Rect(veil, 440, 122, 400, 14, new Color(.05f, .035f, .07f, .9f), 2);
-            Ui.Rect(veil, 441.5f, 123.5f, Mathf.Max(3, 397 * part), 11, Foe, 1);
-        }
-
-        void Veil(float dark)
-        {
-            veil?.RemoveFromHierarchy();
-            veil = Ui.Rect(Root, 0, 0, 1280, 720, new Color(.03f, .04f, .07f, dark));
-            veil.pickingMode = PickingMode.Position;
-        }
-        void Head(string text, float y)
-        {
-            var l = Ui.Text(veil, 640, y, text, 62, ClimbSkin.Words, false, .5f, .5f);
-            Fonts.Title(l);
-        }
-        void Press(string text, Action act, float y, bool filled, string id) =>
-            PaperUi.Button(veil, 640, y, text, act, 290, 58, 25, ClimbSkin.Gold, ClimbSkin.Words, filled).name = id;
-
-        public void Again() => Leave(new RoadScreen());
-        public void ToTitle() => Leave(new MaskClimbTitle());
         void Leave(GameScreen to)
         {
             if (leaving) return;
             leaving = true;
             Anim.TimeScale = 1;
             GameRoot.I.Go(to);
-        }
-    }
-
-    /// <summary>How far they are: a line along the top, a notch for every group that waits, the giant at its end.</summary>
-    internal sealed class RoadWay : VisualElement
-    {
-        const float Wide = 460;
-        readonly RoadFight fight;
-        readonly int behind;
-        readonly float from, to;
-        float at;
-
-        /// <summary>`behind`: giants already beaten, the last of them stands at its beginning.</summary>
-        public RoadWay(VisualElement parent, RoadFight fight, int behind)
-        {
-            this.fight = fight;
-            this.behind = behind;
-            from = (float)fight.Heroes[0].X;
-            to = (float)fight.End - 200;
-            pickingMode = PickingMode.Ignore;
-            Ui.Place(this, 640 - Wide * .5f - 20, 18);
-            Ui.Size(this, Wide + 40, 36);
-            parent.Add(this);
-            generateVisualContent += Draw;
-        }
-
-        public void Step(float lead)
-        {
-            float u = Mathf.Clamp01((lead - from) / (to - from));
-            if (Mathf.Abs(u - at) * Wide < .35f) return;
-            at = u;
-            MarkDirtyRepaint();
-        }
-
-        void Draw(MeshGenerationContext ctx)
-        {
-            var p = ctx.painter2D;
-            const float y = 18, x0 = 20;
-            void Line(float a, float b, float w, Color c)
-            {
-                p.strokeColor = c;
-                p.lineWidth = w;
-                p.lineCap = LineCap.Round;
-                p.BeginPath();
-                p.MoveTo(new Vector2(x0 + a * Wide, y));
-                p.LineTo(new Vector2(x0 + b * Wide, y));
-                p.Stroke();
-            }
-            void Dot(float u, float r, Color c)
-            {
-                p.fillColor = c;
-                p.BeginPath();
-                p.Arc(new Vector2(x0 + u * Wide, y), r, 0, 360);
-                p.Fill();
-            }
-            Color dark = new Color(.05f, .035f, .07f, .8f), quiet = new Color(.96f, .90f, .78f, .5f), gold = ClimbSkin.Gold;
-            Line(0, 1, 9, dark);
-            Line(0, 1, 2.5f, quiet);
-            if (at > 0) Line(0, at, 3.5f, gold);
-            if (behind > 0) { Dot(0, 11, dark); Dot(0, 8, gold); }
-            for (int i = 0; i < fight.Groups.Length; i++)
-            {
-                bool last = i == fight.Groups.Length - 1;
-                float u = Mathf.Clamp01(((float)fight.Groups[i].At - 200 - from) / (to - from));
-                Dot(u, last ? 11 : 6.5f, dark);
-                Dot(u, last ? 8 : 4, u <= at + .001f ? gold : last ? Design.Hex(0xe8593c) : new Color(.96f, .90f, .78f, 1));
-            }
-            Dot(at, 9, dark);
-            Dot(at, 6.5f, ClimbSkin.Words);
         }
     }
 }

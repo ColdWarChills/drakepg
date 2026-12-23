@@ -8,9 +8,10 @@ using Object = UnityEngine.Object;
 namespace Drakepg
 {
     /// <summary>
-    /// The climb's own title (2026-12-20), the first screen when the project starts: the masks room's painting (the tower
-    /// and its town) brushed in on cream paper, the game's name large in ink, the ten masks drifting slowly round it, and
-    /// Play (the masks room), Settings and Quit. In the editor (or a -dev build) a small test link clears the first minutes' marks.
+    /// The older climb's title (2026-12-20; the game itself opens on the road since 2026-12-23, RoadScreen, and its menu leads
+    /// here): the masks room's painting (the tower and its town) brushed in on cream paper, the game's name large in ink, the ten
+    /// masks drifting slowly round it, and Play (the masks room), the way back to the road, Settings and Quit. In the editor (or a
+    /// -dev build) a small test link clears the first minutes' marks.
     /// </summary>
     public sealed partial class MaskClimbTitle : GameScreen
     {
@@ -62,11 +63,11 @@ namespace Drakepg
             row = new ClimbRowDemo(Root, 742, 596);
             row.style.opacity = 0;
             float y = 462;
-            var road = PaperUi.Button(Root, NameX, y, "Play", Road, 250, 64, 30, ink.Accent, ink.Ink);
-            road.name = "title-road";
-            y += 76;
-            var play = PaperUi.Button(Root, NameX, y, "Old climb", Play, 210, 50, 22, ink.Accent, ink.Ink, false);
+            var play = PaperUi.Button(Root, NameX, y, "Play", Play, 250, 64, 30, ink.Accent, ink.Ink);
             play.name = "title-play";
+            y += 76;
+            var road = PaperUi.Button(Root, NameX, y, "The road", Road, 210, 50, 22, ink.Accent, ink.Ink, false);
+            road.name = "title-road";
             y += 64;
             var settings = PaperUi.Button(Root, NameX, y, "Settings", Settings, 210, 50, 22, ink.Accent, ink.Ink, false);
             settings.name = "title-settings";
@@ -94,25 +95,10 @@ namespace Drakepg
                     again.text = "First minutes cleared (test)";
                 });
                 ClimbCheats.Word(this, 1262, 50, 1);
-                var road = Ui.Text(Root, 1262, 76, "The road from the first day (test)", 14, Graphite, false, 1, .5f);
-                road.name = "title-road-reset";
-                road.style.opacity = .7f;
-                road.pickingMode = PickingMode.Position;
-                float asked = -1;
-                road.RegisterCallback<PointerDownEvent>(e =>
-                {
-                    // Everything won on the road goes: it takes a second press, and a double click is only the first.
-                    if (e.button != 0 || leaving || asked >= 0 && Time.unscaledTime < asked + .8f) return;
-                    Sfx.Play("click");
-                    if (asked < 0) { asked = Time.unscaledTime; road.text = "Sure? Press again: all is gone"; return; }
-                    asked = -1;
-                    RoadStore.Reset();
-                    road.text = "The road is new again (test)";
-                });
             }
         }
 
-        /// <summary>The heroes' road (2026-12-23), the game from here on.</summary>
+        /// <summary>Back to the heroes' road, the game.</summary>
         void Road()
         {
             if (leaving || !InputEnabled) return;
@@ -190,7 +176,7 @@ namespace Drakepg
                 if (keys != null && keys.escapeKey.wasPressedThisFrame) settingsPanel.Close();
                 return;
             }
-            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) Road();
+            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) Play();
         }
 
         // --- The sheet: the room's painting, shown only where the brush has been (as in the room and the climb) ---

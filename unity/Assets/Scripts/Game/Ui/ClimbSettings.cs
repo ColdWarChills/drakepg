@@ -155,37 +155,50 @@ namespace Drakepg
     /// <summary>
     /// The settings sheet in the climb's paper look, over the title or the pause screen: Effects and Music, Display (full screen or
     /// a window and its size), Vertical sync, and a short list of the keys the climb reads. Changes apply at once; Back
-    /// (or Esc, which the screen under it passes on through Close) shuts it.
+    /// (or Esc, which the screen under it passes on through Close) shuts it. On the road it is cut from the road's own cream card
+    /// (OnCard, RoadCut).
     /// </summary>
     public sealed class ClimbSettingsPanel : VisualElement
     {
         static Color Cream => ClimbSkin.Sheet;
-        static Color Graphite => ClimbSkin.Quiet;
+        Color Graphite => card ? RoadCut.Quiet : ClimbSkin.Quiet;
         const float X = 230, Y = 96, W = 820, H = 540;
 
         readonly Color ink, accent;
+        readonly bool card;
         readonly Action closed;
         VisualElement body;
         VolumeSlider effects, music;
+        /// <summary>The second press of a double click that opened the sheet is no choice.</summary>
+        readonly float born = Time.unscaledTime;
 
         public static ClimbSettingsPanel Open(VisualElement parent, Color ink, Color accent, Action closed = null)
         {
-            var p = new ClimbSettingsPanel(ink, accent, closed);
+            var p = new ClimbSettingsPanel(ink, accent, false, closed);
             parent.Add(p);
             return p;
         }
 
-        ClimbSettingsPanel(Color ink, Color accent, Action closed)
+        /// <summary>The same sheet on the road's cream card.</summary>
+        public static ClimbSettingsPanel OnCard(VisualElement parent, Action closed)
+        {
+            var p = new ClimbSettingsPanel(RoadCut.Ink, Design.Hex(0xd99a2b), true, closed);
+            parent.Add(p);
+            return p;
+        }
+
+        ClimbSettingsPanel(Color ink, Color accent, bool card, Action closed)
         {
             this.ink = ink;
             this.accent = accent;
+            this.card = card;
             this.closed = closed;
             name = "climb-settings";
             pickingMode = PickingMode.Position;
             Ui.Place(this, 0, 0);
             Ui.Size(this, 1280, 720);
             // A cream wash over whatever is under it, so the sheet reads on its own.
-            style.backgroundColor = new Color(Cream.r, Cream.g, Cream.b, .72f);
+            style.backgroundColor = card ? new Color(.03f, .04f, .07f, .4f) : new Color(Cream.r, Cream.g, Cream.b, .72f);
             Build();
         }
 
@@ -201,11 +214,13 @@ namespace Drakepg
             Clear();
             var sheet = Ui.Rect(this, X, Y, W, H, Color.clear);
             sheet.pickingMode = PickingMode.Position;
-            new ClimbBox(sheet, 0, 0, W, H, 16).Set(new Color(Cream.r, Cream.g, Cream.b, .98f), ink, 2.5f);
+            if (card) sheet.generateVisualContent += ctx => RoadCut.Sheet(ctx, RoadCut.Box(0, 0, W, H, 8), 5);
+            else new ClimbBox(sheet, 0, 0, W, H, 16).Set(new Color(Cream.r, Cream.g, Cream.b, .98f), ink, 2.5f);
             var title = Ui.Text(sheet, W * .5f, 46, "Settings", 44, ink, false, .5f, .5f);
             Fonts.Title(title);
             body = Ui.Rect(sheet, 0, 0, W, H, Color.clear);
             Fill();
+            if (card) { RoadCut.Button(sheet, W * .5f, H - 48, 200, 50, "Back", 24, true, Close, "settings-back"); return; }
             var back = PaperUi.Button(sheet, W * .5f, H - 44, "Back", Close, 200, 52, 24, accent, ink);
             back.name = "settings-back";
         }
@@ -216,7 +231,7 @@ namespace Drakepg
             body.Clear();
             const float L = 48, ChoiceX = 200;
             // A pencil rule between the settings and the keys.
-            Ui.Rect(body, 552, 104, 1.5f, 350, new Color(ink.r, ink.g, ink.b, .25f));
+            Ui.Rect(body, 552, 104, 1.5f, card ? 306 : 350, new Color(ink.r, ink.g, ink.b, .25f));
 
             Heading(L, 118, "Effects");
             effects = MakeSlider(ChoiceX, 118, "settings-volume", () => ClimbSettings.Volume, ClimbSettings.SetVolume, true);
@@ -248,13 +263,21 @@ namespace Drakepg
             // What the climb reads (no rebinding yet).
             Heading(590, 118, "Keys");
             float y = 160;
-            foreach (var (key, what) in new[]
-            {
-                ("Click a block, or 1 to 9", "cast it"),
-                ("Hold right mouse", "slow time"),
-                ("1  2  3", "pick an upgrade card"),
-                ("Esc", "pause"),
-            })
+            bool road = GameRoot.I != null && GameRoot.I.Screen is RoadScreen;
+            foreach (var (key, what) in road
+                ? new[]
+                {
+                    ("Click a block, or 1 to 9", "use the skill"),
+                    ("Space", "go"),
+                    ("Esc", "stop, menu"),
+                }
+                : new[]
+                {
+                    ("Click a block, or 1 to 9", "cast it"),
+                    ("Hold right mouse", "slow time"),
+                    ("1  2  3", "pick an upgrade card"),
+                    ("Esc", "pause"),
+                })
             {
                 var k = Ui.Text(body, 590, y, key, 18, ink, true, 0, .5f);
                 Fonts.Heavy(k);
@@ -273,6 +296,16 @@ namespace Drakepg
         VisualElement Chip(float x, float cy, float w, string text, bool on, Action pick, float size = 18)
         {
             const float h = 38;
+            if (card)
+            {
+                // Lying on the sheet: a press picks it. Pressed into it and gold: this one is on.
+                if (!on) return RoadCut.Button(body, x + w * .5f, cy, w, h, text, size, false, () => { if (Time.unscaledTime > born + .4f) pick(); }, null);
+                var slot = Ui.Rect(body, x, cy - h * .5f, w, h, Color.clear);
+                slot.pickingMode = PickingMode.Ignore;
+                slot.generateVisualContent += ctx => RoadCut.Slot(ctx, 0, 0, w, h, 6, 1);
+                RoadCut.Word(slot, w * .5f, h * .5f + .7f, text, size, RoadCut.Brown, .5f, true);
+                return slot;
+            }
             var b = Ui.Rect(body, x, cy - h * .5f, w, h, Color.clear);
             b.pickingMode = PickingMode.Position;
             var box = new ClimbBox(b, 0, 0, w, h, 9);
@@ -333,7 +366,15 @@ namespace Drakepg
             var track = Ui.Rect(hit, 10, 15, TrackW, 6, new Color(ink.r, ink.g, ink.b, .2f), 3);
             s.Fill = Ui.Rect(track, 0, 0, 0, 6, accent, 3);
             s.Knob = Ui.Rect(hit, 0, 7, 22, 22, Color.clear);
-            new ClimbBox(s.Knob, 0, 0, 22, 22, 11).Set(Cream, ink, 2);
+            if (card)
+                s.Knob.generateVisualContent += ctx =>
+                {
+                    var round = RoadCut.Circle(new Vector2(11, 11), 10);
+                    RoadCut.Soft(ctx, round, 1, 3, 5, new Color(0, 0, 0, .45f));
+                    RoadCut.Fill(ctx, round, Design.Hex(0xfff6e2));
+                    RoadCut.Rim(ctx, round, ink, 2);
+                };
+            else new ClimbBox(s.Knob, 0, 0, 22, 22, 11).Set(Cream, ink, 2);
             s.Word = Ui.Text(body, x + TrackW + 24, cy, "", 19, ink, true, 0, .5f);
             Fonts.Heavy(s.Word);
             s.Show();

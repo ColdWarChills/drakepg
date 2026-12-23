@@ -137,9 +137,9 @@ namespace Drakepg.Rules
     {
         const int Bow = 0, Fire = 1, Stone = 6;
 
-        /// <summary>px between two heroes; px a second they walk, and how much faster they run while one holds a skill up; seconds
-        /// between two blocks; places in the row.</summary>
-        public const double Gap = 152, Pace = 165, Run = 2, Every = 1.05;
+        /// <summary>px between two heroes, and where the one in front sets out; px a second they walk, and how much faster they run while
+        /// one holds a skill up; seconds between two blocks; places in the row.</summary>
+        public const double Gap = 152, Start = 300, Pace = 165, Run = 2, Every = 1.05;
         /// <summary>px before the one in front: how near a group lets them come before it comes too, how far the farthest skill reaches,
         /// how far the picture goes (RoadStage).</summary>
         public const double Sight = 640, Far = 560, View = 840;
@@ -202,8 +202,9 @@ namespace Drakepg.Rules
         readonly Dictionary<int, int> groupOf = new Dictionary<int, int>();
         int ids = 1, woken;
 
-        /// <summary>`steps`: how often each mask was made stronger, by its number (RoadGains).</summary>
-        public RoadFight(RoadKit[] team = null, RoadGroup[] groups = null, int seed = 1, int leader = 1, int[] steps = null)
+        /// <summary>`steps`: how often each mask was made stronger, by its number (RoadGains). `apart`: px between two of them before they
+        /// set out; the ones behind close up on the way.</summary>
+        public RoadFight(RoadKit[] team = null, RoadGroup[] groups = null, int seed = 1, int leader = 1, int[] steps = null, double apart = Gap)
         {
             random = new Random(seed);
             Groups = groups ?? RoadKits.Wood;
@@ -217,7 +218,7 @@ namespace Drakepg.Rules
                 double hp = Math.Round(k.Hp * RoadGains.Power(s));
                 Heroes.Add(new RoadUnit
                 {
-                    Id = ids++, Seat = i, Kind = k.Kind, Kit = k, X = 300 - i * Gap, Wide = k.Wide, Hp = hp, MaxHp = hp, Might = k.Might * RoadGains.Power(s),
+                    Id = ids++, Seat = i, Kind = k.Kind, Kit = k, X = Start - i * apart, Wide = k.Wide, Hp = hp, MaxHp = hp, Might = k.Might * RoadGains.Power(s),
                     // His first round block comes with the first block of his that is used.
                     Steps = s, Used = k.Calls - 1, Awake = true, Cool = .25 * i
                 });
@@ -232,6 +233,31 @@ namespace Drakepg.Rules
                     if (k.Boss) Boss = f;
                 }
             FirstRow();
+        }
+
+        /// <summary>A mask was made stronger while they still stood there: its hero sets out with it. Once they walk it is the next fight's.</summary>
+        public void Stronger(int kind, int steps)
+        {
+            if (Time > 0) return;
+            foreach (var h in Heroes)
+            {
+                if (h.Kind != kind) continue;
+                h.Steps = steps;
+                h.Might = h.Kit.Might * RoadGains.Power(steps);
+                h.Hp = h.MaxHp = Math.Round(h.Kit.Hp * RoadGains.Power(steps));
+            }
+        }
+
+        /// <summary>How far they came: 0 to 1 the way to the giant, then 1 to 2 how much of his health he lost.</summary>
+        public double Reached
+        {
+            get
+            {
+                if (Boss != null && Boss.Awake) return 2 - Math.Max(0, Boss.Hp / Boss.MaxHp);
+                double at = Start;
+                foreach (var h in Heroes) at = Math.Max(at, h.X);
+                return Math.Min(1, (at - Start) / (End - Start));
+            }
         }
 
         // --- The row ---

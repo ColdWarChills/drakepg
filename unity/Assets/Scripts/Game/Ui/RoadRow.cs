@@ -50,15 +50,17 @@ namespace Drakepg
         public readonly int[] Pressed = new int[RoadFight.Round + 1];
         /// <summary>Every press for the play record: when, whose, how many.</summary>
         public readonly List<string> Casts = new List<string>();
-        /// <summary>The fight is over: the row goes down.</summary>
+        /// <summary>No fight, or it is over: the row goes down.</summary>
         public bool Down;
         public bool Still;
 
-        /// <summary>`place`: where a hero is on the screen now (his number in the team).</summary>
-        public RoadRow(VisualElement parent, RoadFight fight, Func<int, Vector2> place)
+        /// <summary>`place`: where a hero is on the screen now (his number in the team). `down`: it is not there yet, they rest.</summary>
+        public RoadRow(VisualElement parent, RoadFight fight, Func<int, Vector2> place, bool down = false)
         {
             this.fight = fight;
             this.place = place;
+            Down = down;
+            sunk = down ? 1 : 0;
             name = "road-row";
             Ui.Place(this, 0, Top0);
             Ui.Size(this, 1280, 180);
@@ -361,8 +363,9 @@ namespace Drakepg
                     float go = u * u * (3 - 2 * u);
                     var at = Vector2.Lerp(t.From, t.To, go);
                     t.Box.style.translate = new Translate(at.x, at.y);
-                    t.Box.style.scale = new Scale(Vector3.one * Mathf.Lerp(1.06f, .42f, go));
-                    t.Box.style.opacity = 1 - Mathf.Clamp01((u - .62f) / .38f);
+                    // Gone before it could lie on the hero like a pane of glass.
+                    t.Box.style.scale = new Scale(Vector3.one * Mathf.Lerp(1.06f, .24f, go));
+                    t.Box.style.opacity = 1 - Mathf.Clamp01((u - .48f) / .34f);
                     t.Box.BringToFront();
                 }
                 else

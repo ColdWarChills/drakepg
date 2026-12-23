@@ -78,15 +78,15 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// The climb opens on its own title (Play leads to the masks room). In a build, -framelog plays climb 3 by itself
-        /// and writes its frame times (Test/ClimbFrameLog.cs).
+        /// The game opens on the heroes' road, with the three standing on it; the older climb and its title are in the menu there.
+        /// In a build, -framelog plays climb 3 by itself and writes its frame times (Test/ClimbFrameLog.cs).
         /// </summary>
         void Start()
         {
 #if !UNITY_EDITOR
             if (ClimbFrameLog.FromCommandLine() || ClimbHand.FromCommandLine()) return;
 #endif
-            Go(new MaskClimbTitle(), 0);
+            Go(new RoadScreen(), 0);
         }
 
         /// <summary>The next fade's start, when its opacity was set this frame (resolvedStyle lags a layout pass).</summary>
@@ -379,6 +379,8 @@ namespace Drakepg
             {
                 try { Screen.Tick(dt); }
                 catch (Exception e) { Debug.LogException(e); }
+                // It may have moved the view: the bars go with it in the same picture.
+                Frame();
             }
             // The mask climb's music, on real time (nothing until a climb screen has opened: never in the old game).
             ClimbMusic.Step(Time.unscaledDeltaTime);
@@ -392,11 +394,10 @@ namespace Drakepg
             catch (Exception e) { Debug.LogException(e); }
         }
 
-        /// <summary>Fit the design area in the window (black bars on the sides) and center the UI over it.</summary>
-        void Layout()
+        /// <summary>Black bars over everything outside the design area (in camera space, so they follow pans, zooms and shakes).</summary>
+        void Frame()
         {
             Camera.orthographicSize = FitSize / zoom;
-            // Bars cover everything outside the design area (in camera space, so they follow pans, zooms and shakes).
             var size = Camera.orthographicSize;
             var halfH = size;
             var halfW = size * Camera.aspect;
@@ -420,7 +421,12 @@ namespace Drakepg
             Bar(bars[3], 0, -(innerH + cap / 2), halfW * 2 + 0.02f, cap + overlap);
             if (side < 0.001f) bars[0].enabled = bars[1].enabled = false;
             if (cap < 0.001f) bars[2].enabled = bars[3].enabled = false;
+        }
 
+        /// <summary>Fit the design area in the window (black bars on the sides) and center the UI over it.</summary>
+        void Layout()
+        {
+            Frame();
             var panel = document.rootVisualElement.layout;
             if (float.IsNaN(panel.width) || panel.width <= 0) return;
             var scale = Mathf.Min(panel.width / Design.Width, panel.height / Design.Height);

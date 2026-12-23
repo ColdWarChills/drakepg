@@ -420,6 +420,15 @@ Shader "Drakepg/PaperStack"
                 return (S * (1 + rag) - k * 5 * OPEN - r) * .85;
             }
 
+            // Burnt down to dark coal, the glow in its cracks. Coarse and turned, or the noise's own grid shows as little bricks.
+            float3 Coal(float2 q, float3 light)
+            {
+                float2 r = float2(q.x * .825 - q.y * .565, q.x * .565 + q.y * .825), t = float2(q.x * .9 + q.y * .435, q.y * .9 - q.x * .435);
+                float n = vnoise(r / 42 + SEED) + .5 * vnoise(t / 20 + SEED + 7);
+                float crack = smoothstep(0, 1, 1 - abs(n - .75) / .075), heat = .3 + .85 * vnoise(r / 92 + float2(1, AGE * .7));
+                return float3(.15, .06, .055) * (.85 + .45 * vnoise(t / 59 + 4)) + light * crack * heat;
+            }
+
             // A pointed leaf along +x from the origin.
             float Leaf(float2 p, float l, float w)
             {
@@ -730,8 +739,7 @@ Shader "Drakepg/PaperStack"
                         float3 ledge = _Ink[min(j, SHEETS - 1)].rgb;
                         float ledgeOut = max(0, -d[min(j, SHEETS - 1)]);
                         // `_More.w` 1: burnt down to coals, not through (the heroes' road).
-                        float3 coals = float3(.15, .06, .055) * (.7 + .7 * vnoise(q / 10 + SEED)) + light * pow(vnoise(q / 7 + float2(SEED, AGE * 1.5)), 4) * 1.7 * power;
-                        float3 face = last ? (_More.w > .5 && shape > 21.5 && shape < 22.5 ? coals : lerp(light, 1, .42 + .4 * saturate(d[j - 1] / 9)) * lerp(.92, 1.12, power)) : ledge * .35 + light * ledge * (1.5 * exp(-ledgeOut / 6)) * power;
+                        float3 face = last ? (_More.w > .5 && shape > 21.5 && shape < 22.5 ? Coal(q, light * power) : lerp(light, 1, .42 + .4 * saturate(d[j - 1] / 9)) * lerp(.92, 1.12, power)) : ledge * .35 + light * ledge * (1.5 * exp(-ledgeOut / 6)) * power;
                         deep = lerp(deep, face, j == 1 ? 1 : into);
                     }
                 }

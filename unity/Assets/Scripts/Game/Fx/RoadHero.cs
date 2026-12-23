@@ -23,11 +23,11 @@ namespace Drakepg
         public float Floor { get; private set; }
         public readonly float Side;
         readonly Transform root;
-        readonly SpriteRenderer face, shade;
+        readonly SpriteRenderer face, shade, sole, edge;
         readonly RoadBody body;
         readonly float lane, phase, breath;
         MaskClimbScreen.Spring push, tilt, pop;
-        float time, walk, lift, hold, flash, sore, fallen, cheer;
+        float time, walk, lift, hold, flash, sore, fallen, cheer, gold = -1;
         Vector2 fallAt, fallSpeed;
         float fallTurn, fallSpin;
         bool bounced;
@@ -43,8 +43,12 @@ namespace Drakepg
             face = root.gameObject.AddComponent<SpriteRenderer>();
             shade = MaskClimbScreen.MakeShade(world, "hero");
             body = RoadBody.Make(of.Kind, of.Seat, root.gameObject);
+            if (body != null) { sole = MaskClimbScreen.MakeShade(world, "hero sole"); edge = body.Edge(root); }
             Side = body != null ? body.Pose.Tall : of.Kind == Stone ? 172 : 146;
         }
+
+        /// <summary>The paper that makes him stronger is still on its way: no gold edge yet.</summary>
+        public bool Waits;
 
         /// <summary>He has a body: what he does starts at his weapon, not at a mask's middle.</summary>
         public bool Bodied => body != null;
@@ -61,6 +65,13 @@ namespace Drakepg
             size = Mathf.Min(size, 3);
             pop.Speed += .9f + .5f * size;
             PaperLight.Flash(new Vector2(At.x, Floor), MaskClimbScreen.Light(Of.Kind), .55f + .25f * size, 190 + 70 * size, .45f, 110);
+        }
+
+        /// <summary>Paper has come to him between two fights: he swells for a moment in his own light.</summary>
+        public void Paid()
+        {
+            pop.Speed += 2.4f;
+            PaperLight.Flash(new Vector2(At.x, Floor), MaskClimbScreen.Light(Of.Kind), 1, 380, .7f, 110);
         }
 
         public void Hurt(double amount)
@@ -167,6 +178,10 @@ namespace Drakepg
             hold = Mathf.MoveTowards(hold, Of.Holds ? 1 : 0, dt * 7);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             if (cheer > 0) cheer += dt;
+            // A mask made stronger wears a gold edge, wider with every step; it grows on him when the paper comes, and goes when he falls.
+            float made = Waits ? Of.Steps - 1 : Of.Steps;
+            gold = gold < 0 ? made : Mathf.MoveTowards(gold, made, dt * 1.8f);
+            body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8), Smooth(0, 1, gold) * (1 - Mathf.Clamp01(fallen * 3)));
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
             pose.Step(dt, Of, Smooth(0, 1, lift), hold, cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
@@ -176,6 +191,7 @@ namespace Drakepg
             At = new Vector2(x + shoved, Floor - pose.Up - Side * .5f);
             root.position = Design.World(x + pose.Pan.x, Floor);
             face.sortingOrder = fallen > 0 ? Design.Depth(Floor) - 400 : Order;
+            if (edge != null) edge.sortingOrder = face.sortingOrder - 1;
             var tint = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
             if (fallen > 0)
             {
@@ -194,8 +210,28 @@ namespace Drakepg
                 face.color = tint;
                 MaskClimbScreen.CardOn(face, x, Floor, 3, 5);
             }
-            // It begins a little under his soles, or he seems to hover on his border.
+            // It begins a little under his soles, and right under them it is darkest, or he seems to hover.
             MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x, Floor - 6), 0, Design.PixelsPerUnit, Design.PixelsPerUnit, Side, .8f);
+            float on = (1 - Mathf.Clamp01(pose.Up / 26)) * (1 - Mathf.Clamp01(fallen * 4));
+            MaskClimbScreen.LayShade(sole, Spot(), new Vector2(x + pose.Pan.x, Floor), 0, 112, 26, 26, .85f * on, 1.5f, new Vector2(0, 1));
+        }
+
+        static Sprite spot;
+        /// <summary>A soft round spot one unit across.</summary>
+        static Sprite Spot()
+        {
+            if (spot != null) return spot;
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true, true) { name = "soft spot", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            var ink = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    ink[y * n + x] = new Color(1, 1, 1, Smooth(1, .12f, new Vector2(x + .5f - n * .5f, y + .5f - n * .5f).magnitude / (n * .5f)));
+            tex.SetPixels32(ink);
+            tex.Apply(true, true);
+            spot = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), n, 0, SpriteMeshType.FullRect);
+            spot.hideFlags = HideFlags.DontSave;
+            return spot;
         }
 
         // --- A floating mask ---

@@ -12,15 +12,17 @@ namespace Drakepg
         const float Wide = 99;
         static readonly Color GoldTop = Design.Hex(0xffe7a6), GoldLow = Design.Hex(0xb8791f), Dark = Design.Hex(0x0c0812);
         readonly int kind;
+        readonly bool bare;
         bool lit;
 
         /// <summary>The pointer is on it.</summary>
         public bool Lit { set { if (lit != value) { lit = value; MarkDirtyRepaint(); } } }
 
-        /// <summary>In the box of a block (`w` wide, `h` high).</summary>
-        public RoadRound(VisualElement parent, float x, float y, float w, float h, int kind)
+        /// <summary>In the box of a block (`w` wide, `h` high). `bare`: without the light behind it, where it lies in its hole on a card.</summary>
+        public RoadRound(VisualElement parent, float x, float y, float w, float h, int kind, bool bare = false)
         {
             this.kind = kind;
+            this.bare = bare;
             pickingMode = PickingMode.Ignore;
             Ui.Place(this, x, y);
             Ui.Size(this, w, h);
@@ -37,29 +39,17 @@ namespace Drakepg
             var light = MaskClimbScreen.Light(kind);
             var paper = PaperPiece.Fill(kind);
             light.a = lit ? .85f : .55f;
-            ClimbRack.Glow(ctx, mid, r * 1.32f, r * 1.32f, light);
-            Disc(ctx, mid + new Vector2(0, 3.6f * u), r, Dark, Dark);
-            Disc(ctx, mid, r, lit ? Color.white : GoldTop, lit ? GoldTop : GoldLow);
-            Folds(ctx, mid, r - 4.5f * u, Color.Lerp(paper, Color.white, .55f), Color.Lerp(paper, Color.white, .16f), Color.Lerp(paper, Dark, .34f));
-            var p = ctx.painter2D;
-            p.strokeColor = new Color(.05f, .03f, .07f, .55f);
-            p.lineWidth = 1.4f * u;
-            p.BeginPath();
-            p.Arc(mid, r - 4.5f * u, 0, 360);
-            p.Stroke();
-        }
-
-        static void Disc(MeshGenerationContext ctx, Vector2 mid, float r, Color top, Color low)
-        {
-            const int N = 48;
-            var mesh = ctx.Allocate(N + 1, N * 3);
-            mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x, mid.y, Vertex.nearZ), tint = Color.Lerp(top, low, .5f) });
-            for (int i = 0; i < N; i++)
+            // The painter's edges are smooth at any size, a bare mesh has steps: every outline here is the painter's.
+            var round = RoadCut.Circle(mid, r, 72);
+            if (!bare)
             {
-                float a = i * Mathf.PI * 2 / N, y = Mathf.Sin(a);
-                mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x + Mathf.Cos(a) * r, mid.y + y * r, Vertex.nearZ), tint = Color.Lerp(top, low, .5f + .5f * y) });
+                ClimbRack.Glow(ctx, mid, r * 1.32f, r * 1.32f, light);
+                RoadCut.Fill(ctx, RoadCut.Moved(round, 0, 3.6f * u), Dark);
             }
-            for (int i = 0; i < N; i++) { mesh.SetNextIndex(0); mesh.SetNextIndex((ushort)(1 + i)); mesh.SetNextIndex((ushort)(1 + (i + 1) % N)); }
+            RoadCut.Fill(ctx, round, lit ? Color.white : GoldTop, lit ? GoldTop : GoldLow);
+            float inner = r - 4.5f * u;
+            Folds(ctx, mid, inner, Color.Lerp(paper, Color.white, .55f), Color.Lerp(paper, Color.white, .16f), Color.Lerp(paper, Dark, .34f));
+            RoadCut.Rim(ctx, RoadCut.Circle(mid, inner, 72), Color.Lerp(GoldLow, Dark, .45f), 2 * u);
         }
 
         // Pleats, every second one in the shade, and lighter to the middle.

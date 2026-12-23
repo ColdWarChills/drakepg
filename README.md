@@ -1,12 +1,14 @@
 # Mask Climb
 
-A Windows game made in Unity 6 (6000.3.30f1). The fight never stops and is played through a row of mask blocks: click a block to cast it, and joined blocks of one mask cast stronger. Three worn masks stand in a row, monsters walk in as a stream and hit the nearest mask. A climb is 4 floors of 3 waves with a boss on floor 4. There are three climbs, each with deeper runs. A climb pays ink, spent in the town at the tower's foot: every house lit is a mask, a step or something new for a run.
+A Windows game made in Unity 6 (6000.3.30f1). Three heroes, Stone, Fire and Ranger, go right along one road and strike by themselves; the blocks in the row under them are their skills, bigger with two and three joined. Paper falls from the monsters and is kept, won or lost; between two fights it makes one of them stronger. A giant stands at the end of the road, and behind him the next stretch begins.
+
+The game before it, the mask climb (a climb of floors, a city between the climbs), can still be played: menu, "Old climb".
 
 The project is still called `drakepg` inside Unity and in the save folder. Original names and art only.
 
 ## Play
 
-- **In the editor:** Unity Hub, Add, the `unity` folder, open it, press Play. It opens on the title.
+- **In the editor:** Unity Hub, Add, the `unity` folder, open it, press Play. It opens on the road.
 - **The built game:** double-click `play_climb.bat`. It has its own save, apart from the editor's.
 
 After a fresh clone, make the game's pictures first (they are not in git): `python scripts/unity_art.py`. It needs Python with Pillow.

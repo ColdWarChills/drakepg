@@ -51,6 +51,7 @@ namespace Drakepg
             gains ??= new RoadGains();
             gains.Paper = Mathf.Max(0, gains.Paper);
             gains.Giants = Mathf.Max(0, gains.Giants);
+            gains.Far = Math.Max(0, Math.Min(2, gains.Far));
             Array.Resize(ref gains.Steps, MaskClimb.Kinds);
             for (int i = 0; i < gains.Steps.Length; i++) gains.Steps[i] = Mathf.Max(0, gains.Steps[i]);
         }

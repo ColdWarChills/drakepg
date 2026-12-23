@@ -382,5 +382,72 @@ namespace Drakepg.Tests
                 g.Bank(f, at);
             }
         }
+
+        // --- Between two fights ---
+
+        [Test]
+        public void TheOnesBehindCloseUpOnTheWay()
+        {
+            const double apart = RoadScreen.Apart;
+            var f = new RoadFight(seed: 4, apart: apart) { Safe = true };
+            for (int i = 0; i < 3; i++) Assert.AreEqual(RoadFight.Start - i * apart, f.Heroes[i].X, 1e-6);
+            Run(f, 2.5);
+            for (int i = 1; i < 3; i++) Assert.AreEqual(RoadFight.Gap * i, f.Heroes[0].X - f.Heroes[i].X, 13, "hero " + i);
+        }
+
+        [Test]
+        public void MadeStrongerWhileTheyStandHeSetsOutWithIt()
+        {
+            var waits = new RoadFight(seed: 5);
+            waits.Stronger(Fire, 2);
+            var made = new RoadFight(seed: 5, steps: Made(0, 2, 0));
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.AreEqual(made.Heroes[i].Steps, waits.Heroes[i].Steps);
+                Assert.AreEqual(made.Heroes[i].Might, waits.Heroes[i].Might, 1e-9);
+                Assert.AreEqual(made.Heroes[i].Hp, waits.Heroes[i].Hp, 1e-9);
+                Assert.AreEqual(made.Heroes[i].MaxHp, waits.Heroes[i].MaxHp, 1e-9);
+            }
+            waits.Step(1 / 60.0);
+            double hp = waits.Heroes[0].MaxHp;
+            waits.Stronger(Stone, 3);
+            Assert.AreEqual(hp, waits.Heroes[0].MaxHp, "once they walk it is the next fight's");
+        }
+
+        [Test]
+        public void HowFarHeGotIsKeptUntilTheGiantFalls()
+        {
+            var g = new RoadGains();
+            RoadFight Try(double bossLeft, bool awake)
+            {
+                var f = new RoadFight(groups: RoadKits.Stretches[g.Stretch], seed: 6, steps: g.Steps);
+                f.Boss.Awake = awake;
+                f.Boss.Hp = f.Boss.MaxHp * bossLeft;
+                return f;
+            }
+            g.Bank(Try(1, false), 0);
+            Assert.AreEqual(0, g.Far, 1e-9);
+            var half = Try(1, false);
+            half.Heroes[0].X = (RoadFight.Start + half.End) / 2;
+            Assert.AreEqual(.5, half.Reached, 1e-9, "half of the way");
+            g.Bank(half, 0);
+            Assert.AreEqual(.5, g.Far, 1e-9);
+            g.Bank(Try(.45, true), 0);
+            Assert.AreEqual(1.55, g.Far, 1e-9, "45 % of him were left");
+            g.Bank(Try(.8, true), 0);
+            Assert.AreEqual(1.55, g.Far, 1e-9, "the best try stays");
+            var won = Try(1, false);
+            won.Safe = true;
+            won.Boss.Hp = 1;
+            won.Boss.X = 520;
+            Run(won, 20);
+            Assert.IsTrue(won.Won);
+            g.Bank(won, 0);
+            Assert.AreEqual(0, g.Far, "the next giant is a new way");
+            Assert.AreEqual(1, g.Giants);
+            g.Giants = 2;
+            g.Bank(Try(.5, true), 1);
+            Assert.AreEqual(0, g.Far, "both are down: there is nobody left to come nearer to");
+        }
     }
 }

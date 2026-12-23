@@ -28,10 +28,12 @@ namespace Drakepg.Tests
         {
             RoadStore.Gains.Paper = 57;
             RoadStore.Gains.Giants = 1;
+            RoadStore.Gains.Far = 1.55;
             Assert.IsTrue(RoadStore.Gains.Give(MaskClimb.Stone));
             RoadStore.Save();
             RoadStore.Use(file);
             Assert.AreEqual(17, RoadStore.Gains.Paper);
+            Assert.AreEqual(1.55, RoadStore.Gains.Far, 1e-6);
             Assert.AreEqual(1, RoadStore.Gains.StepsOf(MaskClimb.Stone));
             Assert.AreEqual(1, RoadStore.Gains.Stretch);
         }
@@ -81,6 +83,7 @@ namespace Drakepg.Tests
             Assert.AreEqual(2, RoadStore.Gains.StepsOf(MaskClimb.Fire));
             Assert.AreEqual(0, RoadStore.Gains.StepsOf(MaskClimb.Stone));
             Assert.AreEqual(12, RoadStore.Gains.Paper);
+            Assert.AreEqual(0, RoadStore.Gains.Far, "a file from before it was kept");
         }
     }
 }
