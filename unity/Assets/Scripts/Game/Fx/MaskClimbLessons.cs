@@ -58,8 +58,12 @@ namespace Drakepg
         }
 
         /// <summary>A piece was cast (Play): the click, a joined piece, the gold one.</summary>
-        void LessonCast(int size, bool golden)
+        void LessonCast(int size, bool golden, int kind)
         {
+            // What a mask's blocks are for, told on the block itself and learned by doing it while it is told.
+            if (cueOn == ClimbLesson.Threes && BestOf[kind] > 1 && size >= Mathf.Min(3, BestOf[kind])) Learn(ClimbLesson.Threes);
+            if (cueOn == ClimbLesson.Alone && BestOf[kind] == 1 && size == 1) Learn(ClimbLesson.Alone);
+            if (Run.Sprouts && kind == Thorn && size >= 3) Learn(ClimbLesson.Grows);
             Learn(ClimbLesson.Click);
             if (size >= 2) Learn(ClimbLesson.Together);
             if (golden && Run.Floor >= 2) Learn(ClimbLesson.BestSize);
@@ -95,7 +99,15 @@ namespace Drakepg
                     want = ClimbLesson.Together;
                 else if (!Knows(ClimbLesson.Slow) && (Knows(ClimbLesson.Together) || Run.Floor >= 3) && winding && !Run.Slowing)
                     want = ClimbLesson.Slow;
-                else if (!Knows(ClimbLesson.BestSize) && Run.Floor >= 2 && AtBest(out piece)) want = ClimbLesson.BestSize;
+                else if (GoldMark && !Knows(ClimbLesson.BestSize) && Run.Floor >= 2 && AtBest(out piece)) want = ClimbLesson.BestSize;
+                else if (!Knows(ClimbLesson.Threes) && Knows(ClimbLesson.Together) && AtBest(out piece)) want = ClimbLesson.Threes;
+                else if (!Knows(ClimbLesson.Alone) && Knows(ClimbLesson.Threes) && Run.Floor >= 2 && Lone(out piece)) want = ClimbLesson.Alone;
+            }
+            // The mask that makes blocks, in the first climb it is worn: at the piece that grows, until its first three is cast.
+            if (want == null && !Knows(ClimbLesson.Grows) && Run.Sprouts && Run.GrowAt >= 0 && Run.State == Phase.Fighting && !paused && overlay == null)
+            {
+                want = ClimbLesson.Grows;
+                piece = Run.GrowAt;
             }
             // The first big block to land in a row, in any climb: before everything else, once.
             if (!Knows(ClimbLesson.Big) && Run.BigSlot >= 0 && Run.State == Phase.Fighting && !paused && overlay == null && foe != null && foe.Visible)
@@ -125,10 +137,17 @@ namespace Drakepg
                     }
                 }
             }
+            // A click while the blocks sleep (StillAsleep): the first few times it says why nothing went off.
+            if ((farFor -= dt) > 0 && Run.Asleep && farAt < Run.Row.Count && !paused && overlay == null)
+            {
+                want = ClimbLesson.Far;
+                piece = farAt;
+                said = "Nobody near yet";
+            }
             cueOn = want;
             CuePiece = piece;
             // The row's arrow and ring: on the whole piece holding the tile.
-            bool rowCue = want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize || want == ClimbLesson.Chain || want == ClimbLesson.Big || said != null;
+            bool rowCue = want == ClimbLesson.Grows || want == ClimbLesson.Threes || want == ClimbLesson.Alone || want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize || want == ClimbLesson.Chain || want == ClimbLesson.Big || said != null;
             // The arrow and its words step aside while the wave's words sit low in the same band (its ring stays).
             cueRow.On = rowCue && !LowStampUp;
             if (rowCue && piece >= 0 && piece < Run.Row.Count)
@@ -140,6 +159,9 @@ namespace Drakepg
                 float top = 25 + Mathf.Min(liftY[first], 0);
                 // Its tip over the number of the piece, never on it.
                 cueRow.Point((left + right) * .5f, top - (Run.Leaps ? 40 : 16));
+                if (said == null && want == ClimbLesson.Grows) said = "Thorn: grows by itself";
+                if (said == null && (want == ClimbLesson.Threes || want == ClimbLesson.Alone))
+                    said = $"{ClimbBook.MaskNames[Run.Row[first].Kind]}: {ClimbBook.BestWords(Run.Row[first].Kind).ToLowerInvariant()}";
                 var words = said ?? (want == ClimbLesson.Big ? "All three, on everyone" : want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold: the most hits");
                 cueRow.Q<Label>().text = words;
                 float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);
@@ -159,7 +181,7 @@ namespace Drakepg
             if (cueMouse.On && foe != null && actors.TryGetValue(foe, out var a)) cueMouse.Point(a.MeterX + 47, a.MeterY + 34);
             cueMouse.Step(dt);
             // The driver's log: each cue's first time fully up.
-            foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow), (ClimbLesson.Chain, cueRow), (ClimbLesson.Big, cueRow), (ClimbLesson.Shield, cueRow), (ClimbLesson.Charge, cueRow),
+            foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow), (ClimbLesson.Threes, cueRow), (ClimbLesson.Alone, cueRow), (ClimbLesson.Grows, cueRow), (ClimbLesson.Far, cueRow), (ClimbLesson.Chain, cueRow), (ClimbLesson.Big, cueRow), (ClimbLesson.Shield, cueRow), (ClimbLesson.Charge, cueRow),
                 (ClimbLesson.Slow, cueMouse) })
                 if (want == l && c.Up && logged.Add(l)) CueLog.Add($"cue {l} f{Run.Floor} w{Run.Wave} {Run.Time:0.0}s");
         }
@@ -189,12 +211,21 @@ namespace Drakepg
         bool AtBest(out int at)
         {
             at = goldAt;
-            if (Run.Leaps) return at >= 0 && at < Run.Row.Count;
+            if (Run.Leaps && GoldMark) return at >= 0 && at < Run.Row.Count;
             for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
             {
                 int n = Run.Span(i);
                 if (GoldPiece(Run.Row[i].Kind, n) && !Run.Broken(Run.Row[i].Kind)) { at = i; return true; }
             }
+            at = -1;
+            return false;
+        }
+
+        /// <summary>A single block of a mask that is strong alone.</summary>
+        bool Lone(out int at)
+        {
+            for (at = 0; at < Run.Row.Count; at += Run.Span(at))
+                if (Run.Span(at) == 1 && !Run.Row[at].Big && BestOf[Run.Row[at].Kind] == 1 && !Run.Broken(Run.Row[at].Kind)) return true;
             at = -1;
             return false;
         }

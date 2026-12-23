@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Drakepg.Rules
 {
-    // Two masks made one (2026-12-23). The first boss of a run leaves no cards: it lets him fuse two of his three masks. From
+    // Two masks made one (2026-12-23). The second boss of a run leaves no cards: it lets him fuse two of his three masks. From
     // then on their blocks join each other in the row, and a piece of them strikes with what both do. So the row grows from
     // short pieces into long ones, and the third mask is the one that sits between them.
     public sealed partial class MaskClimb
@@ -39,9 +39,9 @@ namespace Drakepg.Rules
         }
         internal static bool Fusing2 = true;
         /// <summary>The boss just beaten is the one that lets two masks be fused.</summary>
-        bool FusionDue => Fusing2 && InRun && ActsDone == 0 && fuseA < 0;
+        bool FusionDue => Fusing2 && InRun && ActsDone == FuseAfter && fuseA < 0;
         /// <summary>He closed the game before he chose: the next stop of the run asks again.</summary>
-        bool FusionLate => Fusing2 && InRun && ActsDone > 0 && fuseA < 0;
+        bool FusionLate => Fusing2 && InRun && ActsDone > FuseAfter && fuseA < 0;
 
         // The mask a boss gives can be put on at once, in another's place (2026-12-23, the second critic: "my prize sat unused
         // all run"). It takes over all that one had: its level and its part in a fused pair. The three of this climb stay as

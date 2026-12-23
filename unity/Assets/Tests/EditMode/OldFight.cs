@@ -17,8 +17,10 @@ namespace Drakepg.Tests
     {
         static readonly int[] packs = PacksPerWave, size = PackSize, more = PackMore;
         static readonly float gap = PackGap, open = OpenLater;
-        static readonly int full = RoadFull, small = SmallHp;
-        static readonly float[] hp = RunHp, hit = RunHit, plainWind = PlainWind, bossWind = BossWind, plainHit = PlainHit, bossScale = BossScale;
+        static readonly int full = RoadFull, small = SmallHp, wave = NextWaveAt;
+        static readonly float lit = Lit, tougher = Tougher, hurry = PackHurry;
+        static readonly bool refill = Refill;
+        static readonly float[] hp = RunHp, hit = RunHit, plainWind = PlainWind, bossWind = BossWind, plainHit = PlainHit, bossScale = BossScale, rush = RushHit;
 
         // Kept before the first Off(): without this the numbers may only be read at the first On(), when they are gone.
         static NewFight() { }
@@ -31,6 +33,11 @@ namespace Drakepg.Tests
             PackMore = new[] { 0, 0, 0 };
             PackGap = 1.1f;
             OpenLater = Edge + 130;
+            Lit = Edge - 40;
+            Refill = true;
+            Tougher = 1.1f;
+            NextWaveAt = 16;
+            PackHurry = 3;
             RoadFull = 34;
             SmallHp = 10;
             RunHp = new[] { 1, 1.45f, 2.1f, 2.35f, 2.8f, 3.4f };
@@ -39,6 +46,7 @@ namespace Drakepg.Tests
             BossWind = new[] { .7f, .6f, .5f };
             PlainHit = new[] { .6f, .2f, .16f };
             BossScale = new[] { .5f, .3f, .28f };
+            RushHit = new[] { 1.5f, 1.5f, 1.5f };
             ShipEase();
         }
 
@@ -50,6 +58,11 @@ namespace Drakepg.Tests
             PackMore = more;
             PackGap = gap;
             OpenLater = open;
+            Lit = lit;
+            Refill = refill;
+            Tougher = tougher;
+            NextWaveAt = wave;
+            PackHurry = hurry;
             RoadFull = full;
             SmallHp = small;
             RunHp = hp;
@@ -58,6 +71,7 @@ namespace Drakepg.Tests
             BossWind = bossWind;
             PlainHit = plainHit;
             BossScale = bossScale;
+            RushHit = rush;
             ShipEase();
         }
     }

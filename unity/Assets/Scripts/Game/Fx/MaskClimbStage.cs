@@ -285,7 +285,7 @@ namespace Drakepg
                     continue;
                 }
                 var t=bolt.Art;
-                float range = s.Aim != null ? s.Aim.X-s.From : Edge-s.From;
+                float range = s.Aim != null ? s.Aim.X-s.From : Lit+40-s.From;
                 float u = (s.X-s.From)/range;
                 float arc = s.Kind==Bow ? 25 : 48;
                 float rise = -49;
@@ -845,7 +845,9 @@ namespace Drakepg
                         if (Mathf.Abs(o.MeterX-a.MeterX) < FoeBarSpan && y > o.Slot-Tall(o)-BarStep && y < o.Slot+BarStep+Tall(a))
                         { y = o.Slot-Tall(o)-BarStep; moved = true; }
                 }
-                bool room = a.First > 0 || a.BarY-y < BarStep*1.2f;
+                // (2026-12-23: four stood in one place under a ladder of four bars. Only the next to strike and a marked one always
+                // have theirs; the others at the masks give way from the third on.)
+                bool room = a.First > 1 || a.BarY-y < BarStep*(a.First > 0 ? 2.2f : 1.2f);
                 if (room) { a.Slot = y; stacked.Add(a); }
                 float seen = Mathf.MoveTowards(a.BarSeen,room ? 1 : 0,dt*7);
                 if (seen != a.BarSeen) a.Meter.style.opacity = a.BarSeen = seen;

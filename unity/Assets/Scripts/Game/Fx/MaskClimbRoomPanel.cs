@@ -41,7 +41,6 @@ namespace Drakepg
             RefreshRack();
         }
 
-        static readonly string[] BestIn = { "", "Strong alone", "Best in pairs", "Best in threes" };
         const string Stays = "These three stay until this run ends.";
 
         /// <summary>How a mask, or another dark place of the city, comes to him.</summary>
@@ -87,7 +86,7 @@ namespace Drakepg
                 Paint(false);
                 Face(cell, 34, 33, 52, k, his);
                 Fonts.Heavy(Ui.Text(cell, 68, 23, Names[k], 16.5f, his ? ClimbSkin.Words : ClimbSkin.Quiet, true, 0, .5f));
-                Ui.Text(cell, 68, 44, his ? BestIn[MaskClimb.BestOf[k]] : ComesBy(k), 13, ClimbSkin.Quiet, true, 0, .5f);
+                Ui.Text(cell, 68, 44, his ? ClimbBook.BestWords(k) : ComesBy(k), 13, ClimbSkin.Quiet, true, 0, .5f);
                 if (at >= 0) Ui.Text(cell, 195, 13, "worn", 12, ClimbSkin.Quiet, true, 1, .5f);
                 cell.RegisterCallback<PointerEnterEvent>(_ => { Paint(true); About(k); });
                 cell.RegisterCallback<PointerLeaveEvent>(_ => { Paint(false); About(slots[slot]); });
@@ -114,7 +113,7 @@ namespace Drakepg
             Fonts.Title(Ui.Text(p, mid, 206, Names[kind], 32, ClimbSkin.Words, false, .5f, .5f));
             var line = Ui.Text(p, mid, 250, ClimbBook.LevelWords[kind, 0], 16, ClimbSkin.Words, false, .5f, 0, 390);
             line.style.unityTextAlign = TextAnchor.UpperCenter;
-            Ui.Text(p, mid, 235, BestIn[MaskClimb.BestOf[kind]], 14, ClimbSkin.Quiet, true, .5f, .5f);
+            Ui.Text(p, mid, 235, ClimbBook.BestWords(kind), 14, ClimbSkin.Quiet, true, .5f, .5f);
             bool stays = ClimbStore.RunGoesOn;
             Ui.Text(p, mid, 324, stays ? Stays : "Wear it instead of", 16, ClimbSkin.Words, true, .5f, .5f);
             if (stays)

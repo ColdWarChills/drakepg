@@ -29,6 +29,10 @@ namespace Drakepg
             public int Health = -1;
             public Vector2 Home, At;
             public VisualElement Bar, Life, Trail, Threat;
+            // Its level: one lit dot a level (2026-12-23, his "is there a progression for masks? like do I level it up?").
+            public VisualElement[] Dots;
+            public int Level;
+            public float Rose;
             public readonly List<SpriteRenderer> Cracks = new List<SpriteRenderer>();
             // The last number over it, what it says and since when: the next one soon after adds to it.
             public Label Said;
@@ -73,6 +77,13 @@ namespace Drakepg
                 // What the blow on its way will take of it, blinking until it lands or is stopped (2026-12-23, the first
                 // critic: "danger comes late, then without warning").
                 m.Threat = Ui.Rect(m.Bar,2,2,0,PaperLook ? 6 : 4,Design.Hex(0xff5a3c),PaperLook ? 3 : 1);
+                m.Dots = new VisualElement[MaxLevel];
+                for (int d = 0; d < MaxLevel; d++)
+                {
+                    m.Dots[d] = Ui.Rect(bars,0,0,DotSide,DotSide,Design.Hex(0x0a0d13,.8f),DotSide*.5f,1.5f,Design.Hex(0xfff3dc,.45f));
+                    m.Dots[d].usageHints = UsageHints.DynamicTransform;
+                    m.Dots[d].pickingMode = PickingMode.Ignore;
+                }
                 // A torn line down the face, shown only while the mask is broken: a pale tear with a dark crack inside.
                 var zig = new[] { new Vector2(-4,-50), new Vector2(7,-17), new Vector2(-9,11), new Vector2(5,46) };
                 for (int pass = 0; pass < 2; pass++)
@@ -196,6 +207,27 @@ namespace Drakepg
         }
 
         /// <summary>A number on each mask whose health moved: a swing that breaks one shows what carried into the next.</summary>
+        const float DotSide = 10, DotGap = 15;
+        void StepDots(FrontMask m,int k,float dt)
+        {
+            int level = Run.Levels[k];
+            if (level != m.Level)
+            {
+                if (m.Level > 0 && level > m.Level) { m.Rose = 1; m.Pop.Speed += 34; m.Strike = 1; }
+                m.Level = level;
+                for (int d = 0; d < MaxLevel; d++) m.Dots[d].style.backgroundColor = d < level ? Design.Hex(0xffd35a) : Design.Hex(0x0a0d13,.8f);
+            }
+            m.Rose = Mathf.Max(0,m.Rose-dt*.7f);
+            float x = HudX(m.Home.x)-(DotGap*(MaxLevel-1)+DotSide)*.5f, y = HudY(m.Home.y+MaskSide*.5f+4)+15;
+            for (int d = 0; d < MaxLevel; d++)
+            {
+                m.Dots[d].style.translate = new Translate(x+d*DotGap,y);
+                float pop = d == level-1 ? 1+1.3f*m.Rose*Mathf.Abs(Mathf.Sin(m.Rose*9)) : 1;
+                m.Dots[d].style.scale = new Scale(new Vector3(pop,pop,1));
+                m.Dots[d].style.opacity = m.Shown*(1-.45f*m.Crack);
+            }
+        }
+
         void MaskNumbers(FrontMask m,int health)
         {
             int was = m.Health;
@@ -324,6 +356,7 @@ namespace Drakepg
                 // Quicker and stronger as it comes.
                 m.Threat.style.opacity = gone <= 0 ? 0 : threatIn[k] < .5f ? .55f+.45f*Mathf.Sin(maskClock*26) : .4f+.4f*Mathf.Sin(maskClock*11);
                 m.Bar.style.opacity = m.Shown*(1-.45f*m.Crack);
+                StepDots(m,k,dt);
             }
             StepFour(dt);
             AimRing();

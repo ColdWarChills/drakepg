@@ -42,7 +42,8 @@ namespace Drakepg
             foreach (int k in Run.Worn) words.Append($"\n{Names[k]}: {ClimbBook.BigWords[k]}");
             Tooltip.Attach(gauge, "All out", words.ToString());
             Show(gauge, false);
-            gaugeGot = Ui.Text(tray, GaugeX, 122, "", 21, Design.Hex(0xffd35a), true, .5f, 1);
+            // Beside the block it fills, clear of its word.
+            gaugeGot = Ui.Text(tray, GaugeX + GaugeW * .5f + 4, 172, "", 19, Design.Hex(0xffd35a), true, 0, 1);
             gaugeGot.pickingMode = PickingMode.Ignore;
             Show(gaugeGot, false);
         }

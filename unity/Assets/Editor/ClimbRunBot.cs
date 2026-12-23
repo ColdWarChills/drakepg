@@ -304,6 +304,8 @@ namespace Drakepg.EditorTools
 
         /// <summary>Called after every tick of Climb on this thread, with the tick's events still in the climb (the `punch` count).</summary>
         [ThreadStatic] public static Action<MaskClimb> Ticked;
+        /// <summary>Called right before a click on the piece at this slot (the `feel` count).</summary>
+        [ThreadStatic] public static Action<MaskClimb, int> Picking;
 
         public static void Climb(MaskClimb c, Hand hand, Random rng, float pace, double turns, Action<MaskClimb> look = null)
         {
@@ -345,6 +347,7 @@ namespace Drakepg.EditorTools
                     if (saved >= 0 && c.Span(saved) < c.SmashSize) saved = -1;
                     if (c.MovesLeft > 0 && hand != Hand.Masher && Sort(c)) { next = c.Time + pace * .45f; c.Advance(1f / 150, false); continue; }
                     int p = NextCast(c, hand, saved, rng);
+                    if (p >= 0) Picking?.Invoke(c, p);
                     if (p >= 0 && c.Play(p)) next = c.Time + Gap();
                     // Nothing worth it: looks again in a moment.
                     else if (p < 0) next = c.Time + .1f;

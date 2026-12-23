@@ -15,7 +15,10 @@ namespace Drakepg.Rules
         /// <summary>Shots leap from one to the next, and a block says its hits.</summary>
         public bool Leaps => Jumps;
         // Hits by the mask's best size (one, two, three) and the piece's size (1 to 7).
-        internal static float[] OnesHits = { 9, 12, 14, 16, 18, 21, 23 }, PairHits = { 6, 16, 21, 28, 35, 41, 48 }, ThreeHits = { 6, 14, 26, 35, 46, 58, 69 };
+        // 2026-12-23, his "I can't distinguish any reason behind blocks": with few blocks each mask's own size pays clearly. A
+        // three of Ranger or Fire makes as many hits as seven or eight single ones; a Necromancer is spent alone, joined it
+        // hardly gains. (It was 6, 14, 26 and 9, 12, 14.)
+        internal static float[] OnesHits = { 10, 13, 15, 17, 20, 23, 26 }, PairHits = { 5, 18, 24, 32, 42, 50, 58 }, ThreeHits = { 4, 10, 30, 40, 52, 66, 80 };
         // Damage of one hit by mask id; hits a level adds, as a share.
         internal static float[] HitPower = { 15, 13, 16, 14, 15, 14, 12, 12, 16, 17 };
         internal static float LevelHits = .3f, ShotHits = .25f;
@@ -28,9 +31,7 @@ namespace Drakepg.Rules
             Math.Max(1, (int)Math.Round((HitsBy(kind)[size - 1] * (1 + LevelHits * (Levels[kind] - 1) + ShotHits * (count - 1)) + (gifts != 0 ? GiftHits : 0)) * ChainTimes(links) * boost));
 
         /// <summary>A monster a jump can land on: anyone on the road in sight, in the dark too, in the air too; a boss only once it is in the light.</summary>
-        static bool JumpsTo(Foe e) => e.Hp > 0 && !e.Aimed && e.Impact <= 0 && e.Delay <= 0 && e.Guard <= 0 && (e.Boss ? e.Visible : e.X < JumpFar);
-        // How far up the road a jump reaches.
-        internal static float JumpFar = 9999;
+        static bool JumpsTo(Foe e) => e.Hp > 0 && !e.Aimed && e.Impact <= 0 && e.Delay <= 0 && e.Guard <= 0 && e.Visible;
         // Bosses the plan has brought to a mark: their plates are shut for the rest of it.
         readonly HashSet<int> shut = new HashSet<int>();
 
@@ -251,6 +252,7 @@ namespace Drakepg.Rules
             s.At = e;
             s.Struck.Add(e.Id);
             s.Landed++;
+            if (s.Caster == null) used[s.Kind]++;
             if (s.Landed == 1 && s.Way != null) s.Step = 1;
             bool own = InRun && !s.Answer && s.Caster == null;
             // Hungry: one it fells costs it nothing.

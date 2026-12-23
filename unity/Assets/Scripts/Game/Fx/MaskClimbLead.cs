@@ -22,15 +22,13 @@ namespace Drakepg
     {
         sealed class LeadMarks : VisualElement
         {
-            public MaskClimbScreen S;
-            public LeadMarks(VisualElement parent, MaskClimbScreen s)
+            public LeadMarks(VisualElement parent, System.Action<Painter2D> draw)
             {
-                S = s;
                 pickingMode = PickingMode.Ignore;
                 Ui.Place(this, 0, 0);
                 Ui.Size(this, 1280, 180);
                 parent.Add(this);
-                generateVisualContent += ctx => S.DrawLead(ctx.painter2D);
+                generateVisualContent += ctx => draw(ctx.painter2D);
             }
         }
 
@@ -38,7 +36,8 @@ namespace Drakepg
             Hunting = Design.Hex(0xffd35a), Moving = Design.Hex(0x7fd6ff);
 
         readonly List<int> reach = new List<int>();
-        LeadMarks leadMarks;
+        LeadMarks leadMarks, sproutMark;
+        bool sproutDrawn;
         VisualElement leadPlate, leadIntro;
         Label leadState;
         ClimbMask leadGift;
@@ -60,10 +59,11 @@ namespace Drakepg
         void MakeLead()
         {
             int lead = Run.Setup?.Lead ?? -1;
+            if (lead < 0 || Run.Leaps) sproutMark = new LeadMarks(tray, DrawSprout);
             if (lead < 0) return;
             var tagLine = lead == Frost ? Design.Hex(0x8fd4ff) : SparkWarm;
             var tagInk = lead == Frost ? Design.Hex(0xe6f6ff) : SparkHot;
-            leadMarks = new LeadMarks(tray, this);
+            leadMarks = new LeadMarks(tray, DrawLead);
             for (int i = 0; i < Slots; i++)
             {
                 var tag = leadTags[i] = Ui.Rect(tray, 0, 0, 50, 24, Color.clear);
@@ -131,7 +131,7 @@ namespace Drakepg
         /// <summary>A press on a tile: a cast at once, but with Storm leading and a move to spend a cast on release, or a drag.</summary>
         void Press(int slot)
         {
-            if (!TakesBlocks || dragGhost == null || !Run.CanMove(slot)) { Play(slot); return; }
+            if (!MovesBlocks || dragGhost == null || !Run.CanMove(slot)) { Play(slot); return; }
             dragFrom = slot;
             dragCount = Run.Row.Count;
             dragging = false;
@@ -152,7 +152,7 @@ namespace Drakepg
             bool moved = dragging;
             int to = SlotUnder();
             EndDrag();
-            if (!TakesBlocks) return;
+            if (!MovesBlocks) return;
             if (!moved) { Play(from); return; }
             Shift(from, to);
         }
@@ -171,7 +171,7 @@ namespace Drakepg
         /// <summary>Moves a block (Storm leading) and slides the others over; true when it went.</summary>
         public bool Shift(int from, int to)
         {
-            if (!TakesBlocks || to < 0 || from == to || !Run.MoveBlock(from, to)) return false;
+            if (!MovesBlocks || to < 0 || from == to || !Run.MoveBlock(from, to)) return false;
             to = Mathf.Min(to, Run.Row.Count - 1);
             float lifted = offsetX[from];
             // Everyone between steps one place over; the moved one drops in from where the hand let go.
@@ -201,7 +201,7 @@ namespace Drakepg
         {
             if (dragFrom < 0) return;
             // Blocks left the row (a key's cast, a broken mask): the held one may stand elsewhere now, so it is let go.
-            if (!TakesBlocks || Run.Row.Count < dragCount || !Run.CanMove(dragFrom)) { EndDrag(); return; }
+            if (!MovesBlocks || Run.Row.Count < dragCount || !Run.CanMove(dragFrom)) { EndDrag(); return; }
             dragCount = Run.Row.Count;
             if (!dragging) return;
             dragTo = SlotUnder();
@@ -219,6 +219,7 @@ namespace Drakepg
         void StepLead(float dt)
         {
             StepDeeds();
+            StepSprout();
             if (leadMarks == null) return;
             int lead = Run.Lead;
             bool live = lead >= 0 && (Run.State == Phase.Fighting || Run.State == Phase.Waiting);
@@ -237,12 +238,22 @@ namespace Drakepg
             // Drumbeat: the mask cast last would break the beat.
             if (lead == Ram)
                 for (int i = 0; i < Run.Row.Count; i++)
-                    tiles[i].style.opacity = Run.Beat > 0 && Run.Row[i].Kind == Run.LastCast && !Run.Row[i].Big ? .5f : 1;
+                    tiles[i].style.opacity = Run.Beat > 0 && Run.Row[i].Kind == Run.LastCast && !Run.Row[i].Big ? .5f*RowShade : RowShade;
             else if (lead == Storm)
-                for (int i = 0; i < Run.Row.Count; i++) tiles[i].style.opacity = dragging && i == dragFrom ? .25f : 1;
+                for (int i = 0; i < Run.Row.Count; i++) tiles[i].style.opacity = dragging && i == dragFrom ? .25f : RowShade;
             bool draws = lead == Fire ? Run.Fusing || hover >= 0 : lead == Thorn || lead == Shell || lead == Fang || lead == Frost || lead == Storm;
             if (draws || marksDrawn) leadMarks.MarkDirtyRepaint();
             marksDrawn = draws;
+        }
+
+        // Worn, not leading: only the sprout at the piece that grows next.
+        void StepSprout()
+        {
+            if (sproutMark == null) return;
+            bool on = Run.Lead < 0 && Run.GrowAt >= 0 && Run.State == Phase.Fighting;
+            if (on) sproutMark.style.opacity = RowShade;
+            if (on || sproutDrawn) sproutMark.MarkDirtyRepaint();
+            sproutDrawn = on;
         }
 
         void LeadState(int lead)
@@ -355,6 +366,36 @@ namespace Drakepg
             p.ClosePath();
         }
 
+        // At the edge a piece grows from: a ring that fills and a sprout whose two leaves open with it.
+        void DrawSprout(Painter2D p)
+        {
+            int g = Run.GrowAt;
+            if (g < 0 || g >= Run.Row.Count || slideTime > 0 || Run.State != Phase.Fighting) return;
+            p.lineCap = LineCap.Round;
+            float share = Run.GrowShare;
+            var c = new Vector2(PieceAt(g, 1).right + 2, 80);
+            p.fillColor = Design.Hex(0x10200c, .92f);
+            p.BeginPath(); p.Arc(c, 18, 0, 360); p.Fill();
+            p.strokeColor = new Color(Leaf.r, Leaf.g, Leaf.b, .28f);
+            p.lineWidth = 3.5f;
+            p.BeginPath(); p.Arc(c, 16, 0, 360); p.Stroke();
+            p.strokeColor = Leaf;
+            p.BeginPath(); p.Arc(c, 16, -90, -90 + 360 * share); p.Stroke();
+            float k = .35f + .65f * share;
+            p.lineWidth = 2.4f;
+            p.BeginPath(); p.MoveTo(c + new Vector2(0, 9)); p.LineTo(c + new Vector2(0, 9 - 13 * k)); p.Stroke();
+            foreach (int s in new[] { -1, 1 })
+            {
+                var root = c + new Vector2(0, 9 - 9 * k);
+                p.fillColor = Leaf;
+                p.BeginPath();
+                p.MoveTo(root);
+                p.QuadraticCurveTo(root + new Vector2(s * 3 * k, -9 * k), root + new Vector2(s * 10 * k, -8 * k));
+                p.QuadraticCurveTo(root + new Vector2(s * 9 * k, 0), root);
+                p.Fill();
+            }
+        }
+
         internal void DrawLead(Painter2D p)
         {
             int lead = Run.Lead;
@@ -420,35 +461,7 @@ namespace Drakepg
                     }
                     break;
                 }
-                case Thorn:
-                {
-                    int g = Run.GrowAt;
-                    if (g < 0 || g >= Run.Row.Count || slideTime > 0) break;
-                    float share = Run.GrowShare;
-                    var c = new Vector2(PieceAt(g, 1).right + 2, 80);
-                    p.fillColor = Design.Hex(0x10200c, .92f);
-                    p.BeginPath(); p.Arc(c, 18, 0, 360); p.Fill();
-                    p.strokeColor = new Color(Leaf.r, Leaf.g, Leaf.b, .28f);
-                    p.lineWidth = 3.5f;
-                    p.BeginPath(); p.Arc(c, 16, 0, 360); p.Stroke();
-                    p.strokeColor = Leaf;
-                    p.BeginPath(); p.Arc(c, 16, -90, -90 + 360 * share); p.Stroke();
-                    // The sprout: a stem and two leaves that open as the ring fills.
-                    float k = .35f + .65f * share;
-                    p.lineWidth = 2.4f;
-                    p.BeginPath(); p.MoveTo(c + new Vector2(0, 9)); p.LineTo(c + new Vector2(0, 9 - 13 * k)); p.Stroke();
-                    foreach (int s in new[] { -1, 1 })
-                    {
-                        var root = c + new Vector2(0, 9 - 9 * k);
-                        p.fillColor = Leaf;
-                        p.BeginPath();
-                        p.MoveTo(root);
-                        p.QuadraticCurveTo(root + new Vector2(s * 3 * k, -9 * k), root + new Vector2(s * 10 * k, -8 * k));
-                        p.QuadraticCurveTo(root + new Vector2(s * 9 * k, 0), root);
-                        p.Fill();
-                    }
-                    break;
-                }
+                case Thorn: DrawSprout(p); break;
                 case Shell:
                 {
                     int g = Run.GuardAt;

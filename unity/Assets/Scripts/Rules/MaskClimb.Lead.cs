@@ -23,6 +23,11 @@ namespace Drakepg.Rules
         internal static float FuseReach = .5f;
         internal static int HarvestDrop = 1, BlowDrop = 2;
         internal static float GrowEvery = 1.7f;
+        // The mask that makes blocks (2026-12-23, his "blocks come in slower, unless block generator mask"): worn and standing, Thorn
+        // grows its oldest piece short of a three by one block every so many seconds. The other masks get only what falls.
+        internal static float SproutEvery = 2.2f;
+        /// <summary>Thorn is worn and stands: its blocks grow in the row by themselves.</summary>
+        public bool Sprouts => Jumps && plans != null && SproutEvery > 0 && !LessonFloor && Wears(Thorn) && !Broken(Thorn);
         public const int MovesMax = 3, OwedMax = 6;
         internal static float KeptPair = 1.4f, KeptThree = 1.9f;
         public static float ColdStep = .16f;
@@ -161,7 +166,7 @@ namespace Drakepg.Rules
 
         // --- Storm: a block may be put anywhere else in the row ---
 
-        public bool CanMove(int from) => Lead == Storm && MovesLeft > 0 && CanPlay && from >= 0 && from < row.Count && row[from].Ice <= 0;
+        public bool CanMove(int from) => Lead == Storm && MovesLeft > 0 && Acting && from >= 0 && from < row.Count && row[from].Ice <= 0;
 
         /// <summary>Moves one block (joining its own there keeps the chain) to slot `to` (counted after it is out). A cast gives a move back.</summary>
         public bool MoveBlock(int from, int to)
@@ -257,6 +262,12 @@ namespace Drakepg.Rules
                 }
             }
             if (Lead == Thorn && !kept) growing = -1;
+            else if (Sprouts && growing >= start)
+            {
+                // The piece that grew left the row: the next one begins anew. One to its right only moved up.
+                if (growing < start + size) growing = -1;
+                else growing -= size;
+            }
         }
 
         // --- Blocks a leader earns ---
@@ -315,6 +326,7 @@ namespace Drakepg.Rules
         void StepLead(float dt)
         {
             int lead = Lead;
+            if (lead != Thorn && Sprouts) StepGarden(dt, SproutEvery, false);
             if (lead < 0) return;
             if (BeatLeft > 0 && (BeatLeft = Math.Max(0, BeatLeft - dt)) == 0) Beat = 0;
             if (owed.Count > 0 && (owedLeft -= dt) <= 0 && row.Count < Room)
@@ -325,7 +337,7 @@ namespace Drakepg.Rules
                 if (!Broken(kind)) { row.Add(new Tile(kind) { Gold = gold }); Events.Add((Effect.Fell, null, row.Count - 1)); }
             }
             if (lead == Fire) StepFuse(dt);
-            if (lead == Thorn) StepGarden(dt);
+            if (lead == Thorn) StepGarden(dt, GrowEvery, true);
             if (lead == Frost)
                 for (int i = 0; i < row.Count; i++)
                 {
@@ -356,23 +368,30 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Thorn: the last slot of the piece that grows next (-1: none), and how far it has come (0 to 1).</summary>
-        public int GrowAt => Lead == Thorn ? growing : -1;
-        public float GrowShare => Lead == Thorn ? Math.Min(1, growLeft / GrowEvery) : 0;
+        public int GrowAt => Lead == Thorn || Sprouts ? growing : -1;
+        public float GrowShare => Lead == Thorn ? Math.Min(1, growLeft / GrowEvery) : Sprouts ? Math.Min(1, growLeft / SproutEvery) : 0;
 
-        // The oldest piece (leftmost) short of a full one grows a block at a time.
-        void StepGarden(float dt)
+        // The oldest piece (leftmost) short of a full one grows a block at a time: any mask's under the leader, else Thorn's own.
+        void StepGarden(float dt, float every, bool all)
         {
             int at = -1;
             for (int i = 0; i < row.Count && at < 0; i += Span(i))
-                if (!row[i].Big && row[i].Ice <= 0 && Span(i) < PieceCap && !Broken(row[i].Kind)) at = i + Span(i) - 1;
-            if (at < 0 || row.Count >= Room) { growing = at; growLeft = Math.Min(growLeft, GrowEvery); return; }
+                if (!row[i].Big && row[i].Ice <= 0 && Span(i) < PieceCap && !Broken(row[i].Kind) && (all || HasThorn(i))) at = i + Span(i) - 1;
+            if (at < 0 || row.Count >= Room) { growing = at; growLeft = Math.Min(growLeft, every); return; }
             if (growing < 0) growLeft = 0;
             growing = at;
-            if ((growLeft += dt) < GrowEvery) return;
+            if ((growLeft += dt) < every) return;
             growLeft = 0;
-            row.Insert(at + 1, new Tile(row[at].Kind));
+            row.Insert(at + 1, new Tile(all ? row[at].Kind : Thorn));
             growing = at + 1;
             Events.Add((Effect.Grown, null, at + 1));
+        }
+
+        // A piece with a Thorn block in it (a fused one may hold two masks' blocks).
+        bool HasThorn(int start)
+        {
+            for (int i = start, end = Math.Min(row.Count, start + Span(start)); i < end; i++) if (row[i].Kind == Thorn) return true;
+            return false;
         }
     }
 }

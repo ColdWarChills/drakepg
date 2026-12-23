@@ -47,6 +47,9 @@ namespace Drakepg.Tests
             return c.HitsMade - before;
         }
 
+        // Nobody falls: whatever a click makes finds somebody to hit.
+        static void Tough(MaskClimb c) { foreach (var e in c.Pack) { e.Hp = e.Full = 100000; e.Armored = false; } }
+
         // The first card of the choice not taken yet.
         static int Free(MaskClimb c)
         {
@@ -70,9 +73,10 @@ namespace Drakepg.Tests
         [Test]
         public void ABlockMakesTheHitsItSays([Values(1, 2, 3, 4, 5, 6)] int seed)
         {
-            // Climb 2, once the road is full: a hit with nobody left to strike is lost.
+            // Climb 2: a hit with nobody left to strike is lost, so nobody falls here.
             var c = Climb(seed, 2);
             Arrive(c, 9);
+            Tough(c);
             int says = c.HitsAt(0);
             Assert.Greater(says, 0);
             Assert.IsTrue(c.Play(0));
@@ -131,10 +135,10 @@ namespace Drakepg.Tests
             }
         }
 
-        // A run's climb 1 on that floor, with one weak monster left of it, whose fall ends the floor.
-        static MaskClimb OneLeft(int floor)
+        // A run's climb `tier` on that floor, with one weak monster left of it, whose fall ends the floor.
+        static MaskClimb OneLeft(int floor, int tier = 1)
         {
-            var c = MaskClimb.CheatStart(new ClimbSetup { Worn = new[] { Storm, Fire, Dead } }, 1, floor, false, 5);
+            var c = MaskClimb.CheatStart(new ClimbSetup { Worn = new[] { Storm, Fire, Dead } }, tier, floor, false, 5);
             c.StartNow();
             Arrive(c, 2);
             for (int i = 0; i < 9000 && c.Kills + 1 < c.Total; i++)
@@ -156,7 +160,7 @@ namespace Drakepg.Tests
         [Test]
         public void HitsThatFindNobodyComeBackToTheBigBlock()
         {
-            var c = OneLeft(3);
+            var c = OneLeft(3, 2);
             float built = c.Built;
             int says = c.HitsAt(0), need = (int)c.BigHitsNeeded;
             Assert.IsTrue(c.Play(0));
@@ -195,27 +199,33 @@ namespace Drakepg.Tests
             Assert.IsTrue(c.Row.All(t => t.Kind == Dead));
         }
 
+        // A wave comes from far (2026-12-23, his "monsters should come from further away"): between two the row fills up, but nobody
+        // waits long, and most of the time there is somebody to hit.
         [Test]
-        public void TheLightIsHardlyEverEmpty([Values(1, 2, 3)] int tier)
+        public void TheLightIsEmptyOnlyForAShortWhileBetweenWaves([Values(1, 2, 3)] int tier)
         {
-            float fought = 0, empty = 0;
+            float fought = 0, empty = 0, longest = 0;
             for (int seed = 1; seed <= 6; seed++)
             {
                 var pick = new System.Random(seed);
                 var c = new MaskClimb(seed * 17, new ClimbSetup { Tier = tier, Worn = new[] { Bow, Fire, Dead }, Run = true });
-                float next = 0;
+                float next = 0, dark = 0;
                 for (int i = 0; i < 9000 && c.State != Phase.Won && c.State != Phase.Lost; i++)
                 {
-                    if (c.State == Phase.Choosing) { c.Pick(pick.Next(c.Offer.Count)); continue; }
+                    if (c.State == Phase.Choosing) { c.Pick(pick.Next(c.Offer.Count)); dark = 0; continue; }
                     if (c.State == Phase.Waiting || c.ClimbTime >= next && c.Row.Count > 0) { c.Play(pick.Next(System.Math.Max(1, c.Row.Count))); next = c.ClimbTime + 1.1f; }
                     Whole(c);
                     c.Advance(1 / 60f, false);
                     c.Events.Clear();
                     fought++;
-                    if (!c.Pack.Any(e => e.Hp > 0 && e.Delay <= 0 && e.Visible)) empty++;
+                    if (c.Pack.Any(e => e.Hp > 0 && e.Delay <= 0 && e.Visible)) { dark = 0; continue; }
+                    empty++;
+                    dark += 1 / 60f;
+                    longest = System.Math.Max(longest, dark);
                 }
             }
-            Assert.Less(empty / fought, .1f, "somebody to hit nearly all the time");
+            Assert.Less(empty / fought, .35f, "somebody to hit most of the time");
+            Assert.Less(longest, 10, "and nobody waits longer than that");
         }
 
         [Test]
@@ -344,7 +354,7 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void ARunStopsForOneChoiceNineTimesAndNeverAfterTheSecondFloor()
+        public void ARunAsksNothingUntilItsFirstBossAndNeverAfterASecondFloor()
         {
             for (int seed = 0; seed < 6; seed++)
             {
@@ -359,22 +369,25 @@ namespace Drakepg.Tests
                         Assert.AreEqual(floor, run.Floor);
                         ClearFloor(run);
                         if (floor == Last) Assert.IsTrue(run.DealSpoils());
-                        if (floor == 2) { Assert.AreEqual(Phase.Fighting, run.State, "straight on into the third floor"); continue; }
-                        Assert.AreEqual(3, run.Offer.Count);
+                        // Climb 1 asks nothing between its floors (his "I don't know what masks do yet and i'm introduced to these things").
+                        if (floor == 2 || act == 0 && floor < Last) { Assert.AreEqual(Phase.Fighting, run.State, "straight on into the next floor"); continue; }
+                        // Two when one of his three masks is at its best already and nothing else is dealt yet.
+                        Assert.AreEqual(act < 2 && !run.Offer.Any(o => o.IsFuse) ? run.Onward.Count(k => run.Levels[k] < MaxLevel) : 3, run.Offer.Count);
                         foreach (var card in run.Offer) if (card.IsRow) Assert.IsTrue(RowCards.InDeck(card.Row), card.Row.ToString());
                         foreach (var card in run.Offer) Assert.IsFalse(card.Line, "no mask's own line in the deal");
-                        Assert.AreEqual(act == 0 && floor == Last, run.Offer.All(o => o.IsFuse), "the first boss lets two masks be fused");
-                        if (stops < 7) foreach (var card in run.Offer) Assert.IsFalse(!card.IsFuse && passed.Contains((card.Kind, card.Row)), "what he passed over stays away from the next stop");
+                        Assert.AreEqual(act == 1 && floor == Last, run.Offer.All(o => o.IsFuse), "the second boss lets two masks be fused");
+                        if (act < 2) Assert.IsFalse(run.Offer.Any(o => o.IsRow), "until climb 3 a choice is only about his masks");
+                        else if (floor < Last) foreach (var card in run.Offer) Assert.IsFalse(card.IsRow && passed.Contains((card.Kind, card.Row)), "a card he passed over stays away from the next stop");
                         stops++;
-                        int at = pick.Next(3);
+                        int at = pick.Next(run.Offer.Count);
                         passed.Clear();
-                        for (int i = 0; i < 3; i++) if (i != at && !run.Offer[i].IsFuse) passed.Add((run.Offer[i].Kind, run.Offer[i].Row));
+                        for (int i = 0; i < run.Offer.Count; i++) if (i != at && !run.Offer[i].IsFuse) passed.Add((run.Offer[i].Kind, run.Offer[i].Row));
                         if (floor < Last) Assert.IsTrue(run.Pick(at)); else Assert.IsTrue(run.TakeSpoil(at));
                         Assert.IsFalse(run.Doors.Count > 0, "no doors");
                     }
                     if (act < 2) { run = new MaskClimb(pick.Next(), run.After()); run.StartNow(); }
                 }
-                Assert.AreEqual(9, stops);
+                Assert.AreEqual(7, stops);
             }
         }
 
@@ -382,12 +395,19 @@ namespace Drakepg.Tests
         public void TwoFusedMasksJoinInTheRowAndStayFused()
         {
             var run = Climb(11, 1, true);
-            for (int floor = 1; floor <= Last; floor++)
+            for (int act = 0; act < 2; act++)
             {
-                ClearFloor(run);
-                if (floor != 2 && floor < Last) Assert.IsTrue(run.Pick(0));
+                for (int floor = 1; floor <= Last; floor++)
+                {
+                    ClearFloor(run);
+                    if (run.State == Phase.Choosing) Assert.IsTrue(run.Pick(0));
+                }
+                Assert.IsTrue(run.DealSpoils());
+                if (act > 0) break;
+                Assert.IsTrue(run.TakeSpoil(0));
+                run = new MaskClimb(2, run.After());
+                run.StartNow();
             }
-            Assert.IsTrue(run.DealSpoils());
             int a = run.Offer[0].Kind, b = run.Offer[0].Other;
             Assert.IsTrue(run.TakeSpoil(0));
             run = new MaskClimb(3, run.After());
@@ -415,7 +435,6 @@ namespace Drakepg.Tests
         {
             var c = Climb(3, 1, true);
             ClearFloor(c);
-            Assert.IsTrue(c.Pick(0));
             c.StartNow();
             Assert.AreEqual(2, c.Floor);
             float last = c.ClimbTime;
@@ -554,7 +573,7 @@ namespace Drakepg.Tests
             var hero = new int[ClimbGrowth.Things];
             hero[ClimbGrowth.Picks] = steps;
             var c = new MaskClimb(9, new ClimbSetup { Tier = 1, Worn = new[] { Storm, Fire, Dead }, Twists = NoTwist, Run = true, Hero = hero,
-                Kept = new ClimbKept { Acts = 1, FuseA = Storm, FuseB = Fire } });
+                Kept = new ClimbKept { Acts = 2, FuseA = Storm, FuseB = Fire } });
             int[] taken = new int[Last + 1], shown = new int[Last + 1];
             for (int floor = 1; floor <= Last; floor++)
             {
@@ -630,6 +649,7 @@ namespace Drakepg.Tests
             int pair = c.HitsAt(0);
             c.LayRow(Enumerable.Repeat(Fire, 2 + joins).Append(Storm).ToArray());
             var show = new CastPreview();
+            Tough(c);
             Assert.IsTrue(c.Preview(0, show));
             int says = c.HitsAt(0);
             Assert.Greater(says, pair * 2, "both volleys");
@@ -641,6 +661,7 @@ namespace Drakepg.Tests
             Arrive(both, 9);
             // The middle one goes, the two beside it join: that piece was made by the middle one.
             both.LayRow(Fire, Dead, Fire, Storm);
+            Tough(both);
             Assert.IsTrue(both.Play(1));
             Land(both);
             Assert.AreEqual(2, both.Span(0));

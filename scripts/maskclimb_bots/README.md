@@ -28,7 +28,7 @@ The fight and the town of 2026-12-23 (hits, bosses, the road of lights):
     dotnet bots.dll punch 40 pace=1.1               # what one click does, floor by floor: hits, monsters felled, hits a second, shots in the air
     dotnet bots.dll boss 24                         # how long each boss stands in the light and what it costs
     dotnet bots.dll loss 60 pace=1.3 hand=Any worn=4,2,0  # climbs 1 to 3 won, how low the health went, how the lost ones went down
-    dotnet bots.dll loss 60 pace=1.1 hand=Holder turns=.8 RushHit:1.5,4.5,5.5  # the same by a hand that stops that share of the charges: how many land, is a pair in the row at NOW!; here at the price of "Hard charges"
+    dotnet bots.dll loss 60 pace=1.1 hand=Holder turns=.8 RushHit:1.5,1.5,1.5  # the same by a hand that stops that share of the charges: how many land, is a pair in the row at NOW!; here at the old price of a charge
     dotnet bots.dll far 40 8 lit=6 pace=1.3         # how far a run goes with so many lights of the road lit
     dotnet bots.dll lights 8 16 who=steady          # the road of lights run after run: learner, steady, good
     dotnet bots.dll honest 24                       # how true the hover is: who it said falls and did not

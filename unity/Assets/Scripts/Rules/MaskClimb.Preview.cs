@@ -141,7 +141,7 @@ namespace Drakepg.Rules
 
         /// <summary>An unaimed shot can strike this monster (standing at lane x, in the air or not).</summary>
         static bool Strikable(Foe e, Foe skip, float x, bool airborne) =>
-            e != skip && e.Hp > 0 && !airborne && !e.Aimed && e.Impact <= 0 && x < Edge - 40;
+            e != skip && e.Hp > 0 && !airborne && !e.Aimed && e.Impact <= 0 && x < Lit;
 
         // One monster as the flight sees it: where it will be, tick by tick.
         struct Ghost
@@ -282,7 +282,7 @@ namespace Drakepg.Rules
                 // cannot come in sight before the shot is past the edge, or one on the other road.
                 g.Done = standing[j] <= 0 || !OnRoad(into.Road, e) || plans != null && (e.Hp <= 0 || e.Aimed || e.Impact > 0 || e == skip ||
                     (!e.Rushing && !e.Pulling && !e.Airborne && e.Velocity <= 0 && e.Height <= 0 &&
-                     e.X - e.Speed * (Jumps ? PourPace : 1) * ((Edge + 40 - HandX) / ShotSpeed[kind] + .1f) > Edge - 40));
+                     e.X - e.Speed * (Jumps ? PourPace : 1) * ((Lit + 80 - HandX) / ShotSpeed[kind] + .1f) > Lit));
                 // Frost's stun lands at the click, before the shot sets off.
                 if (e == into.Stunned) g.Stun = Math.Max(g.Stun, into.StunSeconds);
                 // Where a walker stops: its place, or its spot in the waiting line (counted in pack order, as WalkStream).
@@ -314,7 +314,7 @@ namespace Drakepg.Rules
                         Record(into, e, j, ref g, size, power, lead);
                         GoesOn(e, ref left, ref nicks);
                     }
-                    if (left <= 0 || x > Edge + 40) break;
+                    if (left <= 0 || x > Lit + 80) break;
                 }
                 // Nobody left that the shot could still meet: it flies on out.
                 if (plans != null)
@@ -342,7 +342,7 @@ namespace Drakepg.Rules
                 if (standing[j] <= 0) mark |= CastPreview.Mark.Kill;
             }
             // A single lifts the nearest monster it strikes, if that one can be lifted then and lives through the hit.
-            if (into.Launcher && e == lead && !e.Small && (mark & CastPreview.Mark.Kill) == 0 && g.X < Edge - 40 && !g.Rushing && !g.Pulling &&
+            if (into.Launcher && e == lead && !e.Small && (mark & CastPreview.Mark.Kill) == 0 && g.X < Lit && !g.Rushing && !g.Pulling &&
                 g.LiftRest <= 0 && !g.Air && g.Velocity <= 0 && g.Height <= 0)
                 mark |= CastPreview.Mark.Lift;
             into.Hits[into.Count] = e;
@@ -361,7 +361,7 @@ namespace Drakepg.Rules
             if (Steady && Eased)
             {
                 int lit = 0;
-                for (int j = 0; j < n; j++) if (Pack[j].Small && Pack[j].Hp > 0 && !ghosts[j].Done && ghosts[j].Delay <= 0 && ghosts[j].X < Edge - 40) lit++;
+                for (int j = 0; j < n; j++) if (Pack[j].Small && Pack[j].Hp > 0 && !ghosts[j].Done && ghosts[j].Delay <= 0 && ghosts[j].X < Lit) lit++;
                 holds = Holds(lit);
             }
             for (int j = 0; j < n; j++)
@@ -403,7 +403,7 @@ namespace Drakepg.Rules
                 else if (g.Velocity > 0 || g.Height > 0)
                 {
                     g.X += g.Velocity * dt;
-                    if (g.X >= Edge - 55) { g.X = Edge - 55; g.Velocity = 0; }
+                    if (g.X >= Lit - 15) { g.X = Lit - 15; g.Velocity = 0; }
                     g.Velocity = Math.Max(0, g.Velocity - (e.Impact > 0 ? 520 : 1450) * dt);
                     g.Lift -= 1450 * dt;
                     g.Height = Math.Max(0, g.Height + g.Lift * dt);

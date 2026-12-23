@@ -18,14 +18,6 @@ namespace Drakepg.Rules
             set { unhurt = value; if (value) cheated = true; }
         }
 
-        /// <summary>To be felt before it is decided (2026-12-23, PLANS): in climbs 2 and 3 a charge nobody stops costs as much as
-        /// it does in climb 1, about a third of a mask, not a tenth. It makes nothing easier, so the climb still counts.</summary>
-        public static bool HardCharges
-        {
-            get => RushHit[1] > 2;
-            set => RushHit = value ? new[] { 1.5f, 4.5f, 5.5f } : new[] { 1.5f, 1.5f, 1.5f };
-        }
-
         /// <summary>The climb does not count from here on.</summary>
         public void MarkCheated() => cheated = true;
 

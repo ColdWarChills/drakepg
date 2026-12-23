@@ -12,6 +12,14 @@ namespace Drakepg
     // says what one will see. Row cards keep their own panel (MaskClimbDoors.cs); all three look alike.
     public sealed partial class MaskClimbScreen
     {
+        /// <summary>What the choice up now is called.</summary>
+        string OfferTitle()
+        {
+            bool levels = Run.Offer.Count > 0;
+            foreach (var c in Run.Offer) { if (c.IsFuse) return "Fuse two masks"; levels &= !c.IsRow && !c.Line; }
+            return levels ? "Level up a mask" : "Take one";
+        }
+
         void MaskCardPanel(VisualElement parent, float x, float y, MaskClimb.Card card, int key, Action take)
         {
             int kind = card.Kind, lv = Run.Levels[kind];
@@ -31,6 +39,7 @@ namespace Drakepg
             cap.Set(Color.clear, ink, 1.5f);
             Fonts.Heavy(Ui.Text(cap, 17, 16, key.ToString(), 17, ink, true, .5f, .5f));
             string title, words, button;
+            bool raise = !card.IsFuse && !card.Line && !full;
             if (card.IsFuse)
             {
                 // Two faces with the plus between them, each with its name; the pair has a name of its own.
@@ -46,12 +55,21 @@ namespace Drakepg
             else
             {
                 new ClimbMask(box, 176, 88, 132, kind);
-                title = card.Line ? ClimbBook.LineNames[kind] : full ? "At its best" : ClimbBook.LevelNames[kind, lv];
+                // A level is called a level, on the mask it belongs to (2026-12-23, his "is there a progression for masks? like do I
+                // level it up?": he had taken two of them, as "Death burst" and "Wildfire").
+                title = card.Line ? ClimbBook.LineNames[kind] : full ? "At its best" : Names[kind];
                 words = card.Line ? ClimbBook.Signature[kind] : full ? "Every level is open." : ClimbBook.LevelWords[kind, lv];
-                button = "Take";
+                button = raise ? "Level up" : "Take";
             }
-            Fonts.Title(Ui.Text(box, 176, 190, title, title.Length > 17 ? 25 : 31, ink, false, .5f, .5f));
-            Ui.Text(box, 176, 238, words, 20, ink, false, .5f, .5f, 300, align: TextAnchor.MiddleCenter);
+            Fonts.Title(Ui.Text(box, 176, raise ? 176 : 190, title, title.Length > 17 ? 25 : 31, ink, false, .5f, .5f));
+            if (raise)
+            {
+                // The same dots as under the mask in the fight, the one this adds in white.
+                Ui.Text(box, 168, 207, "Level " + (lv + 1), 17, ClimbSkin.Edge(kind), true, 1, .5f);
+                for (int d = 0; d < MaxLevel; d++)
+                    new ClimbBox(box, 180 + d * 16, 201, 11, 11, 5.5f).Set(d < lv ? Design.Hex(0xffd35a) : d == lv ? Color.white : Color.clear, d > lv ? ClimbSkin.Quiet : d == lv ? Color.white : Design.Hex(0xffd35a), 1.5f);
+            }
+            Ui.Text(box, 176, raise ? 245 : 238, words, 20, ink, false, .5f, .5f, 300, align: TextAnchor.MiddleCenter);
             PaperUi.Button(box, 176, 299, button, take, 194, 48, 22, card.IsFuse ? RowCardArt.Fill : own, card.IsFuse ? ClimbSkin.CardLine : ClimbSkin.Edge(kind));
             box.RegisterCallback<ClickEvent>(_ => take());
             if (full) box.style.opacity = .6f;

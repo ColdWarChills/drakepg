@@ -13,6 +13,11 @@ namespace Drakepg.Rules
         // meter shows in place of the flight's).
         public const float StrikeCue = .65f;
         public const float HandX = 270, Front = 420, Edge = 1600;
+        /// <summary>Where the light of the masks ends and with it their reach, in lane px. 2026-12-23, his "monsters should come from
+        /// further away": 1200, where the road comes round its bend (1560 before: a wave fell in the far corner and nobody was
+        /// ever seen coming). A wave walks the dark stretch behind it for nine seconds, in sight and untouched: the time to sort
+        /// the row. Internal set for the bots and the old fight's tests.</summary>
+        public static float Lit { get; internal set; } = 1200;
         public const int Waves = 3;
         public const float Entrance = .55f;
         public const float RushFrom = 975, RushTravel = 1.2f, RushWindow = .44f;
@@ -154,7 +159,7 @@ namespace Drakepg.Rules
             public bool Planned;
             public int Place = -1;
             // In the light, so it can be struck (before that it walks the dark stretch from the gate, in sight: March).
-            public bool Visible => X < Edge - 40;
+            public bool Visible => X < Lit;
             public float LaunchSpeed;
             public float Apex => LaunchSpeed * LaunchSpeed / (2 * Gravity);
             public float Flight => Airborne ? .5f - Lift / (2 * LaunchSpeed) : 0;
@@ -260,11 +265,11 @@ namespace Drakepg.Rules
         public IReadOnlyList<Tile> Row => row;
         public int Next { get; private set; }
         public float DrawProgress => draw / DrawPeriod;
-        // Seconds from one block to the next on floor 1 (2026-12-23: .8 before. At a cast every 0.9 to 1.1 s, his own pace, the
-        // row then held four of its nine blocks and two or three pieces to choose from: nothing to plan with). A first climb's
-        // lesson floor keeps the slow beat.
-        internal static float DrawBeat = .5f;
-        public float DrawPeriod => plans == null ? .8f - .02f * (Floor-1) : ((Jumps && !LessonFloor ? DrawBeat : .8f) - .02f * (Floor-1)) * DrawScale(CurrentTwist) * (Lead < 0 ? 1 : LeadPace[Lead]);
+        // Seconds from one block to the next on floor 1. 2026-12-23, his "blocks come in slower": 1 (.5 the night before, two
+        // and a half blocks for each of his clicks, so the row was always full and any click worked out). Now a click spends
+        // about what falls, and what a block is spent on is the choice.
+        internal static float DrawBeat = 1;
+        public float DrawPeriod => plans == null ? .8f - .02f * (Floor-1) : ((Jumps ? DrawBeat : .8f) - .02f * (Floor-1)) * DrawScale(CurrentTwist) * (Lead < 0 ? 1 : LeadPace[Lead]);
         public Foe Attacker => Break > 0 || Pack.Count == 0 ? null : Pack[0];
         public bool Lifting
         {
@@ -451,9 +456,22 @@ namespace Drakepg.Rules
             Same(row[start-1].Kind, row[start+count].Kind) && !Same(row[start].Kind, row[start-1].Kind) &&
             row[start-1].Ice <= 0 && row[start+count].Ice <= 0 && !row[start-1].Big && !row[start].Big && !row[start+count].Big;
 
-        // A setup climb takes a block at every moment of a floor: a shot fired before the next wave is in sight flies on
-        // into it. The old climb wants a leader on screen.
-        public bool CanPlay => (State == Phase.Waiting || State == Phase.Fighting) && (plans != null || Attacker?.Visible == true);
+        // The old climb wants a leader on screen; a setup climb takes a block at every moment of a floor, until 2026-12-23:
+        /// <summary>Nobody is in the light, so the blocks sleep: a click would throw its hits at an empty road. They wake as the
+        /// first monster steps in, and the row has filled up by then (his "I just mash", "blocks come in slower").</summary>
+        public bool Asleep
+        {
+            get
+            {
+                if (!Jumps || State != Phase.Fighting) return false;
+                // (One about to step in counts: a shot hangs that long at the light's end, JumpIdle.)
+                foreach (var e in Pack) if (e.Hp > 0 && e.Delay <= 0 && e.X - e.Speed * .4f < Lit) return false;
+                return true;
+            }
+        }
+        /// <summary>A floor is being played (the blocks may sleep all the same).</summary>
+        public bool Acting => (State == Phase.Waiting || State == Phase.Fighting) && (plans != null || Attacker?.Visible == true);
+        public bool CanPlay => Acting && !Asleep;
 
         public bool Play(int index)
         {
@@ -598,7 +616,7 @@ namespace Drakepg.Rules
             StepFinds(dt);
             StepLead(dt);
             StepWards(dt);
-            if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
+            if ((draw += (plans != null && Refill && row.Count <= 2 ? 2 : Jumps && Asleep ? RestDraw : 1) * dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
                 // A broken mask's block is drawn and dropped, so the draw order never changes. While shots leap no beat is lost
@@ -686,7 +704,7 @@ namespace Drakepg.Rules
                     }
                     if (!GoesOn(e, ref s.Left, ref s.Nicks)) break;
                 }
-                if (s.Left <= 0 || s.X > Edge+40) Shots.RemoveAt(i);
+                if (s.Left <= 0 || s.X > Lit+80) Shots.RemoveAt(i);
             }
             foreach (var e in Pack)
             {
@@ -916,7 +934,7 @@ namespace Drakepg.Rules
         void Thrown(Foe e, int i, Foe other, float dt)
         {
             e.X += e.Velocity * dt;
-            if (e.X >= Edge-55) { e.X = Edge-55; e.Velocity = 0; }
+            if (e.X >= Lit-15) { e.X = Lit-15; e.Velocity = 0; }
             e.Velocity = Math.Max(0, e.Velocity - (e.Impact > 0 ? 520 : 1450)*dt);
             e.Lift -= 1450*dt;
             e.Height = Math.Max(0, e.Height + e.Lift*dt);
