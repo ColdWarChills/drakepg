@@ -1915,7 +1915,7 @@ namespace Drakepg.EditorTools
             // Climb, floor, the floors ever cleared in each climb, the boss's health left in % (0: no boss waited for).
             var cases=new (string name,int tier,int floor,int[] far,int boss)[]
             {
-                ("first",1,2,new[] { 0,0,0 },0), ("close",1,4,new[] { 3,0,0 },17), ("further",2,3,new[] { 4,1,0 },0), ("short",3,2,new[] { 4,4,2 },0),
+                ("first",1,2,new[] { 0,0,0 },0), ("close",1,4,new[] { 3,0,0 },17), ("further",2,3,new[] { 4,1,0 },0), ("short",3,2,new[] { 4,4,2 },0), ("lone",2,3,new[] { 4,1,0 },0),
             };
             try
             {
@@ -1937,7 +1937,7 @@ namespace Drakepg.EditorTools
                     if (one.name=="further") typeof(MaskClimb).GetProperty("BestChain").SetValue(c,6);
                     var s=new MaskClimbScreen(c);
                     GameRoot.I.Go(s,0);
-                    for (int i=0;i<60*75 && !s.EndUp && (one.name!="short" || c.State!=MaskClimb.Phase.Lost);i++)
+                    for (int i=0;i<60*75 && !s.EndUp && (one.name!="short" && one.name!="lone" || c.State!=MaskClimb.Phase.Lost);i++)
                     {
                         yield return new WaitForEndOfFrame();
                         Status=$"Losses: {one.name} floor {c.Floor} wave {c.Wave} {c.State} health {c.Health}; {log}";
@@ -1965,6 +1965,14 @@ namespace Drakepg.EditorTools
                         c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=1, Mask=2, Source=22, Charge=true });
                         c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=2, Mask=1, Source=106 });
                         c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=2, Mask=0, Source=26 });
+                    }
+                    // One who clicked every block as it landed: plain blows, and most clicks lone ones.
+                    if (one.name=="lone")
+                    {
+                        c.Breaks.Clear();
+                        for (int i=0;i<3;i++) c.Breaks.Add(new MaskClimb.MaskBreak { Floor=one.floor, Wave=1, Mask=i, Source=i<2 ? 13 : 12 });
+                        c.Casts[1]=41; c.Casts[2]=9; c.Casts[3]=2;
+                        c.Lone[MaskClimb.Bow]=12; c.Lone[MaskClimb.Fire]=16;
                     }
                     log.Append($"{one.name}: {c.State} floor {c.Floor}, broken by {string.Join(", ",c.Breaks.ConvertAll(x => $"{x.Source}{(x.Charge ? " charge" : "")}>{x.Mask}"))}; ");
                     // The panel in the middle of coming up, then whole.

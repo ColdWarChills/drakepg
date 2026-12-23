@@ -757,7 +757,7 @@ public static class Bots
             {
                 var all = Enumerable.Range(1, runs).AsParallel().Select(seed =>
                 {
-                    var got = new System.Collections.Generic.List<(int Tier, bool Won, double Low, double From70, double From40, double Hurt, string Who, double Time, double Bumps, double Left)>();
+                    var got = new System.Collections.Generic.List<(int Tier, bool Won, double Low, double From70, double From40, double Hurt, string Who, double Time, double Bumps, double Left, double Lone, bool Told)>();
                     var rng = new Random(seed * 7919 + 17);
                     var setup = new ClimbSetup { Tier = 1, Worn = flags.TryGetValue("worn", out var set) ? set.Split(',').Select(int.Parse).ToArray() : new[] { 0, 1, 2 }, Run = true, Depth = flags.TryGetValue("depth", out var dp) ? int.Parse(dp) : 1 };
                     for (int act = 0; act < 3; act++)
@@ -787,7 +787,7 @@ public static class Bots
                         });
                         bool won = c.State == MaskClimb.Phase.Won;
                         string who = string.Join(" ", c.Breaks.Where(b => b.Floor == c.Floor).Select(b => (b.Charge ? "charge" : b.Boss ? "boss" : "swing")));
-                        got.Add((act + 1, won, low, c.ClimbTime - at70, c.ClimbTime - at40, hurt, $"f{c.Floor}w{c.Wave} {who}", c.ClimbTime, c.Bumps, was));
+                        got.Add((act + 1, won, low, c.ClimbTime - at70, c.ClimbTime - at40, hurt, $"f{c.Floor}w{c.Wave} {who}", c.ClimbTime, c.Bumps, was, (double)c.Lone.Sum() / Math.Max(1, c.Casts.Sum()), c.MostlyLone));
                         lock (Charges) { ClimbRunBot.Ticked = null; Charges.Add((act + 1, c.ChargesTaken, c.Bumps, c.SwingsLanded, nows, had, could)); }
                         if (!won) break;
                         c.DealSpoils();
@@ -803,7 +803,8 @@ public static class Bots
                 {
                     var w = all.Where(a => a.Tier == t && a.Won).ToArray(); var l = all.Where(a => a.Tier == t && !a.Won).ToArray();
                     Console.WriteLine($"{h} climb {t}: won {w.Length}/{w.Length + l.Length}, lowest health in those {100 * Mid(w.Select(a => a.Low)):0}%, left {100 * w.Select(a => a.Left).DefaultIfEmpty().Average():0}%, seconds with a loss of health {Mid(w.Select(a => a.Hurt)):0} of {Mid(w.Select(a => a.Time)):0}, {Mid(w.Select(a => a.Bumps)):0} small ones got through; " +
-                        $"lost: from 70% to the end {Mid(l.Select(a => a.From70)):0.0} s, from 40% {Mid(l.Select(a => a.From40)):0.0} s");
+                        $"lost: from 70% to the end {Mid(l.Select(a => a.From70)):0.0} s, from 40% {Mid(l.Select(a => a.From40)):0.0} s; " +
+                        $"lone blocks of masks best joined: {100 * Mid(l.Select(a => a.Lone)):0}% of the clicks in those lost ({l.Count(a => a.Told)} told so), {100 * Mid(w.Select(a => a.Lone)):0}% in those won");
                     foreach (var g in l.GroupBy(a => a.Who).OrderByDescending(g => g.Count()).Take(4)) Console.WriteLine($"     {g.Count()}x {g.Key}");
                 }
             }

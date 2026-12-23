@@ -18,6 +18,18 @@ namespace Drakepg.Rules
         public int ChargesTaken { get; private set; }
         /// <summary>Casts by group size: [1] singles, [2] pairs, [3] triples.</summary>
         public readonly int[] Casts = new int[4];
+        /// <summary>Clicks on one block of a mask that is best joined, by mask id: what a lost climb is told it paid for.</summary>
+        public readonly int[] Lone = new int[Kinds];
+        /// <summary>Two clicks in five or more were such lone blocks: that, not one monster, lost the climb.</summary>
+        public bool MostlyLone
+        {
+            get
+            {
+                int lone = 0, all = Casts[1] + Casts[2] + Casts[3];
+                foreach (int n in Lone) lone += n;
+                return all > 0 && lone * 5 >= all * 2;
+            }
+        }
 
         public struct MaskBreak
         {
