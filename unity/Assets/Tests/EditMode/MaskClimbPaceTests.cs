@@ -104,6 +104,37 @@ namespace Drakepg.Tests
             Assert.GreaterOrEqual(c.GrowShare, share);
         }
 
+        // The lost screen's answer (Fx/MaskClimbLoss.cs): how many clicks were lone blocks of a mask best joined, and what one
+        // makes beside what the joined ones make. They must be the numbers he saw on the row.
+        [Test]
+        public void LoneClicksAreCountedAndTheirPriceIsWhatTheRowSays()
+        {
+            var c = Climb(5, 2, Bow, Fire, Dead);
+            for (int i = 0; i < 400 && c.Asleep; i++) Step(c);
+            foreach (var e in c.Pack) e.Hp = e.Full = 100000;
+            void Click(params int[] row)
+            {
+                c.LayRow(row);
+                Assert.IsTrue(c.Play(0));
+                for (int i = 0; i < 60; i++) Step(c);
+            }
+            c.LayRow(Fire, Bow);
+            Assert.AreEqual(c.HitsAt(0), c.HitsAlone(Fire));
+            c.LayRow(Fire, Fire, Fire, Bow);
+            Assert.AreEqual(c.HitsAt(0), c.HitsAtBest(Fire, c.Levels[Fire]));
+            Assert.Greater(c.HitsAtBest(Fire, c.Levels[Fire]), 5 * c.HitsAlone(Fire));
+            Click(Dead, Bow);
+            Assert.AreEqual(0, c.Lone[Dead], "a Necromancer is best alone");
+            Assert.IsFalse(c.MostlyLone);
+            Click(Fire, Bow);
+            Assert.AreEqual(1, c.Lone[Fire]);
+            Assert.IsTrue(c.MostlyLone, "one of two");
+            Click(Fire, Fire, Fire, Bow);
+            Click(Bow, Bow, Bow, Fire);
+            Assert.AreEqual(1, c.Lone[Fire] + c.Lone[Bow], "joined ones are not lone");
+            Assert.IsFalse(c.MostlyLone, "one of four");
+        }
+
         // The row fills by itself while it sleeps, so a floor that only fills it would say a name and do nothing.
         [Test]
         public void NoFloorOfARunOnlyFillsTheRow()
@@ -120,6 +151,18 @@ namespace Drakepg.Tests
                     }
                 }
             Assert.Greater(ruled, 200, "the other rules are still drawn");
+        }
+
+        // The end panel said "NEXT CARD" after the very first boss, two climbs before a card can be dealt.
+        [Test]
+        public void NoCardIsKnownBeforeTheThirdClimb()
+        {
+            for (int acts = 0; acts < 5; acts++)
+            {
+                var kept = new ClimbKept { Acts = acts, Levels = Enumerable.Repeat(1, Kinds).ToArray() };
+                var c = new MaskClimb(5, new ClimbSetup { Tier = acts % 3 + 1, Worn = new[] { Bow, Fire, Dead }, Run = true, Kept = kept });
+                Assert.AreEqual(acts >= 2, c.CardsKnown, $"{acts} climbs behind him");
+            }
         }
 
         // Climb 1 only shows: the mask he used most rises a level by itself after the first and the third floor.

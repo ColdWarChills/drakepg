@@ -902,8 +902,10 @@ namespace Drakepg
                     RunTrack(won ? 246 : 254);
                     // A win counts what the run did and names the next card to find; a loss says what beat him, and nothing
                     // beside it but a card this very climb found (2026-12-22).
-                    bool found = reward.Cards != null && reward.Cards.Count > 0;
-                    if (won) { RunNumbers(330); DeedStrip(reward,396); FindLine(reward,458); }
+                    // No card before the climb that deals the first ones (2026-12-23, his "I don't know what masks do yet and i'm
+                    // introduced to these things": "NEXT CARD" stood here after the very first boss).
+                    bool cards = Run.CardsKnown, found = cards && reward.Cards != null && reward.Cards.Count > 0;
+                    if (won) { RunNumbers(cards ? 330 : 386); DeedStrip(reward,396); if (cards) FindLine(reward,458); }
                     else { BrokenBy(338,found); if (found) FindLine(reward,452); }
                 }
                 else

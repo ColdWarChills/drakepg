@@ -141,41 +141,65 @@ namespace Drakepg
             if (!tight) Answer(all, y + Pic + 48);
         }
 
-        /// <summary>One answer, to what cost the most masks: the blocks that stop a charge, or that a pack falls to any one. A
-        /// plain swing has none: the way out of it is to have felled the monster.</summary>
+        /// <summary>One answer: the blocks that stop a charge, when charges broke the most masks; or, when most clicks were lone
+        /// blocks of masks that are best joined, what one makes beside what the joined ones make. That is how most climbs are
+        /// lost since the blocks come slower (2026-12-23: a click on every block as it lands wins climb 2 in 2 of 62, waiting for
+        /// threes in 64 of 64), and until then a plain blow had no answer here.</summary>
         void Answer(List<Breaker> all, float y)
         {
             Breaker worst = null;
-            foreach (var b in all)
-                if ((b.Charge || SmallName(b.Source) != null) && (worst == null || b.Masks.Count > worst.Masks.Count)) worst = b;
-            if (worst == null) return;
-            // Only the Thornheart's charge asks for three (RefreshRow's `need`).
-            int n = !worst.Charge ? 1 : worst.Boss && Run.Tier == 1 ? 3 : 2;
-            string words = !worst.Charge ? "Any one block clears a pack" : n == 3 ? "Three joined stop its charge" : "Two joined stop a charge";
-            const float W = 24, H = 32;
+            foreach (var b in all) if (b.Charge && (worst == null || b.Masks.Count > worst.Masks.Count)) worst = b;
+            bool lone = Run.Leaps && Run.MostlyLone;
+            if (worst == null && !lone) return;
             var row = Ui.Rect(overlay, 0, y - 20, 1280, 40, Color.clear);
             row.name = "climb-answer";
             row.pickingMode = PickingMode.Ignore;
-            var said = Ui.Text(row, 640, 20, words, 20, Word(Cream), false, 0, .5f);
+            Label Say(string words, bool strong = false) => Ui.Text(row, 640, 20, words, 20, Word(Cream), strong, 0, .5f);
+            if (worst != null && (worst.Masks.Count > 1 || !lone))
+            {
+                // Only the Thornheart's charge asks for three (RefreshRow's `need`).
+                int n = worst.Boss && Run.Tier == 1 ? 3 : 2;
+                InLine(row, (Joined(row, Run.Worn[0], n, true), 14), (Say(n == 3 ? "Three joined stop its charge" : "Two joined stop a charge"), 0));
+                return;
+            }
+            // The mask he spent alone the most, with its own two numbers as the row says them.
+            int kind = Run.Worn[0], clicks = Run.Casts[1] + Run.Casts[2] + Run.Casts[3], alone = 0;
+            foreach (int k in Run.Worn) { alone += Run.Lone[k]; if (Run.Lone[k] > Run.Lone[kind]) kind = k; }
+            InLine(row, (Say($"{alone} of {clicks} clicks were lone blocks"), 34),
+                (Joined(row, kind, 1, false), 10), (Say($"{Run.HitsAlone(kind)} hits", true), 34),
+                (Joined(row, kind, BestOf[kind], false), 10), (Say($"{Run.HitsAtBest(kind, Run.Levels[kind])} hits", true), 0));
+        }
+
+        /// <summary>That many joined blocks of a mask, small, as they stand in the row; `stops`: in the charge's edge.</summary>
+        VisualElement Joined(VisualElement row, int kind, int n, bool stops)
+        {
+            const float W = 24, H = 32;
             var blocks = Ui.Rect(row, 640, 4, W * n, H, Color.clear);
             blocks.pickingMode = PickingMode.Ignore;
-            int kind = Run.Worn[0];
             for (int i = 0; i < n; i++)
                 new PaperPiece(blocks, i * W, 0, W, H, kind).Set(kind, i == 0, i == n - 1, false, 1.5f);
-            if (worst.Charge)
-            {
-                var edge = new ClimbBox(blocks, -3, -3, W * n + 6, H + 6, 5);
-                edge.Set(Color.clear, ChargeColor(2, PaperLook), 2.5f);
-            }
+            if (stops) new ClimbBox(blocks, -3, -3, W * n + 6, H + 6, 5).Set(Color.clear, ChargeColor(2, PaperLook), 2.5f);
+            return blocks;
+        }
+
+        /// <summary>Words and blocks side by side, each with the gap after it, centred once the words' widths are known.</summary>
+        static void InLine(VisualElement row, params (VisualElement What, float Gap)[] parts)
+        {
             bool placed = false;
-            said.RegisterCallback<GeometryChangedEvent>(_ =>
+            void Place(GeometryChangedEvent _)
             {
-                if (placed || said.layout.width <= 0) return;
+                if (placed) return;
+                float all = 0;
+                foreach (var p in parts)
+                {
+                    if (!(p.What.layout.width > 0)) return;
+                    all += p.What.layout.width + p.Gap;
+                }
                 placed = true;
-                float left = 640 - (said.layout.width + W * n + 14) * .5f;
-                blocks.style.left = left;
-                said.style.left = left + W * n + 14;
-            });
+                float x = 640 - all * .5f;
+                foreach (var p in parts) { p.What.style.left = x; x += p.What.layout.width + p.Gap; }
+            }
+            foreach (var p in parts) p.What.RegisterCallback<GeometryChangedEvent>(Place);
         }
 
         /// <summary>How far he had got before this run, on the run's line: the mark to beat, or beaten.</summary>

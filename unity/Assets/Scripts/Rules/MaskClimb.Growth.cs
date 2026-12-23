@@ -146,6 +146,8 @@ namespace Drakepg.Rules
         public bool Unasked => InRun && Merged && ActsDone < AskFrom;
         // Climbs behind him in this run before floors stop for a choice; before a row card can be in it; before two masks fuse.
         internal static int AskFrom = 1, RowCardsFrom = 2, FuseAfter = 1;
+        /// <summary>Row cards are in this run by now: before that no screen names one.</summary>
+        public bool CardsKnown => !InRun || !Merged || ActsDone >= RowCardsFrom;
 
         // Hits each mask made since it last came to a raise.
         readonly int[] used = new int[Kinds];

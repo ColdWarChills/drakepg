@@ -347,6 +347,13 @@ namespace Drakepg.Rules
             return hits + TeamHits(kind, BestOf[kind]);
         }
 
+        /// <summary>A lone block's hits of that mask at its level now, as the row says them without a chain.</summary>
+        public int HitsAlone(int kind)
+        {
+            Shape(kind, 1, 0, 0, 1, out _, out _, out int hits, out _);
+            return hits + TeamHits(kind, 1);
+        }
+
         // --- The rush: hits that come one after another ---
         internal static float RushGap = 1;
         float rushLeft;

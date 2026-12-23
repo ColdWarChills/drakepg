@@ -564,6 +564,7 @@ namespace Drakepg.Rules
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             Casts[size]++;
+            if (size == 1 && BestOf[kind] > 1) Lone[kind]++;
             if (calls) CallTeam();
             CastCards(kind, size, joined, links, golds, effects, power, pierce, count, skip, road);
             CastFinds(kind, size, joins);
