@@ -327,7 +327,8 @@ namespace Drakepg
                 bossBar.Set((float)(Fight.Boss.Hp / Fight.Boss.MaxHp), Foe, dt);
                 bossBar.Box.style.opacity = bossName.style.opacity = bossIn;
             }
-            wayGone = Mathf.MoveTowards(wayGone, BossUp ? 1 : 0, dt * 2.5f);
+            // Gone with the giant's bar, and under the end sheet, whose word would stand on it.
+            wayGone = Mathf.MoveTowards(wayGone, BossUp || ended ? 1 : 0, dt * 2.5f);
             way.style.opacity = 1 - wayGone;
             way.Step(lead);
         }

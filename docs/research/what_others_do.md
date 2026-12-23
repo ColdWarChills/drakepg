@@ -317,9 +317,9 @@ A fight of two players against one late boss that he sent (1:23, the file is in 
 ### Built the same evening
 
 - Numbers on every hit, bigger blocks, seven at the start, the light on a press, the flash on three, a bigger giant, sooner skills. Verdict: none of it is a rule, all of it is how one reads the fight; Claude had taken the numbers out as an extra and was wrong.
+- **The round block,** with the loop of getting further, after his "Build the loop" (`docs/PLANS.md`). Verdict: his wish. It answers what his own fight showed: lone blocks of Stone and Ranger are only in the way, and nothing ever asks for the right moment.
 
 ### Not built
 
-- **The round block.** Verdict: his wish, in the proposed slice (`docs/PLANS.md`, "Next"). It answers what his own fight showed: lone blocks of Stone and Ranger are only in the way, and nothing ever asks for the right moment.
 - **The trick on another one's three.** Verdict: the first thing to add once he says the bare fight is fun.
 - **A bar that fills until the boss's big blow, and a gauge the blocks fill for one big own strike.** Verdict: later, a boss's thing.
