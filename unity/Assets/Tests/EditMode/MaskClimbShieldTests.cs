@@ -181,62 +181,14 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void TheBosssMaskTakesAnotherOnesPlaceAndItsLevel()
-        {
-            var c = WonBoss(1);
-            c.Levels[Fire] = 3;
-            Assert.IsFalse(c.TradeIn(Dead, 0), "one he wears already");
-            Assert.IsTrue(c.TradeIn(Thorn, 1));
-            CollectionAssert.AreEqual(new[] { Storm, Thorn, Dead }, c.Onward);
-            CollectionAssert.AreEqual(new[] { Storm, Fire, Dead }, c.Worn, "this climb's own three stay");
-            Assert.AreEqual(3, c.Levels[Thorn]);
-            Assert.IsTrue(c.TradeIn(Thorn, 1), "the same again takes it back");
-            CollectionAssert.AreEqual(new[] { Storm, Fire, Dead }, c.Onward);
-            Assert.AreEqual(1, c.Levels[Thorn]);
-            Assert.IsTrue(c.TradeIn(Thorn, 2));
-            Assert.IsTrue(c.TradeIn(Thorn, 1), "straight to another place");
-            CollectionAssert.AreEqual(new[] { Storm, Thorn, Dead }, c.Onward);
-            // The choice after it is about the three he goes on with.
-            Assert.IsTrue(c.DealSpoils());
-            Assert.IsTrue(c.Offer.All(o => !o.IsRow && !o.IsFuse && o.Kind != Fire));
-            Assert.IsFalse(c.TradeIn(Thorn, 0), "too late now");
-            Assert.IsTrue(c.TakeSpoil(0));
-            var next = c.After();
-            CollectionAssert.AreEqual(new[] { Storm, Thorn, Dead }, next.Worn);
-            Assert.GreaterOrEqual(new MaskClimb(3, next).Levels[Thorn], 3);
-        }
-
-        [Test]
-        public void AFusedMaskPassesItsPartOn()
-        {
-            var c = WonBoss(3);
-            Assert.IsTrue(c.Worn.Count(c.IsFused) == 2);
-            int slot = System.Array.FindIndex(c.Worn.ToArray(), k => c.IsFused(k)), partner = c.PartnerOf(c.Worn[slot]);
-            Assert.IsTrue(c.TradeIn(Frost, slot));
-            var on = new MaskClimb(3, c.After());
-            Assert.IsTrue(on.IsFused(Frost) && on.IsFused(partner));
-        }
-
-        [Test]
-        public void ARunLeftBeforeItsFusionIsAskedAgainAtTheNextStop()
+        public void ARunLeftBeforeItsFusionStillOwesIt()
         {
             var c = WonBoss(2);
+            Assert.IsTrue(c.FusionDue);
             var next = c.After();
             Assert.Less(next.Kept.FuseA, 0);
-            var on = new MaskClimb(3, next);
-            on.StartNow();
-            for (int i = 0; i < 40000 && on.State == Phase.Fighting; i++)
-            {
-                foreach (var e in on.Pack) if (e.Visible) { e.Armored = false; e.Hp = System.Math.Min(e.Hp, 1); }
-                Whole(on);
-                if (i % 40 == 0) on.Play(0);
-                on.Advance(.02f, false);
-                on.Events.Clear();
-            }
-            Assert.AreEqual(Phase.Choosing, on.State);
-            Assert.IsTrue(on.Offer.Count == 3 && on.Offer.All(o => o.IsFuse));
-            Assert.IsTrue(on.Pick(1));
-            Assert.AreEqual(2, on.Worn.Count(on.IsFused));
+            Assert.IsTrue(next.Kept.FusionOwed, "the city asks for it");
+            Assert.IsFalse(new ClimbKept { Acts = 1 }.FusionOwed, "not after the first fight");
         }
 
         [Test]

@@ -66,7 +66,7 @@ namespace Drakepg.Rules
         public int Pays(bool won, bool firstWin)
         {
             int ink = ClimbGrowth.Pay(Tier, Depth, WavesCleared, TwistsCleared, won, firstWin);
-            return (int)Math.Round(ink * ClimbTown.TollPay(Toll)) + FoundInk;
+            return (int)Math.Round(ink * ClimbTown.TollPay(Toll) * (Setup?.Bell == true ? ClimbGrowth.BellPay : 1)) + FoundInk;
         }
     }
 }

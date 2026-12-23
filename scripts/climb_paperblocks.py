@@ -140,7 +140,7 @@ def soft(mask, px):
     return np.asarray(im, np.float32) / 255
 
 
-def block(name, left, right):
+def block(name, left, right, bare=False):
     inks, kind = MASKS[name]
     inks = [rgb(c) for c in inks]
     w, h = PW * OVER, PH * OVER
@@ -187,6 +187,8 @@ def block(name, left, right):
         sheet = ink + (inks[k + 1] - ink) * .42 * np.exp(-e / 3.6)
         sheet = sheet + (inks[min(4, k + 2)] - sheet) * .85 * np.clip((.62 - e) * unit * .5, 0, 1)
         col = col + (sheet - col) * lies[..., None]
+    if bare:
+        return Image.fromarray((np.clip(col, 0, 1) * 255 + .5).astype(np.uint8), "RGB").resize((PW, PH), Image.LANCZOS)
     # The mask standing in it, with its shade on the light behind.
     face = Image.open(RAW / f"climb_mask_{name}.png").convert("RGBA")
     face = face.crop(face.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
@@ -214,10 +216,11 @@ ENDS = {"": (True, True), "_l": (True, False), "_m": (False, False), "_r": (Fals
 
 
 def make(job):
+    # The box alone too, for two masks worn as one: the game puts their joined face into it (Game/Fx/FusedFace.cs).
     name, end = job
-    im = block(name, *ENDS[end])
-    im.save(RAW / f"ui_block_{name}{end}.png")
-    return f"ui_block_{name}{end}"
+    for bare in ("", "_bare"):
+        block(name, *ENDS[end], bare != "").save(RAW / f"ui_block_{name}{bare}{end}.png")
+    return [f"ui_block_{name}{end}", f"ui_block_{name}_bare{end}"]
 
 
 def sheet(names, out):
@@ -253,7 +256,7 @@ def main():
         out, args = args[1], args[2:]
     names = args or [n for n in MASKS if (RAW / f"climb_mask_{n}.png").exists()]
     with ProcessPoolExecutor(8) as pool:
-        keys = list(pool.map(make, [(n, e) for n in names for e in ENDS]))
+        keys = [k for made in pool.map(make, [(n, e) for n in names for e in ENDS]) for k in made]
     if out:
         sheet(names, out)
         return

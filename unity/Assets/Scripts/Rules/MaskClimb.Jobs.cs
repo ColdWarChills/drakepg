@@ -50,9 +50,6 @@ namespace Drakepg.Rules
         public const int StoneRebuild = 12, StoneSpikes = 24;
         // With the leaping hits a row is cast twice as often as it used to be, so a cast mends less.
         internal static int MendOne = 3, MendMore = 5;
-        // A fused piece is cast far more often, so what it mends and how long its wards last is this share.
-        internal static float FusedCare = .35f;
-        float Care(int kind) => Jumps && IsFused(kind) ? FusedCare : 1;
         public static int StoneMend => Jumping ? MendOne : 6;
         public static int StoneMendMore => Jumping ? MendMore : 10;
         // Shell: what a breaking ward does to the monsters near it (L4).
@@ -129,7 +126,7 @@ namespace Drakepg.Rules
         }
 
         // The health of a mask after a Stone cast on it.
-        int MendedTo(int k) => Math.Min(Full(k), Masks[k] + (int)Math.Ceiling((Levels[Stone] >= 2 ? StoneMendMore : StoneMend) * Care(Stone)) + (Sig(Stone) ? 4 : 0));
+        int MendedTo(int k) => Math.Min(Full(k), Masks[k] + (Levels[Stone] >= 2 ? StoneMendMore : StoneMend) + (Sig(Stone) ? 4 : 0));
 
         /// <summary>What a cast of this mask does for his own (CastRule), for the preview: whom Stone mends, whom Shell shields.</summary>
         void ShowCare(CastPreview into, int kind, int size)
@@ -186,7 +183,7 @@ namespace Drakepg.Rules
         {
             if (Broken(kind)) return;
             // One cast while the last still stands begins its time again.
-            float lasts = WardTime * Care(Shell);
+            float lasts = WardTime;
             if (Jumps && Wards[kind] > 0) WardLeft[kind] = wardSpan[kind] = Math.Max(WardLeft[kind], lasts);
             if (Wards[kind] >= charges) return;
             Wards[kind] = charges;
@@ -274,7 +271,7 @@ namespace Drakepg.Rules
         /// <summary>A swing landed on Stone: from L4 its spikes hurt the monster that swung.</summary>
         void StoneSpiked(Foe e, int kind)
         {
-            if (plans == null || kind != Stone || Levels[Stone] < 4 || e.Hp <= 0) return;
+            if (plans == null || kind != CarrierOf(Stone) || Levels[Stone] < 4 || e.Hp <= 0) return;
             e.By = null;
             Hit(e, StoneSpikes, Effect.Hit);
         }

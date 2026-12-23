@@ -42,6 +42,10 @@ namespace Drakepg.Rules
         /// mask) and the mask it mends or wards (-1: none).</summary>
         public int Helpers;
         public readonly int[] HelperKind = new int[2], HelperMask = new int[2];
+        /// <summary>The masks whose things the cast leaves on the road (-1: none; the second only of two fused ones).</summary>
+        public int Leaves = -1, LeavesToo = -1;
+        /// <summary>Nobody is in the light: its shots wait at the light's end for the first one (MaskClimb.HangAt).</summary>
+        public bool Hangs;
         /// <summary>What the cast does for his own masks: the one it mends (-1: none) and by how much, and those it shields (a
         /// bit each).</summary>
         public int Mends = -1, MendBy, Shields;
@@ -67,7 +71,8 @@ namespace Drakepg.Rules
 
         internal void Clear()
         {
-            Valid = Launcher = FliesOn = Big = Hurts = false;
+            Valid = Launcher = FliesOn = Big = Hurts = Hangs = false;
+            Leaves = LeavesToo = -1;
             Smash = Passed = Stunned = null;
             Count = 0;
             StunSeconds = ChillSeconds = 0;
@@ -190,11 +195,13 @@ namespace Drakepg.Rules
         void PreviewNow(int start, int size, CastPreview into)
         {
             into.Clear();
-            int kind = KindOf(start, size), gifts = 0;
+            int kind = row[start].Kind, gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
             if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
             Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out int count);
             pierce += LeadReach(LitAt(start));
+            if (Leaves(kind, size)) into.Leaves = kind;
+            if (IsFused(kind) && Leaves(PartnerOf(kind), size)) { if (into.Leaves < 0) into.Leaves = PartnerOf(kind); else into.LeavesToo = PartnerOf(kind); }
             size = Math.Min(3, size);
             into.Valid = true;
             into.Start = start;
@@ -231,6 +238,7 @@ namespace Drakepg.Rules
             Array.Copy(standing, whole, Pack.Count);
             Array.Copy(cracked, broke, Pack.Count);
             Fly(into, kind, size, power, Jumps ? 1 : pierce, skip, lead);
+            into.Hangs = Jumps && into.Count == 0;
             if (Jumps) PlanWays(into, kind, size, power, pierce, count, Echoes(size) ? 2 : 1);
             PlanHelpers(into, power, count);
         }
@@ -375,7 +383,7 @@ namespace Drakepg.Rules
                 if (stunned) g.Stun = Math.Max(0, g.Stun - dt);
                 bool chilled = g.Chill > 0;
                 if (chilled) g.Chill = Math.Max(0, g.Chill - dt);
-                float pace = (g.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1) * Stride(g.X);
+                float pace = (g.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1) * Stride(g.X) * Drag(e, g.X);
                 if (plans != null && g.Delay > 0) { g.Delay = Math.Max(0, g.Delay - dt * (e.Small ? hurry : big)); continue; }
                 if (g.Pulling && g.Velocity == 0 && g.Height == 0 && !g.Air)
                 {

@@ -29,6 +29,8 @@ Shader "Drakepg/PaperStack"
             #pragma vertex vert
             #pragma fragment frag
             #pragma target 4.0
+            // In the editor it is ready before the first picture, not drawn as cyan squares until it is.
+            #pragma editor_sync_compilation
             // Three smaller programs instead of one with every shape in it: it compiles in seconds and runs lighter
             // (PaperStack.cs picks the material by the shape's number).
             #pragma multi_compile_local_fragment BURN_SET CARD_SET CUT_SET
@@ -534,6 +536,40 @@ Shader "Drakepg/PaperStack"
                 return best - k * 2.2;
             }
 
+            // A cloud: six round lobes on a flat foot, breathing; the origin is its middle.
+            float Cloud(float2 q, int k)
+            {
+                float S = SIZE * OPEN, best = -100;
+                if (S < 6) return -100;
+                [unroll] for (int i = 0; i < 6; i++)
+                {
+                    float m = (i - 2.5) / 2.5, h = hash21(float2(i, SEED));
+                    float r = S * (.34 - .17 * m * m + .05 * h) * (1 + .035 * sin(AGE * (1.2 + h) + i * 2.1));
+                    best = max(best, r - length(q - float2(m * S * .68, S * (.13 - .13 * m * m + .05 * h))));
+                }
+                // Flat under it; each sheet a little smaller and higher than the one before.
+                return min(best, (q.y + S * .17) * 1.0) - (k > 0 ? 2.4 : 0) - S * .085 * max(0, k - 1);
+            }
+
+            // A tangle of briars: four arches out of the ground, spikes along both their sides, a lighter line down the middle.
+            float Briar(float2 q, int k)
+            {
+                float best = -100;
+                [loop] for (int i = 0; i < 4; i++)
+                {
+                    float h = hash21(float2(i + 7, SEED)), R = SIZE * (.34 + .17 * h) * saturate(OPEN * 1.15 - .1 * h);
+                    if (R < 5) continue;
+                    float2 p = q - float2((i - 1.5) * SIZE * .25, (h - .75) * SIZE * .16);
+                    p.x *= 1.18 - .3 * h;
+                    float r = length(p), f = abs(frac(atan2(p.y, p.x) * (13 + i) / 6.2831853 + h) * 2 - 1);
+                    float w = SIZE * (.034 + .085 * pow(saturate(1 - f * 2.1), 1.2));
+                    float d = min((w - abs(r - R)) * .8, q.y + 2) - min(k, 1) * 2;
+                    if (k == 2) d = min(d, SIZE * .014 - abs(r - R - SIZE * .008));
+                    best = max(best, d);
+                }
+                return best;
+            }
+
             float Shape(float2 q, int k)
             {
                 int s = (int)(_Of.x + .5);
@@ -555,6 +591,8 @@ Shader "Drakepg/PaperStack"
                 [branch] if (s == 12) return Crease(q, k);
                 [branch] if (s == 13) return Zap(q, k);
                 [branch] if (s == 14) return Streamers(q, k);
+                [branch] if (s == 16) return Cloud(q, k);
+                [branch] if (s == 17) return Briar(q, k);
                 return Sight(q, k);
             #else
                 [branch] if (s == 0) return Flame(q, k);

@@ -137,17 +137,18 @@ namespace Drakepg
                     }
                 }
             }
-            // A click while the blocks sleep (StillAsleep): the first few times it says why nothing went off.
-            if ((farFor -= dt) > 0 && Run.Asleep && farAt < Run.Row.Count && !paused && overlay == null)
+            // A piece that leaves something on the road, until he has left one of that mask: before what is only best to know.
+            if ((want == null || want == ClimbLesson.Threes || want == ClimbLesson.Alone || want == ClimbLesson.BestSize || want == ClimbLesson.Grows || want == ClimbLesson.Together) &&
+                Run.State == Phase.Fighting && !paused && overlay == null && LeavesNew() is int leaves && leaves >= 0)
             {
-                want = ClimbLesson.Far;
-                piece = farAt;
-                said = "Nobody near yet";
+                want = LeavesLesson(Run.Row[leaves].Kind);
+                piece = leaves;
+                said = $"Puts down: {ClimbBook.ThingNames[Run.Row[leaves].Kind].ToLowerInvariant()}";
             }
             cueOn = want;
             CuePiece = piece;
             // The row's arrow and ring: on the whole piece holding the tile.
-            bool rowCue = want == ClimbLesson.Grows || want == ClimbLesson.Threes || want == ClimbLesson.Alone || want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize || want == ClimbLesson.Chain || want == ClimbLesson.Big || said != null;
+            bool rowCue = want >= ClimbLesson.LeavesFire || want == ClimbLesson.Grows || want == ClimbLesson.Threes || want == ClimbLesson.Alone || want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize || want == ClimbLesson.Chain || want == ClimbLesson.Big || said != null;
             // The arrow and its words step aside while the wave's words sit low in the same band (its ring stays).
             cueRow.On = rowCue && !LowStampUp;
             if (rowCue && piece >= 0 && piece < Run.Row.Count)
@@ -161,7 +162,7 @@ namespace Drakepg
                 cueRow.Point((left + right) * .5f, top - (Run.Leaps ? 40 : 16));
                 if (said == null && want == ClimbLesson.Grows) said = "Thorn: grows by itself";
                 if (said == null && (want == ClimbLesson.Threes || want == ClimbLesson.Alone))
-                    said = $"{ClimbBook.MaskNames[Run.Row[first].Kind]}: {ClimbBook.BestWords(Run.Row[first].Kind).ToLowerInvariant()}";
+                    said = $"{FusedFace.NameOf(Run.Row[first].Kind)}: {ClimbBook.BestWords(Run.Row[first].Kind, Run.PartnerOf(Run.Row[first].Kind)).ToLowerInvariant()}";
                 var words = said ?? (want == ClimbLesson.Big ? "All three, on everyone" : want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold: the most hits");
                 cueRow.Q<Label>().text = words;
                 float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);

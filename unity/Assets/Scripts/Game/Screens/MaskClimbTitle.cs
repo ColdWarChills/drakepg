@@ -32,15 +32,16 @@ namespace Drakepg
         public override void Enter()
         {
             Saves.SelectMage(false);
+            FusedFace.Show((-1, -1));
             // The music starts loading here, in the background; the room loop plays once it has.
             ClimbMusic.Prepare();
             // The small marks and the town's pictures get ready behind the title, so what opens next does not stall.
             ClimbGlyphs.Prepare();
             if (!ClimbSkin.Paper) TownHouse.Preload();
-            // Where Play or "Climb on" goes straight into a fight, that fight's pictures too.
-            if (ClimbStore.NeverClimbed || ClimbStore.RunGoesOn)
+            // Where Play goes straight into a fight, that fight's pictures too.
+            if (ClimbStore.NeverClimbed)
             {
-                MaskClimbScreen.PreloadPlaces(ClimbStore.RunGoesOn ? ClimbStore.RunTier : 1);
+                MaskClimbScreen.PreloadPlaces(1);
                 MaskClimbScreen.PreparePictures();
             }
             ink = MaskClimbScreen.InksOf(1);
@@ -60,22 +61,13 @@ namespace Drakepg
             name.style.opacity = 0;
             row = new ClimbRowDemo(Root, 742, 596);
             row.style.opacity = 0;
-            // A run that has felled a boss waits here: its button first, the masks room under it.
-            goesOn = ClimbStore.RunGoesOn;
             float y = 462;
-            if (goesOn)
-            {
-                var on = PaperUi.Button(Root, NameX, y, "Climb on", ClimbOn, 250, 64, 30, ink.Accent, ink.Ink);
-                on.name = "title-climb-on";
-                Ui.Text(Root, NameX, y + 45, "Next: " + ClimbStore.BossName(ClimbStore.RunTier), 17, ink.Ink, true, .5f, .5f).name = "title-next";
-                y += 90;
-            }
-            var play = PaperUi.Button(Root, NameX, y, goesOn ? "Town" : "Play", Play, goesOn ? 210 : 250, goesOn ? 50 : 64, goesOn ? 22 : 30, ink.Accent, ink.Ink, !goesOn);
+            var play = PaperUi.Button(Root, NameX, y, "Play", Play, 250, 64, 30, ink.Accent, ink.Ink);
             play.name = "title-play";
-            y += goesOn ? 58 : 76;
+            y += 76;
             var settings = PaperUi.Button(Root, NameX, y, "Settings", Settings, 210, 50, 22, ink.Accent, ink.Ink, false);
             settings.name = "title-settings";
-            y += goesOn ? 58 : 64;
+            y += 64;
             var quit = PaperUi.Button(Root, NameX, y, "Quit", Application.Quit, 210, 50, 22, ink.Accent, ink.Ink, false);
             quit.name = "title-quit";
             TestLink();
@@ -106,28 +98,15 @@ namespace Drakepg
         {
             if (leaving || !InputEnabled) return;
             leaving = true;
-            // The first press ever is the fight: the city means something once there is ink to spend in it.
+            // The first press ever is the fight, for Thorn's house: the city comes after it. From then on Play is the city.
             if (ClimbStore.NeverClimbed)
             {
-                var setup = ClimbStore.NewRun(ClimbStore.LastSetup.Worn, 1);
+                var setup = ClimbStore.NewRun(ClimbStore.Worn, Drakepg.Rules.MaskClimb.Thorn);
                 ClimbStore.Remember(setup);
                 GameRoot.I.Go(new MaskClimbScreen(new Drakepg.Rules.MaskClimb(System.Environment.TickCount, setup)));
                 return;
             }
             GameRoot.I.Go(new MaskClimbRoom());
-        }
-
-        bool goesOn;
-
-        /// <summary>The kept run's next climb, straight from the title.</summary>
-        public void ClimbOn()
-        {
-            if (leaving || !InputEnabled) return;
-            var setup = ClimbStore.RunSetup;
-            // The ending he closed the game on comes first, in the room.
-            if (setup == null || ClimbStore.Progress.EndingOwed) { Play(); return; }
-            leaving = true;
-            GameRoot.I.Go(new MaskClimbScreen(new Drakepg.Rules.MaskClimb(System.Environment.TickCount, setup)));
         }
 
         /// <summary>The settings sheet over the title (Back or Esc shuts it).</summary>
@@ -184,7 +163,7 @@ namespace Drakepg
                 if (keys != null && keys.escapeKey.wasPressedThisFrame) settingsPanel.Close();
                 return;
             }
-            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) { if (goesOn) ClimbOn(); else Play(); }
+            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) Play();
         }
 
         // --- The sheet: the room's painting, shown only where the brush has been (as in the room and the climb) ---

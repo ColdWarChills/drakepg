@@ -216,7 +216,10 @@ namespace Drakepg.Rules
             public int Held;
             public Foe At, To;
             public float U, Took, Idle;
-            public bool Jumping => Landed > 0;
+            // Seconds it has waited at the light's end for somebody to come (MaskClimb.Things.cs), and the last thing it flew through.
+            public float Hung;
+            public Thing Passed;
+            public bool Jumping => Landed > 0 || To != null;
             // The way of the half that splits off (the card "Split"); Part: this is that half.
             public List<Foe> Fork;
             public bool Part;
@@ -257,7 +260,10 @@ namespace Drakepg.Rules
             // Every hit of a shot after its first (amount = damage; foe.By = the shot).
             Jump,
             // A boss is at a mark of its bar: its plates close (amount = the mark, 1 or 2) and its big move comes.
-            Shut }
+            Shut,
+            // Things on the road (MaskClimb.Things.cs), amount = the mask whose thing it is: a cast left one or made it new; it did
+            // something to foe for the first time (the cloud: null, as it strikes); a shot flew through it; it is gone.
+            Leave, Caught, Through, Gone }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -372,6 +378,7 @@ namespace Drakepg.Rules
             Pack.Clear();
             ClearSeats();
             Shots.Clear();
+            Things.Clear();
             Allies.Clear();
             Events.Clear();
             answers.Clear();
@@ -384,7 +391,8 @@ namespace Drakepg.Rules
             if (RunOpening)
             {
                 // A run's first lesson opens on a chain laid out: the fourth block joins three, those join the next three.
-                foreach (int slot in LessonFloor && Setup.Run ? new[] { 0, 1, 1, 2, 1, 0, 0 } : new[] { 0, 0, 1, 0, 2, 2 }) row.Add(new Tile(worn[slot]));
+                // Every other one opens on a piece that sets the road up, if a worn mask leaves something there (MaskClimb.Things.cs).
+                foreach (int slot in LessonFloor && Setup.Run ? new[] { 0, 1, 1, 2, 1, 0, 0 } : Opening()) row.Add(new Tile(worn[slot]));
             }
             else if (!LaySetTable()) for (int i = 0, n = CurrentTwist == ClimbTwist.FullHand ? Room : 6; i < n; i++) row.Add(new Tile(Draw()));
             OpenPairs();
@@ -426,7 +434,7 @@ namespace Drakepg.Rules
             if (i >= 0) return Pick(i);
             if (doors.Count > 0) return PickDoor(0);
             // A mask at its last level takes the pick and stays as it is.
-            if (Levels[kind] < MaxLevel) Levels[kind]++;
+            Raise(kind);
             AfterPick();
             return true;
         }
@@ -448,30 +456,18 @@ namespace Drakepg.Rules
             int n = 1;
             // A frozen block stands alone: nothing joins across it.
             if (row[start].Ice > 0 || row[start].Big) return 1;
-            while (n < PieceCap && start + n < row.Count && Same(row[start+n].Kind, row[start].Kind) && row[start+n].Ice <= 0 && !row[start+n].Big) n++;
+            while (n < PieceCap && start + n < row.Count && row[start+n].Kind == row[start].Kind && row[start+n].Ice <= 0 && !row[start+n].Big) n++;
             return n;
         }
 
         public bool Bridges(int start, int count) => start > 0 && start + count < row.Count &&
-            Same(row[start-1].Kind, row[start+count].Kind) && !Same(row[start].Kind, row[start-1].Kind) &&
+            row[start-1].Kind == row[start+count].Kind && row[start].Kind != row[start-1].Kind &&
             row[start-1].Ice <= 0 && row[start+count].Ice <= 0 && !row[start-1].Big && !row[start].Big && !row[start+count].Big;
 
-        // The old climb wants a leader on screen; a setup climb takes a block at every moment of a floor, until 2026-12-23:
-        /// <summary>Nobody is in the light, so the blocks sleep: a click would throw its hits at an empty road. They wake as the
-        /// first monster steps in, and the row has filled up by then (his "I just mash", "blocks come in slower").</summary>
-        public bool Asleep
-        {
-            get
-            {
-                if (!Jumps || State != Phase.Fighting) return false;
-                // (One about to step in counts: a shot hangs that long at the light's end, JumpIdle.)
-                foreach (var e in Pack) if (e.Hp > 0 && e.Delay <= 0 && e.X - e.Speed * .4f < Lit) return false;
-                return true;
-            }
-        }
-        /// <summary>A floor is being played (the blocks may sleep all the same).</summary>
-        public bool Acting => (State == Phase.Waiting || State == Phase.Fighting) && (plans != null || Attacker?.Visible == true);
-        public bool CanPlay => Acting && !Asleep;
+        // The old climb wants a leader on screen; a setup climb takes a block at every moment of a floor. (For half a day on
+        // 2026-12-23 the blocks slept while nobody was in the light; his "Waiting for cards suck, I start play, I can start
+        // pressing cards/blocks". What is pressed on an empty road now: MaskClimb.Things.cs.)
+        public bool CanPlay => (State == Phase.Waiting || State == Phase.Fighting) && (plans != null || Attacker?.Visible == true);
 
         public bool Play(int index)
         {
@@ -483,7 +479,7 @@ namespace Drakepg.Rules
             State = Phase.Fighting;
             int size = Span(start);
             if (Lead == Fang) { start = Gather(index); size = reached.Count; }
-            int kind = KindOf(start, size);
+            int kind = row[start].Kind;
             bool freed = MeltBeside(start, size);
             ThawKept(start, size);
             // The helpers go where the click was shown to send them.
@@ -555,8 +551,9 @@ namespace Drakepg.Rules
                 if (Jumps && i < Math.Min(asked.Ways, count) && asked.Way[i].Count > 0) { SetWay(more, i); more.Only = more.Way[0]; }
             }
             CastRule(kind, size, first);
+            Leave(kind, blocks, road);
             // Two masks fused: what the other one does beside its shot happens too.
-            if (IsFused(kind)) CastRule(PartnerOf(kind), size, first);
+            if (IsFused(kind)) { CastRule(PartnerOf(kind), size, first); Leave(PartnerOf(kind), blocks, road); }
             if (first.Aim != null) first.Shove = 0;
             // Any other cast ends a Ram streak.
             if (kind != Ram && PartnerOf(kind) != Ram) { Streak = 0; StreakLeft = 0; }
@@ -564,7 +561,7 @@ namespace Drakepg.Rules
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             Casts[size]++;
-            if (size == 1 && BestOf[kind] > 1) Lone[kind]++;
+            if (size == 1 && BestOf[kind] > 1 && (!IsFused(kind) || BestOf[fuseB] > 1)) Lone[kind]++;
             if (calls) CallTeam();
             CastCards(kind, size, joined, links, golds, effects, power, pierce, count, skip, road);
             CastFinds(kind, size, joins);
@@ -617,7 +614,7 @@ namespace Drakepg.Rules
             StepFinds(dt);
             StepLead(dt);
             StepWards(dt);
-            if ((draw += (plans != null && Refill && row.Count <= 2 ? 2 : Jumps && Asleep ? RestDraw : 1) * dt) >= DrawPeriod)
+            if ((draw += (plans != null && Refill && row.Count <= LowRow ? LowDraw : Jumps && Quiet ? RestDraw : 1) * dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
                 // A broken mask's block is drawn and dropped, so the draw order never changes. While shots leap no beat is lost
@@ -656,8 +653,10 @@ namespace Drakepg.Rules
                     if (s.Left <= 0) Shots.RemoveAt(i);
                     continue;
                 }
+                if (Jumps && s.Aim == null && s.X >= HangAt) { Hang(s, dt); continue; }
                 float prev = s.X;
                 s.X += s.Speed*dt;
+                bool met = false;
                 if (s.Aim != null)
                 {
                     if (s.X < s.Aim.X) continue;
@@ -672,7 +671,9 @@ namespace Drakepg.Rules
                     if (e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
                     if (Jumps)
                     {
+                        met = true;
                         s.X = e.X;
+                        Through(s, prev, s.X);
                         Landed(s, e);
                         break;
                     }
@@ -705,8 +706,15 @@ namespace Drakepg.Rules
                     }
                     if (!GoesOn(e, ref s.Left, ref s.Nicks)) break;
                 }
+                if (Jumps && !met)
+                {
+                    s.X = Math.Min(s.X, HangAt);
+                    Through(s, prev, s.X);
+                    continue;
+                }
                 if (s.Left <= 0 || s.X > Lit+80) Shots.RemoveAt(i);
             }
+            StepThings(dt);
             foreach (var e in Pack)
             {
                 if (e.Burn <= 0 || e.Hp <= 0 || e.Aimed || e.Impact > 0) continue;
@@ -1026,7 +1034,8 @@ namespace Drakepg.Rules
         public int Aim(Foe e)
         {
             // Stone draws the swings while it stands.
-            if (plans != null && Wears(Stone) && !Broken(Stone)) return Stone;
+            int stone = plans != null ? CarrierOf(Stone) : -1;
+            if (stone >= 0 && !Broken(stone)) return stone;
             var from = RowFrom[Group(e)];
             for (int n = 0; n < 3; n++)
             {

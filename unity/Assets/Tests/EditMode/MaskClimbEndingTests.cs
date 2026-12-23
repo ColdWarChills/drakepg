@@ -6,9 +6,27 @@ using static Drakepg.Rules.MaskClimb;
 
 namespace Drakepg.Tests
 {
-    // The ending: the first win of climb 3, once, and the whole run's numbers it shows.
+    // The ending: the tower's first fall, once, and the whole run's numbers it shows.
     public sealed class MaskClimbEndingTests
     {
+        [SetUp] public void New() => NewFight.On();
+        [TearDown] public void Old() => NewFight.Off();
+
+        internal static MaskClimb WinIt(MaskClimb c)
+        {
+            for (int i = 0; i < 20000 && c.State != Phase.Won; i++)
+            {
+                Assert.AreNotEqual(Phase.Lost, c.State);
+                if (c.State == Phase.Choosing) { if (c.Doors.Count > 0) c.PickDoor(0); else c.Pick(0); }
+                c.StartNow();
+                foreach (var e in c.Pack) e.Hp = 0;
+                foreach (int k in c.Worn) c.Masks[k] = c.Full(k);
+                c.Advance(.05f, false);
+            }
+            Assert.AreEqual(Phase.Won, c.State);
+            return c;
+        }
+
         static MaskClimb Climb(int seed, int tier) =>
             new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = new[] { Bow, Fire, Dead },
                 Twists = new[] { ClimbTwist.None, ClimbTwist.None, ClimbTwist.None } });
@@ -39,12 +57,21 @@ namespace Drakepg.Tests
             return c;
         }
 
-        [Test]
-        public void TheFirstWinOfClimbThreeIsTheEnding()
+        static ClimbProgress AllLit()
         {
-            var p = new ClimbProgress { Open = 3 };
+            var p = new ClimbProgress();
+            foreach (int i in ClimbTown.Order) Assert.IsTrue(p.Win(i));
+            return p;
+        }
+
+        static MaskClimb Tower(int seed, ClimbProgress p) => WinIt(new MaskClimb(seed, p.FightFor(ClimbTown.Tower, new[] { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead })));
+
+        [Test]
+        public void TheTowerIsTheEnding()
+        {
+            var p = AllLit();
             Assert.IsFalse(p.Ended);
-            var r = p.Finish(Won(1, 3));
+            var r = p.Finish(Tower(1, p));
             Assert.IsTrue(r.Won);
             Assert.IsTrue(r.Ending);
             Assert.IsFalse(p.Ended, "won, not seen yet");
@@ -53,11 +80,9 @@ namespace Drakepg.Tests
         [Test]
         public void TheEndingIsOwedUntilItIsSeen()
         {
-            var p = new ClimbProgress { Open = 3 };
+            var p = AllLit();
             Assert.IsFalse(p.EndingOwed);
-            Assert.IsTrue(p.Finish(Won(1, 3)).Ending);
-            Assert.IsTrue(p.EndingOwed);
-            Assert.IsTrue(p.Finish(Won(2, 3)).Ending, "won again before it was seen: still to come");
+            Assert.IsTrue(p.Finish(Tower(1, p)).Ending);
             Assert.IsTrue(p.EndingOwed);
             p.SawEnding();
             Assert.IsFalse(p.EndingOwed);
@@ -77,12 +102,12 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void AWinSavedBeforeTheEndingWasSeenLoadsOwed()
+        public void ATowerThatFellBeforeTheEndingWasSeenLoadsOwed()
         {
-            var p = new ClimbProgress { Open = 3 };
-            p.Finish(Won(1, 3));
+            var p = AllLit();
+            p.Finish(Tower(1, p));
             var back = JsonUtility.FromJson<ClimbProgress>(JsonUtility.ToJson(p));
-            Assert.AreEqual(1, back.Wins[2]);
+            Assert.AreEqual(1, back.Nights);
             Assert.IsFalse(back.Ended);
             Assert.IsTrue(back.EndingOwed);
             back.SawEnding();
@@ -103,7 +128,8 @@ namespace Drakepg.Tests
 
         [TestCase(1)]
         [TestCase(2)]
-        public void AWinOfClimbOneOrTwoIsNeverTheEnding(int tier)
+        [TestCase(3)]
+        public void AWinOfAClimbAloneIsNeverTheEnding(int tier)
         {
             var p = new ClimbProgress { Open = 3 };
             var r = p.Finish(Won(1, tier));
@@ -113,14 +139,14 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void ALostClimbThreeIsNeverTheEnding()
+        public void ALostTowerIsNeverTheEnding()
         {
-            var p = new ClimbProgress { Open = 3 };
+            var p = AllLit();
             var r = p.Finish(Lost(1, 3));
             Assert.IsFalse(r.Won);
             Assert.IsFalse(r.Ending);
             Assert.IsFalse(p.Ended);
-            Assert.IsTrue(p.Finish(Won(2, 3)).Ending, "the win after it is");
+            Assert.IsTrue(p.Finish(Tower(2, p)).Ending, "the win after it is");
         }
 
         [Test]
@@ -139,14 +165,15 @@ namespace Drakepg.Tests
             try
             {
                 ClimbStore.Use(path);
-                Assert.IsTrue(ClimbStore.Finish(Won(1, 3)).Ending);
+                foreach (int i in ClimbTown.Order) ClimbStore.Progress.Win(i);
+                Assert.IsTrue(ClimbStore.Finish(Tower(1, ClimbStore.Progress)).Ending);
                 ClimbStore.Use(path);
                 Assert.IsTrue(ClimbStore.Progress.EndingOwed, "closed before it was seen: owed in the file");
                 ClimbStore.SawEnding();
                 ClimbStore.Use(path);
                 Assert.IsTrue(ClimbStore.Progress.Ended, "read back from the file");
                 Assert.IsFalse(ClimbStore.Progress.EndingOwed);
-                Assert.IsFalse(ClimbStore.Finish(Won(2, 3)).Ending);
+                Assert.IsFalse(ClimbStore.RunGoesOn, "the tower ends the run");
             }
             finally
             {

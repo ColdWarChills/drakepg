@@ -192,12 +192,14 @@ namespace Drakepg
             if (artJob != null) FinishArt();
             GiveSpots();
             view.Step(dt);
+            StepThings(dt);
             // Mask events (Stone's mend, Shell's ward) have no monster.
             bool logging = ClimbFrameLog.Running;
             foreach (var ev in Run.Events)
                 if (logging) ClimbFrameLog.Saw(ev.effect);
             foreach (var ev in Run.Events)
-                if (ev.effect >= Effect.Split) ReactJump(ev.effect,ev.foe,ev.amount);
+                if (ev.effect >= Effect.Leave) ReactThing(ev.effect,ev.foe,ev.amount);
+                else if (ev.effect >= Effect.Split) ReactJump(ev.effect,ev.foe,ev.amount);
                 else if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount,ev.foe);
                 else if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
                 else if (ev.foe == null) ReactMask(ev.effect,ev.amount);
@@ -265,6 +267,8 @@ namespace Drakepg
                     else bolt.Muzzle=MuzzleOf(s.Kind);
                     bolts[s]=bolt;
                 }
+                // It flew through a fire, a hedge, a cloud, the ice: it carries that along from there (MaskClimbThings.cs).
+                if (s.Passed!=null && bolt.Look!=null && bolt.Look.Paper && bolt.Look.Carried!=s.Passed) Carry(s,bolt.Look);
                 // From its first hit on it leaps from one to the next, in every view (MaskClimbJumps.cs).
                 if (s.Jumping)
                 {
@@ -320,6 +324,12 @@ namespace Drakepg
             foreach (var p in bolts) if (!fighting || !Run.Shots.Contains(p.Key)) expired.Add(p.Key);
             foreach (var s in expired) { RetireHop(s); Retire(s,bolts[s]); bolts.Remove(s); }
             expired.Clear();
+            if (hanging>0)
+            {
+                bool any=false;
+                foreach (var p in bolts) if (p.Value.Look!=null && p.Value.Look.Hang>=0 && !p.Key.Jumping) { any=true; break; }
+                if (!any) hanging=0;
+            }
             StepHops(dt);
         }
 
@@ -392,6 +402,12 @@ namespace Drakepg
                     to=feet-new Vector2(0,body);
                     toX=next.X;
                     toFloor=feet.y;
+                }
+                else if (Run.Leaps && s.Only==null)
+                {
+                    // Nobody in the light: to its end, where it waits for the first one.
+                    to=HangSpot(s,bolt.Look,out toFloor);
+                    toX=HangAt;
                 }
                 else
                 {

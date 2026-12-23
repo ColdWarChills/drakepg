@@ -80,16 +80,9 @@ namespace Drakepg
             row.style.opacity = 0;
             menu = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             menu.pickingMode = PickingMode.Ignore;
-            goesOn = ClimbStore.RunGoesOn;
             float y = 316;
-            if (goesOn)
-            {
-                Entry(y, "Climb on", ClimbOn, "title-climb-on", 40);
-                Ui.Text(menu, Left + 2, y + 32, "Next: " + ClimbStore.BossName(ClimbStore.RunTier), 17, ClimbSkin.Quiet, true, 0, .5f).name = "title-next";
-                y += 82;
-            }
-            Entry(y, goesOn ? "Town" : "Play", Play, "title-play", goesOn ? 30 : 40);
-            Entry(y += goesOn ? 54 : 66, "Settings", Settings, "title-settings", 30);
+            Entry(y, "Play", Play, "title-play", 40);
+            Entry(y += 66, "Settings", Settings, "title-settings", 30);
             Entry(y + 54, "Quit", Application.Quit, "title-quit", 30);
             TestLink();
             Hang();
@@ -134,11 +127,9 @@ namespace Drakepg
         /// <summary>The masks worn last, in the light before the door: the leader (or the first) in front and biggest.</summary>
         void Hang()
         {
-            var last = ClimbStore.LastSetup;
-            var worn = new List<int>();
-            if (last.Worn != null) foreach (int k in last.Worn) if (k >= 0 && k < Kinds && !worn.Contains(k)) worn.Add(k);
-            for (int k = 0; worn.Count < 3 && k < Kinds; k++) if (!worn.Contains(k)) worn.Add(k);
-            if (last.Lead >= 0 && worn.Remove(last.Lead)) worn.Insert(0, last.Lead);
+            int lead = ClimbStore.LastSetup.Lead;
+            var worn = new List<int>(ClimbStore.Worn);
+            if (lead >= 0 && worn.Remove(lead)) worn.Insert(0, lead);
             var at = new[] { new Vector2(668, 404), new Vector2(520, 330), new Vector2(826, 328) };
             var side = new[] { 218f, 150f, 150f };
             var foot = new[] { 575f, 505f, 505f };

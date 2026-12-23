@@ -245,7 +245,7 @@ namespace Drakepg
             Head(R, at, "Save");
             Key(R, at + 20, Half, 40, "+500 ink", () => Saved(ClimbStore.CheatInk(500), "500 ink added"), "cheats-ink");
             Key(R + Half + 8, at + 20, Half, 40, "Open everything", () => Saved(ClimbStore.CheatOpenAll(), "Every climb, mask and place is open"), "cheats-open-all");
-            Key(R, at + 66, Half, 40, "Open all depths", () => Saved(ClimbStore.CheatOpenDepths(), "Every depth is open"), "cheats-open-depths");
+            Key(R, at + 66, Half, 40, "Free a place", () => { if (ClimbStore.CheatFree()) ClimbCheats.Leave(new MaskClimbRoom()); else Saved(false, ""); }, "cheats-free");
             Key(R + Half + 8, at + 66, Half, 40, "Start as new player", () => { if (ClimbStore.CheatNewPlayer()) ClimbCheats.Leave(new MaskClimbTitle()); else Saved(false, ""); }, "cheats-new-player", false, 16);
             if (ClimbStore.CanPutBack)
             {

@@ -39,7 +39,7 @@ namespace Drakepg
             gaugeFill = new BigBlock(gaugeClip, 0, 0, GaugeW, GaugeH, Run.Worn);
             var words = new System.Text.StringBuilder(Run.Leaps ? "Every hit fills it. Full, it drops a block with all three masks:" :
                 "Fills with every block you cast, twice as fast in a chain. Full, it drops a block with all three masks:");
-            foreach (int k in Run.Worn) words.Append($"\n{Names[k]}: {ClimbBook.BigWords[k]}");
+            foreach (int k in Run.Worn) words.Append($"\n{FusedFace.NameOf(k)}: {ClimbBook.BigWords[k]}{(Run.IsFused(k) ? ", " + ClimbBook.BigWords[Run.PartnerOf(k)] : "")}");
             Tooltip.Attach(gauge, "All out", words.ToString());
             Show(gauge, false);
             // Beside the block it fills, clear of its word.

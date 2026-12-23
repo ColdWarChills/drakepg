@@ -101,6 +101,7 @@ namespace Drakepg.Rules
         {
             Pack.Clear();
             Shots.Clear();
+            Things.Clear();
             if (Floor == Last)
             {
                 State = Phase.Won;

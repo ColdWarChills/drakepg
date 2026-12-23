@@ -414,6 +414,7 @@ namespace Drakepg
             if (!on)
             {
                 HideGhosts(0);
+                HideThings(0);
                 HideHelpers();
                 if (aim.Alpha != aimShown) { aim.Alpha = aimShown; aim.MarkDirtyRepaint(); }
                 if (aimShown <= 0) { aim.Path.Clear(); aim.Rings.Clear(); }
@@ -449,7 +450,8 @@ namespace Drakepg
             if (pv.Smash == null && !pv.Big)
             {
                 Foe last = pv.Count > 0 ? pv.Hits[pv.Count-1] : null;
-                if (pv.Ways > 0) LeapPath(pv);
+                if (pv.Hangs && view is FieldView) HangPath(pv);
+                else if (pv.Ways > 0) LeapPath(pv);
                 else if (SideView) SidePath(pv,last);
                 else ThreadPath(pv);
             }
@@ -517,6 +519,14 @@ namespace Drakepg
                 aim.Rings.Add(ring);
             }
             HideGhosts(ghosts);
+            // What it leaves on the road (MaskClimbThings.cs).
+            int left = 0;
+            if (view is FieldView)
+            {
+                if (pv.Leaves >= 0) AimThing(left++,pv.Leaves,pv.Road);
+                if (pv.LeavesToo >= 0) AimThing(left++,pv.LeavesToo,pv.Road);
+            }
+            HideThings(left);
             MarkHelpers(pv,paper);
             MarkCare(pv);
         }

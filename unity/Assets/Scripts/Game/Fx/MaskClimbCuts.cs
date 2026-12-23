@@ -607,13 +607,14 @@ namespace Drakepg
         void PopUpFace(int kind, float part)
         {
             FinishArt();
-            if (ghostSprites == null || ghostSprites[kind] == null) return;
+            var picture = FaceOf(kind);
+            if (picture == null) return;
             int slot = Mathf.Max(0, SlotOf(kind));
             float side = 300 * part, floor = view.MaskFloor(slot) - 60, x = MaskAt(kind).x;
             var go = new GameObject("mask face");
             go.transform.SetParent(World, false);
             var r = go.AddComponent<SpriteRenderer>();
-            r.sprite = ghostSprites[kind];
+            r.sprite = picture;
             r.sortingOrder = Under - 60;
             var shade = MakeShade("face");
             PaperLight.Flash(new Vector2(x, floor + 24), Light(kind), 1.1f, 330, .55f, 120);

@@ -29,7 +29,7 @@ namespace Drakepg.Rules
         public int Answered { get; private set; }
 
         /// <summary>`kind` casting `size` blocks makes the other masks answer.</summary>
-        public bool CallsTeam(int kind, int size) => plans != null && !LessonFloor && GoldPiece(kind, size);
+        public bool CallsTeam(int kind, int size) => plans != null && !LessonFloor && (GoldPiece(kind, size) || IsFused(kind) && GoldPiece(fuseB, size));
         /// <summary>The mask answers a gold piece cast now by `caster`.</summary>
         public bool Answers(int kind, int caster) => kind != caster && kind != PartnerOf(caster) && Wears(kind) && !Broken(kind);
 

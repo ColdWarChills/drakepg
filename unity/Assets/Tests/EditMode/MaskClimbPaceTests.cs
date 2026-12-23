@@ -29,33 +29,50 @@ namespace Drakepg.Tests
             c.Events.Clear();
         }
 
+        // Nobody in the light: the first few of a floor fell and the next ones are still far out in the dark.
+        static void Clear(MaskClimb c)
+        {
+            foreach (var e in c.Pack) if (e.X < Lit + 260) e.Hp = 0;
+            for (int i = 0; i < 100 && !c.Quiet; i++) Step(c);
+            Assert.IsTrue(c.Quiet, "they fell, the next ones are on their way");
+        }
+
+        // "Waiting for cards suck, I start play, I can start pressing cards/blocks" (2026-12-23).
         [Test]
-        public void BlocksSleepWhileNobodyIsInTheLightAndNoneIsWasted([Values(1, 2, 3)] int tier)
+        public void ABlockMayBePressedAtEveryMomentAndItsShotWaitsForTheFirstToCome([Values(1, 2, 3)] int tier)
         {
             var c = Climb(5, tier, Bow, Fire, Dead);
-            Assert.IsFalse(c.Asleep, "a climb opens with the first few in the light");
-            foreach (var e in c.Pack) if (e.X < Lit + 200) e.Hp = 0;
-            for (int i = 0; i < 50 && !c.Asleep; i++) Step(c);
-            Assert.IsTrue(c.Asleep, "they fell, the next wave is on its way");
-            int had = c.Row.Count;
-            Assert.IsFalse(c.Play(0));
-            Assert.AreEqual(had, c.Row.Count, "the click cost nothing");
-            float slept = 0;
-            for (; slept < 20 && c.Asleep; slept += .02f) Step(c);
-            Assert.That(slept, Is.InRange(.5f, 8f), "they walk in, and not for long");
-            Assert.IsTrue(c.Play(0));
+            Assert.IsTrue(c.CanPlay, "from the first moment on");
+            Clear(c);
+            Assert.IsTrue(c.CanPlay);
+            c.LayRow(Fire, Fire, Bow, Dead);
+            int hits = c.HitsAt(0);
+            Assert.IsTrue(c.Play(0), "with nobody there too");
+            var shot = c.Shots[0];
+            for (int i = 0; i < 150 && shot.Hung <= 0; i++) Step(c, .01f);
+            Assert.Greater(shot.Hung, 0, "it waits");
+            Assert.AreEqual(HangAt, shot.X, .01f, "at the light's end");
+            Assert.AreEqual(hits, shot.Left, "with every hit it had");
+            int struck = -1;
+            for (int i = 0; i < 900 && shot.Landed == 0; i++)
+            {
+                Step(c, .01f);
+                if (shot.To != null && struck < 0) struck = c.Pack.IndexOf(shot.To);
+            }
+            Assert.AreEqual(1, shot.Landed, "the first one in gets it");
+            Assert.That(shot.At.X, Is.InRange(HangAt - 60, Lit), "right at the light's end");
         }
 
         [Test]
-        public void BlocksComeSlowerInTheFightThanWhileTheySleep()
+        public void TheRowIsNeverEmptyForLong()
         {
             var c = Climb(5, 1, Bow, Fire, Dead);
-            foreach (var e in c.Pack) if (e.X < Lit + 200) e.Hp = 0;
-            for (int i = 0; i < 50 && !c.Asleep; i++) Step(c);
-            c.LayRow(Bow);
-            float asleep = 0;
-            while (c.Asleep && c.Row.Count < 2 && asleep < 9) { Step(c, .01f); asleep += .01f; }
-            Assert.Less(asleep, c.DrawPeriod * .75f, "the row fills while they walk in");
+            c.LayRow(Bow, Bow, Bow);
+            Assert.IsTrue(c.Play(0));
+            Assert.AreEqual(0, c.Row.Count);
+            float t = 0;
+            for (; c.Row.Count == 0 && t < 5; t += .01f) Step(c, .01f);
+            Assert.Less(t, c.DrawPeriod * .55f, "a low row fills twice as quick");
             Assert.GreaterOrEqual(c.DrawPeriod, .9f, "about one block for each click");
         }
 
@@ -63,24 +80,32 @@ namespace Drakepg.Tests
         public void ThornsBlocksGrowIntoAThreeByThemselves()
         {
             var c = Climb(5, 2, Bow, Fire, Thorn);
-            for (int i = 0; i < 400 && c.Asleep; i++) Step(c);
+            for (int i = 0; i < 400 && c.Quiet; i++) Step(c);
             c.LayRow(Bow, Thorn, Fire);
             Assert.AreEqual(1, c.Span(1));
-            float t = 0;
-            for (; t < 12 && c.Span(1) < 3; t += .01f) Step(c, .01f);
-            Assert.AreEqual(3, c.Span(1), "one became three");
-            Assert.AreEqual(2 * SproutEvery, t, .1f);
-            Assert.AreEqual(1, c.Span(0), "nobody else's grows");
-            Assert.AreEqual(Fire, c.Row[4].Kind, "the one behind it only moves up");
-            for (int i = 0; i < 400; i++) Step(c, .01f);
-            Assert.AreEqual(3, c.Row.Skip(1).TakeWhile(b => b.Kind == Thorn).Count(), "no longer than a three");
+            // Nothing falls meanwhile: a full row has no room to grow in, and nobody clicks here. Nor does a mask break.
+            void Whole() { foreach (int k in c.Worn) c.Masks[k] = c.Full(k); Step(c, .01f); }
+            float beat = DrawBeat;
+            try
+            {
+                DrawBeat = 100;
+                float t = 0;
+                for (; t < 12 && c.Span(1) < 3; t += .01f) Whole();
+                Assert.AreEqual(3, c.Span(1), "one became three");
+                Assert.AreEqual(2 * SproutEvery, t, .1f);
+                Assert.AreEqual(1, c.Span(0), "nobody else's grows");
+                Assert.AreEqual(Fire, c.Row[4].Kind, "the one behind it only moves up");
+                for (int i = 0; i < 400; i++) Whole();
+                Assert.AreEqual(3, c.Row.Skip(1).TakeWhile(b => b.Kind == Thorn).Count(), "no longer than a three");
+            }
+            finally { DrawBeat = beat; }
         }
 
         [Test]
         public void ABrokenThornGrowsNothing()
         {
             var c = Climb(5, 2, Bow, Fire, Thorn);
-            for (int i = 0; i < 400 && c.Asleep; i++) Step(c);
+            for (int i = 0; i < 400 && c.Quiet; i++) Step(c);
             c.LayRow(Thorn, Fire);
             c.Masks[Thorn] = 0;
             for (int i = 0; i < 500; i++) Step(c, .01f);
@@ -92,7 +117,7 @@ namespace Drakepg.Tests
         public void ACastOfAnotherMaskDoesNotStopTheGrowing()
         {
             var c = Climb(5, 2, Bow, Fire, Thorn);
-            for (int i = 0; i < 400 && c.Asleep; i++) Step(c);
+            for (int i = 0; i < 400 && c.Quiet; i++) Step(c);
             foreach (var e in c.Pack) e.Hp = e.Full = 100000;
             c.LayRow(Bow, Thorn, Fire);
             for (float t = 0; t < SproutEvery * .8f; t += .01f) Step(c, .01f);
@@ -110,7 +135,7 @@ namespace Drakepg.Tests
         public void LoneClicksAreCountedAndTheirPriceIsWhatTheRowSays()
         {
             var c = Climb(5, 2, Bow, Fire, Dead);
-            for (int i = 0; i < 400 && c.Asleep; i++) Step(c);
+            for (int i = 0; i < 400 && c.Quiet; i++) Step(c);
             foreach (var e in c.Pack) e.Hp = e.Full = 100000;
             void Click(params int[] row)
             {
@@ -135,7 +160,7 @@ namespace Drakepg.Tests
             Assert.IsFalse(c.MostlyLone, "one of four");
         }
 
-        // The row fills by itself while it sleeps, so a floor that only fills it would say a name and do nothing.
+        // The row fills by itself while they walk in, so a floor that only fills it would say a name and do nothing.
         [Test]
         public void NoFloorOfARunOnlyFillsTheRow()
         {

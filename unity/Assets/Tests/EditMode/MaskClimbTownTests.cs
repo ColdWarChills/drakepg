@@ -36,46 +36,6 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void EveryPlaceCanBeReachedFromTheFirstThreeHouses()
-        {
-            var p = new ClimbProgress { Ink = 99999 };
-            Assert.AreEqual(3, p.LitCount);
-            Assert.IsTrue(p.Seen(ClimbTown.Clock), "the first thing to light is in sight");
-            Assert.IsTrue(p.Seen(Thorn), "so is the first boss's mask");
-            Assert.AreEqual(5, Enumerable.Range(0, ClimbTown.Places).Count(p.Seen), "the rest is dark");
-            for (int round = 0; round < ClimbTown.Places; round++)
-                for (int i = 0; i < ClimbTown.Places; i++)
-                {
-                    if (p.Lit(i) || !p.Seen(i)) continue;
-                    if (ClimbTown.IsMask(i) && !ClimbGrowth.ForSale(i)) p.Owned.Add(i); // a boss gave it
-                    else Assert.IsTrue(ClimbTown.IsMask(i) ? p.BuyMask(i) : ClimbTown.ThingOf(i) >= 0 ? p.HeroStep(ClimbTown.ThingOf(i)) : p.LightPlace(i), "place " + i);
-                }
-            Assert.AreEqual(ClimbTown.Places, p.LitCount);
-        }
-
-        [Test]
-        public void ADarkPlaceIsNotForSaleUntilANeighbourIsLit()
-        {
-            var p = new ClimbProgress { Ink = 500 };
-            Assert.AreEqual(0, p.PlacePrice(ClimbTown.Printer));
-            Assert.IsFalse(p.LightPlace(ClimbTown.Printer));
-            Assert.IsFalse(p.BuyMask(Stone));
-            Assert.IsFalse(p.HeroStep(ClimbGrowth.Mending));
-            Assert.AreEqual(500, p.Ink);
-            Assert.IsTrue(p.HeroStep(ClimbGrowth.Slow));
-            foreach (int i in new[] { Stone, Fang, ClimbTown.Mender, ClimbTown.Well }) Assert.IsTrue(p.Seen(i), "place " + i);
-            Assert.IsFalse(p.Seen(ClimbTown.Printer));
-            Assert.IsTrue(p.HeroStep(ClimbTown.ThingOf(ClimbTown.Well)));
-            Assert.AreEqual(ClimbTown.PriceOf(ClimbTown.Printer), p.PlacePrice(ClimbTown.Printer));
-            int before = p.Ink;
-            Assert.IsTrue(p.LightPlace(ClimbTown.Printer));
-            Assert.IsFalse(p.LightPlace(ClimbTown.Printer), "once");
-            Assert.AreEqual(ClimbTown.FirstPlates.Length, p.PlateCount, "it comes with a few plates");
-            foreach (var card in ClimbTown.FirstPlates) Assert.IsTrue(p.PickPrint((int)card) && p.Found(card));
-            Assert.AreEqual(before - ClimbTown.PriceOf(ClimbTown.Printer), p.Ink);
-        }
-
-        [Test]
         public void AnOldSaveOpensWithWhatItOwnsLitAndNothingPicked()
         {
             // Kept before the town: no Town, Plates, Print, Toll or Far in the file.
@@ -84,22 +44,19 @@ namespace Drakepg.Tests
             foreach (int k in p.Owned) Assert.IsTrue(p.Lit(k));
             Assert.IsTrue(p.Lit(ClimbTown.Clock));
             Assert.AreEqual(-1, p.PrintNow);
-            Assert.AreEqual(-1, p.TollNow);
             var s = p.Setup(1, new[] { 0, 1, 2 });
             Assert.AreEqual((-1, 0, -1), (s.Print, s.Redeals, s.Toll));
         }
 
         [Test]
-        public void ALostRunLeavesItsCardsAsPlatesAndItsFloorsAsLamps()
+        public void ALostRunLeavesItsFloorsCounted()
         {
             var p = new ClimbProgress();
             var c = new MaskClimb(5, Run(s => s.Kept = new ClimbKept { Cards = Rank(RowCard.LongPieces) }));
             ToCards(c);
             p.Finish(Lose(c));
-            Assert.IsTrue(p.HasPlate(RowCard.LongPieces));
-            Assert.GreaterOrEqual(p.PlateCount, 1);
             Assert.AreEqual(1, p.Far[0], "one floor cleared");
-            // A shorter climb after it takes no lamp away.
+            // A shorter climb after it takes nothing away.
             p.Finish(Lose(new MaskClimb(6, Run())));
             Assert.AreEqual(1, p.Far[0]);
         }
@@ -126,12 +83,12 @@ namespace Drakepg.Tests
         [Test]
         public void ThePrintedCardIsThereFromTheFirstFloorOfARunOnly()
         {
-            var p = new ClimbProgress { Plates = 1 << (int)RowCard.LongPieces };
-            Assert.IsFalse(p.PickPrint((int)RowCard.LongPieces), "no printer yet");
-            p.Town.Add(ClimbTown.Printer);
-            Assert.IsFalse(p.PickPrint((int)RowCard.Gold), "never carried");
-            Assert.IsTrue(p.PickPrint((int)RowCard.LongPieces));
+            var p = new ClimbProgress();
+            Assert.AreEqual(-1, p.PrintNow, "no printer yet");
+            Assert.IsTrue(p.Win(ClimbTown.Printer));
             var s = p.Setup(1, new[] { 0, 1, 2 });
+            Assert.IsTrue(s.Print >= 0 && RowCards.InDeck((RowCard)s.Print) && p.Found((RowCard)s.Print), "one of the cards he can find");
+            s.Print = (int)RowCard.LongPieces;
             s.Run = true;
             var c = new MaskClimb(3, s);
             Assert.AreEqual(1, c.RankOf(RowCard.LongPieces));
@@ -139,8 +96,6 @@ namespace Drakepg.Tests
             // The next climb of the run carries it like any card, not a second one.
             s.Kept = new ClimbKept { Acts = 1, Cards = Rank(RowCard.LongPieces) };
             Assert.AreEqual(1, new MaskClimb(4, s).RankOf(RowCard.LongPieces));
-            Assert.IsTrue(p.PickPrint(-1));
-            Assert.AreEqual(-1, p.Setup(1, new[] { 0, 1, 2 }).Print);
             // The first climb's lessons have none of the town.
             var lesson = new MaskClimb(3, Run(x => { x.Lessons = true; x.Print = (int)RowCard.LongPieces; x.Redeals = 1; x.Toll = 0; }));
             Assert.AreEqual((0, 0, -1), (lesson.CardsTaken, lesson.Redeals, lesson.Toll));
@@ -183,11 +138,6 @@ namespace Drakepg.Tests
                 Assert.AreEqual(-1, new MaskClimb(2, Run(s => { s.Toll = curse; s.Depth = CurseDepth((ClimbCurse)curse); })).Toll);
             }
             Assert.AreEqual(1, ClimbTown.TollPay(-1));
-            var p = new ClimbProgress();
-            Assert.IsFalse(p.PickToll(0), "no bell yet");
-            p.Town.Add(ClimbTown.Bell);
-            Assert.IsTrue(p.PickToll(1));
-            Assert.AreEqual(1, p.Setup(1, new[] { 0, 1, 2 }).Toll);
         }
 
         [Test]
@@ -199,16 +149,13 @@ namespace Drakepg.Tests
                 ClimbStore.Use(path);
                 var p = ClimbStore.Progress;
                 p.Ink = 500;
-                p.Plates = 1 << (int)RowCard.Gold;
-                Assert.IsTrue(ClimbStore.HeroStep(ClimbGrowth.Slow));
-                Assert.IsTrue(ClimbStore.HeroStep(ClimbTown.ThingOf(ClimbTown.Well)));
-                Assert.IsTrue(ClimbStore.LightPlace(ClimbTown.Printer));
-                Assert.IsTrue(ClimbStore.PickPrint((int)RowCard.Gold));
+                Assert.IsTrue(p.Win(ClimbTown.Well) && p.Win(ClimbTown.Printer));
+                Assert.IsTrue(ClimbStore.AddDot(ClimbTown.Well));
                 ClimbStore.Use(path);
                 p = ClimbStore.Progress;
                 CollectionAssert.AreEqual(new List<int> { ClimbTown.Printer }, p.Town);
-                Assert.AreEqual((int)RowCard.Gold, p.PrintNow);
-                Assert.IsTrue(p.Lit(ClimbTown.Well));
+                Assert.AreEqual((2, 3), p.Dots(ClimbTown.Well));
+                Assert.AreEqual(500 - ClimbGrowth.DotPrice[0], p.Ink);
             }
             finally
             {

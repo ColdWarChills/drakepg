@@ -238,9 +238,9 @@ namespace Drakepg
             // Drumbeat: the mask cast last would break the beat.
             if (lead == Ram)
                 for (int i = 0; i < Run.Row.Count; i++)
-                    tiles[i].style.opacity = Run.Beat > 0 && Run.Row[i].Kind == Run.LastCast && !Run.Row[i].Big ? .5f*RowShade : RowShade;
+                    tiles[i].style.opacity = Run.Beat > 0 && Run.Row[i].Kind == Run.LastCast && !Run.Row[i].Big ? .5f : 1;
             else if (lead == Storm)
-                for (int i = 0; i < Run.Row.Count; i++) tiles[i].style.opacity = dragging && i == dragFrom ? .25f : RowShade;
+                for (int i = 0; i < Run.Row.Count; i++) tiles[i].style.opacity = dragging && i == dragFrom ? .25f : 1;
             bool draws = lead == Fire ? Run.Fusing || hover >= 0 : lead == Thorn || lead == Shell || lead == Fang || lead == Frost || lead == Storm;
             if (draws || marksDrawn) leadMarks.MarkDirtyRepaint();
             marksDrawn = draws;
@@ -251,7 +251,7 @@ namespace Drakepg
         {
             if (sproutMark == null) return;
             bool on = Run.Lead < 0 && Run.GrowAt >= 0 && Run.State == Phase.Fighting;
-            if (on) sproutMark.style.opacity = RowShade;
+            if (on) sproutMark.style.opacity = 1;
             if (on || sproutDrawn) sproutMark.MarkDirtyRepaint();
             sproutDrawn = on;
         }

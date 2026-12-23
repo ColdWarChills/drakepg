@@ -376,7 +376,7 @@ namespace Drakepg.Tests
                         // Climb 1 asks nothing between its floors (his "I don't know what masks do yet and i'm introduced to these things").
                         if (floor == 2 || act == 0 && floor < Last) { Assert.AreEqual(Phase.Fighting, run.State, "straight on into the next floor"); continue; }
                         // Two when one of his three masks is at its best already and nothing else is dealt yet.
-                        Assert.AreEqual(act < 2 && !run.Offer.Any(o => o.IsFuse) ? run.Onward.Count(k => run.Levels[k] < MaxLevel) : 3, run.Offer.Count);
+                        Assert.AreEqual(act < 2 && !run.Offer.Any(o => o.IsFuse) ? run.Worn.Count(k => run.Levels[k] < MaxLevel) : 3, run.Offer.Count);
                         foreach (var card in run.Offer) if (card.IsRow) Assert.IsTrue(RowCards.InDeck(card.Row), card.Row.ToString());
                         foreach (var card in run.Offer) Assert.IsFalse(card.Line, "no mask's own line in the deal");
                         Assert.AreEqual(act == 1 && floor == Last, run.Offer.All(o => o.IsFuse), "the second boss lets two masks be fused");
@@ -395,12 +395,14 @@ namespace Drakepg.Tests
             }
         }
 
+        // Two masks worn as one (Rules/MaskClimb.Fuse.cs): one place, one kind of block, and another mask in the free place.
         [Test]
-        public void TwoFusedMasksJoinInTheRowAndStayFused()
+        public void AfterTheSecondFightTwoMasksShareOnePlaceAndAnotherTakesTheFreeOne()
         {
             var run = Climb(11, 1, true);
             for (int act = 0; act < 2; act++)
             {
+                Assert.IsFalse(run.FusionDue);
                 for (int floor = 1; floor <= Last; floor++)
                 {
                     ClearFloor(run);
@@ -412,25 +414,30 @@ namespace Drakepg.Tests
                 run = new MaskClimb(2, run.After());
                 run.StartNow();
             }
-            int a = run.Offer[0].Kind, b = run.Offer[0].Other;
+            Assert.IsTrue(run.FusionDue);
+            int a = run.Offer[0].Kind, b = run.Offer[0].Other, best = System.Math.Max(run.Levels[a], run.Levels[b]);
+            var before = run.Worn.ToArray();
             Assert.IsTrue(run.TakeSpoil(0));
-            run = new MaskClimb(3, run.After());
+            var next = run.After();
+            Assert.AreEqual(3, next.Worn.Distinct().Count());
+            CollectionAssert.DoesNotContain(next.Worn, b);
+            Assert.AreEqual(System.Array.IndexOf(before, a), System.Array.IndexOf(next.Worn, a), "the first keeps its place");
+            CollectionAssert.DoesNotContain(before, next.Worn[System.Array.IndexOf(before, b)], "a mask that was not worn");
+            run = new MaskClimb(3, next);
             run.StartNow();
-            Assert.IsTrue(run.IsFused(a) && run.IsFused(b) && run.Same(a, b));
-            Assert.AreEqual(b, run.PartnerOf(a));
-            int third = run.Worn.First(k => k != a && k != b);
-            Assert.IsFalse(run.Same(a, third));
-            // Somewhere along the climb a piece holds blocks of both.
-            bool mixed = false;
-            for (int i = 0; i < 3000 && !mixed; i++)
+            Assert.AreEqual((a, b), run.Fused);
+            Assert.IsFalse(run.FusionDue);
+            Assert.IsTrue(run.IsFused(a) && !run.IsFused(b));
+            Assert.AreEqual((b, a, a), (run.PartnerOf(a), run.CarrierOf(a), run.CarrierOf(b)));
+            Assert.AreEqual((best, best), (run.Levels[a], run.Levels[b]));
+            for (int i = 0; i < 1500; i++)
             {
-                for (int k = 0; k + 1 < run.Row.Count; k++) mixed |= run.Span(k) > 1 && run.Row[k].Kind != run.Row[k + 1].Kind;
+                Assert.IsFalse(run.Row.Any(r => r.Kind == b), "the one that rides along drops no blocks of its own");
                 Whole(run);
                 run.Advance(.02f, false);
                 run.Events.Clear();
-                if (run.Row.Count > 7) run.Play(0);
+                if (run.Row.Count > 6) run.Play(0);
             }
-            Assert.IsTrue(mixed, "a piece of both");
         }
 
         // The screen steps by it: a step back blew up every spring of the stage where floor 2 runs straight into floor 3.
@@ -455,17 +462,66 @@ namespace Drakepg.Tests
             Assert.Less(c.Time, 1, "the floor's own clock starts again");
         }
 
-        [Test]
-        public void AFusedPairDoesTheOtherMasksJobToo([Values(Fire, Stone)] int cast)
+        // The run's second climb with `rider` on `host`.
+        static MaskClimb Paired(int host, int rider, int second, int third, int level = 1)
         {
-            var c = new MaskClimb(5, new ClimbSetup { Tier = 1, Worn = new[] { Stone, Fire, Dead }, Twists = NoTwist, Run = true,
-                Kept = new ClimbKept { Acts = 1, FuseA = Stone, FuseB = Fire } });
+            var kept = new ClimbKept { Acts = 2, FuseA = rider < 0 ? -1 : host, FuseB = rider };
+            kept.Levels[host] = level;
+            if (rider >= 0) kept.Levels[rider] = level;
+            var c = new MaskClimb(5, new ClimbSetup { Tier = 1, Worn = new[] { host, second, third }, Twists = NoTwist, Run = true, Kept = kept });
             c.StartNow();
-            Assert.IsTrue(c.IsFused(Stone) && c.IsFused(Fire));
-            Arrive(c, 2);
+            Arrive(c, 9);
+            Tough(c);
+            return c;
+        }
+
+        [Test]
+        public void OneCastOfTheTwoDoesWhatBothDo([Values(true, false)] bool stoneHasThePlace)
+        {
+            var c = stoneHasThePlace ? Paired(Stone, Fire, Bow, Dead) : Paired(Fire, Stone, Bow, Dead);
+            int host = c.Fused.A;
+            c.LayRow(host, host, host, Bow, Dead);
+            foreach (var e in c.Pack) e.Burn = 0;
             c.Masks[Dead] = 5;
-            Assert.IsTrue(c.CastNow(cast, 1));
-            Assert.AreEqual(5 + (int)System.Math.Ceiling(StoneMend * FusedCare), c.Masks[Dead], "it mends, whichever of the two is cast");
+            Assert.IsTrue(c.Play(0));
+            c.Advance(.01f, false);
+            Assert.AreEqual(5 + StoneMend, c.Masks[Dead], "it mends as the Stone does");
+            bool burns = false;
+            for (int i = 0; i < 300 && !burns; i++) { Whole(c); c.Advance(.01f, false); burns = c.Pack.Any(e => e.Burn > 0); }
+            Assert.IsTrue(burns, "and it burns");
+            Assert.IsTrue(c.Things.Any(t => t.Kind == Fire), "three of them light the bonfire too");
+        }
+
+        [Test]
+        public void TheTwoMakeTheHitsOfTheBetterOneAtThatSize()
+        {
+            int Hits(MaskClimb c, int kind, int size) { c.LayRow(Enumerable.Repeat(kind, size).Append(Bow).ToArray()); return c.HitsAt(0); }
+            // Stone is strong alone, Fire in threes.
+            MaskClimb stone = Paired(Stone, -1, Bow, Dead), fire = Paired(Fire, -1, Bow, Dead), both = Paired(Stone, Fire, Bow, Dead);
+            Assert.AreEqual(Hits(stone, Stone, 1) + GiftHits, Hits(both, Stone, 1), "and a little more for what the other brings");
+            Assert.GreaterOrEqual(Hits(both, Stone, 3), Hits(fire, Fire, 3));
+            Assert.AreEqual(3, both.BestFor(Stone));
+        }
+
+        [Test]
+        public void WhatAMaskDoesByBeingWornComesAlong()
+        {
+            var c = Paired(Fire, Thorn, Bow, Dead);
+            Assert.IsTrue(c.Sprouts, "Thorn's blocks grow, as blocks of the two");
+            Assert.AreEqual(System.Math.Max(FullOf(Bow), FullOf(Stone)), Paired(Bow, Stone, Fire, Dead).Full(Bow), "Stone's health");
+        }
+
+        [Test]
+        public void ALevelRaisesBoth()
+        {
+            var c = Paired(Bow, Fire, Dead, Storm, 2);
+            Assert.AreEqual((2, 2), (c.Levels[Bow], c.Levels[Fire]));
+            ClearFloor(c);
+            int at = c.Offer.ToList().FindIndex(o => !o.IsRow && !o.Line && o.Kind == Bow);
+            if (at < 0) Assert.Inconclusive("not dealt");
+            Assert.IsTrue(c.Pick(at));
+            Assert.AreEqual((3, 3), (c.Levels[Bow], c.Levels[Fire]));
+            Assert.IsFalse(c.Offer.Any(o => o.Kind == Fire && !o.IsRow), "never a card for the one that rides along");
         }
 
         [Test]
@@ -577,7 +633,7 @@ namespace Drakepg.Tests
             var hero = new int[ClimbGrowth.Things];
             hero[ClimbGrowth.Picks] = steps;
             var c = new MaskClimb(9, new ClimbSetup { Tier = 1, Worn = new[] { Storm, Fire, Dead }, Twists = NoTwist, Run = true, Hero = hero,
-                Kept = new ClimbKept { Acts = 2, FuseA = Storm, FuseB = Fire } });
+                Kept = new ClimbKept { Acts = 2, FuseA = Storm, FuseB = Bow } });
             int[] taken = new int[Last + 1], shown = new int[Last + 1];
             for (int floor = 1; floor <= Last; floor++)
             {
@@ -587,36 +643,6 @@ namespace Drakepg.Tests
             }
             Assert.AreEqual(new[] { 0, 1, 0, 1, 1 }, taken, "one card a stop, always");
             Assert.AreEqual(new[] { 0, steps >= 1 ? 4 : 3, 0, steps >= 2 ? 4 : 3, steps >= 3 ? 4 : 3 }, shown);
-        }
-
-        [Test]
-        public void TheCitySellsOneThingAtATimeUntilHeHasItAll()
-        {
-            var p = new ClimbProgress();
-            var worn = new[] { 0, 1, 2 };
-            Assert.AreEqual(Stone, p.NextLight(worn).Mask, "the first light is a new mask");
-            Assert.LessOrEqual(p.NextLight(worn).Price, ClimbGrowth.Pay(1, 1, 5, 0, false, false), "a run lost on its second floor pays for it");
-            Assert.IsFalse(p.TakeLight(p.NextLight(worn)), "not without ink");
-            p.Ink = 100000;
-            var masks = new List<int>();
-            int n = 0;
-            for (; p.NextLight(worn).Price > 0 && n < 200; n++)
-            {
-                var next = p.NextLight(worn);
-                int ink = p.Ink;
-                if (n < ClimbTown.RoadLong) Assert.IsFalse(next.Mastery, "mastery comes behind the road");
-                if (next.Mask >= 0 && !next.Mastery) masks.Add(next.Mask);
-                // What a dark house says about itself: how many lights from now it comes.
-                Assert.AreEqual(p.Lit(next.At) ? 0 : 1, p.LightsTo(next.At), "the next light is one light away");
-                if (n == 0) Assert.AreEqual(5, p.LightsTo(Shell), "the fifth light of the road");
-                Assert.IsTrue(p.TakeLight(next));
-                Assert.AreEqual(ink - next.Price, p.Ink);
-                Assert.IsTrue(p.Lit(next.At));
-                Assert.AreEqual(System.Math.Min(n + 1, ClimbTown.RoadLong), p.Lights().Lit);
-            }
-            Assert.AreEqual(ClimbGrowth.Buyable, masks.ToArray(), "the four masks ink buys, the cheapest first");
-            Assert.AreEqual(ClimbTown.RoadLong + 7 * ClimbGrowth.Steps, n, "the road, then every step of the seven masks he has");
-            Assert.IsTrue(p.PrintNow >= 0 && RowCards.InDeck((RowCard)p.PrintNow), "the printer works by itself");
         }
 
         // A run in climb `tier` with one row card, and two masks fused when named.
@@ -634,9 +660,9 @@ namespace Drakepg.Tests
         [Test]
         public void ASingleOfAFusedPairIsNoJoinedPiece([Values(RowCard.Refill, RowCard.BothBarrels)] RowCard card)
         {
-            var c = With(card, new[] { Storm, Fire, Dead }, Fire, Dead);
+            var c = With(card, new[] { Storm, Fire, Bow }, Fire, Dead);
             Arrive(c, 9);
-            c.LayRow(Fire, Storm, Dead, Storm);
+            c.LayRow(Fire, Storm, Bow, Storm);
             int says = c.HitsAt(0);
             Assert.IsTrue(c.Play(0));
             Assert.AreEqual(3, c.Row.Count, "no block comes back");
@@ -741,10 +767,15 @@ namespace Drakepg.Tests
                 Assert.IsTrue(words.Add(ClimbBook.FusedWords(a, b)), ClimbBook.FusedWords(a, b));
             }
             Assert.AreEqual(45, names.Count);
-            StringAssert.EndsWith("Every cast burns.", ClimbBook.FusedWords(Bow, Fire));
-            StringAssert.EndsWith("Every cast burns and frees souls.", ClimbBook.FusedWords(Fire, Dead));
-            StringAssert.EndsWith("Every cast burns, a pair calls lightning.", ClimbBook.FusedWords(Fire, Storm));
-            StringAssert.EndsWith("Every pair calls lightning and shields a mask.", ClimbBook.FusedWords(Storm, Shell));
+            Assert.AreEqual("Every cast shoots arrows and burns.", ClimbBook.FusedWords(Bow, Fire));
+            Assert.AreEqual("Every cast burns and frees souls.", ClimbBook.FusedWords(Fire, Dead));
+            Assert.AreEqual("Every cast burns, a pair calls a cloud.", ClimbBook.FusedWords(Fire, Storm));
+            Assert.AreEqual("Every pair calls a cloud and shields a mask.", ClimbBook.FusedWords(Storm, Shell));
+            // Beside the row: what the longer piece of the two is for.
+            Assert.AreEqual(ClimbBook.BestWords(Fire), ClimbBook.BestWords(Stone, Fire));
+            Assert.AreEqual(ClimbBook.BestWords(Fire), ClimbBook.BestWords(Bow, Fire));
+            Assert.AreEqual(ClimbBook.BestWords(Thorn), ClimbBook.BestWords(Thorn, Fire));
+            Assert.AreEqual(ClimbBook.BestWords(Bow), ClimbBook.BestWords(Bow, -1));
         }
 
         [Test]

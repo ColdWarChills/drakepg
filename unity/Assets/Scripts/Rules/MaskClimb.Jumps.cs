@@ -25,10 +25,12 @@ namespace Drakepg.Rules
         internal static float JumpReach = 900, JumpFirst = .085f, JumpLast = .028f, JumpQuicker = .92f, JumpSpeed = 5200, JumpIdle = .5f;
         internal static int GiftHits = 2, HelperHits = 3;
 
-        static float[] HitsBy(int kind) => BestOf[kind] == 1 ? OnesHits : BestOf[kind] == 2 ? PairHits : ThreeHits;
+        static float[] TableOf(int kind) => BestOf[kind] == 1 ? OnesHits : BestOf[kind] == 2 ? PairHits : ThreeHits;
+        // Two masks in one count by the better of the two at each size.
+        float HitsBy(int kind, int size) => IsFused(kind) ? Math.Max(TableOf(fuseA)[size - 1], TableOf(fuseB)[size - 1]) : TableOf(kind)[size - 1];
         /// <summary>The hits a piece makes, all its shots together.</summary>
         int HitsOf(int kind, int size, int gifts, int links, float boost, int count) =>
-            Math.Max(1, (int)Math.Round((HitsBy(kind)[size - 1] * (1 + LevelHits * (Levels[kind] - 1) + ShotHits * (count - 1)) + (gifts != 0 ? GiftHits : 0)) * ChainTimes(links) * boost));
+            Math.Max(1, (int)Math.Round((HitsBy(kind, size) * (1 + LevelHits * (Levels[kind] - 1) + ShotHits * (count - 1)) + (gifts != 0 ? GiftHits : 0)) * ChainTimes(links) * boost));
 
         /// <summary>A monster a jump can land on: anyone on the road in sight, in the dark too, in the air too; a boss only once it is in the light.</summary>
         static bool JumpsTo(Foe e) => e.Hp > 0 && !e.Aimed && e.Impact <= 0 && e.Delay <= 0 && e.Guard <= 0 && e.Visible;
@@ -100,11 +102,16 @@ namespace Drakepg.Rules
             if (first < 0) return;
             if (!part || !own) planned.Clear();
             int at = first, landed = 0, fork = -1, rest = 0, held = 0;
+            // From the ice on its hits chill (MaskClimb.Things.cs).
+            bool cold = into.ChillSeconds > 0;
+            float from = part ? Pack[first].X : HandX;
             for (int left = hits; way.Count < MostHits;)
             {
                 var e = Pack[at];
                 way.Add(e);
-                Strikes(into, at, size, power);
+                cold |= own && Chilled(into.Road, from, e.X);
+                from = e.X;
+                Strikes(into, at, size, power, cold);
                 planned.Add(e.Id);
                 landed++;
                 held++;
@@ -114,7 +121,7 @@ namespace Drakepg.Rules
                 {
                     if (own && Has(RowCard.Finish))
                         for (int j = 0; j < Pack.Count; j++)
-                            if (j != at && standing[j] > 0 && JumpsTo(Pack[j]) && OnRoad(into.Road, Pack[j]) && Math.Abs(Pack[j].X - e.X) <= Num(RowCard.Finish)) Strikes(into, j, size, power);
+                            if (j != at && standing[j] > 0 && JumpsTo(Pack[j]) && OnRoad(into.Road, Pack[j]) && Math.Abs(Pack[j].X - e.X) <= Num(RowCard.Finish)) Strikes(into, j, size, power, cold);
                     break;
                 }
                 int next = NextFrom(e.X, e, into.Road, planned, kind, size, standing, held);
@@ -123,11 +130,11 @@ namespace Drakepg.Rules
             }
             if (fork < 0 || into.Ways >= CastPreview.MostWays) return;
             // The other half flies on from where they parted.
-            int from = NextFrom(Pack[fork].X, Pack[fork], into.Road, planned, kind, size, standing, Stays);
-            if (from < 0) return;
+            int next2 = NextFrom(Pack[fork].X, Pack[fork], into.Road, planned, kind, size, standing, Stays);
+            if (next2 < 0) return;
             int other = into.Ways++;
             into.Fork[shot] = other;
-            PlanWay(into, other, from, rest, kind, size, power, true);
+            PlanWay(into, other, next2, rest, kind, size, power, true);
         }
 
         // The shots still in the air have their hits to make: who falls to them is not this cast's to strike, nor shown for it.
@@ -176,7 +183,7 @@ namespace Drakepg.Rules
         }
 
         // One more hit of the plan on Pack[j].
-        void Strikes(CastPreview into, int j, int size, int power)
+        void Strikes(CastPreview into, int j, int size, int power, bool cold)
         {
             var e = Pack[j];
             int i = Array.IndexOf(into.Hits, e, 0, into.Count);
@@ -186,14 +193,14 @@ namespace Drakepg.Rules
                 i = into.Count++;
                 into.Hits[i] = e;
                 into.Lane[i] = e.X;
-                into.Marks[i] = into.ChillSeconds > 0 ? CastPreview.Mark.Chill : CastPreview.Mark.None;
+                into.Marks[i] = cold ? CastPreview.Mark.Chill : CastPreview.Mark.None;
                 into.Times[i] = 0;
             }
             into.Times[i]++;
             into.Total++;
             if (Shut(j, size, standing)) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
             if (e.Guard > 0 || shut.Contains(e.Id)) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
-            standing[j] -= HitOn(e, power, into.ChillSeconds > 0);
+            standing[j] -= HitOn(e, power, cold);
             cracked[j] = true;
             int stop = MarkOf(e);
             if (stop > 0 && standing[j] <= stop) { standing[j] = stop; shut.Add(e.Id); }
@@ -240,6 +247,7 @@ namespace Drakepg.Rules
             }
             if ((s.U += dt / s.Took) < 1) return;
             var e = s.To;
+            Through(s, s.X, e.X);
             s.X = e.X;
             Landed(s, e);
         }
@@ -287,7 +295,7 @@ namespace Drakepg.Rules
         public int HitsAt(int start)
         {
             if (!Jumps || start < 0 || start >= row.Count || row[start].Big) return 0;
-            int size = Span(start), kind = KindOf(start, size), gifts = 0;
+            int size = Span(start), kind = row[start].Kind, gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
             int joined = gifts, more = 0;
             if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
@@ -327,7 +335,7 @@ namespace Drakepg.Rules
         // What the helpers of a piece of its best size strike on top: they are part of the click, so of its number.
         int TeamHits(int kind, int size)
         {
-            if (LessonFloor || !GoldPiece(kind, size)) return 0;
+            if (!CallsTeam(kind, size)) return 0;
             int hits = 0;
             foreach (int k in worn) if (Answers(k, kind) && Leapers(k)) hits += HelpHits(k);
             return hits;
@@ -342,9 +350,9 @@ namespace Drakepg.Rules
         {
             int was = Levels[kind];
             Levels[kind] = level;
-            Shape(kind, BestOf[kind], 0, 0, 1, out _, out _, out int hits, out _);
+            Shape(kind, BestFor(kind), 0, 0, 1, out _, out _, out int hits, out _);
             Levels[kind] = was;
-            return hits + TeamHits(kind, BestOf[kind]);
+            return hits + TeamHits(kind, BestFor(kind));
         }
 
         /// <summary>A lone block's hits of that mask at its level now, as the row says them without a chain.</summary>

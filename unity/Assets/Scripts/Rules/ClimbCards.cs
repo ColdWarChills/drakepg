@@ -155,7 +155,7 @@ namespace Drakepg.Rules
         public int BestChain, BestRush, Felled, Ink;
         // Where the run began: "Climb again" goes back there.
         public int StartTier = 1, StartDepth = 1;
-        // The two masks fused after the first boss (-1: none).
+        // The two masks worn as one (-1: none): the one that has the place and the blocks, the one that rides along on it.
         public int FuseA = -1, FuseB = -1;
         // The cards he passed over at the last stop (MaskClimb.Growth.cs, Code): not dealt at the next.
         public int[] Passed = new int[0];
@@ -164,6 +164,48 @@ namespace Drakepg.Rules
         // The big block's gauge, and one still held in the row.
         public float Built;
         public bool Big;
+
+        public ClimbKept Copy() => (ClimbKept)MemberwiseClone();
+
+        /// <summary>One of the two masks worn as one: it stays with the other for the rest of the run.</summary>
+        public bool Tied(int kind) => kind >= 0 && (kind == FuseA || kind == FuseB);
+
+        /// <summary>Between two fights `kind` takes place `slot` of the run's masks: it goes on with the run's level of the one
+        /// it replaces. The two levels change hands, so changing back loses nothing and no level is ever there twice. One
+        /// already worn only trades places. False for the fused mask's place and for the one that rides along on it.</summary>
+        public bool Trade(int[] worn, int slot, int kind)
+        {
+            int was = worn[slot], at = Array.IndexOf(worn, kind);
+            if (at < 0 && (Tied(was) || Tied(kind))) return false;
+            worn[slot] = kind;
+            if (at >= 0) worn[at] = was;
+            else (Levels[was], Levels[kind]) = (Levels[kind], Levels[was]);
+            return true;
+        }
+
+        /// <summary>Two of the run's masks are still to be put together (MaskClimb.Fuse.cs).</summary>
+        public bool FusionOwed => MaskClimb.Fuses && Acts > MaskClimb.FuseAfter && FuseA < 0;
+
+        /// <summary>Puts two of the worn masks together for the rest of the run: `host` keeps its place and its blocks, `guest`
+        /// rides along on it, `fill` takes the place that comes free. The two go on at the better one's level, the new one at
+        /// the other's, so it does not matter which was picked first.</summary>
+        public bool Fuse(int[] worn, int host, int guest, int fill)
+        {
+            int free = Array.IndexOf(worn, guest);
+            if (FuseA >= 0 || host == guest || free < 0 || Array.IndexOf(worn, host) < 0 || fill < 0 || fill >= MaskClimb.Kinds || Array.IndexOf(worn, fill) >= 0) return false;
+            worn[free] = fill;
+            Levels[fill] = Math.Max(Levels[fill], Math.Min(Levels[host], Levels[guest]));
+            Levels[host] = Levels[guest] = Math.Max(Levels[host], Levels[guest]);
+            FuseA = host;
+            FuseB = guest;
+            return true;
+        }
+
+        /// <summary>A run fused the old way, before 2026-12-23, still wears both of its pair: the city asks again, the new way.</summary>
+        public void Unfuse(int[] worn)
+        {
+            if (FuseB >= 0 && Array.IndexOf(worn, FuseB) >= 0) FuseA = FuseB = -1;
+        }
     }
 
     /// <summary>What a door promises for clearing the floor behind it.</summary>

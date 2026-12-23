@@ -315,18 +315,25 @@ namespace Drakepg
                     break;
                 case RowCard.Hungry:
                 {
-                    // A mouth after the next bite.
-                    var xy = new List<float> { 46, 50 };
+                    // Two small eyes over a mouth as wide as the face, all teeth.
+                    Color dark = ClimbSkin.Paper ? Ink : Cream, light = ClimbSkin.Paper ? Cream : Ink;
+                    Disc(p, 50, 50, 40, Red, 4);
+                    var mouth = new List<float>();
                     for (int i = 0; i <= 14; i++)
                     {
-                        float a = (38 + i * (360 - 76) / 14f) * Mathf.Deg2Rad;
-                        xy.Add(46 + Mathf.Cos(a) * 36);
-                        xy.Add(50 + Mathf.Sin(a) * 36);
+                        float a = i * Mathf.PI / 14;
+                        mouth.Add(50 + Mathf.Cos(a) * 32);
+                        mouth.Add(46 + Mathf.Sin(a) * 34);
                     }
-                    Shape(p, Red, 4, xy.ToArray());
-                    Disc(p, 44, 30, 5, Cream, 3);
-                    Disc(p, 72, 50, 8, Gold, 3);
-                    Disc(p, 91, 50, 6, Gold, 3);
+                    Shape(p, dark, 0, mouth.ToArray());
+                    for (int i = 0; i < 4; i++) Shape(p, light, 0, 20 + i * 15.5f, 47, 33.5f + i * 15.5f, 47, 26.75f + i * 15.5f, 60);
+                    Shape(p, light, 0, 31, 70, 42, 70, 36.5f, 60);
+                    Shape(p, light, 0, 44, 77.5f, 56, 77.5f, 50, 62);
+                    Shape(p, light, 0, 58, 70, 69, 70, 63.5f, 60);
+                    Disc(p, 36, 28, 7.5f, light, 0);
+                    Disc(p, 64, 28, 7.5f, light, 0);
+                    Disc(p, 38, 30, 3.5f, dark, 0);
+                    Disc(p, 62, 30, 3.5f, dark, 0);
                     break;
                 }
                 case RowCard.Finish:

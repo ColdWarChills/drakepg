@@ -144,13 +144,14 @@ namespace Drakepg
         // The cards' own space beside the row, px high.
         const float SignsHigh = 134;
 
-        /// <summary>The run's cards by name, laid out again when one was taken: one column while they are few, then two.</summary>
+        /// <summary>His masks and the run's cards by name, laid out again when one was taken. The masks stand on top in full
+        /// width with what their blocks are for; the cards under them in one column, then two. With more than six cards there is
+        /// room for names only.</summary>
         void RefreshSigns()
         {
-            // Two masks fused at a floor's stop come in while the screen stands, and the pair is no row card (2026-12-23).
             int steps = 0;
             foreach (int k in Run.Worn) steps += Run.Levels[k];
-            int now = (Run.CardsTaken * 16 + steps) * 2 + (Run.Fused.Item1 >= 0 ? 1 : 0);
+            int now = Run.CardsTaken * 16 + steps;
             if (signsFor == now) return;
             bool first = signsFor < 0;
             signsFor = now;
@@ -159,16 +160,23 @@ namespace Drakepg
             for (int i = 0; i < RowCards.Count; i++) if (Run.RankOf((RowCard)i) > 0 && !signOrder.Contains(i)) signOrder.Add(i);
             int all = signOrder.Count, at = 0;
             for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++) if (Run.Under((ClimbCurse)i)) all++;
-            var (one, other) = Run.Fused;
-            if (one >= 0) all++;
             all += Run.Worn.Count;
             Show(cardsWord, all > 0);
             if (all == 0) return;
-            int per = all <= 5 ? 5 : Mathf.Max(5, (all + 1) / 2);
-            float wide = all <= 5 ? 286 : 144, step = Mathf.Min(26.5f, SignsHigh / per), side = Mathf.Min(24, step - 1), font = all <= 5 ? 16 : step > 24 ? 14 : step > 17 ? 12.5f : 11;
+            int masks = Run.Worn.Count, others = all - masks, columns = others <= 2 ? 1 : 2;
+            bool told = others <= 6;
+            const float Full = 26.5f;
+            int per = told ? Mathf.CeilToInt(others / (float)columns) : Mathf.Max(5, (all + 1) / 2);
+            float wide = 0, step = 0, side = 0, font = 0;
             (VisualElement, ClimbBox, Label, Vector2) Row(string name, Color ink)
             {
-                var spot = new Vector2(at / per * wide, at % per * step);
+                bool mask = told && at < masks;
+                wide = mask || told && columns == 1 ? 286 : 144;
+                step = mask ? Full : told ? Mathf.Min(Full, (SignsHigh - masks * Full) / per) : Mathf.Min(Full, SignsHigh / per);
+                side = Mathf.Min(24, step - 1);
+                font = wide > 200 ? 16 : step > 24 ? 14 : step > 17 ? 12.5f : 11;
+                int i = told ? at - masks : at;
+                var spot = mask ? new Vector2(0, at * Full) : new Vector2(i / per * wide, (told ? masks * Full : 0) + i % per * step);
                 var row = Ui.Rect(cardRow, spot.x, spot.y, wide - 4, step - 1, Color.clear);
                 at++;
                 row.style.transformOrigin = new TransformOrigin(0, Length.Percent(50));
@@ -176,33 +184,26 @@ namespace Drakepg
                 var word = Ui.Text(row, side + 8, (step - 1) * .5f, name, font, ink, true, 0, .5f);
                 return (row, back, word, spot + new Vector2(side * .5f, (step - 1) * .5f));
             }
-            // The round's curses first, in red.
+            // The three masks and how many of their blocks to join, always there (2026-12-23, his "I can't distinguish any reason
+            // behind blocks", "I don't know what masks do yet"); under the pointer what each does at its level.
+            foreach (int k in Run.Worn)
+            {
+                int with = Run.PartnerOf(k);
+                string name = FusedFace.NameOf(k), best = ClimbBook.BestWords(k, with).ToLowerInvariant();
+                var (row, _, _, _) = Row(told ? $"{name}: {best}" : name, ClimbSkin.Words);
+                new ClimbMask(row, side * .5f, (step - 1) * .5f, side, k);
+                string does = "";
+                foreach (int of in with >= 0 ? new[] { k, with } : new[] { k })
+                    for (int l = 0; l < Run.Levels[k]; l++) does += (does.Length > 0 ? "\n" : "") + ClimbBook.LevelWords[of, l];
+                Tooltip.Attach(row, $"{name}  \u00b7  level {Run.Levels[k]}  \u00b7  {best}", does);
+            }
+            // The round's curses in red, then the cards.
             for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++)
             {
                 if (!Run.Under((ClimbCurse)i)) continue;
                 var (row, _, _, _) = Row(ClimbBook.CurseNames[i], ClimbSkin.Bad);
                 new RowCardArt(row, side * .5f, (step - 1) * .5f, side, (ClimbCurse)i);
                 Tooltip.Attach(row, Run.Toll == i ? "The bell" : "Depth " + CurseDepth((ClimbCurse)i), ClimbBook.CurseWords((ClimbCurse)i) + ".");
-            }
-            // The two masks fused into one, by the pair's name.
-            if (one >= 0)
-            {
-                string pair = ClimbBook.FusedName(one, other);
-                var (row, _, _, _) = Row(pair, RowCardArt.Shine);
-                new ClimbMask(row, side * .24f, (step - 1) * .5f, side * .76f, one);
-                new ClimbMask(row, side * .78f, (step - 1) * .5f, side * .76f, other);
-                Tooltip.Attach(row, pair, $"{ClimbBook.MaskNames[one]} and {ClimbBook.MaskNames[other]}. {ClimbBook.FusedWords(one, other)}");
-            }
-            // The three masks and how many of their blocks to join, always there (2026-12-23, his "I can't distinguish any reason
-            // behind blocks", "I don't know what masks do yet"); under the pointer what each does at its level.
-            foreach (int k in Run.Worn)
-            {
-                string best = ClimbBook.BestWords(k).ToLowerInvariant();
-                var (row, _, _, _) = Row(all <= 5 ? $"{ClimbBook.MaskNames[k]}: {best}" : ClimbBook.MaskNames[k], ClimbSkin.Words);
-                new ClimbMask(row, side * .5f, (step - 1) * .5f, side, k);
-                string does = "";
-                for (int l = 0; l < Run.Levels[k]; l++) does += (l > 0 ? "\n" : "") + ClimbBook.LevelWords[k, l];
-                Tooltip.Attach(row, $"{ClimbBook.MaskNames[k]}  \u00b7  level {Run.Levels[k]}  \u00b7  {best}", does);
             }
             foreach (int i in signOrder)
             {

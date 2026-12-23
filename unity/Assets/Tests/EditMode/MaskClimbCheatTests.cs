@@ -41,7 +41,7 @@ namespace Drakepg.Tests
         public void TheFirstPlayIsTheFightUntilAClimbHasEnded()
         {
             Assert.IsTrue(ClimbStore.NeverClimbed, "a new file");
-            var c = new MaskClimb(3, ClimbStore.NewRun(ClimbStore.LastSetup.Worn, 1));
+            var c = new MaskClimb(3, ClimbStore.NewRun(ClimbStore.Worn, Thorn));
             Assert.IsTrue(c.Lesson, "and it is the gentle one");
             ClimbStore.Progress.Earned = 1;
             Assert.IsFalse(ClimbStore.NeverClimbed, "paid once: the city");
@@ -79,7 +79,7 @@ namespace Drakepg.Tests
         {
             var c = At(3, 4);
             Assert.GreaterOrEqual(c.CardsTaken + c.Worn.Sum(k => c.Levels[k] - 1 + (c.HasLine(k) ? 1 : 0)), 6, "seven choices came before it, one of them the fusion");
-            Assert.IsTrue(c.Fused.A >= 0);
+            Assert.IsTrue(c.Worn.Contains(c.Fused.A) && c.Fused.B >= 0 && !c.Worn.Contains(c.Fused.B), "one of his three carries another");
         }
 
         [Test]
@@ -194,11 +194,12 @@ namespace Drakepg.Tests
             var was = File.ReadAllBytes(file);
             ClimbStore.Use(file);
             Assert.IsFalse(ClimbStore.CanPutBack);
+            Assert.IsTrue(ClimbStore.CheatFree());
+            Assert.IsTrue(ClimbStore.IsNew(Thorn), "the city is still to show it");
             Assert.IsTrue(ClimbStore.CheatInk(500));
             Assert.AreEqual(623, ClimbStore.Progress.Ink);
             Assert.IsTrue(ClimbStore.CheatOpenAll());
-            Assert.IsTrue(ClimbStore.CheatOpenDepths());
-            for (int t = 1; t <= 3; t++) Assert.AreEqual(ClimbGrowth.MaxDepth, ClimbStore.Progress.MaxDepth(t));
+            Assert.IsTrue(ClimbStore.Progress.TowerOpen, "every place is won");
             Assert.IsTrue(ClimbStore.CheatNewPlayer());
             Assert.IsFalse(File.Exists(file));
             Assert.AreEqual(0, ClimbStore.Progress.Ink);

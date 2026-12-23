@@ -12,6 +12,9 @@ namespace Drakepg.Rules
         public bool InRun => plans != null && Setup.Run;
         /// <summary>Climbs won in this run before this one.</summary>
         public int ActsDone => Setup?.Kept?.Acts ?? 0;
+        /// <summary>The dark place of the city this fight is for (-1: none), and whether it is the tower, a run's end.</summary>
+        public int Place => Setup?.Place ?? -1;
+        public bool AtTower => Place == ClimbTown.Tower;
         /// <summary>The climb and depth this run began at.</summary>
         public int StartTier => Setup?.Kept?.StartTier ?? Tier;
         public int StartDepth => Setup?.Kept?.StartDepth ?? Depth;
@@ -174,20 +177,9 @@ namespace Drakepg.Rules
             return true;
         }
 
-        // Mastery's second step: every floor opens with a pair of that mask in front.
-        void OpenPairs()
-        {
-            if (plans == null || LessonFloor || Has(RowCard.SetTable) && !RunOpening) return;
-            for (int i = 2, at = 0; i >= 0; i--)
-            {
-                int k = worn[i];
-                if (MasteryOf(k) < 2 || Broken(k)) continue;
-                if (row.Count > Room - 2 || row.Count >= 6) row.RemoveRange(row.Count - 2, 2);
-                row.Insert(at, new Tile(k));
-                row.Insert(at, new Tile(k));
-                at += 2;
-            }
-        }
+        // Nothing any more (a mastery step laid a pair until the houses, 2026-12-23). Its one call is in MaskClimb.BeginFloor:
+        // both go once the two branches are one.
+        void OpenPairs() { }
 
         // --- The deal ---
         // In a run one of the three cards is a row card (from the second deal of a first climb's lesson).
@@ -320,10 +312,10 @@ namespace Drakepg.Rules
         /// <summary>Spoils still to take: one, or two when the boss was reached by the hard way that promised it.</summary>
         public int SpoilPicks { get; private set; }
 
-        /// <summary>Deals the spoils of a won climb in a run. Once.</summary>
+        /// <summary>Deals the spoils of a won climb in a run. Once, and none after the tower: the run is over.</summary>
         public bool DealSpoils()
         {
-            if (!InRun || State != Phase.Won || spoiled) return false;
+            if (!InRun || State != Phase.Won || spoiled || AtTower) return false;
             spoiled = true;
             SpoilPicks = Door.Prize == DoorPrize.RowCard ? 2 : 1;
             offer.Clear();
@@ -351,15 +343,17 @@ namespace Drakepg.Rules
                 Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
                 StartTier = StartTier, StartDepth = StartDepth, Built = built, Big = BigSlot >= 0 };
             for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }
-            kept.FuseA = Passes(fuseA); kept.FuseB = Passes(fuseB);
+            kept.FuseA = fuseA; kept.FuseB = fuseB;
+            var on = (int[])worn.Clone();
+            PutTogether(kept, on);
             kept.Passed = passed.ToArray();
             kept.Bigs = bigsBefore + bigsMade;
             bool lap = Tier >= 3;
             return new ClimbSetup
             {
-                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = Onward,
+                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = on,
                 Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked, Lead = Setup.Lead,
-                Redeals = Setup.Redeals, Toll = Setup.Toll, Cheat = Cheated
+                Redeals = Setup.Redeals, Toll = Setup.Toll, Bell = Setup.Bell, Cheat = Cheated
             };
         }
 
@@ -380,7 +374,11 @@ namespace Drakepg.Rules
             if (kept.Passed != null) passed.AddRange(kept.Passed);
             built = kept.Built;
             bigsBefore = kept.Bigs;
-            if (kept.FuseA >= 0 && Wears(kept.FuseA) && Wears(kept.FuseB)) Fuse(kept.FuseA, kept.FuseB);
+            if (kept.FuseA < 0 || !Wears(kept.FuseA) || Wears(kept.FuseB)) return;
+            fuseA = kept.FuseA;
+            fuseB = kept.FuseB;
+            Levels[fuseB] = Levels[fuseA];
+            lineTaken[fuseB] = kept.Lines[fuseB];
         }
 
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.

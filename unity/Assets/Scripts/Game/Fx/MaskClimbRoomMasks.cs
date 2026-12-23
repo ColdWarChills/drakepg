@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Drakepg.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static Drakepg.ClimbMask;
@@ -7,8 +8,8 @@ namespace Drakepg
 {
     // The masks in the city. The three he wears stand on plinths on the square, each with its name, exactly where the fight's
     // row starts; under the pointer one lifts, a gold ring round it and "Change" on its strip, and a click opens the masks panel
-    // for that place. Every other mask he owns hangs on the sign of its own house, and the next light's mask hangs grey on its
-    // model. A mask that changes places flies there with a trail of its colour; the rules' state changes at the click, the
+    // for that place. Every other mask he owns hangs on the sign of its own lit house.
+    // A mask that changes places flies there with a trail of its colour; the rules' state changes at the click, the
     // flight only follows it.
     public sealed partial class MaskClimbRoom
     {
@@ -107,18 +108,30 @@ namespace Drakepg
             rowWords[slot] = rowNames[slot].Word("", 13.5f, ClimbSkin.Words);
             var hit = Ui.Rect(Root, at.x - side * .62f, at.y - side * .62f, side * 1.24f, feet.y + 24 - (at.y - side * .62f), Color.clear);
             hit.name = "room-worn-" + slot;
-            hit.RegisterCallback<PointerEnterEvent>(_ => { rowAt = slot; RefreshRow(); });
-            hit.RegisterCallback<PointerLeaveEvent>(_ => { if (rowAt == slot) rowAt = -1; RefreshRow(); });
-            Click(hit, () => OpenMasks(slot), true);
+            void Over(int now) { rowAt = now; RefreshRow(); if (fusing == Fusion.Second) FuseWords(); }
+            hit.RegisterCallback<PointerEnterEvent>(_ => Over(slot));
+            hit.RegisterCallback<PointerLeaveEvent>(_ => { if (rowAt == slot) Over(-1); });
+            Tooltip.Attach(hit, () => RowTold(slot));
+            Click(hit, () => PressRow(slot), true);
         }
 
         void RefreshRow()
         {
-            for (int i = 0; i < 3; i++) rowWords[i].text = rowAt == i && !ClimbStore.RunGoesOn ? "Change" : Names[slots[i]];
+            for (int i = 0; i < 3; i++)
+            {
+                int k = slots[i];
+                bool two = Joined && k == pair.A, over = rowAt == i;
+                rowWords[i].text = k < 0 ? fusing == Fusion.Third ? "Choose" : "" : two ? over && fusing == Fusion.Third ? "Take apart" : ClimbBook.FusedName(pair.A, pair.B)
+                    : over && fusing == Fusion.Off ? "Change" : Names[k];
+                // The pair's longer name hangs a little lower, clear of its neighbours'.
+                rowNames[i].style.top = rowFeet.y + 33 + (two ? 24 : 0);
+                rowNames[i].style.display = rowWords[i].text.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            }
         }
 
-        Vector2 Home(int kind) => SlotOf(kind) is int s && s >= 0 ? wornAt[s] : town ? OnScreen(TownHouse.SignAt(kind)) - new Vector2(0, 2 * houses[kind].Hover) : new Vector2(640, 260);
-        float SideOf(int kind) => SlotOf(kind) >= 0 ? wornSide : HungSide;
+        // One that rides along on another is where that one is.
+        Vector2 Home(int kind) => SlotOf(kind == pair.B && kind >= 0 ? pair.A : kind) is int s && s >= 0 ? wornAt[s] : town ? OnScreen(TownHouse.SignAt(kind)) - new Vector2(0, 2 * houses[kind].Hover) : new Vector2(640, 260);
+        float SideOf(int kind) => SlotOf(kind) >= 0 || kind == pair.B ? wornSide : HungSide;
 
         /// <summary>Send every mask whose home moved on its way from where it is now.</summary>
         void Retarget()
@@ -139,8 +152,10 @@ namespace Drakepg
             for (int i = 0; i < 3; i++)
             {
                 // Gold round the place he points at, and round the one the open panel is about.
-                ringShown[i] = Mathf.MoveTowards(ringShown[i], rowAt == i && (panel == null || panelPlace >= 0) || panel != null && panelPlace == i ? 1 : 0, dt * 7);
-                rowRings[i].style.opacity = ringShown[i] * (panelPlace == i ? .85f + .15f * Mathf.Sin(clock * 4) : 1);
+                bool still = Joined && slots[i] == pair.A;
+                ringShown[i] = fusing != Fusion.Off ? Mathf.MoveTowards(ringShown[i], FuseRing(i), dt * 7)
+                    : Mathf.MoveTowards(ringShown[i], !still && rowAt == i && (panel == null || panelPlace >= 0) || panel != null && panelPlace == i ? 1 : 0, dt * 7);
+                rowRings[i].style.opacity = ringShown[i] * (panelPlace == i && fusing == Fusion.Off ? .85f + .15f * Mathf.Sin(clock * 4) : 1);
                 rowNames[i].style.opacity = Mathf.Clamp01((clock - RowDue - .3f) / .3f);
             }
             foreach (var m in figs) StepMask(m, dt);
@@ -150,7 +165,9 @@ namespace Drakepg
         void StepMask(Mask m, float dt)
         {
             int k = m.Kind, slot = SlotOf(k);
-            var pic = MaskClimbScreen.MaskPicture(k);
+            bool rides = Joined && k == pair.B, chosen = fusing == Fusion.Second && k == pair.A;
+            var pic = Joined && k == pair.A ? FusedFace.Of(pair.A, pair.B) : null;
+            if (pic == null) pic = MaskClimbScreen.MaskPicture(k);
             if (pic != null && m.Face.sprite != pic)
             {
                 m.Rim.sprite = m.Face.sprite = pic;
@@ -183,7 +200,7 @@ namespace Drakepg
             }
             m.PopSpeed += (-m.Pop * 260 - m.PopSpeed * 14) * dt;
             m.Pop += m.PopSpeed * dt;
-            m.Lift = Mathf.MoveTowards(m.Lift, on && rowAt == slot ? 1 : 0, dt * 7);
+            m.Lift = Mathf.MoveTowards(m.Lift, chosen ? 2.6f : on && rowAt == slot && !(Joined && k == pair.A && fusing == Fusion.Off) ? 1 : 0, dt * 12);
             var at = m.At + new Vector2(0, on && !flying ? Mathf.Sin(clock * 2.3f + m.Phase) * 5 - 7 * m.Lift : 0);
             m.Root.position = Design.World(at.x, at.y);
             m.Root.localRotation = Quaternion.Euler(0, 0, flying ? Mathf.Sin(m.Fly * Mathf.PI) * -14 * Mathf.Sign(Home(k).x - m.From.x)
@@ -192,11 +209,10 @@ namespace Drakepg
             m.Face.transform.localScale = m.Rim.transform.localScale = new Vector3(size, size, 1);
             // In the light of the square its card is thick: a dark edge under it.
             m.Rim.transform.localPosition = new Vector3(0, -.024f * size, 0);
-            bool his = P.Owns(k) && !held[k], up = on ? clock >= RowDue : town && clock >= HouseDue(k) + .34f;
-            m.Shown = Mathf.MoveTowards(m.Shown, his && up ? 1 : 0, dt * 4);
+            bool his = P.Owns(k) && (on || LitNow(k)), up = on ? clock >= RowDue : town && clock >= HouseDue(k) + .34f;
+            m.Shown = rides ? 0 : Mathf.MoveTowards(m.Shown, his && up ? 1 : 0, dt * 4);
             m.Rim.color = new Color(.36f, .26f, .22f, m.Shown);
-            // What the next light will give hangs grey on its model.
-            m.Face.color = his ? new Color(1, 1, 1, m.Shown) : new Color(.42f, .47f, .60f, town && IsNext(k) ? .92f * houses[k].Next : 0);
+            m.Face.color = new Color(1, 1, 1, m.Shown);
             int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(rowFeet.y + 6) + 60 + (2 - slot) * 3 : town ? Design.Depth(TownHouse.Spots[k].Feet.y) + 10 : 0;
             m.Rim.sortingOrder = order;
             m.Face.sortingOrder = order + 1;

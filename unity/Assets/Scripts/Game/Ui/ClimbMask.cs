@@ -37,7 +37,8 @@ namespace Drakepg
         /// <summary>The painted mask when its picture exists (scripts/climb_art.py), else the cut crest below.</summary>
         void Picture()
         {
-            var art = MaskClimbScreen.MaskPainted(kind) ? Art.Get(MaskClimbScreen.MaskArtKeys[kind]) : null;
+            var art = FusedFace.Is(kind) ? FusedFace.Now : null;
+            if (art == null && MaskClimbScreen.MaskPainted(kind)) art = Art.Get(MaskClimbScreen.MaskArtKeys[kind]);
             painted = art != null;
             style.backgroundImage = painted && !Hidden ? new StyleBackground(art) : new StyleBackground(StyleKeyword.None);
             MarkDirtyRepaint();

@@ -40,7 +40,9 @@ namespace Drakepg.Rules
         internal static float GapScale = 1, BossWaveGap = 2;
         // The next wave sets off when the waves in front are down to this many (Weight: a small one is a third of another). It
         // has the dark stretch to walk first (March), so it sets off long before the light is empty.
-        internal static int NextWaveAt = 5;
+        // 20 since 2026-12-23 (5 until then): the light stood empty for a third of the fight, between waves that were "short and
+        // quick"; now the next one steps in as the last ones of this one fall.
+        internal static int NextWaveAt = 20;
         // Tuning: how many of the places are open (tests of the load against a one-place queue).
         internal static int OpenPlaces = Places;
         // A plain walker's speed in px/s on floor 1, and what each floor adds: about 8 s from the gate to the masks (2026-12-22,

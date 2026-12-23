@@ -35,6 +35,9 @@ namespace Drakepg
             public readonly List<ShotPart> Parts = new List<ShotPart>();
             public SpriteRenderer Dart;
             public PaperLight.Lamp Lamp;
+            // The thing on the road it took along, and its place among those that hang at the light's end (MaskClimbThings.cs).
+            public Thing Carried;
+            public int Hang = -1;
             public CutPiece Track;
             public Vector2 TrackFrom, Leg;
         }
@@ -524,15 +527,16 @@ namespace Drakepg
         {
             if (place != null) { PopUpFace(kind,part); return; }
             FinishArt();
-            if (ghostSprites == null || ghostSprites[kind] == null) return;
+            var face1 = FaceOf(kind);
+            if (face1 == null) return;
             float side = 330*part;
             var at = MaskAt(kind);
             float x = at.x, y = at.y;
             int order = Under-400;
             var glow = Glow(World,Fx.Tex.Soft,0,0,Tints[kind],0,side*1.6f,side*1.4f,order-2);
             glow.transform.position = Design.World(x,y);
-            var rim = GhostPart(ghostSprites[kind],Fx.FillAdditiveMaterial,x,y,order-1);
-            var face = GhostPart(ghostSprites[kind],Fx.AlphaMaterial,x,y,order);
+            var rim = GhostPart(face1,Fx.FillAdditiveMaterial,x,y,order-1);
+            var face = GhostPart(face1,Fx.AlphaMaterial,x,y,order);
             Color tint = Design.Hex(Tints[kind]);
             Anim.Float(0,1,.6f,u =>
             {
@@ -578,6 +582,12 @@ namespace Drakepg
 
         static Task<Color32[][]> artJob;
         static Sprite[] ghostSprites;
+        /// <summary>A worn mask's picture, two halves for two in one (null while it is being drawn).</summary>
+        static Sprite FaceOf(int kind)
+        {
+            var two = FusedFace.Is(kind) ? FusedFace.Now : null;
+            return two != null ? two : ghostSprites?[kind];
+        }
         static Sprite sigilSprite;
         static int artDone;
         const int ArtSide = 512;

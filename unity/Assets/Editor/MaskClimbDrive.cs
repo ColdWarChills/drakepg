@@ -598,10 +598,11 @@ namespace Drakepg.EditorTools
         // --- The masks room (2026-12-20) ---
 
         /// <summary>
-        /// The city in every state he can meet it in, on test progress files at a fixed 60 fps. The first visit in one go: `new`,
-        /// `flight` and `woken` (the first light paid for), `newmask` (it is a mask), `worn`, `climb` (a real click on the key: the
-        /// fight with the three masks). Then `poor` (he cannot pay), `masks` (the panel), `his` (a copy of `save`, read only),
-        /// `runmask` (a new mask while a run goes on), `all` (every light on). What each press did is in Status. Leaves on the title.
+        /// The city in every state he can meet it in, on test progress files at a fixed 60 fps. `new`: after a lost first fight,
+        /// the arrow at the nearest pin; `pin`: he points at it; `into` and `fight`: a real press on it. `freed_1` to `freed_4`:
+        /// the place he won lights up and the next pin drops in. `change`: the masks panel in a run; `house`, `paid`, `dot`: a
+        /// lit house and its next dot. `his` (a copy of `save`, read only), `tower` (every place won), `night` (after it).
+        /// What each press did is in Status. Leaves on the title.
         /// </summary>
         public static string Room(string folder, string save = null)
         {
@@ -612,9 +613,47 @@ namespace Drakepg.EditorTools
             return Status;
         }
 
+        /// <summary>Two masks put together on the city's square with real presses: the stands `one` and `two`, then one of the
+        /// masks he may take for the free stand. A picture of every step.</summary>
+        static IEnumerator FuseInCity(MaskClimbRoom city, int one, int two, System.Random rng, Action<string> save, System.Text.StringBuilder log)
+        {
+            VisualElement Stand(int slot) => city.Root.Q("room-worn-"+slot);
+            void Over(int slot) => Move(city.Root,city.Root.WorldToLocal(Stand(slot).worldBound.center));
+            Move(city.Root,new Vector2(640,6));
+            yield return Frames(30);
+            save("fuse_1_ask");
+            log.Append("fuse: "+Press(Stand(one))+", ");
+            yield return Frames(30);
+            save("fuse_2_first");
+            Over(two);
+            yield return Frames(20);
+            save("fuse_3_over");
+            log.Append(Press(Stand(two))+", ");
+            Move(city.Root,new Vector2(640,6));
+            foreach (string at in new[] { "fuse_4_flies","fuse_5_meets","fuse_6_one" }) { yield return Frames(14); save(at); }
+            for (int i=0;i<400 && city.Root.Q("room-masks")==null;i++) yield return new WaitForEndOfFrame();
+            yield return Frames(25);
+            save("fuse_7_third");
+            var may=new System.Collections.Generic.List<int>();
+            for (int k=0;k<MaskClimb.Kinds;k++) if (city.CanFill(k)) may.Add(k);
+            if (may.Count==0) { log.Append("nobody for the free stand; "); yield break; }
+            log.Append(Press(city.Root.Q("room-mask-"+may[rng.Next(may.Count)]))+"; ");
+            yield return Frames(18);
+            save("fuse_8_in");
+            yield return Frames(70);
+            save("fuse_9_done");
+        }
+
         static IEnumerator Frames(int n)
         {
             for (int i = 0; i < n; i++) yield return new WaitForEndOfFrame();
+        }
+
+        /// <summary>The middle of a pin, in the screen's design space.</summary>
+        static Vector2 Middle(MaskClimbRoom room, int place)
+        {
+            var b=room.Root.Q("room-pin-"+place).worldBound;
+            return room.Root.WorldToLocal(b.center);
         }
 
         static IEnumerator RoomLoop(string folder, string save)
@@ -649,64 +688,74 @@ namespace Drakepg.EditorTools
             try
             {
                 Time.captureFramerate=60;
-                // The first visit, as it goes: the first light is a mask.
-                yield return Open(null,p => { p.Ink=p.Earned=24; });
+                // After the first fight, lost.
+                yield return Open(null,p => { p.Ink=p.Earned=40; });
                 log.Append("new: "+Told(room));
                 Save("new");
-                log.Append(Press(room.Root.Q("room-light"))+": ");
-                yield return Frames(21);
-                Save("flight");
-                yield return Frames(12+60);
-                log.Append(Told(room));
-                Save("woken");
-                yield return Frames(90+30);
-                log.Append(Told(room));
-                Save("newmask");
-                log.Append(Press(room.Root.Q("room-instead-1"))+": ");
-                yield return Frames(60);
-                log.Append(Told(room));
-                Save("worn");
-                log.Append(Press(room.Root.Q("room-climb"))+": ");
+                Move(room.Root,Middle(room,room.Open[0]));
+                yield return Frames(30);
+                Save("pin");
+                log.Append(Press(room.Root.Q("room-pin-"+room.Open[0]))+": ");
+                yield return Frames(16);
+                Save("into");
                 for (int i=0;i<600 && !(GameRoot.I.Screen is MaskClimbScreen);i++) yield return new WaitForEndOfFrame();
                 yield return Frames(60);
                 log.Append(Told(room));
-                Save("climb");
-                yield return Open(null,p => { p.Ink=5; p.Earned=5; });
-                log.Append("poor: "+Told(room));
-                Save("poor");
+                Save("fight");
+                // Two places won, the third just now: a run goes on.
+                yield return Open(null,p =>
+                {
+                    p.Ink=p.Earned=310;
+                    foreach (int place in new[] { MaskClimb.Thorn,MaskClimb.Storm }) { p.Win(place); ClimbStore.MarkSeen(place); }
+                    var next=p.Setup(2,new[] { 0,1,2 });
+                    next.Kept=new ClimbKept { Acts=1 };
+                    ClimbStore.KeepRun(next);
+                    ClimbStore.Learn(ClimbLesson.Pin);
+                });
+                ClimbStore.Progress.Win(MaskClimb.Stone);
+                ClimbStore.Remember(ClimbStore.LastSetup);
+                room=new MaskClimbRoom();
+                GameRoot.I.Go(room,0);
+                for (int i=0;i<900 && !room.Freeing;i++) yield return new WaitForEndOfFrame();
+                int shot=0;
+                foreach (int more in new[] { 12,24,30,40 }) { yield return Frames(more); Save("freed_"+(++shot)); }
+                for (int i=0;i<900 && !room.Settled;i++) yield return new WaitForEndOfFrame();
+                yield return Frames(20);
+                log.Append("freed: "+Told(room));
+                Save("run");
                 log.Append(Press(room.Root.Q("room-worn-2"))+": ");
                 yield return Frames(25);
+                Save("change");
+                room.Wear(MaskClimb.Thorn,2);
+                yield return Frames(40);
+                log.Append("changed: "+Told(room));
+                Save("changed");
+                room.ShowHouse(MaskClimb.Bow);
+                yield return Frames(25);
+                Save("house");
+                log.Append(Press(room.Root.Q("room-level-up"))+": ");
+                yield return Frames(20);
+                Save("paid");
+                yield return Frames(50);
                 log.Append(Told(room));
-                Save("masks");
+                Save("dot");
                 if (save!=null)
                 {
                     yield return Open(save,null);
                     log.Append("his: "+Told(room));
                     Save("his");
-                    if (ClimbStore.RunGoesOn)
-                    {
-                        // What comes to him while a run goes on.
-                        Press(room.Root.Q("room-light"));
-                        yield return Frames(33+150+30);
-                        log.Append("bought in a run: "+Told(room));
-                        Save("runmask");
-                    }
                 }
+                yield return Open(null,p => { p.UnlockAll(); foreach (int place in ClimbTown.Order) ClimbStore.MarkSeen(place); });
+                log.Append("all: "+Told(room));
+                Save("tower");
                 yield return Open(null,p =>
                 {
                     p.UnlockAll();
-                    p.Open=3; p.Ended=true;
-                    for (int i=0;i<3; i++) { p.Wins[i]=2; p.Deep[i]=2; }
-                    for (int i=0;i<p.Hero.Length;i++) p.Hero[i]=ClimbGrowth.Steps;
-                    for (int k=0;k<MaskClimb.Kinds;k++) { p.Mastery[k]=ClimbGrowth.Steps; ClimbStore.MarkSeen(k); }
+                    p.Win(ClimbTown.Tower); p.Ended=true;
+                    for (int k=0;k<MaskClimb.Kinds;k++) p.Mastery[k]=ClimbGrowth.Steps;
                 });
-                log.Append(Press(room.Root.Q("room-depth")?.ElementAt(3))+": ");
-                yield return Frames(20);
-                Save("depth");
-                Move(room.Root,new Vector2(640,6));
-                yield return Frames(20);
-                log.Append("all: "+Told(room));
-                Save("all");
+                log.Append("night: "+Told(room));
+                Save("night");
                 GameRoot.I.Go(new MaskClimbTitle(),0);
                 yield return Frames(10);
                 Status="Room done: "+log;
@@ -1380,7 +1429,7 @@ namespace Drakepg.EditorTools
                     }
                     bool joined=ClimbStore.Learned(ClimbLesson.Together), best=ClimbStore.Learned(ClimbLesson.BestSize);
                     Bot(screen,c,ref next,(k,n) =>
-                        (n==1 || joined) && (best || c.Floor<2 || n<2 || n!=MaskClimb.BestOf[c.Row[k].Kind]));
+                        (n==1 || joined) && (best || c.Floor<2 || n<2 || n!=c.BestFor(c.Row[k].Kind)));
                 }
                 MaskClimbScreen.DriveSlow=false;
                 log.Append($"floor {c.Floor} wave {c.Wave} health {c.Health}; cues: {string.Join(" | ",screen.CueLog)}; ");
@@ -1438,8 +1487,8 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>The city on a copy of `save` (null: a new file), step by step: "wait 60" (frames), "settle", "shot name",
-        /// "over 640 440" (the pointer there), "press 640 440" (a real click there), "tap room-light" (a click on the middle of
-        /// that element), "masks 2" (the panel for that place), "new 6" (the panel for that mask), "close", "key Escape", "say" (what is so now,
+        /// "over 640 440" (the pointer there), "press 640 440" (a real click there), "tap room-pin-13" (a click on the middle of
+        /// that element), "masks 2" (the panel for that place of the row), "house 6" (the panel of that house), "close", "key Escape", "say" (what is so now,
         /// into Status), "time 8" (real frame times into time.txt).</summary>
         public static string TownWalk(string folder, string save, string[] steps, int width = 1920, int height = 1080)
         {
@@ -1455,7 +1504,7 @@ namespace Drakepg.EditorTools
         {
             if (GameRoot.I.Screen is MaskClimbScreen fight) return $"fight: climb {fight.Run.Tier} depth {fight.Run.Depth} worn {string.Join(",",fight.Run.Worn)} (city {string.Join(",",room.Wearing)}); ";
             var p=ClimbStore.Progress;
-            return $"{GameRoot.I.Screen?.GetType().Name}: worn {string.Join(",",room.Wearing)}, ink {p.Ink}, lights {p.Lights().Lit}, next {p.Told(room.Next).Name} {room.Next.Price}, run on {ClimbStore.RunGoesOn}, panel {room.Root.Q("room-masks")!=null}; ";
+            return $"{GameRoot.I.Screen?.GetType().Name}: worn {string.Join(",",room.Wearing)}, ink {p.Ink}, free {p.LitCount}, open {string.Join("/",room.Open.ConvertAll(ClimbTown.NameOf))}, night {p.Nights}, run on {ClimbStore.RunGoesOn}, panel {room.Root.Q("room-masks")!=null || room.Root.Q("room-house-panel")!=null}; ";
         }
 
         static IEnumerator TownWalkLoop(string folder, string save, string[] steps, int width, int height)
@@ -1489,7 +1538,7 @@ namespace Drakepg.EditorTools
                         case "press": said.Append(NameUnder(room.Root,new Vector2(N(1),N(2)))+" pressed; "); Press(room.Root,new Vector2(N(1),N(2))); break;
                         case "tap": said.Append(Press(GameRoot.I.Screen.Root.Q(word[1]))+"; "); break;
                         case "masks": room.OpenMasks(N(1)); break;
-                        case "new": room.ShowMask(N(1),true); break;
+                        case "house": room.ShowHouse(N(1)); break;
                         case "close": room.ClosePanel(); break;
                         case "key":
                             UnityEngine.InputSystem.InputSystem.QueueStateEvent(UnityEngine.InputSystem.Keyboard.current,new UnityEngine.InputSystem.LowLevel.KeyboardState((UnityEngine.InputSystem.Key)Enum.Parse(typeof(UnityEngine.InputSystem.Key),word[1])));
@@ -1668,12 +1717,12 @@ namespace Drakepg.EditorTools
                 ClimbStore.Use(file);
                 // `tier` over 1 begins at that climb (every climb opened on the test file), to see the late screens sooner.
                 bool late=tier>1 || worn!=null || depth>1 || cards!=null || lead>=0 || print>=0 || toll>=0;
-                if (late) ClimbStore.Progress.UnlockAll();
-                // The printer's card and the bell's curse, as picked in the town.
-                if (print>=0) { ClimbStore.Progress.Plates|=1<<print; ClimbStore.PickPrint(print); }
-                if (toll>=0) ClimbStore.PickToll(toll);
+                // Everything his, and every place dark again: there is something to fight for.
+                if (late) { ClimbStore.Progress.UnlockAll(); ClimbStore.Progress.Dark=new System.Collections.Generic.List<int>(ClimbTown.Order); }
                 var three=worn!=null ? Array.ConvertAll(worn.Split(','),int.Parse) : new[] { 0,1,2 };
-                var begin=ClimbStore.Lessoned(late ? ClimbStore.Progress.Setup(tier,three,depth,lead) : ClimbStore.LastSetup);
+                var begin=ClimbStore.Lessoned(ClimbStore.Progress.FightFor(-1,three,ClimbStore.Progress.Setup(tier,three,depth,lead)));
+                if (print>=0) begin.Print=print;
+                begin.Toll=toll;
                 if (cards!=null)
                 {
                     begin.Kept=new ClimbKept { StartTier=tier, StartDepth=depth };
@@ -1685,7 +1734,7 @@ namespace Drakepg.EditorTools
                     GameRoot.I.Go(room,0);
                     yield return Frames(150);
                     Save("city");
-                    room.Climb();
+                    room.Fight(room.Open[0]);
                     for (int i=0;i<400 && !(GameRoot.I.Screen is MaskClimbScreen);i++) yield return new WaitForEndOfFrame();
                 }
                 else GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,begin)),0);
@@ -1702,6 +1751,27 @@ namespace Drakepg.EditorTools
                 for (int tick=0;tick<60*60*14;tick++)
                 {
                     yield return new WaitForEndOfFrame();
+                    if (GameRoot.I.Screen is MaskClimbRoom city)
+                    {
+                        // The place just won lights up, the next pin comes, and one of them is the next fight.
+                        for (int i=0;i<300 && !city.Freeing && !city.Settled;i++) yield return new WaitForEndOfFrame();
+                        yield return Frames(45);
+                        Save("freed_"+won);
+                        for (int i=0;i<900 && !city.Settled;i++) yield return new WaitForEndOfFrame();
+                        if (city.FusionUp)
+                        {
+                            // Two of his masks are to be put together first.
+                            for (int i=0;i<600 && !city.Asks;i++) yield return new WaitForEndOfFrame();
+                            int one=rng.Next(3), two=(one+1+rng.Next(2))%3;
+                            yield return FuseInCity(city,one,two,rng,Save,log);
+                            for (int i=0;i<900 && !city.Settled;i++) yield return new WaitForEndOfFrame();
+                        }
+                        Save("city_"+won);
+                        log.Append("city: "+Told(city));
+                        city.Fight(city.Open[rng.Next(city.Open.Count)]);
+                        for (int i=0;i<400 && !(GameRoot.I.Screen is MaskClimbScreen);i++) yield return new WaitForEndOfFrame();
+                        continue;
+                    }
                     if (!(GameRoot.I.Screen is MaskClimbScreen s)) { log.Append("left the climb; "); break; }
                     var c=s.Run;
                     if (Lapse>0 && c.State==MaskClimb.Phase.Fighting)
@@ -1737,9 +1807,6 @@ namespace Drakepg.EditorTools
                             continue;
                         }
                         Save((c.State==MaskClimb.Phase.Won ? "won_" : "lost_")+c.Tier+(taken.Contains("won_"+c.Tier) ? "_ending" : ""));
-                        // The boss's new mask put on there and then, in the last one's place.
-                        var wear=s.Root.Q("climb-wear-2");
-                        if (wear!=null && taken.Add("wear_"+c.Tier)) { Tap(wear); yield return Frames(20); Save("won_"+c.Tier+"_worn"); }
                         if (c.State==MaskClimb.Phase.Lost || won>=acts) { log.Append($"{c.State} on climb {c.Tier} floor {c.Floor}, chain {c.RunChain}, felled {c.RunFelled}, {c.RunTime:0} s, casts {string.Join("/",c.Casts)}, broken {string.Join(" ",c.Breaks.ConvertAll(b => $"f{b.Floor}w{b.Wave} mask {b.Mask} by {b.Source}{(b.Charge ? " charge" : "")}"))}; "); break; }
                         wait=0;
                         press.Invoke(s,null);
@@ -2510,9 +2577,6 @@ namespace Drakepg.EditorTools
                 if (room!=null)
                 {
                     yield return Until(() => room.Settled,1200);
-                    int before=p.MaxDepth(1);
-                    room.OpenDepths();
-                    log.Append($"depths: max {before} -> {p.MaxDepth(1)}; ");
                     room.OpenMasks(0);
                     yield return Frames(8);
                     File.WriteAllBytes(Path.Combine(folder,"glance","room_card.jpg"),Grab(rt,buffer));

@@ -22,30 +22,18 @@ namespace Drakepg.Rules
             return (int)Math.Round(sum * TierPay[Math.Max(1, Math.Min(3, tier)) - 1] * DepthPay(depth));
         }
 
-        // --- Masks bought with ink: the four not given by a boss, the next one for the next price ---
-        public static readonly int[] Buyable = { MaskClimb.Stone, MaskClimb.Shell, MaskClimb.Ram, MaskClimb.Fang };
-        public static readonly int[] MaskPrice = { 60, 150, 280, 440 };
-        public static bool ForSale(int kind) => Array.IndexOf(Buyable, kind) >= 0;
+        // --- The houses: what a mask's second, third and fourth dot cost; a thing's second and third cost the first two.
+        // Everything together is 7920 ink. ---
+        public static readonly int[] DotPrice = { 80, 200, 400 };
+        // What the bell does to a fight's ink.
+        public const float BellPay = 1.25f;
 
-        // --- Mastery: three steps per owned mask ---
+        // Dots a mask's house can add, and steps a thing has.
         public const int Steps = 3;
-        // Behind the road of lights (ClimbTown), where a run pays 800 ink and more.
-        public static readonly int[] MasteryPrice = { 150, 350, 700 };
-        // Step 2 (2026-12-22, was +10 health): a pair of it opens every floor (MaskClimb.OpenPairs).
-        public static string MasteryWords(int kind, int step) => step switch
-        {
-            0 => "Starts every climb at Lv 2.",
-            1 => "Every floor opens with a pair of it.",
-            _ => ClimbBook.Signature[kind]
-        };
 
         // --- The hero's own things by his camp: three steps each ---
         // Thing 1 was "Defend sooner" until Defend left the climb (2026-12-21); its bought steps now make every mask tougher.
         public const int Slow = 0, Sturdy = 1, Mending = 2, Picks = 3, Things = 4;
-        public static readonly int[] HeroPrice = { 8, 45, 110 }, PicksPrice = { 60, 140, 280 };
-        /// <summary>The ink of step `step` (0 to 2) of a hero thing: "Two upgrades" costs what a mastery step costs.</summary>
-        public static int HeroPriceOf(int thing, int step) => (thing == Picks ? PicksPrice : HeroPrice)[Math.Max(0, Math.Min(Steps - 1, step))];
-        public static readonly string[] HeroNames = { "Slow longer", "Tougher masks", "Mend more", "Four cards" };
         public const float SlowStep = .75f;
         public const int MendStep = 5, SturdyStep = 4;
 
