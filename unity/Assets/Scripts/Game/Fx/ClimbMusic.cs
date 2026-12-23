@@ -37,7 +37,7 @@ namespace Drakepg
         static AudioSource sting;
         static float duck = 1;
         static Track wanted;
-        static object fight, endedRun, bossRun;
+        static object fight, endedRun, bossRun, road, roadOver;
 
         /// <summary>For checks: what each track's first Play cost and its clip's load state just before it.</summary>
         public static readonly List<string> FirstPlays = new List<string>();
@@ -122,7 +122,19 @@ namespace Drakepg
                     want = ReferenceEquals(bossRun, run) ? Track.Boss : Track.Climb1 + Mathf.Clamp(run.Tier, 1, 3) - 1;
                 }
             }
+            else if (screen is RoadScreen r)
+            {
+                if (!ReferenceEquals(r, road)) { road = r; restart = true; }
+                paused = r.Paused;
+                if (r.Over)
+                {
+                    ending = true;
+                    if (!ReferenceEquals(roadOver, r)) { roadOver = r; Stinger(r.Won ? win : loss); }
+                }
+                else want = r.BossUp ? Track.Boss : Track.Climb1;
+            }
             if (!(screen is MaskClimbScreen)) fight = null;
+            if (!(screen is RoadScreen)) road = roadOver = null;
             Want(want, restart);
             duck = Mathf.MoveTowards(duck, paused ? Duck : 1, dt * DuckSpeed);
             float gain = Gain * duck;

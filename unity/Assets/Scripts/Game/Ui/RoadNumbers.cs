@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Random = UnityEngine.Random;
+
+namespace Drakepg
+{
+    /// <summary>
+    /// What a hit took, written over the one it hit (2026-12-23, from the video of Crusaders Quest he sent): small and pale what
+    /// a hero strikes by himself, big and in his colour what a block did. The hits of one skill on one monster count up in one
+    /// number, and a number takes the nearest free place, so a hit on a whole group can be read. They stay at their place on the
+    /// road while the view goes on.
+    /// </summary>
+    internal sealed class RoadNumbers
+    {
+        sealed class One
+        {
+            public Label Text;
+            // On the road: where it began, where it is now, and how much room it takes.
+            public Vector2 At, Now, Box;
+            public float Age;
+            public double Sum;
+            public int Foe, Kind, Size;
+            public bool Live;
+        }
+
+        // For a hero's own blow, one, two and three: letters, seconds, how far it jumps up in size.
+        static readonly float[] Letters = { 27, 38, 48, 62 }, Life = { .55f, .8f, .95f, 1.15f }, Jump = { 1.2f, 1.3f, 1.35f, 1.4f };
+        // Each mask's ink for them, light enough to stand on its own fire (Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang).
+        static readonly long[] Inks = { 0x74e0ff, 0xffd257, 0xd9bfff, 0xbdf27f, 0xfff08c, 0xe2f6ff, 0xfbeac6, 0x9ff0d6, 0xffc49a, 0xcfe3fa };
+        static readonly Color Edge = Design.Hex(0x1a0a10);
+
+        readonly VisualElement layer;
+        readonly List<One> all = new List<One>();
+
+        public RoadNumbers(VisualElement layer) => this.layer = layer;
+
+        /// <summary>`size`: 0 his own blow, 1 to 3 a skill. `kind`: whose (the mask's number).</summary>
+        public void Add(RoadFoe foe, double amount, int kind, int size)
+        {
+            int id = foe.Of.Id;
+            One n = null;
+            if (size > 0)
+                foreach (var o in all)
+                    if (o.Live && o.Foe == id && o.Kind == kind && o.Size == size && o.Age < .4f) { n = o; break; }
+            bool fresh = n == null;
+            if (fresh)
+            {
+                foreach (var o in all) if (!o.Live) { n = o; break; }
+                if (n == null) all.Add(n = Make());
+                n.Sum = 0;
+                n.Foe = id;
+                n.Kind = kind;
+                n.Size = size;
+            }
+            n.Sum += amount;
+            n.Age = 0;
+            string text = Math.Max(1, (int)Math.Round(n.Sum)).ToString();
+            n.Text.text = text;
+            if (fresh)
+            {
+                bool boss = foe.Of.Of.Boss;
+                float letters = Letters[size] * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
+                n.Text.style.fontSize = letters;
+                n.Text.style.color = size == 0 ? Color.Lerp(Design.Hex(Inks[kind]), Color.white, .65f) : Design.Hex(Inks[kind]);
+                n.Box = new Vector2(text.Length * letters * .54f + 8, letters * .8f) / RoadStage.Zoom;
+                n.At = n.Now = Free(boss
+                    ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
+                    : new Vector2(foe.Feet.x + Random.Range(-8f, 8f), foe.Feet.y - foe.Lift - foe.Tall - (size > 0 ? 30 : 14)), n.Box);
+                n.Live = true;
+                n.Text.style.display = DisplayStyle.Flex;
+            }
+            if (size > 0) n.Text.BringToFront();
+        }
+
+        // The nearest place where no other number stands: first to its right, then a row higher. Never to the left, there the heroes are.
+        Vector2 Free(Vector2 at, Vector2 box)
+        {
+            for (int row = 0; row < 5; row++)
+                for (int i = 0; i < 4; i++)
+                {
+                    var p = at + new Vector2(i * box.x * .34f, -row * box.y);
+                    bool free = true;
+                    foreach (var o in all)
+                        if (o.Live && Mathf.Abs(o.Now.x - p.x) < (o.Box.x + box.x) * .5f && Mathf.Abs(o.Now.y - p.y) < (o.Box.y + box.y) * .5f) { free = false; break; }
+                    if (free) return p;
+                }
+            return at;
+        }
+
+        One Make()
+        {
+            var l = Ui.Text(null, -150, -60, "", 26, Color.white, true, align: TextAnchor.MiddleCenter);
+            l.usageHints = UsageHints.DynamicTransform;
+            Ui.Size(l, 300, 120);
+            Fonts.Heavy(l);
+            l.style.unityTextOutlineWidth = .9f;
+            l.style.unityTextOutlineColor = Edge;
+            l.style.textShadow = new TextShadow { offset = new Vector2(0, 3), blurRadius = 1, color = Edge };
+            layer.Add(l);
+            return new One { Text = l };
+        }
+
+        public void Step(float dt, RoadStage stage)
+        {
+            foreach (var n in all)
+            {
+                if (!n.Live) continue;
+                n.Age += dt;
+                float life = Life[n.Size];
+                if (n.Age >= life) { n.Live = false; n.Text.style.display = DisplayStyle.None; continue; }
+                // Up in one beat, back to its size, then it only floats.
+                float peak = Jump[n.Size], pop = n.Age < .05f ? Mathf.Lerp(.7f, peak, n.Age / .05f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((n.Age - .05f) / .13f));
+                float rise = 1 - n.Age / life;
+                n.Now = new Vector2(n.At.x, n.At.y - 38 * (1 - rise * rise));
+                var p = stage.Hud(n.Now.x, n.Now.y);
+                n.Text.style.translate = new Translate(p.x, Mathf.Max(84, p.y));
+                n.Text.style.scale = new Scale(Vector3.one * pop);
+                n.Text.style.opacity = Mathf.Clamp01((life - n.Age) / (life * .3f));
+            }
+        }
+    }
+}

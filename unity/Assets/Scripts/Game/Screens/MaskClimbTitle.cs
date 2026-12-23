@@ -62,9 +62,12 @@ namespace Drakepg
             row = new ClimbRowDemo(Root, 742, 596);
             row.style.opacity = 0;
             float y = 462;
-            var play = PaperUi.Button(Root, NameX, y, "Play", Play, 250, 64, 30, ink.Accent, ink.Ink);
-            play.name = "title-play";
+            var road = PaperUi.Button(Root, NameX, y, "Play", Road, 250, 64, 30, ink.Accent, ink.Ink);
+            road.name = "title-road";
             y += 76;
+            var play = PaperUi.Button(Root, NameX, y, "Old climb", Play, 210, 50, 22, ink.Accent, ink.Ink, false);
+            play.name = "title-play";
+            y += 64;
             var settings = PaperUi.Button(Root, NameX, y, "Settings", Settings, 210, 50, 22, ink.Accent, ink.Ink, false);
             settings.name = "title-settings";
             y += 64;
@@ -94,6 +97,15 @@ namespace Drakepg
             }
         }
 
+        /// <summary>The heroes' road (2026-12-23), the game from here on.</summary>
+        void Road()
+        {
+            if (leaving || !InputEnabled) return;
+            leaving = true;
+            GameRoot.I.Go(new RoadScreen());
+        }
+
+        /// <summary>The older climb, as it was.</summary>
         void Play()
         {
             if (leaving || !InputEnabled) return;
@@ -163,7 +175,7 @@ namespace Drakepg
                 if (keys != null && keys.escapeKey.wasPressedThisFrame) settingsPanel.Close();
                 return;
             }
-            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) Play();
+            if (keys != null && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame)) Road();
         }
 
         // --- The sheet: the room's painting, shown only where the brush has been (as in the room and the climb) ---

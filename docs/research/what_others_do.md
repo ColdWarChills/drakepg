@@ -278,3 +278,46 @@ Rules for a timing video (useful if we make one with Wan 2.2): the hero's standi
 
 - Whether the art we rated on the plain page holds up in a room or a fight. Nobody has looked.
 - Whether Wan 2.2 holds a flat paper hero's side view for 4 to 8 seconds. Untried.
+
+## 2026-12-23: a guide to Crusaders Quest
+
+A player's guide he attached (a Reddit wiki, 18 pages, last changed about nine years ago; the PDF is on his desktop), with "did you know all of this?". Read whole; what follows is in our own words. It is about team, upgrades and dungeons and says little about how the fight feels.
+
+### What holds for us
+
+- **Blocks as ones, twos or threes, set up for the right moment.** That is the whole of the player's part in the fight; the heroes do the rest. Our road does this now.
+- **A tank in front, attackers behind; one big hit against many small ones; some heroes make blocks.** That is what makes them different from each other.
+- **The hero who joins after a stage is one of its bosses,** by luck; harder stages, better odds. The rare ones come in about 5 of 100 tries, and a bar that fills to 100 makes one sure in the end. Ours is sure from the start (our rule, not his yet).
+- **A strong hero carries weak ones** who get stronger with him. So a new weak one has a place at once, without a shop.
+- **Some stages want a certain hero,** so one changes the team instead of only raising it.
+- **The first hero one gets is weak on purpose,** the next two are good.
+
+### New to us, not built
+
+- **A boss that only one, two or three joined blocks hurt,** shown on his picture before the fight; the right number stops him, the wrong one does next to nothing. The clearest reason for which block to press that we have seen so far, and nothing to explain. Verdict: the first thing to try for a later boss, once the bare fight is fun.
+- **A shop that always waits in the middle of a stage** (at the third wave). Verdict: later, only if there is something to buy.
+
+### What it complains about, not to copy
+
+- Energy, long luck, seven or more kinds of upgrades side by side, a weekly fight against other players that wants hours.
+
+## 2026-12-23: a video of Crusaders Quest
+
+A fight of two players against one late boss that he sent (1:23, the file is in his Downloads), after "If I add a video of gameplay to you, would it help?". Taken apart picture by picture; the counts are Claude's and rough. It has no groups of small monsters, so it says nothing about a stage's first half.
+
+### What one sees
+
+- **The row:** nine places, a block is about a tenth of the picture's width. The fight begins with seven blocks: three joined, one, one, two joined. A new one about every 0.8 s, a press about once a second, usually three blocks lying there. Two of three presses are lone blocks.
+- **A press:** the block is gone within a tenth of a second, a ball of light in its colour swells in its place, the others close the gap at once, and the effect stands on the stage about 0.35 s later. Three that join flash white.
+- **Every hit writes its number on the monster:** small ones for the heroes' own blows, yellow for skills, huge red ones now and then; green for healing.
+- **The boss** fills nearly half of the picture and his bar runs across the whole top. Skills are pictures up to half the screen.
+- **A hero's own trick goes off when another hero's three is pressed** (the game's own text on a hero says so). That is what makes three heroes a team: who goes with whom decides which threes do more.
+
+### Built the same evening
+
+- Numbers on every hit, bigger blocks, seven at the start, the light on a press, the flash on three, a bigger giant, sooner skills. Verdict: none of it is a rule, all of it is how one reads the fight; Claude had taken the numbers out as an extra and was wrong.
+
+### Not built
+
+- **The trick on another one's three.** Verdict: the first thing to add once he says the bare fight is fun.
+- **A bar that fills until the boss's big blow, and a gauge the blocks fill for one big own strike.** Verdict: later, a boss's thing.

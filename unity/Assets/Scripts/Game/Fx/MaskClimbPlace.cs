@@ -87,7 +87,9 @@ namespace Drakepg
         }
 
         /// <summary>A shadow to lay under a card (LayShade), or null in the older look.</summary>
-        SpriteRenderer MakeShade(string name)
+        SpriteRenderer MakeShade(string name) => MakeShade(World, name);
+
+        internal static SpriteRenderer MakeShade(Transform parent, string name)
         {
             if (PaperLook) return null;
             if (shadeMaterial == null)
@@ -97,7 +99,7 @@ namespace Drakepg
                 shadeMaterial = new Material(shader) { name = "paper shade", hideFlags = HideFlags.DontSave };
             }
             var go = new GameObject(name + " shade");
-            go.transform.SetParent(World, false);
+            go.transform.SetParent(parent, false);
             var r = go.AddComponent<SpriteRenderer>();
             r.sharedMaterial = shadeMaterial;
             r.sortingOrder = ShadeOrder;
@@ -108,7 +110,7 @@ namespace Drakepg
         /// Lay the shadow of `of` on the floor: it stands at `feet`, its pivot `lift` px over the floor, `across` and `up` design
         /// px a sprite unit, `high` px tall. `way`: where one px of height falls on the floor (Vector2.zero: away from the light).
         /// </summary>
-        static void LayShade(SpriteRenderer shade, Sprite of, Vector2 feet, float lift, float across, float up, float high, float strength,
+        internal static void LayShade(SpriteRenderer shade, Sprite of, Vector2 feet, float lift, float across, float up, float high, float strength,
             float soft = 11, Vector2 way = default)
         {
             if (shade == null) return;
