@@ -32,15 +32,15 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 
   | | punch | what to click | danger | getting stronger | choices | city | looks | another run |
   |---|---|---|---|---|---|---|---|---|
-  | 1, the game before the night | 9 | 5 | 4 | 7 | 5 | 6 | 8 | 7 |
+  | 1, the game before the night | 9 | 5 | 4 | 6 | 5 | 6 | 8 | 7 |
   | 2, about 01:30, before its points were fixed | 7 | 5 | 3 | 6 | 4 | 4 | 8 | 5 |
   | 3, about 03:30, after them | 7 | 6 | 3 | 5 | 4 | 7 | 7 | 5 |
 
   Not better the second time: the crowd ran out on every floor, a click needed no thought, losing masks emptied the row, hits flew into nothing. Its "10 euros? No. The first three floors ask nothing of me." is what the shields, the fuller row and road, the hits that come home and the mask worn at once answer. What it would sell the game with: "take out one block, its neighbours slide together, and a small click sets up a huge one."
 
-  The third: the city is the one thing that ended above where it began. The shield's sign and the cells were understood ("ignored until the first boss, then sure"), so were pink, the dashed line and the ice block; **gold and orange misled** (gold was taken for "best click", orange for "click now"). Its hook is the same as the second's. Its "10 euros? Not today: I had beaten everything in 2:53." Its sessions, like the two before, start in this folder, so the notes of the project were there to read: not a cold look at the marks.
+  The third: the city and "what to click" ended a point above where they began, the other six below. The shield's sign and the cells were understood ("ignored until the first boss, then sure"), so were pink, the dashed line and the ice block; **gold and orange misled** (gold was taken for "best click", orange for "click now"). Its hook is the same as the second's. Its "10 euros? Not today: I had beaten everything in 2:53." Its sessions, like the two before, start in this folder, so the notes of the project were there to read: not a cold look at the marks.
 - **The third critic's points, sorted** (its report's order; what is small was fixed the same night, see the log):
-  1. *The first run is won without trying* (2:53, the biggest piece once a second; that bot won all three climbs in 161 of 240 runs then, 136 now). **Proposed, for his hands first: F8, "Hard charges" (off).** The loudest sign of the fight costs nothing to ignore: a charge nobody stops takes 12 to 16 of a mask's 44 health in climb 1, but only 3 to 6 in climbs 2 and 3. Today stopping them wins nothing (a careful bot wins 178 of 240 runs when it stops four fifths of them, 186 when it stops a third); with the switch it does (160 against 123). It makes the price the same in every climb (`MaskClimb.HardCharges`; the red part of the mask's bar shows it before it lands; the climb still counts).
+  1. *The first run is won without trying* (2:53, two thirds of it on the autopilot that clicks the biggest piece once a second; that bot won all three climbs in 161 of 240 runs then, 136 now). **Proposed, for his hands first: F8, "Hard charges" (off).** The loudest sign of the fight costs nothing to ignore: a charge nobody stops takes 12 to 16 of a mask's 44 health in climb 1, but only 3 to 6 in climbs 2 and 3. Today stopping them wins nothing (a careful bot wins 178 of 240 runs when it stops four fifths of them, 186 when it stops a third); with the switch it does (160 against 123). It makes the price the same in every climb (`MaskClimb.HardCharges`; the red part of the mask's bar shows it before it lands; the climb still counts).
 
      | all three climbs won, of 240 runs | today | the switch |
      |---|---|---|
