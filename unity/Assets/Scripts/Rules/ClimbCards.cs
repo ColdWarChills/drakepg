@@ -17,7 +17,7 @@ namespace Drakepg.Rules
         /// <summary>The card's number at rank 1 and 2.</summary>
         static readonly float[][] Numbers = {
             new[] { 4f, 3 },        // Sandwich: every nth block drawn is the same as the second from the row's end
-            new[] { 4f, 5 },        // Long pieces: the most blocks a piece joins
+            new[] { 6f, 7 },        // Long pieces: the most blocks a piece joins (five without it; 4 and 5 before the leaping shots, three without)
             new[] { 5f, 3.5f },     // Ripen: seconds in the row until a block is ripe
             new[] { 1f, 1 },        // Refill: blocks a joined piece's cast draws at once
             new[] { 3f, 2 },        // Echo: pieces of this many blocks or more fire twice

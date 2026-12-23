@@ -465,6 +465,8 @@ public static class Bots
                                 front = Math.Min(front, e.X);
                                 if (e.X < Front + (Edge - Front) * .25f) near++;
                             }
+                            // The tail: nothing of this floor is still to set off.
+                            if (light == 0 && m.Kills + m.Pack.Count >= m.Total && !m.Pack.Any(e => e.Delay > 0)) mine[f, 10] += dt;
                             if (light == 0) mine[f, 5] += dt; else { mine[f, 6] += dt; mine[f, 7] += dt * (front - Front) / (Edge - Front); mine[f, 8] += dt * light; if (near > 0) mine[f, 9] += dt; }
                         };
                         int health = c.Health;
@@ -477,12 +479,12 @@ public static class Bots
                         setup = c.After();
                     }
                 });
-                Console.WriteLine($"{hand}, a cast every {pace:0.0#} s: climb.floor (met) | blocks in the row | pieces to choose from | blocks cast | nobody in the light % | the front | in the light | somebody near the masks %");
+                Console.WriteLine($"{hand}, a cast every {pace:0.0#} s: climb.floor (met) | blocks in the row | pieces to choose from | blocks cast | nobody in the light % (at its end) | seconds | the front | in the light | somebody near the masks %");
                 for (int a2 = 0; a2 < 3; a2++) for (int f = 1; f < 5; f++)
                 {
                     double met = sum[a2, f, 11], casts = Math.Max(1, sum[a2, f, 0]), lit = Math.Max(.01, sum[a2, f, 6]);
                     if (met == 0) continue;
-                    Console.WriteLine($"  {a2 + 1}.{f} ({met:0}) | {sum[a2, f, 1] / casts:0.0} | {sum[a2, f, 2] / casts:0.0} | {sum[a2, f, 3] / casts:0.00} | {100 * sum[a2, f, 5] / sum[a2, f, 4]:0} | {sum[a2, f, 7] / lit:0.00} | {sum[a2, f, 8] / lit:0.0} | {100 * sum[a2, f, 9] / sum[a2, f, 4]:0}");
+                    Console.WriteLine($"  {a2 + 1}.{f} ({met:0}) | {sum[a2, f, 1] / casts:0.0} | {sum[a2, f, 2] / casts:0.0} | {sum[a2, f, 3] / casts:0.00} | {100 * sum[a2, f, 5] / sum[a2, f, 4]:0} ({100 * sum[a2, f, 10] / sum[a2, f, 4]:0}) | {sum[a2, f, 4] / met:0} s | {sum[a2, f, 7] / lit:0.00} | {sum[a2, f, 8] / lit:0.0} | {100 * sum[a2, f, 9] / sum[a2, f, 4]:0}");
                 }
             }
             return;
@@ -496,6 +498,8 @@ public static class Bots
             var sum = new double[3, 6];
             // By floor: hits the shots were given, hits that found somebody.
             var given = new double[3, 5, 2];
+            // Hits that found nobody: those that came back to the big block's gauge, and those nothing came of.
+            var lost = new double[3, 2];
             System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
             {
                 var rng = new Random(seed * 7919 + 17);
@@ -530,6 +534,7 @@ public static class Bots
                     ClimbRunBot.Climb(c, ClimbRunBot.Hand.Any, rng, pace, .33);
                     ClimbRunBot.Ticked = null;
                     mine[4] = c.OffWay;
+                    lock (lost) { lost[a2, 0] += c.HitsBack; lost[a2, 1] += c.HitsLost; }
                     lock (given) foreach (var (s, h, f) in first) { given[a2, f, 0] += h; given[a2, f, 1] += Math.Min(h, s.Landed); }
                     lock (sum) for (int k = 0; k < 6; k++) sum[a2, k] += mine[k];
                     if (c.State != Phase.Won) break;
@@ -541,7 +546,8 @@ public static class Bots
             for (int a2 = 0; a2 < 3; a2++)
                 Console.WriteLine($"climb {a2 + 1}: {sum[a2, 0]:0} shots, {sum[a2, 1]:0} hits shown; {sum[a2, 4] / sum[a2, 1]:0.0%} of them went to somebody else; of {sum[a2, 2]:0} shown to fall {sum[a2, 3] / sum[a2, 2]:0.0%} still stood 2.5 s later, {sum[a2, 5] / sum[a2, 2]:0.0%} reached the masks first");
             for (int a2 = 0; a2 < 3; a2++)
-                Console.WriteLine($"climb {a2 + 1}, hits a block says that find somebody, by floor: " + string.Join(", ", Enumerable.Range(1, 4).Select(f => $"{given[a2, f, 1] / Math.Max(1, given[a2, f, 0]):0%}")));
+                Console.WriteLine($"climb {a2 + 1}, hits a block says that find somebody, by floor: " + string.Join(", ", Enumerable.Range(1, 4).Select(f => $"{given[a2, f, 1] / Math.Max(1, given[a2, f, 0]):0%}")) +
+                    $"; {lost[a2, 0] / runs:0} a climb came back to the gauge, {lost[a2, 1] / runs:0} lost, of {Enumerable.Range(1, 4).Sum(f => given[a2, f, 0]) / runs:0}");
             return;
         }
         if (args.Length > 0 && args[0] == "road")

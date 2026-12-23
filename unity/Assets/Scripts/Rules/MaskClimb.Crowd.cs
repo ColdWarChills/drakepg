@@ -22,7 +22,7 @@ namespace Drakepg.Rules
         /// <summary>A pack walks this many abreast.</summary>
         public const int Abreast = 3;
         // Packs a wave and small ones a pack, by floor.
-        internal static int[] PacksPerWave = { 10, 10, 10, 10 }, PackSize = { 6, 7, 7, 7 };
+        internal static int[] PacksPerWave = { 14, 14, 14, 14 }, PackSize = { 6, 7, 7, 7 };
         /// <summary>So many times as many packs (for the bots' trials).</summary>
         internal static float PackTimes = 1;
         // More in a pack, by climb.
@@ -39,19 +39,53 @@ namespace Drakepg.Rules
         void BeatOf(FloorPlan p, int wave)
         {
             packBeat = PackGap;
-            if (wave < Waves || p.File == null) return;
+            if (Steady || wave < Waves || p.File == null) return;
             int packs = 0, others = 0;
             for (int i = p.Start[wave - 1]; i < p.Start[wave]; i++)
                 if (p.File[i] == 0) packs++;
                 else if (p.File[i] < 0) others++;
             if (packs > 0) packBeat = Math.Max(PackGap, WaveGap * others / packs);
         }
-        // In climb 1 the packs wait at the gate while so many small ones are in the light: a slow hand is never buried, a quick
-        // one never sees it.
+        // In climb 1 the packs wait where the light ends while so many small ones are in it: a slow hand is never buried, and
+        // whoever clears the light has the next ones there at once.
         internal static int EaseCrowd = 22;
+        bool Holds(int lit) => Steady && Eased && lit >= EaseCrowd;
+        // Where this small one waits: they stand scattered over the first stretch of the dark.
+        static float HoldAt(Foe e) => Edge + e.Id * 37 % 330;
+        int LitSmall()
+        {
+            int n = 0;
+            foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Delay <= 0 && e.Visible) n++;
+            return n;
+        }
+        // A steady crowd (2026-12-23, the second critic's "shots into nothing"): before, each floor's packs came in one lump and
+        // then one by one, and for a careful hand nobody was in the light for a third of climb 1's floors 2 and 3. Now the packs
+        // pour whenever fewer small ones than this are out on the road, by climb, up to the floor's last pack.
+        internal static bool SteadyCrowd = true;
+        bool Steady => SteadyCrowd && Jumps && !LessonFloor;
+        internal static int[] RoadKeep = { 60, 60, 70 };
+        internal static float PourHurry = 8;
+        internal static int LastPacks = 2, LastBig = 4;
+        /// <summary>No pack of the waves lined up so far still waits to set off.</summary>
+        bool AllOut()
+        {
+            foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Delay > 0) return false;
+            return true;
+        }
         /// <summary>How fast the packs still to come run down their wait.</summary>
         float Hurry()
         {
+            if (Steady)
+            {
+                int there = 0, packs = 0, big = 0;
+                foreach (var e in Pack)
+                    if (e.Hp <= 0) continue;
+                    else if (e.Delay > 0) { if (!e.Small) big++; else if (e.File == 0) packs++; }
+                    else if (e.Small) there++;
+                // The floor's last packs come with its last bigger one: a floor ends on a crowd, not on one last walker.
+                if (lined == Waves && packs <= Math.Min(big, LastPacks)) return 0;
+                return there < RoadKeep[Setup.Tier - 1] ? PourHurry : Eased ? 0 : 1;
+            }
             if (Jumps && Eased)
             {
                 int lit = 0;
@@ -62,6 +96,17 @@ namespace Drakepg.Rules
             int n = 0;
             foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Delay <= 0) n++;
             return n < RoadFull ? PackHurry : 1;
+        }
+        // The bigger ones close up too: while fewer of them than this are out, by climb, the next one's wait runs down so much
+        // faster. Not the boss's escort, which leaves the boss alone for a while.
+        internal static int[] BigKeep = { 2, 4, 5 };
+        internal static float BigHurry = 5;
+        float HurryBig()
+        {
+            if (!Steady || Floor == Last && lined == Waves) return 1;
+            int there = 0;
+            foreach (var e in Pack) if (!e.Small && e.Hp > 0 && e.Delay <= 0) there++;
+            return there < BigKeep[Setup.Tier - 1] + (lined == Waves ? LastBig : 0) ? BigHurry : 1;
         }
         // A small one's health (any one hit fells it: a leaping shot is a string of falls), and what its bump costs a mask, by climb.
         internal static int SmallHp = 12;
@@ -92,9 +137,22 @@ namespace Drakepg.Rules
 
         // They pour out of the gate and press on slowly once they are in the light (2026-12-23): so the crowd masses in the
         // middle of the stage, where it is seen and struck, and not in a string at the gate.
-        internal static float PourPace = 3, PressPace = .5f, PourFrom = 1350, PressFrom = 950;
-        float Stride(float x) => !Jumps || LessonFloor ? 1 : x >= PourFrom ? PourPace : x <= PressFrom ? PressPace :
-            PressPace + (PourPace - PressPace) * (x - PressFrom) / (PourFrom - PressFrom);
+        internal static float PourPace = 5, PressPace = .5f, PourFrom = 1350, PressFrom = 950;
+        float Stride(float x) => !Jumps || LessonFloor ? 1 : x >= PourFrom ? PourPace : x <= PressFrom ? PressPace * wind :
+            PressPace * wind + (PourPace - PressPace * wind) * (x - PressFrom) / (PourFrom - PressFrom);
+        // The headwind (2026-12-23): while nobody is near the masks the crowd presses on quicker and quicker, up to so many times
+        // its pace, and it eases off once somebody is there. So a quick hand has as much at the masks as a slow one, and the
+        // front stands where it is seen.
+        internal static float[] WindMost = { 1.5f, 2.5f, 2.5f };
+        internal static float WindRise = .15f, WindFall = .6f, WindNear = 640;
+        float wind = 1;
+        void StepWind(float dt)
+        {
+            if (!Steady) { wind = 1; return; }
+            bool near = false;
+            foreach (var e in Pack) if (e.Hp > 0 && e.Delay <= 0 && e.X < WindNear) { near = true; break; }
+            wind = near ? Math.Max(1, wind - WindFall * dt) : Math.Min(WindMost[Setup.Tier - 1], wind + WindRise * dt);
+        }
         /// <summary>Seconds from lane x `from` down to `to` at that walking speed.</summary>
         float Travel(float from, float to, float speed)
         {

@@ -93,9 +93,129 @@ namespace Drakepg.Tests
             Land(c, seen);
             var struck = seen.Where(e => e.what == Effect.Hit || e.what == Effect.Jump || e.what == Effect.Bounce).Select(e => e.who).Distinct().ToList();
             Assert.Greater(struck.Count, 3);
-            // Whom the hover showed is whom it strikes, all but the odd one that was gone by then.
-            Assert.GreaterOrEqual(struck.Count(shown.Contains), struck.Count - 1);
+            // Whom the hover showed is whom it strikes, but for the few hits meant for one that was gone by then.
+            Assert.GreaterOrEqual(struck.Count(shown.Contains), struck.Count * .75f);
             Assert.Greater(struck.Max(e => e.X), struck.Min(e => e.X) + 100, "past the first one");
+        }
+
+        [Test]
+        public void AShotHammersABigOneBeforeItLeapsOn()
+        {
+            var c = Climb(4);
+            Arrive(c);
+            var one = c.Pack.First(e => !e.Small);
+            c.Pack.RemoveAll(e => !e.Small && e != one);
+            one.X = 500; one.Enter = 0; one.Delay = 0; one.Hp = one.Full = 100000; one.Armored = false;
+            foreach (var e in c.Pack) if (e.Small) e.X = System.Math.Max(e.X, 640);
+            Assert.IsTrue(c.Play(0));
+            var seen = new List<(Effect what, Foe who, int amount)>();
+            Land(c, seen);
+            var hits = seen.Where(e => e.what == Effect.Hit || e.what == Effect.Jump).Select(e => e.who).ToList();
+            Assert.Greater(hits.Count, Stays + 1);
+            for (int i = 0; i < Stays; i++) Assert.AreSame(one, hits[i], $"hit {i + 1}");
+            Assert.AreNotSame(one, hits[Stays], "then it leaps on");
+        }
+
+        [Test]
+        public void APieceJoinsUpToFiveAndSaysMoreForEveryBlock([Values(Bow, Storm, Dead)] int kind)
+        {
+            var c = Climb(4, 1, false, new[] { Storm, Bow, Dead });
+            int last = 0;
+            for (int size = 1; size <= 7; size++)
+            {
+                c.LayRow(Enumerable.Repeat(kind, size).ToArray());
+                Assert.AreEqual(System.Math.Min(5, size), c.SizeAt(0), $"{size} in a row");
+                int says = c.HitsAt(0);
+                if (size <= 5) Assert.Greater(says, last, $"{size} joined");
+                last = says;
+            }
+        }
+
+        // A run's climb 1 on that floor, with one weak monster left of it, whose fall ends the floor.
+        static MaskClimb OneLeft(int floor)
+        {
+            var c = MaskClimb.CheatStart(new ClimbSetup { Worn = new[] { Storm, Fire, Dead } }, 1, floor, false, 5);
+            c.StartNow();
+            Arrive(c, 2);
+            for (int i = 0; i < 9000 && c.Kills + 1 < c.Total; i++)
+            {
+                var stays = c.Pack.LastOrDefault(e => !e.Small) ?? c.Pack.Last();
+                foreach (var e in c.Pack) if (e != stays || c.Kills + c.Pack.Count < c.Total) e.Hp = 0;
+                Whole(c);
+                c.Advance(.02f, false);
+                c.Events.Clear();
+            }
+            Assert.AreEqual(1, c.Pack.Count);
+            var one = c.Pack[0];
+            one.X = 700; one.Enter = 0; one.Delay = 0; one.Rushing = false; one.Hp = 1; one.Armored = false;
+            // Not its mask's best size: nobody answers it, so all its hits are one shot's.
+            c.LayRow(Fire, Fire, Dead);
+            return c;
+        }
+
+        [Test]
+        public void HitsThatFindNobodyComeBackToTheBigBlock()
+        {
+            var c = OneLeft(3);
+            float built = c.Built;
+            int says = c.HitsAt(0), need = (int)c.BigHitsNeeded;
+            Assert.IsTrue(c.Play(0));
+            for (int i = 0; i < 300 && c.State == Phase.Fighting; i++) c.Advance(.01f, false);
+            Assert.AreEqual(Phase.Choosing, c.State, "the floor is over");
+            Assert.AreEqual(says, c.HitsBack + 1 + c.HitsLost, "one hit felled it, the others came back");
+            Assert.AreEqual(0, c.HitsLost);
+            Assert.AreEqual(c.HitsBack, c.Back.Sum(b => b.Hits));
+            Assert.AreEqual(built + says / (float)need, c.Built, .02f);
+        }
+
+        [Test]
+        public void AShotGoesOnIntoAFloorThatRunsStraightOn()
+        {
+            var c = OneLeft(2);
+            Assert.IsTrue(c.Play(0));
+            for (int i = 0; i < 300 && c.Floor == 2; i++) c.Advance(.01f, false);
+            Assert.AreEqual(3, c.Floor);
+            Assert.Greater(c.Shots.Count, 0, "it is still in the air");
+            Land(c);
+            Assert.Greater(c.Felled, 0);
+            Assert.AreEqual(0, c.HitsLost);
+        }
+
+        [Test]
+        public void TheMasksThatStandFillTheRow()
+        {
+            var c = Climb(7);
+            Arrive(c, 1);
+            c.Masks[Storm] = c.Masks[Fire] = 0;
+            c.LayRow(Dead, Dead, Dead);
+            int had = c.Row.Count;
+            float took = c.DrawPeriod * 4 + .05f;
+            for (float t = 0; t < took; t += .01f) { c.Masks[Dead] = 1000; c.Advance(.01f, false); }
+            Assert.GreaterOrEqual(c.Row.Count, had + 4, "no beat is lost on a mask that lies broken");
+            Assert.IsTrue(c.Row.All(t => t.Kind == Dead));
+        }
+
+        [Test]
+        public void TheLightIsHardlyEverEmpty([Values(1, 2, 3)] int tier)
+        {
+            float fought = 0, empty = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var pick = new System.Random(seed);
+                var c = new MaskClimb(seed * 17, new ClimbSetup { Tier = tier, Worn = new[] { Bow, Fire, Dead }, Run = true });
+                float next = 0;
+                for (int i = 0; i < 9000 && c.State != Phase.Won && c.State != Phase.Lost; i++)
+                {
+                    if (c.State == Phase.Choosing) { c.Pick(pick.Next(c.Offer.Count)); continue; }
+                    if (c.State == Phase.Waiting || c.ClimbTime >= next && c.Row.Count > 0) { c.Play(pick.Next(System.Math.Max(1, c.Row.Count))); next = c.ClimbTime + 1.1f; }
+                    Whole(c);
+                    c.Advance(1 / 60f, false);
+                    c.Events.Clear();
+                    fought++;
+                    if (!c.Pack.Any(e => e.Hp > 0 && e.Delay <= 0 && e.Visible)) empty++;
+                }
+            }
+            Assert.Less(empty / fought, .1f, "somebody to hit nearly all the time");
         }
 
         [Test]

@@ -217,10 +217,15 @@ namespace Drakepg.Rules
         {
             var p = plans[Floor - 1];
             // A first climb's floor 1: the next wave sets off only when the one in front is all down.
-            if (lined < Waves && (LessonFloor ? Ahead(p.Start[lined]) == 0 : Weight(p.Start[lined]) <= NextWaveAt)) LineUpPlanned(lined + 1);
+            if (lined < Waves && (LessonFloor ? Ahead(p.Start[lined]) == 0 : Weight(p.Start[lined]) <= NextWaveAt || Steady && AllOut())) LineUpPlanned(lined + 1);
             while (Wave < lined && Ahead(p.Start[Wave]) == 0) Wave++;
             if (Pack.Count > 0) return;
-            Shots.Clear();
+            // A floor that runs straight on into the next keeps the shots in the air: they go on into its crowd.
+            if (!Jumps || Floor == Last || StopsAfter(Floor))
+            {
+                foreach (var s in Shots) if (Jumps && (s.Way != null || s.Landed > 0)) ComeBack(s);
+                Shots.Clear();
+            }
             FloorCleared();
             if (Floor == Last) State = Phase.Won;
             else OpenCards();

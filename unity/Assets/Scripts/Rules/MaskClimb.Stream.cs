@@ -225,6 +225,7 @@ namespace Drakepg.Rules
         {
             Array.Clear(seats, 0, seats.Length);
             landed = lastArrival = lastSetOff = lastPack = -9;
+            wind = 1;
             rout = 0;
         }
 
@@ -235,9 +236,17 @@ namespace Drakepg.Rules
             SortPack();
             Seat();
             Array.Clear(waiting, 0, waiting.Length);
-            float hurry = Hurry();
-            // The packs that set off sooner leave room for the next wave's.
-            if (hurry > 1 && lastPack > elapsed) lastPack = Math.Max(elapsed, lastPack - dt * (hurry - 1));
+            StepWind(dt);
+            float hurry = Hurry(), big = HurryBig();
+            bool holds = Holds(LitSmall());
+            // The packs that set off sooner leave room for the next wave's, and so do the bigger ones.
+            if (hurry != 1 && lastPack > elapsed) lastPack = Math.Max(elapsed, lastPack - dt * (hurry - 1));
+            if (big > 1 && lastSetOff > elapsed)
+            {
+                double sooner = Math.Min(lastSetOff - elapsed, dt * (big - 1));
+                lastSetOff -= sooner;
+                lastArrival -= sooner;
+            }
             for (int i = 0; i < Pack.Count; i++)
             {
                 var e = Pack[i];
@@ -251,7 +260,7 @@ namespace Drakepg.Rules
                 if (e.Delay > 0)
                 {
                     // Not set off yet: beyond the edge (or standing in floor 1's opening line).
-                    e.Delay = Math.Max(0, e.Delay - (e.Small ? dt * hurry : dt));
+                    e.Delay = Math.Max(0, e.Delay - dt * (e.Small ? hurry : big));
                     continue;
                 }
                 if (e.Pulling && e.Velocity == 0 && e.Height == 0 && !e.Airborne)
@@ -292,7 +301,12 @@ namespace Drakepg.Rules
                 else if (e.Small)
                 {
                     // One pace all the way, then the leap at the mask.
-                    if (e.Recover <= 0 && !stunned) e.X -= dt * e.Speed * Pace(e);
+                    if (e.Recover <= 0 && !stunned)
+                    {
+                        float to = e.X - dt * e.Speed * Pace(e);
+                        // Room in the light first (climb 1).
+                        e.X = holds && e.X > Edge ? Math.Max(to, Math.Min(e.X, HoldAt(e))) : to;
+                    }
                     if (e.X <= Front) { e.X = Front; Bump(e); continue; }
                 }
                 else

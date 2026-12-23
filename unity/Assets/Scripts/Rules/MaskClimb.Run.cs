@@ -34,7 +34,12 @@ namespace Drakepg.Rules
         float Num(RowCard card) => RowCards.Number(card, cards[(int)card]);
         public int CardsTaken { get { int n = 0; foreach (int r in cards) n += r; return n; } }
         /// <summary>The most blocks one piece joins.</summary>
-        public int PieceCap => (Has(RowCard.LongPieces) ? (int)Num(RowCard.LongPieces) : 3) + (Lead == Bow ? LongCap - 3 : 0);
+        public int PieceCap => !Jumps ? (Has(RowCard.LongPieces) ? (int)Num(RowCard.LongPieces) - 2 : 3) + (Lead == Bow ? LongCap - 3 : 0) :
+            Math.Min(7, Has(RowCard.LongPieces) ? BaseCap - 5 + (int)Num(RowCard.LongPieces) : BaseCap);
+        // While shots leap a piece joins up to five (2026-12-23; three before, as in the old climb): with three the biggest piece
+        // was nearly always lying there already, and a hand that never planned did as well as one that did. Now popping the one
+        // block between two and three of a kind makes a five.
+        internal static int BaseCap = 5;
 
         int drawn, goldDrawn, singleCount, knots, stitched;
         readonly List<int> setCasts = new List<int>();
@@ -370,7 +375,7 @@ namespace Drakepg.Rules
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.
         // The fourth to sixth climb go through the first three stages again: from there it climbs on, so each is a little harder
         // than the last (2026-12-23, the bots' `far`; before, the fourth and fifth were a rest).
-        internal static float[] RunHp = { 1, 1.9f, 3, 4.2f, 5.2f, 6.2f }, RunHit = { 1, 1.5f, 1.9f, 2.6f, 2.9f, 3.2f };
+        internal static float[] RunHp = { 1, 2.3f, 4.2f, 5, 6, 7.2f }, RunHit = { 1, 1.5f, 1.9f, 2.6f, 2.9f, 3.2f };
         static float ByActs(float[] table, int acts) => acts < table.Length ? table[acts] : table[table.Length - 1] * (1 + .2f * (acts - table.Length + 1));
         float RunTough => ActsDone == 0 ? 1 : ByActs(RunHp, ActsDone);
         float RunHard => ActsDone == 0 ? 1 : ByActs(RunHit, ActsDone);

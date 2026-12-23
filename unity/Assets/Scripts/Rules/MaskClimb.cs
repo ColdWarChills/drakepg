@@ -203,6 +203,8 @@ namespace Drakepg.Rules
             // it goes for, how far (0 to 1) and how long that jump is, the hits it has made, how long it has hung with nobody there.
             public List<Foe> Way;
             public int Step, Landed;
+            // Hits in a row on the one it is at (MaskClimb.Stays).
+            public int Held;
             public Foe At, To;
             public float U, Took, Idle;
             public bool Jumping => Landed > 0;
@@ -254,7 +256,11 @@ namespace Drakepg.Rules
         public IReadOnlyList<Tile> Row => row;
         public int Next { get; private set; }
         public float DrawProgress => draw / DrawPeriod;
-        public float DrawPeriod => plans == null ? .8f - .02f * (Floor-1) : (.8f - .02f * (Floor-1)) * DrawScale(CurrentTwist) * (Lead < 0 ? 1 : LeadPace[Lead]);
+        // Seconds from one block to the next on floor 1 (2026-12-23: .8 before. At a cast every 0.9 to 1.1 s, his own pace, the
+        // row then held four of its nine blocks and two or three pieces to choose from: nothing to plan with). A first climb's
+        // lesson floor keeps the slow beat.
+        internal static float DrawBeat = .5f;
+        public float DrawPeriod => plans == null ? .8f - .02f * (Floor-1) : ((Jumps && !LessonFloor ? DrawBeat : .8f) - .02f * (Floor-1)) * DrawScale(CurrentTwist) * (Lead < 0 ? 1 : LeadPace[Lead]);
         public Foe Attacker => Break > 0 || Pack.Count == 0 ? null : Pack[0];
         public bool Lifting
         {
@@ -588,7 +594,9 @@ namespace Drakepg.Rules
             if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
-                // A broken mask's block is drawn and dropped, so the draw order never changes.
+                // A broken mask's block is drawn and dropped, so the draw order never changes. While shots leap no beat is lost
+                // on it: the masks that stand fill the row (2026-12-23, the second critic had nothing to click for 2 s).
+                for (int i = 0; Jumps && i < 40 && Health > 0 && Broken(Next); i++) DrawNext();
                 if (row.Count < Room)
                 {
                     bool lands = !Broken(Next);

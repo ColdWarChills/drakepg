@@ -19,7 +19,7 @@ namespace Drakepg.Rules
         // Damage of one hit by mask id; hits a level adds, as a share.
         internal static float[] HitPower = { 15, 13, 16, 14, 15, 14, 12, 12, 16, 17 };
         internal static float LevelHits = .3f, ShotHits = .25f;
-        internal static float JumpReach = 620, JumpFirst = .085f, JumpLast = .028f, JumpQuicker = .92f, JumpSpeed = 5200, JumpIdle = .5f;
+        internal static float JumpReach = 900, JumpFirst = .085f, JumpLast = .028f, JumpQuicker = .92f, JumpSpeed = 5200, JumpIdle = .5f;
         internal static int GiftHits = 2, HelperHits = 3;
 
         static float[] HitsBy(int kind) => BestOf[kind] == 1 ? OnesHits : BestOf[kind] == 2 ? PairHits : ThreeHits;
@@ -28,32 +28,59 @@ namespace Drakepg.Rules
             Math.Max(1, (int)Math.Round((HitsBy(kind)[size - 1] * (1 + LevelHits * (Levels[kind] - 1) + ShotHits * (count - 1)) + (gifts != 0 ? GiftHits : 0)) * ChainTimes(links) * boost));
 
         /// <summary>A monster a jump can land on: anyone on the road in sight, in the dark too, in the air too; a boss only once it is in the light.</summary>
-        static bool JumpsTo(Foe e) => e.Hp > 0 && !e.Aimed && e.Impact <= 0 && e.Delay <= 0 && e.Guard <= 0 && (!e.Boss || e.Visible);
+        static bool JumpsTo(Foe e) => e.Hp > 0 && !e.Aimed && e.Impact <= 0 && e.Delay <= 0 && e.Guard <= 0 && (e.Boss ? e.Visible : e.X < JumpFar);
+        // How far up the road a jump reaches.
+        internal static float JumpFar = 9999;
         // Bosses the plan has brought to a mark: their plates are shut for the rest of it.
         readonly HashSet<int> shut = new HashSet<int>();
 
-        // The next one from lane x: the nearest on this road not struck in this round; nobody left: a new round.
-        // `left`: the health the plan counts on (null: as they stand). -1: nobody at all.
-        int NextFrom(float x, Foe at, int road, HashSet<int> struck, int kind, int[] left)
+        // A bigger one takes up to so many hits in a row before the shot leaps on: the small ones around it are no shield.
+        internal static int Stays = 3;
+        internal static bool Crossing = true;
+
+        /// <summary>Shots that found nobody left, with the hits they still had: they came back and filled the big block's gauge
+        /// (2026-12-23, the second critic: "big shots lost at a floor's end"). The screen shows them and empties this.</summary>
+        public readonly List<(Shot Shot, int Hits)> Back = new List<(Shot, int)>();
+        /// <summary>Hits that came back in this climb, and those nothing came of (no gauge yet, or a big block waiting).</summary>
+        public int HitsBack { get; private set; }
+        public int HitsLost { get; private set; }
+        void ComeBack(Shot s)
         {
-            if (kind == Fang && at != null)
+            if (s.Left <= 0) return;
+            if (HasBig && BigSlot < 0)
+            {
+                built += s.Left * BigAt / BigHitsNeeded;
+                HitsBack += s.Left;
+                Back.Add((s, s.Left));
+            }
+            else HitsLost += s.Left;
+            s.Left = 0;
+        }
+        // The next one from lane x: the nearest on this road not struck in this round; nobody left: a new round.
+        // `left`: the health the plan counts on (null: as they stand). `held`: hits `at` has had in a row. -1: nobody at all.
+        int NextFrom(float x, Foe at, int road, HashSet<int> struck, int kind, int[] left, int held)
+        {
+            if (at != null && (kind == Fang || !at.Small && held < Stays))
             {
                 int same = Pack.IndexOf(at);
                 if (same >= 0 && JumpsTo(at) && (left == null || left[same] > 0 && !shut.Contains(at.Id))) return same;
             }
-            for (int round = 0; round < 2; round++)
+            // Its own road first; nobody left on that one, it leaps across to another (2026-12-23: a third of the last climb's hits
+            // were lost on an empty road while the next one was full).
+            for (int round = 0; round < (Crossing ? 3 : 2); round++)
             {
                 int best = -1;
                 float near = JumpReach;
+                bool cross = Crossing && round == 1;
                 for (int j = 0; j < Pack.Count; j++)
                 {
                     var e = Pack[j];
-                    if (e == at || !JumpsTo(e) || left != null && (left[j] <= 0 || shut.Contains(e.Id)) || !OnRoad(road, e) || struck.Contains(e.Id)) continue;
+                    if (e == at || !JumpsTo(e) || left != null && (left[j] <= 0 || shut.Contains(e.Id)) || !cross && !OnRoad(road, e) || struck.Contains(e.Id)) continue;
                     float d = Math.Abs(e.X - x);
                     if (d < near) { near = d; best = j; }
                 }
                 if (best >= 0) return best;
-                struck.Clear();
+                if (!Crossing || cross) struck.Clear();
             }
             int again = at != null ? Pack.IndexOf(at) : -1;
             return again >= 0 && JumpsTo(at) && (left == null || left[again] > 0 && !shut.Contains(at.Id)) ? again : -1;
@@ -71,7 +98,7 @@ namespace Drakepg.Rules
             way.Clear();
             if (first < 0) return;
             if (!part || !own) planned.Clear();
-            int at = first, landed = 0, fork = -1, rest = 0;
+            int at = first, landed = 0, fork = -1, rest = 0, held = 0;
             for (int left = hits; way.Count < MostHits;)
             {
                 var e = Pack[at];
@@ -79,6 +106,7 @@ namespace Drakepg.Rules
                 Strikes(into, at, size, power);
                 planned.Add(e.Id);
                 landed++;
+                held++;
                 if (!(own && standing[at] <= 0 && Feeds(kind))) left--;
                 if (!part && left > 0 && Has(RowCard.Split) && landed == (int)Num(RowCard.Split)) { fork = at; rest = left; }
                 if (left <= 0)
@@ -88,12 +116,13 @@ namespace Drakepg.Rules
                             if (j != at && standing[j] > 0 && JumpsTo(Pack[j]) && OnRoad(into.Road, Pack[j]) && Math.Abs(Pack[j].X - e.X) <= Num(RowCard.Finish)) Strikes(into, j, size, power);
                     break;
                 }
-                at = NextFrom(e.X, e, into.Road, planned, kind, standing);
-                if (at < 0) break;
+                int next = NextFrom(e.X, e, into.Road, planned, kind, standing, held);
+                if (next != at) held = 0;
+                if ((at = next) < 0) break;
             }
             if (fork < 0 || into.Ways >= CastPreview.MostWays) return;
             // The other half flies on from where they parted.
-            int from = NextFrom(Pack[fork].X, Pack[fork], into.Road, planned, kind, standing);
+            int from = NextFrom(Pack[fork].X, Pack[fork], into.Road, planned, kind, standing, Stays);
             if (from < 0) return;
             int other = into.Ways++;
             into.Fork[shot] = other;
@@ -189,7 +218,7 @@ namespace Drakepg.Rules
             }
             if (s.To == null)
             {
-                int j = NextFrom(s.X, s.At, s.Road, s.Struck, s.Kind, null);
+                int j = NextFrom(s.X, s.At, s.Road, s.Struck, s.Kind, null, s.Held);
                 if (j >= 0) { s.To = Pack[j]; if (s.Way != null) OffWay++; }
             }
             s.U = 0;
@@ -203,8 +232,8 @@ namespace Drakepg.Rules
             if (s.To == null)
             {
                 JumpOn(s);
-                // Nobody to jump to: it hangs a moment for the next one to come, then it is spent.
-                if (s.To == null) { if ((s.Idle += dt) > JumpIdle) s.Left = 0; return; }
+                // Nobody to jump to: it hangs a moment for the next one to come, then it comes back.
+                if (s.To == null) { if ((s.Idle += dt) > JumpIdle) ComeBack(s); return; }
             }
             if ((s.U += dt / s.Took) < 1) return;
             var e = s.To;
@@ -216,6 +245,7 @@ namespace Drakepg.Rules
         void Landed(Shot s, Foe e)
         {
             Meet(s, e);
+            s.Held = s.At == e ? s.Held + 1 : 1;
             s.At = e;
             s.Struck.Add(e.Id);
             s.Landed++;

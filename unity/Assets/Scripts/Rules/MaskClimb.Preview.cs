@@ -348,7 +348,14 @@ namespace Drakepg.Rules
         void StepGhosts(int n, float dt)
         {
             float limit = Front;
-            float hurry = plans != null ? Hurry() : 1;
+            float hurry = plans != null ? Hurry() : 1, big = plans != null ? HurryBig() : 1;
+            bool holds = false;
+            if (Steady && Eased)
+            {
+                int lit = 0;
+                for (int j = 0; j < n; j++) if (Pack[j].Small && Pack[j].Hp > 0 && !ghosts[j].Done && ghosts[j].Delay <= 0 && ghosts[j].X < Edge - 40) lit++;
+                holds = Holds(lit);
+            }
             for (int j = 0; j < n; j++)
             {
                 var e = Pack[j];
@@ -361,7 +368,7 @@ namespace Drakepg.Rules
                 bool chilled = g.Chill > 0;
                 if (chilled) g.Chill = Math.Max(0, g.Chill - dt);
                 float pace = (g.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1) * Stride(g.X);
-                if (plans != null && g.Delay > 0) { g.Delay = Math.Max(0, g.Delay - (e.Small ? dt * hurry : dt)); continue; }
+                if (plans != null && g.Delay > 0) { g.Delay = Math.Max(0, g.Delay - dt * (e.Small ? hurry : big)); continue; }
                 if (g.Pulling && g.Velocity == 0 && g.Height == 0 && !g.Air)
                 {
                     if (!stunned) g.X = Math.Min(RushFrom, g.X + dt * PullSpeed * (chilled ? WalkChill : 1));
@@ -396,7 +403,12 @@ namespace Drakepg.Rules
                 else if (e.Small)
                 {
                     // It leaps at the masks and is gone.
-                    if (g.Recover <= 0 && !stunned && (g.X -= dt * e.Speed * pace) <= Front) g.Done = true;
+                    if (g.Recover <= 0 && !stunned)
+                    {
+                        float to = g.X - dt * e.Speed * pace;
+                        g.X = holds && g.X > Edge ? Math.Max(to, Math.Min(g.X, HoldAt(e))) : to;
+                    }
+                    if (g.X <= Front) g.Done = true;
                 }
                 else if (plans != null)
                 {
