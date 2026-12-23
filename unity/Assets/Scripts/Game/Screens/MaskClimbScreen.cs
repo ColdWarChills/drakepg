@@ -405,7 +405,7 @@ namespace Drakepg
             bool crest = foe?.AtCrest == true;
             int charge = shown >= 2 || (shown == 1 && !crest) ? shown : 0;
             // The Thornheart's charge (and its backing off to charge) turns only for a triple.
-            int need = rush != null && rush.Boss && Run.Move == MaskClimb.BossMove.Charge ? 3 : 2;
+            int need = Run.StopsAt(rush);
             // No charge, but a shield on its way in: the pieces that break it carry its colour (2026-12-23).
             if (charge == 0 && Run.Bearer is MaskClimb.Foe bearer) { charge = ShieldMark; need = bearer.Needs; }
             bool gold = crest && charge < 2;
@@ -841,9 +841,10 @@ namespace Drakepg
                 long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
                 UpgradeCards();
                 if (ClimbFrameLog.Running) ClimbFrameLog.Saw($"result:cards{(System.Diagnostics.Stopwatch.GetTimestamp()-t3)*1000.0/System.Diagnostics.Stopwatch.Frequency:0.0}ms");
-                // Where the next floor is, and its twist with what it does.
-                // In a run the doors say what comes, after the card.
-                var twist = Run.InRun ? ClimbTwist.None : Run.NextTwist;
+                // Where the next floor is, and its twist with what it does. Not in a run: no choice there hangs on it, and the
+                // framed line under the cards was taken for a button (the second critic, 2026-12-23).
+                if (Run.InRun) return;
+                var twist = Run.NextTwist;
                 string next = "Next   ·   "+Place(Run.Floor+1);
                 if (twist != ClimbTwist.None) next += "   ·   "+ClimbBook.TwistName(twist);
                 // A plain paper backing, so the lines never sit straight on the faded row (2026-12-21).

@@ -914,6 +914,7 @@ namespace Drakepg
                     BreakFx(amount);
                     break;
                 case Effect.Blast:
+                    if (!RoomFor(Fire,2)) { Pop(x,y,Fire,2); break; }
                     BoomAt(x,y,new long[] {0xff7538,0xffb345,0xffef99});
                     RingAt(x,y,0xffb152,1.3f,.95f);
                     Shed(x,y,8,260,620,Embers);

@@ -286,6 +286,25 @@ namespace Drakepg
         int popsNow;
         float popClock = -1;
         int hopTurn = 1;
+        readonly float[] roomFrom = new float[Kinds];
+        readonly int[] roomUsed = new int[Kinds];
+
+        /// <summary>Whether one more of this mask's big shows fits, where shots leap. A whole crowd can burst, explode or shatter at
+        /// once, and a few say it: with one for each, Thorn's bursts stood like a green wall before the monsters (2026-12-23).</summary>
+        bool RoomFor(int kind, int most)
+        {
+            if (!Run.Leaps) return true;
+            if (hopClock < roomFrom[kind] || hopClock - roomFrom[kind] > .16f) { roomFrom[kind] = hopClock; roomUsed[kind] = 0; }
+            return roomUsed[kind]++ < most;
+        }
+
+        // A small star where something struck: a few a frame, whatever else goes on.
+        void Pop(float x, float y, int kind, int size)
+        {
+            if (popClock != hopClock) { popClock = hopClock; popsNow = 0; }
+            if (popsNow++ < 3 && place != null && cuts != null)
+                Raise(PaperShape.Star, x, y, 40 + 7 * size, Ream(kind), .2f, Fx.OrderFx + 2, turn: Random.Range(0, 45f), thick: 2.2f);
+        }
 
         /// <summary>A leaping shot's own moments: every hit after its first, a split in two, the last hit that bursts.</summary>
         void ReactJump(Effect effect, Foe e, int amount)
@@ -345,9 +364,7 @@ namespace Drakepg
                 if (e.Hp > 0 && hopClock - a.HopFlash > .11f) { a.HopFlash = hopClock; FlashWhite(a, .034f); }
             }
             // At most a few stars a frame: the ribbon says the rest.
-            if (popClock != hopClock) { popClock = hopClock; popsNow = 0; }
-            if (popsNow++ < 3 && place != null && cuts != null)
-                Raise(PaperShape.Star, x, y, 40 + 7 * size, Ream(kind), .2f, Fx.OrderFx + 2, turn: Random.Range(0, 45f), thick: 2.2f);
+            Pop(x, y, kind, size);
             Pluck();
             // Its last hit of many lands with a nudge.
             if (s != null && s.Left <= 0 && s.Landed >= 6) KickAlong(2.5f + size, -1);

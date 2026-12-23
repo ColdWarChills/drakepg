@@ -186,7 +186,7 @@ namespace Drakepg
         void StepNeed(Foe e,Actor a)
         {
             bool paper = PaperLook, word = a.Status.text.Length > 0;
-            int charge = ChargeShown(e), need = charge > 0 ? e.Boss ? 3 : 2 : Shrugs(e,2) ? e.Needs : 0;
+            int charge = ChargeShown(e), need = charge > 0 ? Run.StopsAt(e) : Shrugs(e,2) ? e.Needs : 0;
             a.Marked = need > 0 && !paper && e.Hp > 0 && e.Visible && Run.State == Phase.Fighting;
             if (a.Marked) a.Need ??= new ClimbNeed(a.Meter);
             if (a.Need != null) Show(a.Need,a.Marked);

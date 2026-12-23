@@ -145,7 +145,7 @@ namespace Drakepg.Rules
         {
             if (e.Slot >= Pack.Count || Pack[e.Slot] != e || standing[e.Slot] <= 0 || e.Guard > 0 || Shrugs(e, s.Size) && !cracked[e.Slot]) return;
             cracked[e.Slot] = true;
-            standing[e.Slot] = Math.Max(MarkOf(e), standing[e.Slot] - Opened(e, s.Power));
+            standing[e.Slot] = Math.Max(MarkOf(e), standing[e.Slot] - HitOn(e, s.Power, Has(s.Effects, Frost)));
         }
 
         // Every shot of a cast: the first from the monster it was seen to meet, the others from the nearest still standing then.
@@ -191,7 +191,7 @@ namespace Drakepg.Rules
             into.Total++;
             if (Shut(j, size, standing)) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
             if (e.Guard > 0 || shut.Contains(e.Id)) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
-            standing[j] -= Opened(e, power);
+            standing[j] -= HitOn(e, power, into.ChillSeconds > 0);
             cracked[j] = true;
             int stop = MarkOf(e);
             if (stop > 0 && standing[j] <= stop) { standing[j] = stop; shut.Add(e.Id); }
@@ -343,8 +343,10 @@ namespace Drakepg.Rules
             {
                 if (e.Armored) Crack(e);
                 Apply(e, s.Effects, s.Size);
-                if (s.Kind == Fang) FangHit(e, s.Power, what);
-                else Hit(e, s.Power, what);
+                int power = e.Chill > 0 && Levels[Frost] >= 2 ? (int)(s.Power * BrittleHit) : s.Power;
+                if (s.Kind == Fang) FangHit(e, power, what);
+                else Hit(e, power, what);
+                Coat(e);
             }
             if (s.Shove > 0 && e.Hp > 0 && e.Velocity == 0 && e.Height == 0 && !e.Rushing && !e.Small)
             {

@@ -257,6 +257,7 @@ namespace Drakepg.Rules
                 bool chilled = e.Chill > 0;
                 if (chilled) e.Chill = Math.Max(0, e.Chill - dt);
                 e.Open = Math.Max(0, e.Open - dt);
+                e.CoatRest = Math.Max(0, e.CoatRest - dt);
                 if (e.Delay > 0)
                 {
                     // Not set off yet: beyond the edge (or standing in floor 1's opening line).

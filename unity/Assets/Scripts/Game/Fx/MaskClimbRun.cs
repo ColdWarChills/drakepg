@@ -147,9 +147,11 @@ namespace Drakepg
         /// <summary>The run's cards by name, laid out again when one was taken: one column while they are few, then two.</summary>
         void RefreshSigns()
         {
-            if (signsFor == Run.CardsTaken) return;
+            // Two masks fused at a floor's stop come in while the screen stands, and the pair is no row card (2026-12-23).
+            int now = Run.CardsTaken * 2 + (Run.Fused.Item1 >= 0 ? 1 : 0);
+            if (signsFor == now) return;
             bool first = signsFor < 0;
-            signsFor = Run.CardsTaken;
+            signsFor = now;
             cardRow.Clear();
             signs.Clear();
             for (int i = 0; i < RowCards.Count; i++) if (Run.RankOf((RowCard)i) > 0 && !signOrder.Contains(i)) signOrder.Add(i);

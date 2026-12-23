@@ -50,7 +50,10 @@ namespace Drakepg.Rules
         }
 
         /// <summary>The group size that smashes the leader now: three for the Thornheart's charge, else two.</summary>
-        public int SmashSize => Charger is Foe e && e.Boss && e.Rushing && Move == BossMove.Charge ? 3 : 2;
+        public int SmashSize => Charger is Foe e && e.Rushing ? StopsAt(e) : 2;
+        /// <summary>The joined blocks that throw this one's charge back, from its first sign on: what the row, the sign over it and
+        /// the first hint all go by.</summary>
+        public int StopsAt(Foe e) => e != null && e.Boss && Move == BossMove.Charge ? 3 : 2;
         /// <summary>The Thornheart's own charge (any other charger, boss or not, keeps the old charge rules).</summary>
         internal bool ThornCharge(Foe e) => e != null && e.Boss && e.Rushing && Move == BossMove.Charge;
         /// <summary>A called heavy stands.</summary>

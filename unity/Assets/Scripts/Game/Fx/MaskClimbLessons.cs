@@ -107,7 +107,7 @@ namespace Drakepg
             string said = null;
             if (Run.Leaps && Run.State == Phase.Fighting && !paused && overlay == null)
             {
-                if (!Knows(ClimbLesson.Charge) && Run.Charger is Foe rush && ChargeShown(rush) > 0 && PieceOf(Run.SmashSize) is int stops && stops >= 0)
+                if (!Knows(ClimbLesson.Charge) && Run.Charger is Foe rush && ChargeShown(rush) > 0 && PieceOf(Run.StopsAt(rush)) is int stops && stops >= 0)
                 {
                     want = ClimbLesson.Charge;
                     piece = stops;

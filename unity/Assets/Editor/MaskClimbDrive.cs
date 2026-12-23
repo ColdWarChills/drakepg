@@ -1034,7 +1034,8 @@ namespace Drakepg.EditorTools
                     if (!hitTaken && hitWait<0 && since>4 && hits>=0 && nowHits>hits) hitWait=3;
                     hits=nowHits;
                     if (save==null && hitWait>=0 && hitWait--==0) { hitTaken=true; save="hit"; }
-                    if (c.Floor!=lastFloor) { lastFloor=c.Floor; floorSince=0; }
+                    // (A floor's clock begins again at 0.)
+                    if (c.Floor!=lastFloor) { lastFloor=c.Floor; floorSince=0; next=0; }
                     floorSince+=Time.deltaTime;
                     if (save==null && !floorTaken && c.Floor==2 && fight && floorSince>.35f) { floorTaken=true; save="floor2"; }
                     // Climb 1's floor 3 is another room (the fen): the paper's fresh sheet over a rebuilt stage.
@@ -1630,16 +1631,16 @@ namespace Drakepg.EditorTools
         /// `depth` begins that deep, `cards` "13,20" with those row cards in hand, `lead` that mask leading (one of the worn).
         /// Stills by name in `folder`. Leaves on the title.
         /// </summary>
-        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null, int depth = 1, string cards = null, int lead = -1, int print = -1, int toll = -1)
+        public static string FullRun(string folder, int hand = 1, int acts = 4, float help = 1, int seed = 77, int tier = 1, string worn = null, int depth = 1, string cards = null, int lead = -1, int print = -1, int toll = -1, string save = null)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn, depth, cards, lead, print, toll));
+            GameRoot.I.StartCoroutine(FullRunLoop(folder, (ClimbRunBot.Hand)hand, acts, help, seed, tier, worn, depth, cards, lead, print, toll, save));
             return Status;
         }
 
-        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn, int depth, string cards, int lead, int print, int toll)
+        static IEnumerator FullRunLoop(string folder, ClimbRunBot.Hand hand, int acts, float help, int seed, int tier, string worn, int depth, string cards, int lead, int print, int toll, string save)
         {
             active=true;
             Status="Full run: running";
@@ -1657,6 +1658,8 @@ namespace Drakepg.EditorTools
             {
                 Time.captureFramerate=60;
                 if (File.Exists(file)) File.Delete(file);
+                // `save`: on a copy of that progress, from the city and on with the run it keeps.
+                if (save!=null) File.Copy(save,file);
                 ClimbStore.Use(file);
                 // `tier` over 1 begins at that climb (every climb opened on the test file), to see the late screens sooner.
                 bool late=tier>1 || worn!=null || depth>1 || cards!=null || lead>=0 || print>=0 || toll>=0;
@@ -1671,10 +1674,19 @@ namespace Drakepg.EditorTools
                     begin.Kept=new ClimbKept { StartTier=tier, StartDepth=depth };
                     foreach (var one in cards.Split(',')) begin.Kept.Cards[int.Parse(one)]=1;
                 }
-                GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,begin)),0);
+                if (save!=null)
+                {
+                    var room=new MaskClimbRoom();
+                    GameRoot.I.Go(room,0);
+                    yield return Frames(150);
+                    Save("city");
+                    room.Climb();
+                    for (int i=0;i<400 && !(GameRoot.I.Screen is MaskClimbScreen);i++) yield return new WaitForEndOfFrame();
+                }
+                else GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,begin)),0);
                 yield return Frames(20);
-                float next=0;
-                int won=0, wait=0, chainFrames=0, hadCards=0, flown=0;
+                float next=0, bearerFor=0;
+                int won=0, wait=0, chainFrames=0, hadCards=0, flown=0, fused=-1;
                 var strongFrames=new int[RowCards.Count];
                 MaskClimb.Foe turned=null, boss=null;
                 int fell=0;
@@ -1739,10 +1751,14 @@ namespace Drakepg.EditorTools
                             int at=rng.Next(c.Offer.Count);
                             for (int i=0;i<c.Offer.Count;i++) if (c.Offer[i].IsRow && rng.Next(3)>0) at=i;
                             for (int i=0;i<3 && s.Cards && !s.DoorsUp && c.Offer[at].Taken;i++) at=(at+1)%c.Offer.Count;
+                            if (c.Offer[at].IsFuse) fused=0;
                             s.Pick(at);
                         }
                         continue;
                     }
+                    if (fused>=0 && ++fused is int since && (since==20 || since==90 || since==400)) Save($"fused_{c.Tier}_{since}");
+                    bearerFor=c.Bearer!=null ? bearerFor+Time.deltaTime : 0;
+                    if (bearerFor>1) Save("bearer_"+c.Tier);
                     if (help>1) foreach (var e in c.Pack) if (helped.Add(e)) e.Hp=e.Full=Mathf.Max(1,Mathf.RoundToInt(e.Full/help));
                     if (c.Floor==1 && c.Tier==1 && s.CueNow=="Click" && c.Time>1.2f) Save("opening");
                     if (c.Chain>0) { if (++chainFrames==20) Save("chain_"+c.Chain); if (chainFrames<24) continue; }
@@ -2021,7 +2037,8 @@ namespace Drakepg.EditorTools
                     }
                     else if (stage==2 && grounded && ++wait>10)
                     {
-                        cast.Invoke(c,new object[] { MaskClimb.Fire,2 });
+                        // Two blocks break the old armour, three a shield.
+                        cast.Invoke(c,new object[] { MaskClimb.Fire,armoured.Needs });
                         stage=3; wait=0;
                     }
                     else if (stage==3 && fight.Seen[(int)MaskClimb.Effect.Crack]>0)

@@ -234,6 +234,48 @@ namespace Drakepg.Tests
             Assert.AreEqual(says, seen.Count(e => (e.what == Effect.Hit || e.what == Effect.Jump) && e.who == one));
         }
 
+        // One bigger monster alone in the light, too tough to fall, struck by one block of `kind` with that mask at `level`.
+        static (MaskClimb c, Foe one, int lost, int bursts) Struck(int kind, int level)
+        {
+            var c = Climb(4, worn: new[] { Fire, Dead, kind });
+            Arrive(c);
+            c.Levels[kind] = level;
+            var one = c.Pack.First(e => !e.Small);
+            c.Pack.RemoveAll(e => e != one);
+            one.X = 520; one.Enter = 0; one.Delay = 0; one.Hp = one.Full = 100000; one.Armored = false;
+            c.LayRow(kind, Fire);
+            Assert.IsTrue(c.Play(0));
+            var seen = new List<(Effect what, Foe who, int amount)>();
+            int bursts = 0;
+            for (int i = 0; i < 600 && (i < 10 || c.Shots.Count > 0); i++)
+            {
+                Whole(c);
+                c.Pack.RemoveAll(e => e != one);
+                one.X = 520;
+                c.Advance(.01f, false);
+                foreach (var e in c.Events) if (e.effect == Effect.Burst && e.foe == one && e.amount > 0) bursts++;
+                c.Events.Clear();
+            }
+            return (c, one, one.Full - one.Hp, bursts);
+        }
+
+        [Test]
+        public void AChilledOneTakesHarderHitsFromFrostsSecondStep()
+        {
+            int first = Struck(Frost, 1).lost, second = Struck(Frost, 2).lost;
+            // The second step also makes more hits (LevelHits): what is left over is the harder hit itself.
+            Assert.Greater(second, first * (1 + LevelHits) * 1.1f);
+        }
+
+        [Test]
+        public void AFullCoatOfThornsBurstsOnOneThatStands()
+        {
+            Assert.AreEqual(0, Struck(Thorn, 2).bursts, "before the third step only who falls bursts");
+            var third = Struck(Thorn, 3);
+            Assert.Greater(third.bursts, 0);
+            Assert.Less(third.one.Thorns, ThornCap + 1);
+        }
+
         [Test]
         public void HitsFillTheBigBlock()
         {

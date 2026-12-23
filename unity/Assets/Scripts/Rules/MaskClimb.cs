@@ -116,6 +116,8 @@ namespace Drakepg.Rules
             public bool Due;
             // Thorn: thorns stuck in it. Frost: seconds of chill left. Storm L3 and Frost L3: seconds it stands still.
             public int Thorns;
+            /// <summary>Seconds until its full coat of thorns may burst again.</summary>
+            public float CoatRest;
             // Necromancer in a setup climb: curses laid on it, one a cast (its soul shoots three times a curse). Fire: a tick's burn.
             public int Curses, Heat;
             public float Chill, Stun;

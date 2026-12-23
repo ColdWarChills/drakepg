@@ -221,10 +221,19 @@ namespace Drakepg
                     if (amount <= 0)
                     {
                         // A dead monster's thorns fly on to the one behind; its hit follows as its own Burst.
+                        if (!RoomFor(Thorn,3)) return true;
                         var behind = Behind(e);
                         var to = behind != null ? FloorOf(behind) : new Vector2(x,hitFloor)+hitOut*180;
                         for (int i = 0; i < 4; i++) FlyingThorn(x,y+Random.Range(-30f,30f),to.x,to.y-80+Random.Range(-30f,30f),i*.03f);
                         Sfx.Play("rip",1.2f);
+                        return true;
+                    }
+                    if (Run.Leaps && (e.Small || !RoomFor(Thorn,2)))
+                    {
+                        // One of a crowd caught by them: struck, no burst of its own.
+                        HitBody(a,e,amount);
+                        if (a != null) a.Struck = Thorn;
+                        Pop(x,y,Thorn,1);
                         return true;
                     }
                     for (int i = 0; i < 7; i++)
@@ -256,7 +265,15 @@ namespace Drakepg
                     return true;
                 }
                 case Effect.Arc:
-                    // The lightning runs on from the last monster struck toward the front of the line.
+                    // The lightning runs on from the last monster struck toward the front of the line; through a crowd in long
+                    // strides, not from each to the one beside it.
+                    if (a != null) a.Struck = Storm;
+                    if (Run.Leaps && e.Small && Vector2.Distance(lastBolt,new Vector2(x,y)) < 90)
+                    {
+                        HitBody(a,e,amount);
+                        Pop(x,y,Storm,1);
+                        return true;
+                    }
                     ArcBolt(lastBolt,new Vector2(x,y));
                     lastBolt = new Vector2(x,y);
                     HitBody(a,e,amount);
@@ -272,6 +289,7 @@ namespace Drakepg
                     return true;
                 case Effect.Shatter:
                     // The dead one's chill bursts into shards that fly down the line; the hits on the ones behind follow.
+                    if (!RoomFor(Frost,2)) { Pop(x,y,Frost,1); return true; }
                     CrystalBurst(x,y,1.3f);
                     int shards = 0;
                     foreach (var other in Run.Pack)
