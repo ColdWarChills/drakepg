@@ -4,7 +4,7 @@
   "job": "your play of the night's build",
   "kind": "skills",
   "title": "The slow fight: farther, slower, nothing marked",
-  "line": "Monsters walk in from the gate for about 4 seconds, and the blocks sleep until they arrive. One block a second, half as many as before. Only Thorn makes its own.\n\nNo frame in the row names the best click any more. Climb 1 asks you nothing; its boss brings the first choice, which mask to level. Cards wait until climb 3.\n\nCounted over 64 runs at your pace: clicking anything wins climb 2 two times in three, always taking the biggest piece less than one in three. My doubt: the 4 seconds between waves could bore you. Only your hands can say.",
+  "line": "Monsters walk in from the gate for about 4 seconds, and the blocks sleep until they arrive. One block a second, half as many as before. Only Thorn makes its own.\n\nNo frame in the row names the best click any more. Climb 1 asks you nothing; its boss brings the first choice, which mask to level. Cards wait until climb 3.\n\nCounted over 64 runs: click every block as it lands and climb 2 is lost (2 of 62 won). Wait for three joined and it is won nearly every time. When you lose that way, the lost screen says so.\n\nMy doubt: the 4 seconds between waves could bore you. Only your hands can say.",
   "state": "built",
   "pictures": [
     {
@@ -14,6 +14,10 @@
     {
       "src": "2026-12-23_0926_the-slow-fight-farther-slower-nothing-ma/rv_near.jpg",
       "label": "In the light: numbers, no frames"
+    },
+    {
+      "src": "2026-12-23_0926_the-slow-fight-farther-slower-nothing-ma/rv_lost.jpg",
+      "label": "Lost by clicking single blocks"
     }
   ]
 }
