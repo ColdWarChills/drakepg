@@ -78,7 +78,7 @@ namespace Drakepg
         }
 
         /// <summary>The climb the next fight will be.</summary>
-        static int FightTier => ClimbStore.RunGoesOn ? ClimbStore.RunTier : 1;
+        static int FightTier => P.TowerOpen ? 3 : ClimbStore.RunGoesOn ? ClimbStore.RunTier : 1;
 
         /// <summary>A click on a thing. While a place lights up, any click only skips to its end; with a panel open, anything
         /// beside it and the row only closes it.</summary>
@@ -197,6 +197,7 @@ namespace Drakepg
             ClimbStore.DropRun();
             Array.Copy(ClimbStore.Worn, slots, 3);
             Sfx.Play("page");
+            Retarget();
             // The next fight is a first one again, and so are the monsters.
             MakePins();
             Refresh();

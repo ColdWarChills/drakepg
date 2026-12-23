@@ -216,11 +216,11 @@ namespace Drakepg
         }
 
         /// <summary>The place this fight won, big: its mask or its house, its name, what it does.</summary>
-        void PlaceWon(int place)
+        void PlaceWon(int place, bool again)
         {
             bool isMask = ClimbTown.IsMask(place);
             var tint = isMask ? ClimbSkin.Edge(place) : Word(Brass);
-            Ui.Text(overlay, 640, 220, isMask ? "NEW MASK" : "NEW HOUSE", 18, Word(Brass), true, .5f, .5f);
+            Ui.Text(overlay, 640, 220, again ? "FREE AGAIN" : isMask ? "NEW MASK" : "NEW HOUSE", 18, Word(Brass), true, .5f, .5f);
             const float R = 72;
             var glow = new ClimbBox(overlay, 640 - R, 314 - R, 2 * R, 2 * R, R);
             glow.Set(new Color(tint.r, tint.g, tint.b, .18f), tint, 2.5f);
