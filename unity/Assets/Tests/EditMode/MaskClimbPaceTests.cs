@@ -104,29 +104,22 @@ namespace Drakepg.Tests
             Assert.GreaterOrEqual(c.GrowShare, share);
         }
 
-        // Floor 3 runs straight on from floor 2 and keeps the row, so "Full hand" said "a full row" and nothing came.
+        // The row fills by itself while it sleeps, so a floor that only fills it would say a name and do nothing.
         [Test]
-        public void AFullHandFloorFillsTheRowOnceAndThenBlocksComeAsEver()
+        public void NoFloorOfARunOnlyFillsTheRow()
         {
-            var c = new MaskClimb(5, new ClimbSetup { Tier = 1, Worn = new[] { Bow, Fire, Dead }, Run = true,
-                Twists = new[] { ClimbTwist.None, ClimbTwist.FullHand, ClimbTwist.None } });
-            c.StartNow();
-            for (int i = 0; i < 9000 && c.Floor < 3; i++)
-            {
-                foreach (var e in c.Pack) e.Hp = 0;
-                c.LayRow(Bow, Fire);
-                Step(c, .05f);
-            }
-            Assert.AreEqual(3, c.Floor);
-            Assert.AreEqual(ClimbTwist.FullHand, c.CurrentTwist);
-            c.LayRow(Bow, Fire);
-            float t = 0;
-            for (; t < 5 && c.Row.Count < Slots; t += .01f) Step(c, .01f);
-            Assert.AreEqual(Slots, c.Row.Count);
-            Assert.Less(t, 1.5f, "it fills up before his eyes");
-            c.LayRow(Bow, Fire);
-            for (t = 0; t < 1.5f; t += .01f) Step(c, .01f);
-            Assert.Less(c.Row.Count, 6, "once");
+            int ruled = 0;
+            for (int seed = 0; seed < 60; seed++)
+                for (int tier = 1; tier <= 3; tier++)
+                {
+                    var c = new MaskClimb(seed, new ClimbSetup { Tier = tier, Worn = new[] { Bow, Fire, Dead }, Run = true });
+                    for (int f = 1; f <= Last; f++)
+                    {
+                        Assert.AreNotEqual(ClimbTwist.FullHand, c.TwistOf(f), $"seed {seed}, climb {tier}, floor {f}");
+                        if (c.TwistOf(f) != ClimbTwist.None) ruled++;
+                    }
+                }
+            Assert.Greater(ruled, 200, "the other rules are still drawn");
         }
 
         // Climb 1 only shows: the mask he used most rises a level by itself after the first and the third floor.

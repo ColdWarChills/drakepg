@@ -132,6 +132,10 @@ namespace Drakepg.Rules
             // Slow hands starves a newcomer of the one thing there is to do: never in a run's first climb.
             if (Lesson && Setup.Run)
                 for (int f = 3; f <= Last; f++) if (twists[f] == ClimbTwist.SlowHands) twists[f] = deck[0];
+            // The row fills up by itself while it sleeps (Asleep), so a floor that only fills it said its name and did nothing
+            // (seen on 2026-12-23): a quiet floor instead. Last, since the line above can deal one again.
+            if (Jumping && Setup.Run && Setup.Twists == null)
+                for (int f = 2; f <= Last; f++) if (twists[f] == ClimbTwist.FullHand) twists[f] = ClimbTwist.None;
             plans = new FloorPlan[Last];
             for (int f = 1; f <= Last; f++) plans[f - 1] = PlanFloor(f, twists[f], extra);
             // Drawn as usual first (so the stream for floors 2 to 4 is the same), then floor 1 is the lesson's.

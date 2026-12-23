@@ -177,6 +177,8 @@ namespace Drakepg
         // A depth's new rule is up: nothing else takes its place until it has been read.
         bool stampRule;
         bool RuleUp => stampRule && stampAge < stampHold;
+        // The floor has a rule of its own, and a mask's new level is being said first.
+        bool floorOwed;
         Color stampColour;
 
         void MakeStamps()
@@ -303,7 +305,11 @@ namespace Drakepg
             Show(stampShade,on && !stampLow && PaperLook);
             Show(stampBand,on && !PaperLook);
             Show(stampSub,on && stampSub.text.Length > 0);
-            if (!on) return;
+            if (!on)
+            {
+                if (floorOwed && Run.State == Phase.Fighting) WaveStamp();
+                return;
+            }
             float t = stampAge;
             float s = t < .07f ? Mathf.Lerp(1.9f,.93f,t/.07f) : t < .14f ? Mathf.Lerp(.93f,1,(t-.07f)/.07f) : 1;
             float a = t < stampHold ? 1 : 1-(t-stampHold)/.18f;
@@ -332,8 +338,11 @@ namespace Drakepg
                 Stamp($"{Names[up].ToUpperInvariant()}  LEVEL {Run.Levels[up]}",Design.Hex(0xffd35a),72,ClimbBook.LevelWords[up,Run.Levels[up]-1],2.6f,true);
                 stampRule = true;
                 Sfx.Play("victory");
+                // The floor's own name waits behind it (until 2026-12-23 "Slow hands" was never said after a level).
+                floorOwed = Run.Wave == 1 && Run.CurrentTwist != ClimbTwist.None;
                 return;
             }
+            floorOwed = false;
             Foe boss = null, elite = null;
             foreach (var e in Run.Pack) { if (e.Boss) boss = e; if (e.Elite) elite = e; }
             var twist = Run.CurrentTwist;
