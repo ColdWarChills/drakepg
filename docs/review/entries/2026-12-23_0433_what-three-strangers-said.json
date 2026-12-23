@@ -1,0 +1,91 @@
+{
+  "id": "2026-12-23_0433_what-three-strangers-said",
+  "at": "2026-12-23T04:33:02",
+  "job": "the night of 2026-12-22",
+  "kind": "tests",
+  "title": "What three strangers said",
+  "line": "Each had seen nothing and played the built game alone. Only the city ended above where it began. The third: \"one click clears the way for a three, and the three blows up the crowd\", but \"10 euros? Not today: I had beaten everything in 2:53\". Too easy is the biggest open point. (They could read the project's notes, so not perfectly fresh eyes.)",
+  "state": "played",
+  "table": {
+    "columns": [
+      "Marks of 10",
+      "First (the game before the night)",
+      "Second (01:30)",
+      "Third (03:30)"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-23_0433_what-three-strangers-said#punch",
+        "cells": [
+          "Punch",
+          "9",
+          "7",
+          "7"
+        ]
+      },
+      {
+        "id": "2026-12-23_0433_what-three-strangers-said#what-to-click",
+        "cells": [
+          "What to click",
+          "5",
+          "5",
+          "6"
+        ]
+      },
+      {
+        "id": "2026-12-23_0433_what-three-strangers-said#danger",
+        "cells": [
+          "Danger",
+          "4",
+          "3",
+          "3"
+        ]
+      },
+      {
+        "id": "2026-12-23_0433_what-three-strangers-said#getting-stronger",
+        "cells": [
+          "Getting stronger",
+          "7",
+          "6",
+          "5"
+        ]
+      },
+      {
+        "id": "2026-12-23_0433_what-three-strangers-said#choices",
+        "cells": [
+          "Choices",
+          "5",
+          "4",
+          "4"
+        ]
+      },
+      {
+        "id": "2026-12-23_0433_what-three-strangers-said#city",
+        "cells": [
+          "City",
+          "6",
+          "4",
+          "7"
+        ]
+      },
+      {
+        "id": "2026-12-23_0433_what-three-strangers-said#looks",
+        "cells": [
+          "Looks",
+          "8",
+          "8",
+          "7"
+        ]
+      },
+      {
+        "id": "2026-12-23_0433_what-three-strangers-said#another-run",
+        "cells": [
+          "Another run",
+          "7",
+          "5",
+          "5"
+        ]
+      }
+    ]
+  }
+}

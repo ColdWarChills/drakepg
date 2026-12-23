@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-23_0433_the-city-begun-again-one-thing-to-press",
+  "at": "2026-12-23T04:33:01",
+  "job": "the night of 2026-12-22",
+  "kind": "visuals",
+  "title": "The city, begun again: one thing to press",
+  "line": "One road of 18 lights, one thing for sale at a time, and only one key burns gold: that is what to press. No prices, crowns or arrows on the houses any more.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-23_0433_the-city-begun-again-one-thing-to-press/room_now.jpg",
+      "label": "Before"
+    },
+    {
+      "src": "2026-12-23_0433_the-city-begun-again-one-thing-to-press/city.jpg",
+      "label": "Now"
+    }
+  ]
+}
