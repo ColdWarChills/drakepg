@@ -474,7 +474,7 @@ namespace Drakepg
             // A group that grew (a draw joined it, or a gap closed) bounces once.
             Span<int> best = stackalloc int[Kinds];
             bool grew = false;
-            goldAt = Run.Leaps ? Run.BestPiece : -1;
+            goldAt = GoldNow();
             for (int i=0;i<Run.Row.Count;i+=Run.Span(i)) best[Run.Row[i].Kind]=Math.Max(best[Run.Row[i].Kind],Run.Span(i));
             for (int i=0; i<Slots; i++)
             {

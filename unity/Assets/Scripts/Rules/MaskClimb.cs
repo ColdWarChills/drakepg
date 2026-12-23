@@ -982,7 +982,7 @@ namespace Drakepg.Rules
                 if (charged) ChargesTaken++; else SwingsLanded++;
                 int damage = plans == null ? (e.Boss ? 36 : 10 + 3*Floor) : SwingDamage(e);
                 // An unanswered charge lands with its run-up; the Thornheart's costs one swing.
-                if (charged && !(e.Boss && Move == BossMove.Charge)) damage = damage*3/2;
+                if (charged && !(e.Boss && Move == BossMove.Charge)) damage = Charged(damage);
                 Events.Add((Effect.Hurt, e, damage));
                 Struck(e.Target);
                 BlowDrops(e);

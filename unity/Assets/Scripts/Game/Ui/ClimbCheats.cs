@@ -30,6 +30,7 @@ namespace Drakepg
         static void ResetStatics()
         {
             NoDamage = pickedMasks = everything = false;
+            MaskClimb.HardCharges = false;
             startTier = 0;
             sheet = null;
             worn.Clear();
@@ -108,14 +109,24 @@ namespace Drakepg
             Mark(screen);
         }
 
+        // What is switched on, in the corner of the fight.
         static void Mark(MaskClimbScreen screen)
         {
-            screen.Root.Q("cheats-no-damage")?.RemoveFromHierarchy();
-            if (!screen.Run.NoDamage) return;
-            var tag = new ClimbStrip(screen.Root) { name = "cheats-no-damage", Slant = 0 };
+            screen.Root.Q("cheats-on")?.RemoveFromHierarchy();
+            string on = screen.Run.NoDamage ? "no damage" : MaskClimb.HardCharges ? "hard charges" : null;
+            if (on == null) return;
+            var tag = new ClimbStrip(screen.Root) { name = "cheats-on", Slant = 0 };
             Ui.Place(tag, 18, 17);
-            Ui.Size(tag, 104, 28);
-            Ui.Text(tag, 52, 14, "no damage", 15, ClimbSkin.Gold, true, .5f, .5f);
+            Ui.Size(tag, 112, 28);
+            Ui.Text(tag, 56, 14, on, 15, ClimbSkin.Gold, true, .5f, .5f);
+        }
+
+        internal static void SetHardCharges(MaskClimbScreen screen, bool on)
+        {
+            MaskClimb.HardCharges = on;
+            if (screen == null) return;
+            Mark(screen);
+            sheet?.BringToFront();
         }
 
         internal static void SetNoDamage(MaskClimbScreen screen, bool on)
@@ -228,20 +239,29 @@ namespace Drakepg
             Key(L + 336, 476, 328, 42, "Everything", () => { ClimbCheats.Everything = true; Fill(); }, "cheats-everything", ClimbCheats.Everything);
             Ui.Text(body, L + 338, 534, "top masks and every row card at its best", 16, ClimbSkin.Quiet, false, 0, .5f);
 
+            const float Half = (RW - 8) / 2;
             float at = 96;
             if (Fight != null)
             {
                 var run = Fight.Run;
                 bool going = run.State == MaskClimb.Phase.Fighting || run.State == MaskClimb.Phase.Waiting;
                 Head(R, at, "In this fight");
-                Key(R, at + 20, RW, 40, ClimbCheats.NoDamage ? "No damage: on" : "No damage: off", () => { ClimbCheats.SetNoDamage(Fight, !ClimbCheats.NoDamage); Fill(); }, "cheats-no-damage-switch", ClimbCheats.NoDamage);
+                Key(R, at + 20, Half, 40, ClimbCheats.NoDamage ? "No damage: on" : "No damage: off", () => { ClimbCheats.SetNoDamage(Fight, !ClimbCheats.NoDamage); Fill(); }, "cheats-no-damage-switch", ClimbCheats.NoDamage);
                 Act(R, at + 66, "Clear this floor", going, () => run.CheatClearFloor(), "cheats-clear");
                 Act(R, at + 112, "Big block now", going && run.BigSlot < 0, () => run.CheatBigBlock(), "cheats-big");
                 Act(R, at + 158, "Kill the masks", going, () => run.CheatLose(), "cheats-lose");
                 at += 228;
             }
+            else
+            {
+                Head(R, at, "Every fight");
+                at += 88;
+            }
+            // In a fight beside "No damage", else on its own: a price to feel, not a cheat (MaskClimb.HardCharges).
+            bool hard = MaskClimb.HardCharges;
+            Key(Fight != null ? R + Half + 8 : R, 116, Fight != null ? Half : RW, 40, hard ? "Hard charges: on" : "Hard charges: off",
+                () => { ClimbCheats.SetHardCharges(Fight, !hard); Fill(); }, "cheats-hard-charges", hard, 17);
             Head(R, at, "Save");
-            const float Half = (RW - 8) / 2;
             Key(R, at + 20, Half, 40, "+500 ink", () => Saved(ClimbStore.CheatInk(500), "500 ink added"), "cheats-ink");
             Key(R + Half + 8, at + 20, Half, 40, "Open everything", () => Saved(ClimbStore.CheatOpenAll(), "Every climb, mask and place is open"), "cheats-open-all");
             Key(R, at + 66, Half, 40, "Open all depths", () => Saved(ClimbStore.CheatOpenDepths(), "Every depth is open"), "cheats-open-depths");
@@ -257,6 +277,7 @@ namespace Drakepg
             var on = new List<string>();
             if (said.Length > 0) on.Add(said);
             if (ClimbCheats.NoDamage) on.Add("No damage is on");
+            if (hard) on.Add("Climbs 2 and 3: a charge you don't stop costs a third of a mask");
             if (Fight != null && Fight.Run.Cheated) on.Add("This climb does not count");
             else if (on.Count == 0) on.Add("A climb started or changed here pays nothing and is not kept");
             Ui.Text(body, L, H - 30, string.Join("     ·     ", on), 17, ClimbCheats.NoDamage || said.Length > 0 ? accent : ClimbSkin.Quiet, true, 0, .5f);

@@ -398,7 +398,9 @@ namespace Drakepg
         }
 
         // The one gold piece: the click that makes the most hits now. (Without leaping hits: a piece at its mask's best size.)
+        // None while a charge runs in and no click can stop it yet: gold lay on the very piece to keep for it (2026-12-23).
         int goldAt = -1;
+        int GoldNow() => !Run.Leaps || Run.Charger is Foe rush && ChargeShown(rush) == 1 ? -1 : Run.BestPiece;
         bool Golden(int first, int n) => Run.Leaps ? first == goldAt : GoldPiece(Run.Row[first].Kind, n);
 
         // A chain, a card or a level changes what a piece makes without the row changing.
@@ -416,7 +418,7 @@ namespace Drakepg
                 Show(lengths[last], n > 0);
             }
             // Another piece makes the most by now (a chain ran out): the row is painted again and the gold goes over.
-            if (Run.BestPiece != goldAt) shownCount = -1;
+            if (GoldNow() != goldAt) shownCount = -1;
         }
 
         // --- A floor that runs straight on from the one before (MaskClimb.Growth.cs, StopsAfter) ---

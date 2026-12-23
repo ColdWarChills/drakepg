@@ -292,20 +292,25 @@ namespace Drakepg.Rules
         }
 
         /// <summary>The piece (its first block) whose click makes the most hits now, the one gold thing in the row; -1 while that
-        /// is a plain single, as after a row of them. Until 2026-12-23 gold said "its mask's best size": two critics took it for
+        /// is a plain single like another beside it. Until 2026-12-23 gold said "its mask's best size": two critics took it for
         /// "the best click" and were wrong (a gold 36 beside a plain 47).</summary>
         public int BestPiece
         {
             get
             {
                 int at = -1, most = 0;
+                bool even = false;
                 for (int i = 0; i < row.Count; i += Span(i))
                 {
                     if (row[i].Big || row[i].Ice > 0 || Broken(row[i].Kind)) continue;
                     int hits = HitsAt(i);
-                    if (hits > most) { most = hits; at = i; }
+                    if (hits == most) even = true;
+                    if (hits <= most) continue;
+                    most = hits;
+                    at = i;
+                    even = false;
                 }
-                return at >= 0 && (Span(at) > 1 || row[at].Link) ? at : -1;
+                return at >= 0 && (Span(at) > 1 || !even) ? at : -1;
             }
         }
 

@@ -25,6 +25,7 @@ public static class Bots
         Enumerable.Range(0, (runs + 24) / 25).AsParallel().Select(i => ClimbRunBot.PlayRuns(hand, worn ?? new[] { 0, 1, 2 }, Math.Min(25, runs - 25 * i), acts, pace, force: card, depth: depth, from: 1 + 25 * i, lead: lead))
             .ToArray().Aggregate((a, b) => a.With(b));
 
+    static readonly System.Collections.Generic.List<(int Tier, double Taken, double Bumps, double Swings, double Nows, double Had, double Could)> Charges = new System.Collections.Generic.List<(int, double, double, double, double, double, double)>();
     static void SetRule(string text)
     {
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
@@ -674,7 +675,17 @@ public static class Bots
                         var c = new MaskClimb(seed * 31 + act, setup);
                         float full = 0; foreach (int k in c.Worn) full += c.Masks[k];
                         double low = 1, at70 = 0, at40 = 0, hurt = 0, was = 1;
-                        ClimbRunBot.Climb(c, h, rng, pace, .33, x =>
+                        // At the moment a charge can be stopped: is there a joined piece in the row, and was there one while it ran in?
+                        var seen = new System.Collections.Generic.HashSet<MaskClimb.Foe>(); int nows = 0, had = 0, could = 0; bool Pair(MaskClimb x) { for (int i = 0; i < x.Row.Count; i += x.Span(i)) if (x.Span(i) >= x.SmashSize && x.Row[i].Ice <= 0 && !x.Row[i].Big) return true; return false; }
+                        var ran = new System.Collections.Generic.HashSet<MaskClimb.Foe>();
+                        ClimbRunBot.Ticked = x =>
+                        {
+                            if (!(x.Charger is MaskClimb.Foe e) || !e.Rushing || e.Aimed || e.Winding <= 0) return;
+                            if (Pair(x)) ran.Add(e);
+                            if (!e.InReach || !seen.Add(e)) return;
+                            nows++; if (Pair(x)) had++; if (ran.Contains(e)) could++;
+                        };
+                        ClimbRunBot.Climb(c, h, rng, pace, flags.TryGetValue("turns", out var tn) ? double.Parse(tn, System.Globalization.CultureInfo.InvariantCulture) : .33, x =>
                         {
                             float now = 0; foreach (int k in x.Worn) now += x.Masks[k];
                             double share = now / full;
@@ -687,6 +698,7 @@ public static class Bots
                         bool won = c.State == MaskClimb.Phase.Won;
                         string who = string.Join(" ", c.Breaks.Where(b => b.Floor == c.Floor).Select(b => (b.Charge ? "charge" : b.Boss ? "boss" : "swing")));
                         got.Add((act + 1, won, low, c.ClimbTime - at70, c.ClimbTime - at40, hurt, $"f{c.Floor}w{c.Wave} {who}", c.ClimbTime, c.Bumps, was));
+                        lock (Charges) { ClimbRunBot.Ticked = null; Charges.Add((act + 1, c.ChargesTaken, c.Bumps, c.SwingsLanded, nows, had, could)); }
                         if (!won) break;
                         c.DealSpoils();
                         while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
@@ -694,6 +706,8 @@ public static class Bots
                     }
                     return got;
                 }).SelectMany(x => x).ToArray();
+                for (int t = 1; t <= 3 && flags.ContainsKey("turns"); t++) { var z = Charges.Where(a => a.Tier == t).ToArray(); if (z.Length > 0) Console.WriteLine($"   climb {t}: charges taken {z.Average(a => a.Taken):0.0}, thrown back {z.Average(a => a.Bumps):0.0}, swings landed {z.Average(a => a.Swings):0.0}, charges in reach {z.Average(a => a.Nows):0.0}, a pair in the row then {100 * z.Sum(a => a.Had) / Math.Max(1, z.Sum(a => a.Nows)):0}%, or while it ran in {100 * z.Sum(a => a.Could) / Math.Max(1, z.Sum(a => a.Nows)):0}%"); }
+                Charges.Clear();
                 double Mid(System.Collections.Generic.IEnumerable<double> x) { var v = x.OrderBy(a => a).ToArray(); return v.Length == 0 ? 0 : v[v.Length / 2]; }
                 for (int t = 1; t <= 3; t++)
                 {
