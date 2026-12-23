@@ -46,6 +46,22 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void A_file_somebody_else_holds_is_not_written_over_before_it_is_kept()
+        {
+            RoadStore.Gains.Paper = 57;
+            RoadStore.Save();
+            RoadStore.Use(file);
+            UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, new System.Text.RegularExpressions.Regex("could not read its progress file"));
+            using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.AreEqual(0, RoadStore.Gains.Paper);
+            RoadStore.Gains.Paper = 5;
+            RoadStore.Save();
+            RoadStore.Use(file);
+            Assert.AreEqual(5, RoadStore.Gains.Paper);
+            RoadStore.Use(file + ".unreadable");
+            Assert.AreEqual(57, RoadStore.Gains.Paper);
+        }
+
+        [Test]
         public void The_first_day_again_keeps_the_old_file_beside_it()
         {
             RoadStore.Gains.Paper = 57;

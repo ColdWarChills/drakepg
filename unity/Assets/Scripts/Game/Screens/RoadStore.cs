@@ -13,6 +13,8 @@ namespace Drakepg
     {
         static RoadGains gains;
         static string pathOverride;
+        /// <summary>The file is there and nobody could read it: it is not written over before it lies beside it.</summary>
+        static bool unread;
 
         public static string FilePath => pathOverride ?? Path.Combine(Application.persistentDataPath, Application.isEditor ? "mask-road-editor.json" : "mask-road.json");
 
@@ -35,20 +37,38 @@ namespace Drakepg
         static void Load()
         {
             gains = null;
+            unread = false;
             try
             {
-                if (File.Exists(FilePath)) gains = JsonUtility.FromJson<RoadGains>(File.ReadAllText(FilePath));
+                if (File.Exists(FilePath)) Patient(() => gains = JsonUtility.FromJson<RoadGains>(File.ReadAllText(FilePath)));
             }
             catch (Exception e)
             {
                 Debug.LogWarning("The road: could not read its progress file, starting fresh. " + e.Message);
-                try { File.Copy(FilePath, FilePath + ".unreadable", true); } catch (Exception) { }
+                unread = true;
+                try { Beside(); } catch (Exception) { }
             }
             gains ??= new RoadGains();
             gains.Paper = Mathf.Max(0, gains.Paper);
             gains.Giants = Mathf.Max(0, gains.Giants);
             Array.Resize(ref gains.Steps, MaskClimb.Kinds);
             for (int i = 0; i < gains.Steps.Length; i++) gains.Steps[i] = Mathf.Max(0, gains.Steps[i]);
+        }
+
+        static void Beside()
+        {
+            if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".unreadable", true);
+            unread = false;
+        }
+
+        /// <summary>Another program (a virus scanner) may hold the file for a moment: tried again before it counts as failed.</summary>
+        static void Patient(Action what)
+        {
+            for (int i = 0; ; i++)
+            {
+                try { what(); return; }
+                catch (IOException) when (i < 5) { System.Threading.Thread.Sleep(40); }
+            }
         }
 
         public static void Save()
@@ -58,8 +78,12 @@ namespace Drakepg
                 Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
                 string next = FilePath + ".new";
                 File.WriteAllText(next, JsonUtility.ToJson(Gains, true));
-                if (File.Exists(FilePath)) File.Replace(next, FilePath, null);
-                else File.Move(next, FilePath);
+                Patient(() =>
+                {
+                    if (unread) Beside();
+                    if (File.Exists(FilePath)) File.Replace(next, FilePath, null);
+                    else File.Move(next, FilePath);
+                });
             }
             catch (Exception e)
             {
