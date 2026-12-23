@@ -40,11 +40,11 @@ OUT, ART = ROOT / "art" / "redo" / "town_paper", ROOT / "src" / "assets" / "art"
 # The middle of its court (x, y) and the court's width as painted; how wide the model is; its picked try; turned round.
 PLACES = {
     "ranger": (387, 329, 118, 92, 43, False), "fire": (281, 426, 126, 102, 43, False), "necro": (400, 524, 138, 106, 43, False),
-    "thorn": (168, 504, 138, 112, 43, False), "storm": (160, 341, 74, 57, 54, False), "frost": (83, 247, 102, 84, 43, False),
+    "thorn": (168, 504, 138, 112, 43, False), "storm": (160, 341, 74, 57, 54, False), "frost": (875, 526, 124, 98, 43, True),
     "stone": (505, 248, 97, 82, 43, True), "shell": (275, 259, 95, 84, 43, False), "ram": (196, 178, 88, 78, 43, False),
     "fang": (336, 180, 88, 76, 53, False),
     "printer": (916, 222, 94, 82, 43, True), "fortune": (1077, 288, 102, 88, 43, False), "bell": (1193, 384, 82, 62, 43, True),
-    "clock": (780, 286, 70, 50, 53, False), "mender": (941, 364, 118, 98, 43, True), "well": (875, 526, 124, 90, 43, False),
+    "clock": (780, 286, 70, 50, 53, False), "mender": (941, 364, 118, 98, 43, True), "well": (83, 247, 102, 78, 43, False),
     "school": (1060, 468, 132, 106, 43, True),
 }
 # The round disc a mask hangs on: its middle and its radius, shares of the drawn model (from its top left).
@@ -55,11 +55,11 @@ SIGN = {"ranger": (.33, .65, .085), "fire": (.335, .405, .075), "necro": (.315, 
 LANES = [
     (["ranger", (424, 344), (462, 358)], 15), (["fire", (330, 432), (366, 430)], 16), (["necro", (446, 510), (478, 498)], 17),
     (["thorn", (240, 500), (310, 484), (392, 462)], 16), (["thorn", (144, 460), (140, 396), "storm"], 14),
-    (["storm", (122, 312), (96, 280), "frost"], 12), (["stone", (524, 280), (546, 320)], 13),
+    (["storm", (122, 312), (96, 280), "well"], 12), (["stone", (524, 280), (546, 320)], 13),
     (["stone", (440, 226), (384, 190), "fang"], 11), (["fang", (264, 170), "ram"], 10), (["ram", (214, 206), (246, 234), "shell"], 11),
     (["clock", (768, 304), (748, 328)], 12), (["clock", (836, 262), (876, 234), "printer"], 11), (["mender", (892, 380), (862, 392)], 16),
-    (["mender", (948, 310), (936, 254), "printer"], 12), (["well", (826, 506), (796, 486)], 17),
-    (["well", (946, 520), (1004, 498), "school"], 16), (["school", (1086, 410), (1092, 340), "fortune"], 13),
+    (["mender", (948, 310), (936, 254), "printer"], 12), (["frost", (826, 506), (796, 486)], 17),
+    (["frost", (946, 520), (1004, 498), "school"], 16), (["school", (1086, 410), (1092, 340), "fortune"], 13),
     (["fortune", (1146, 316), (1178, 350), "bell"], 13),
 ]
 PICK = {"city": 52, "courts": 62, "folk": 71, "plinth": 53}

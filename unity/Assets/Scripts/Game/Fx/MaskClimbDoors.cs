@@ -198,17 +198,12 @@ namespace Drakepg
             }
         }
 
-        // --- After the boss: the spoils, then the next climb ---
+        // --- After the boss: the spoils, then the city ---
 
-        /// <summary>From a won climb's panel: the spoils when there are any, then on.</summary>
-        public void ClimbOn()
-        {
-            if (Run.State != Phase.Won || !Run.InRun) return;
-            if (!spoilsUp && Run.DealSpoils() && Run.Offer.Count > 0) { SpoilsPanel(); return; }
-            NextClimb();
-        }
+        /// <summary>From a won climb's panel: the spoils when there are any, then the city.</summary>
+        public void ClimbOn() { if (Run.State == Phase.Won && Run.InRun) MasksScreen(); }
 
-        // The town or the title from a won climb: what the boss left is chosen first (2026-12-23: "Town" dropped it without a
+        // The city or the title from a won climb: what the boss left is chosen first (2026-12-23: "Town" dropped it without a
         // word, the fusion of the whole run too).
         Func<GameScreen> leaveTo;
         void LeaveTo(Func<GameScreen> to)
@@ -220,46 +215,18 @@ namespace Drakepg
             GameRoot.I.Go(to());
         }
 
-        /// <summary>The boss's new mask can be put on there and then: the three he wears, and a click on one gives its place
-        /// to the new one; the same click again takes it back.</summary>
-        void WearRow(int kind, float y)
+        /// <summary>The place this fight won, big: its mask or its house, its name, what it does.</summary>
+        void PlaceWon(int place)
         {
-            var row = Ui.Rect(overlay, 0, y - 32, 1280, 64, Color.clear);
-            row.name = "climb-wear";
-            row.pickingMode = PickingMode.Ignore;
-            var words = Ui.Text(row, 612, 32, "", 20, Word(Brass), true, 1, .5f);
-            var plates = new ClimbBox[3];
-            var faces = new ClimbMask[3];
-            void Paint(int over)
-            {
-                words.text = Run.TradedAt >= 0 ? "Worn from now on" : "Wear it instead of";
-                for (int i = 0; i < 3; i++)
-                {
-                    bool on = Run.TradedAt == i;
-                    faces[i].Kind = on ? kind : Run.Worn[i];
-                    plates[i].Set(new Color(.07f, .05f, .09f, .9f), on || over == i ? ClimbSkin.Edge(kind) : ClimbSkin.Quiet, on ? 3.5f : over == i ? 2.5f : 1.5f);
-                }
-            }
-            for (int i = 0; i < 3; i++)
-            {
-                int slot = i, was = Run.Worn[i];
-                var spot = Ui.Rect(row, 628 + i * 68, 2, 60, 60, Color.clear);
-                spot.name = "climb-wear-" + i;
-                plates[i] = new ClimbBox(spot, 0, 0, 60, 60, 30);
-                faces[i] = new ClimbMask(spot, 30, 31, 50, was);
-                Click(spot, () =>
-                {
-                    if (!InputEnabled || !Run.TradeIn(kind, slot)) return;
-                    Sfx.Play("swish", 1.1f);
-                    // Kept with the run at once, should he leave here.
-                    ClimbStore.KeepRun(Run.After());
-                    Paint(slot);
-                });
-                spot.RegisterCallback<PointerEnterEvent>(_ => Paint(slot));
-                spot.RegisterCallback<PointerLeaveEvent>(_ => Paint(-1));
-                Tooltip.Attach(spot, $"{Names[was]}  ·  Lv {Run.Levels[was]}", $"{Names[kind]} takes its place and its level.");
-            }
-            Paint(-1);
+            bool isMask = ClimbTown.IsMask(place);
+            var tint = isMask ? ClimbSkin.Edge(place) : Word(Brass);
+            Ui.Text(overlay, 640, 220, isMask ? "NEW MASK" : "NEW HOUSE", 18, Word(Brass), true, .5f, .5f);
+            const float R = 72;
+            var glow = new ClimbBox(overlay, 640 - R, 314 - R, 2 * R, 2 * R, R);
+            glow.Set(new Color(tint.r, tint.g, tint.b, .18f), tint, 2.5f);
+            if (isMask) new ClimbMask(overlay, 640, 314, 126, place); else TownHouse.Picture(overlay, 640, 312, 116, place, true);
+            Title(overlay, 640, 414, ClimbTown.NameOf(place), 38, isMask ? tint : Word(Cream));
+            Ui.Text(overlay, 640, 450, ClimbStore.Progress.WinWords(place), 20, Word(Cream), false, .5f, .5f);
         }
 
         // Where the cards of a choice lie: a row round the middle of the screen, a little smaller when there are four.
@@ -340,8 +307,7 @@ namespace Drakepg
             Anim.TimeScale = 1;
             // The spoils go along too, should he leave before the next boss.
             ClimbStore.KeepRun(setup);
-            if (leaveTo != null) { GameRoot.I.Go(leaveTo()); return; }
-            GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(Environment.TickCount, setup)));
+            GameRoot.I.Go(leaveTo != null ? leaveTo() : new MaskClimbRoom());
         }
 
         // --- The end of a run ---
@@ -448,25 +414,6 @@ namespace Drakepg
             if (!found) return;
             Anim.Float(0, 1, .5f, u => box.style.scale = new Scale(Vector3.one * (1 + .12f * Mathf.Sin(u * Mathf.PI))), Ease.Linear, .5f);
             Anim.After(.5f, () => Sfx.Play("rare"));
-        }
-
-        /// <summary>A won run's way on, with what waits there under it: the next climb and its roads, or the next depth.</summary>
-        void OnwardButton(float x, float y)
-        {
-            var b = Button(overlay, x, y, "Climb on", ClimbOn, 320, 68, 30);
-            Ui.Place(b.Q<Label>(), 160, 26, .5f, .5f);
-            var ink = ClimbSkin.On(Tone.Accent);
-            Ui.Text(b, 160, 52, Run.Tier < 3 ? $"Climb {Run.Tier + 1}  ·  {ClimbBook.RoadWords(ClimbBook.RoadsOf(Run.Tier + 1))}" : $"Depth {Run.Depth + 1}  ·  {ClimbBook.DepthName(Run.Depth + 1)}",
-                15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
-        }
-
-        /// <summary>A lost run whose ink pays for the city's next light: that is the way on, and what it lights stands under it.</summary>
-        void LightButton(float x, float y, ClimbBuy next)
-        {
-            var b = Button(overlay, x, y, "Town", MasksScreen, 320, 68, 30);
-            Ui.Place(b.Q<Label>(), 160, 26, .5f, .5f);
-            var ink = ClimbSkin.On(Tone.Accent);
-            Ui.Text(b, 160, 52, $"Light it: {ClimbStore.Progress.Told(next).Name}", 15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
         }
     }
 }

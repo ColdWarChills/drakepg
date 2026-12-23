@@ -176,9 +176,8 @@ namespace Drakepg.Rules
         }
 
         /// <summary>What he wins there, in one line.</summary>
-        public string WinWords(int place) => place == ClimbTown.Tower ? "" : Lit(place) ? "Its light again, and its house."
-            : ClimbTown.IsMask(place) ? ClimbBook.LevelWords[place, 0]
-            : ClimbTown.ThingOf(place) is int t && t >= 0 ? ClimbGrowth.HeroWords(t, 1) : ClimbTown.Words(place);
+        public string WinWords(int place) => place == ClimbTown.Tower ? "" : ClimbTown.IsMask(place) ? ClimbBook.LevelWords[place, 0]
+            : ClimbTown.ThingOf(place) is int t && t >= 0 ? ClimbGrowth.HeroWords(t, Math.Max(1, Hero[t])) : ClimbTown.Words(place);
 
         // --- The houses: a mask begins every run at its house's dots, a thing works as well as its dots say ---
 

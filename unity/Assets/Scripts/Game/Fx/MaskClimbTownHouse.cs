@@ -33,8 +33,7 @@ namespace Drakepg
             public Vector2 Lip => Court + new Vector2(0, Round * .22f);
         }
 
-        // By place number (ClimbTown); the first lines of `python scripts/climb_town.py bring`. A place and the ones it brings
-        // out of the dark (ClimbTown.NearOf) lie on one painted street.
+        // By place number (ClimbTown); the first lines of `python scripts/climb_town.py bring`.
         public static readonly Spot[] Spots =
         {
             new Spot("ranger", 387, 329, 118, 92, 0.330f, 0.650f, 0x8ec8ff),
@@ -42,7 +41,7 @@ namespace Drakepg
             new Spot("necro", 400, 524, 138, 106, 0.315f, 0.515f, 0xc58cff),
             new Spot("thorn", 168, 504, 138, 112, 0.490f, 0.645f, 0x9fe06a),
             new Spot("storm", 160, 341, 74, 57, 0.500f, 0.775f, 0xffd258),
-            new Spot("frost", 83, 247, 102, 84, 0.345f, 0.625f, 0xa8dcff),
+            new Spot("frost", 875, 526, 124, 98, 0.655f, 0.625f, 0xa8dcff),
             new Spot("stone", 505, 248, 97, 82, 0.630f, 0.430f, 0xffc27a),
             new Spot("shell", 275, 259, 95, 84, 0.490f, 0.640f, 0x7fe6cc),
             new Spot("ram", 196, 178, 88, 78, 0.460f, 0.420f, 0xff9a50),
@@ -52,7 +51,7 @@ namespace Drakepg
             new Spot("bell", 1193, 384, 82, 62, .5f, .5f, 0xff9a5a),
             new Spot("clock", 780, 286, 70, 50, .5f, .5f, 0x7cc8ff),
             new Spot("mender", 941, 364, 118, 98, .5f, .5f, 0xffa06a),
-            new Spot("well", 875, 526, 124, 90, .5f, .5f, 0x6fe8d8),
+            new Spot("well", 83, 247, 102, 78, .5f, .5f, 0x6fe8d8),
             new Spot("school", 1060, 468, 132, 106, .5f, .5f, 0xffc870),
         };
 
@@ -169,12 +168,12 @@ namespace Drakepg
         {
             new Street(MaskClimb.Ram, MaskClimb.Fang, 240, 175, 293, 177), new Street(MaskClimb.Fang, MaskClimb.Stone, 372, 193, 420, 216, 462, 240),
             new Street(MaskClimb.Ram, MaskClimb.Shell, 210, 198, 227, 222, 250, 243), new Street(MaskClimb.Stone, Square, 520, 273, 547, 330),
-            new Street(MaskClimb.Frost, MaskClimb.Storm, 90, 273, 108, 302, 138, 327), new Street(MaskClimb.Storm, MaskClimb.Thorn, 153, 361, 140, 402, 139, 436, 147, 473),
+            new Street(ClimbTown.Well, MaskClimb.Storm, 90, 273, 108, 302, 138, 327), new Street(MaskClimb.Storm, MaskClimb.Thorn, 153, 361, 140, 402, 139, 436, 147, 473),
             new Street(MaskClimb.Thorn, Square, 239, 498, 320, 479, 392, 461), new Street(MaskClimb.Fire, Square, 344, 433, 378, 429),
             new Street(MaskClimb.Dead, Square, 465, 509, 484, 497), new Street(MaskClimb.Bow, Square, 438, 346, 474, 356),
             new Street(ClimbTown.Clock, Square, 766, 305, 742, 339), new Street(ClimbTown.Clock, ClimbTown.Printer, 813, 275, 850, 257, 882, 238),
             new Street(ClimbTown.Printer, ClimbTown.Mender, 932, 245, 945, 293, 947, 337), new Street(ClimbTown.Mender, Square, 887, 380, 862, 392),
-            new Street(ClimbTown.Well, Square, 823, 503, 788, 485), new Street(ClimbTown.Well, ClimbTown.School, 938, 523, 983, 508, 1013, 489),
+            new Street(MaskClimb.Frost, Square, 823, 503, 788, 485), new Street(MaskClimb.Frost, ClimbTown.School, 938, 523, 983, 508, 1013, 489),
             new Street(ClimbTown.School, ClimbTown.Fortune, 1075, 436, 1092, 380, 1090, 318), new Street(ClimbTown.Fortune, ClimbTown.Bell, 1125, 305, 1160, 331, 1183, 363),
         };
 
@@ -220,7 +219,7 @@ namespace Drakepg
         public static List<Way> Ways => ways ??= new List<Way>
         {
             Make(new[] { 428, 437, 480, 402, 560, 378, 640, 371, 720, 377, 800, 400, 822, 438, 802, 472 },
-                MaskClimb.Frost, MaskClimb.Storm, MaskClimb.Thorn, Square, ClimbTown.Well, ClimbTown.School, ClimbTown.Fortune, ClimbTown.Bell),
+                ClimbTown.Well, MaskClimb.Storm, MaskClimb.Thorn, Square, MaskClimb.Frost, ClimbTown.School, ClimbTown.Fortune, ClimbTown.Bell),
             Make(new[] { 566, 342, 640, 345, 716, 344 },
                 MaskClimb.Shell, MaskClimb.Ram, MaskClimb.Fang, MaskClimb.Stone, Square, ClimbTown.Clock, ClimbTown.Printer, ClimbTown.Mender),
             Make(new[] { 406, 424, 460, 388, 560, 361, 640, 357, 760, 366, 840, 388 }, MaskClimb.Fire, Square, ClimbTown.Mender),
