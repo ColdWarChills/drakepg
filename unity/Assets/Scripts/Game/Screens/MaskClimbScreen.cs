@@ -874,7 +874,7 @@ namespace Drakepg
                 {
                     // The place is his: that and the ink, and a card this very climb found.
                     PlaceWon(reward.Place,reward.Again);
-                    if (reward.Cards != null && reward.Cards.Count > 0) FindLine(reward,466);
+                    if (reward.Cards != null && reward.Cards.Count > 0) FindLine(reward,470);
                 }
                 else if (Run.InRun)
                 {

@@ -102,12 +102,12 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void AWinSavedBeforeTheEndingWasSeenLoadsOwed()
+        public void ATowerThatFellBeforeTheEndingWasSeenLoadsOwed()
         {
-            var p = new ClimbProgress { Open = 3 };
-            p.Finish(Won(1, 3));
+            var p = AllLit();
+            p.Finish(Tower(1, p));
             var back = JsonUtility.FromJson<ClimbProgress>(JsonUtility.ToJson(p));
-            Assert.AreEqual(1, back.Wins[2]);
+            Assert.AreEqual(1, back.Nights);
             Assert.IsFalse(back.Ended);
             Assert.IsTrue(back.EndingOwed);
             back.SawEnding();

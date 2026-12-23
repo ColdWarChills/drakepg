@@ -5,14 +5,14 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// A small paper note that opens right by the thing you hover (or tap): a bold title and a line or two. One at a time,
+    /// A small note that opens right by the thing you hover (or tap): a bold title and a line or two. One at a time,
     /// under the thing when there's room, else above it; it never covers the pointer's target and never takes clicks.
     /// <c>Tooltip.Attach(icon, "Weak to Water", "Water hits deal 50% more damage.")</c>.
     /// </summary>
     public static class Tooltip
     {
         const float Width = 330, Gap = 8, Margin = 8;
-        static readonly Color Fill = new Color(Felt.Paper.r, Felt.Paper.g, Felt.Paper.b, 0.98f);
+        static Color Soft(Color c, float a) => new Color(c.r, c.g, c.b, a);
 
         static VisualElement box;
         static VisualElement owner;
@@ -61,17 +61,17 @@ namespace Drakepg
             box.style.paddingLeft = box.style.paddingRight = 12;
             box.style.paddingTop = 8;
             box.style.paddingBottom = 9;
-            box.style.backgroundColor = Fill;
-            Ui.Round(box, 8);
-            Ui.Border(box, 1.5f, new Color(Felt.Trim.r, Felt.Trim.g, Felt.Trim.b, 0.7f));
+            box.style.backgroundColor = Soft(ClimbSkin.Sheet, .97f);
+            Ui.Round(box, ClimbSkin.Corner(8, 0, 0));
+            Ui.Border(box, 1, Soft(ClimbSkin.Quiet, .55f));
             box.AddToClassList(FeltPass.Keep);
             if (!string.IsNullOrEmpty(text.title))
             {
-                var t = Line(text.title, 17, Felt.Ink);
+                var t = Line(text.title, 17, ClimbSkin.Words);
                 Fonts.Heavy(t);
                 box.Add(t);
             }
-            if (!string.IsNullOrEmpty(text.body)) box.Add(Line(text.body, 16, Felt.Text));
+            if (!string.IsNullOrEmpty(text.body)) box.Add(Line(text.body, 16, string.IsNullOrEmpty(text.title) ? ClimbSkin.Words : ClimbSkin.Quiet));
             box.style.opacity = 0;
             root.Add(box);
             // Placed once its height is known: under the anchor, or above it near the bottom edge. Placed again when a

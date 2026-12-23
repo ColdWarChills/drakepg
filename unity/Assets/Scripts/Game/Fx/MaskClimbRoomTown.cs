@@ -271,7 +271,8 @@ namespace Drakepg
             Lifespan = Fx.Val.Rand(600, 1200), Tint = tint, Add = true, Order = -29300
         });
 
-        /// <summary>The place he just won, its name and what it does, on a strip over its house for a moment.</summary>
+        /// <summary>The place he just won, its name and what it does, on a strip for a moment: over its house, or under one low in
+        /// the picture, where the ground is dark and no pin stands.</summary>
         void Tell(int place, string name, string line)
         {
             toldStrip?.RemoveFromHierarchy();
@@ -279,7 +280,8 @@ namespace Drakepg
             if (!town) return;
             var at = OnScreen(TownHouse.Spots[place].Feet) - new Vector2(0, TownHouse.High(place) + 16);
             var s = toldStrip = new VisualElement { name = "room-told", pickingMode = PickingMode.Ignore };
-            Ui.Place(s, 0, Mathf.Max(108, at.y) - 57);
+            var feet = OnScreen(TownHouse.Spots[place].Feet);
+            Ui.Place(s, 0, feet.y > 400 ? feet.y + 38 : Mathf.Max(108, at.y) - 57);
             s.style.height = 57;
             s.style.alignItems = Align.Center;
             s.style.paddingLeft = s.style.paddingRight = 22;

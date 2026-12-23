@@ -227,8 +227,8 @@ namespace Drakepg
         {
             float wide = Mathf.Max(96, pin.Round), deep = Mathf.Max(80, pin.Round), small = Mathf.Clamp(pin.Round * .36f, 33, 43), big = Mathf.Clamp(pin.Round * .62f, 58, 78);
             var walkers = MaskClimb.WalkersOf(tier, 1 + nth % 3);
-            // One big one, two where the court has the room for them.
-            for (int i = 0; i < (pin.Round > 115 ? 2 : 1); i++)
+            // One big one, two where the court has the room for them and the second would not stand on the masks' stands.
+            for (int i = 0; i < (pin.Round > 115 && (pin.Court.x < 500 || pin.Court.x - wide > 790) ? 2 : 1); i++)
                 AddBeast(pin, MonsterPicture(walkers[(nth + i) % walkers.Count], tier), pin.Court + new Vector2(BigAt[i].x * wide, BigAt[i].y * deep), big, false);
             var kind = SmallOnes[tier - 1][nth % 2];
             for (int i = 0; i < (pin.Round > 115 ? 3 : 4); i++) AddBeast(pin, kind, pin.Court + new Vector2(SmallAt[i].x * wide, SmallAt[i].y * deep), small * (i % 2 == 0 ? 1 : 1.1f), true);
@@ -486,6 +486,9 @@ namespace Drakepg
 
         VisualElement cue;
         Pin cueAt;
+        // Where it comes from: the side of the square, from under the name, from above.
+        enum CueWay { Side, Under, Above }
+        CueWay cueWay;
 
         void MakeCue()
         {
@@ -495,12 +498,16 @@ namespace Drakepg
             cue?.RemoveFromHierarchy();
             cue = null;
             if (cueAt == null || ClimbStore.Learned(ClimbLesson.Pin)) return;
-            // From the side of the square.
-            bool left = cueAt.Tip.x < 640;
+            // From where nothing stands: over the pin's head, under the name of a low place; the tower's pin has room at its side only.
+            float r = cueAt.R, head = cueAt.Tip.y - PinPoint - 2 * r;
+            cueWay = cueAt.Court.y > 400 ? CueWay.Under : head > 118 ? CueWay.Above : CueWay.Side;
+            bool left = cueWay != CueWay.Side || cueAt.Tip.x < 640;
             cue = new VisualElement { pickingMode = PickingMode.Ignore, name = "room-cue" };
-            float r = cueAt.R;
-            Ui.Place(cue, left ? cueAt.Tip.x + r + 12 : cueAt.Tip.x - r - 12 - 62, cueAt.Tip.y - PinPoint - r - 22);
+            if (cueWay == CueWay.Under) Ui.Place(cue, cueAt.Court.x - 31, NameTop(cueAt.Court, cueAt.Round) + NameHigh + 14);
+            else if (cueWay == CueWay.Above) Ui.Place(cue, cueAt.Tip.x - 31, head - 9 - 31 - 22);
+            else Ui.Place(cue, left ? cueAt.Tip.x + r + 12 : cueAt.Tip.x - r - 12 - 62, cueAt.Tip.y - PinPoint - r - 22);
             Ui.Size(cue, 62, 44);
+            if (cueWay != CueWay.Side) cue.style.rotate = new Rotate(cueWay == CueWay.Under ? 90 : -90);
             cue.style.opacity = 0;
             cue.generateVisualContent += ctx =>
             {
@@ -527,10 +534,11 @@ namespace Drakepg
         void StepCue(bool firstTime)
         {
             if (cue == null) return;
-            bool on = firstTime && !Freeing && panel == null && cueAt.Shown >= 1;
+            // (Pointed at, the place says a second line where the arrow stands.)
+            bool on = firstTime && !Freeing && panel == null && cueAt.Shown >= 1 && !(cueWay == CueWay.Under && cueAt.Hover > .05f);
             float beat = Mathf.Abs(Mathf.Sin(clock * 3.4f)) * 11, side = cueAt.Tip.x < 640 ? 1 : -1;
             cue.style.opacity = Mathf.MoveTowards(cue.style.opacity.value, on ? 1 : 0, .08f);
-            cue.style.translate = new Translate(side * beat, 0);
+            cue.style.translate = cueWay == CueWay.Side ? new Translate(side * beat, 0) : new Translate(0, cueWay == CueWay.Under ? beat : -beat);
         }
     }
 }
