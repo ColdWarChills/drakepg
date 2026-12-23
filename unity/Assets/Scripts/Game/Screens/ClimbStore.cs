@@ -14,7 +14,7 @@ namespace Drakepg
     // Kept as numbers in the progress file: Defend (2026-12-21: gone from the climb) keeps its place, never taught.
     public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor, Chain, Big, Shield, Charge, Threes, Alone, Grows, Far,
         // (Far, a click on a sleeping block: not taught any more since blocks never sleep, 2026-12-23.)
-        LeavesFire, LeavesHedge, LeavesCloud, LeavesIce }
+        Pin, LeavesFire, LeavesHedge, LeavesCloud, LeavesIce }
 
     public static partial class ClimbStore
     {
@@ -30,6 +30,9 @@ namespace Drakepg
             // this has SeenKept false: every mask it owns counts as seen.
             public bool SeenKept;
             public System.Collections.Generic.List<int> Seen = new System.Collections.Generic.List<int>();
+            // Every lit place is kept there since the pins (2026-12-23), not only the masks: in a file from before, the others
+            // that are lit count as seen.
+            public bool SeenPlaces;
             // The depth last picked for each climb (0 in a file from before depths: depth 1).
             public int[] Depth = { 1, 1, 1 };
             // The first minutes (2026-12-20): what he has done once, by ClimbLesson, so its cue never comes back. A file
@@ -49,6 +52,8 @@ namespace Drakepg
             public int[] Worn;
             public int Crown;
             public ClimbKept Kept = new ClimbKept();
+            // The dark place its next fight is for, its number + 1 (0: none picked, as in a file from before the pins).
+            public int Place;
         }
 
         static bool learnedDirty;
@@ -116,6 +121,8 @@ namespace Drakepg
             // The town (2026-12-22): an old file has none of it lit on its own; the floors of a won climb count as cleared.
             p.Town ??= new System.Collections.Generic.List<int>();
             p.Town.RemoveAll(i => !ClimbTown.IsShop(i));
+            p.Nights = Mathf.Max(0, p.Nights);
+            p.Dark ??= new System.Collections.Generic.List<int>();
             p.Far = Fit(p.Far, 3, 0, MaskClimb.Last);
             for (int i = 0; i < 3; i++) if (p.Wins[i] > 0) p.Far[i] = MaskClimb.Last;
             // A climb won before depths existed was won at depth 1.
@@ -145,6 +152,18 @@ namespace Drakepg
                 data.SeenKept = true;
                 foreach (int k in p.Owned) if (!data.Seen.Contains(k)) data.Seen.Add(k);
             }
+            SeenBefore();
+        }
+
+        static void SeenBefore()
+        {
+            if (data.SeenPlaces) return;
+            data.SeenPlaces = true;
+            for (int i = ClimbTown.Printer; i < ClimbTown.Places; i++)
+            {
+                data.Seen.Remove(i);
+                if (data.Progress.Lit(i)) data.Seen.Add(i);
+            }
         }
 
         /// <summary>An array of `n` values in min..max, keeping what fits of `a`.</summary>
@@ -155,16 +174,13 @@ namespace Drakepg
             return r;
         }
 
-        /// <summary>The room has not shown this owned mask on its stand yet (a first win since the last visit).</summary>
-        public static bool IsNew(int kind) => Progress.Owns(kind) && !Data.Seen.Contains(kind);
-
-        /// <summary>A whole run was won and the room has not lit the bell for it yet (kept among the masks shown, by its place).</summary>
-        public static bool BellIsNew => Progress.RunDepth > 1 && !Data.Seen.Contains(ClimbTown.Bell);
+        /// <summary>This place was freed and the city has not shown it yet.</summary>
+        public static bool IsNew(int place) => Progress.Free(place) && !Data.Seen.Contains(place);
 
         /// <summary>The room showed it: saved only when it was new, so opening the room never makes a file.</summary>
         public static void MarkSeen(int kind)
         {
-            if (!(kind == ClimbTown.Bell ? BellIsNew : IsNew(kind))) return;
+            if (!IsNew(kind)) return;
             Data.Seen.Add(kind);
             Save();
         }
@@ -236,8 +252,48 @@ namespace Drakepg
                 var setup = Progress.Setup(run.Tier, run.Worn, run.Depth, run.Crown - 1);
                 setup.Run = true;
                 setup.Kept = run.Kept;
-                return setup;
+                return Progress.FightFor(run.Place - 1, run.Worn, setup);
             }
+        }
+
+        /// <summary>The fight for a dark place: the next of the run that goes on, or a new run's first with the masks worn.</summary>
+        public static ClimbSetup FightFor(int place)
+        {
+            if (!RunGoesOn) return NewRun(Worn, place);
+            Data.Run.Place = place + 1;
+            Save();
+            return RunSetup;
+        }
+
+        /// <summary>The three worn in the city: the run's while one goes on.</summary>
+        public static int[] Worn
+        {
+            get
+            {
+                var w = RunGoesOn ? Data.Run.Worn : Data.Worn;
+                bool fits = w != null && w.Length == 3 && Array.TrueForAll(w, Progress.Owns) && w[0] != w[1] && w[0] != w[2] && w[1] != w[2];
+                return fits ? (int[])w.Clone() : new[] { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead };
+            }
+        }
+
+        /// <summary>Puts a mask on in the city, any time: in place `slot`, or the two trade places. A run that goes on goes on
+        /// with it (ClimbKept.Trade).</summary>
+        public static bool Wear(int slot, int kind)
+        {
+            var worn = Worn;
+            if (slot < 0 || slot > 2 || !Progress.Owns(kind) || worn[slot] == kind) return false;
+            if (RunGoesOn) { Data.Run.Kept.Trade(Data.Run.Worn, slot, kind); Data.Worn = (int[])Data.Run.Worn.Clone(); }
+            else { new ClimbKept().Trade(worn, slot, kind); Data.Worn = worn; }
+            Save();
+            return true;
+        }
+
+        /// <summary>Pays for a house's next dot, saved at once. False (and nothing saved) without the ink.</summary>
+        public static bool AddDot(int place)
+        {
+            bool done = Progress.AddDot(place);
+            if (done) Save();
+            return done;
         }
 
         /// <summary>Keeps a run at the start of its next climb (after a boss, and again once its spoils are taken).</summary>
@@ -283,15 +339,10 @@ namespace Drakepg
         /// The run that still goes on (its climb was lost by a cheat, so it did not end) goes on from its climb's start: begun
         /// anew it would be written over by the next boss, and nobody had asked.
         public static ClimbSetup Again(ClimbSetup last) =>
-            last == null ? null : RunGoesOn ? RunSetup : Begun(last.Kept?.StartTier ?? last.Tier, last.Worn, last.Kept?.StartDepth ?? last.Depth, last.Lead);
+            last == null ? null : RunGoesOn ? RunSetup : NewRun(last.Worn, last.Place);
 
-        // A run begins again at its beginning, not where it was lost: the first climb (2026-12-23: a run begun at the third had
-        // nothing of what makes it strong).
-        static ClimbSetup Begun(int tier, int[] worn, int depth, int lead) => ClimbTown.OneRoad ? NewRun(worn, depth)
-            : Lessoned(Progress.Setup(tier, worn, Mathf.Min(depth, Progress.MaxDepth(tier)), lead));
-
-        /// <summary>A new run with these masks: from the first climb, as deep as asked and as he may.</summary>
-        public static ClimbSetup NewRun(int[] worn, int depth) => Lessoned(Progress.Setup(1, worn, Mathf.Clamp(depth, 1, Progress.RunDepth)));
+        /// <summary>A new run with these masks, its first fight for this place (Thorn's house for a new player).</summary>
+        public static ClimbSetup NewRun(int[] worn, int place) => Lessoned(Progress.FightFor(place, worn));
 
         /// <summary>No climb of this file has ended yet: its first "Play" is the fight itself, the city comes after it.</summary>
         public static bool NeverClimbed => !RunGoesOn && Progress.Earned == 0 && Progress.Farthest() == 0;
@@ -304,33 +355,16 @@ namespace Drakepg
             Save();
         }
 
-        // Spending ink, saved at once. False (and nothing saved) without the ink.
-        public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
-        public static bool Master(int kind) => Saved(Progress.Master(kind));
-        public static bool HeroStep(int thing) => Saved(Progress.HeroStep(thing));
-        public static bool LightPlace(int place) => Saved(Progress.LightPlace(place));
-        /// <summary>The one thing the town sells now, bought.</summary>
-        public static bool TakeLight(ClimbBuy buy) => Saved(Progress.TakeLight(buy));
-
-        /// <summary>The printer's card and the bell's curse for the next run (-1: none), kept like the masks worn.</summary>
-        public static bool PickPrint(int card) { bool done = Progress.PickPrint(card); if (done) Save(); return done; }
-        public static bool PickToll(int curse) { bool done = Progress.PickToll(curse); if (done) Save(); return done; }
-
-        static bool Saved(bool done)
-        {
-            // The first thing bought with ink: the room's cue is done.
-            if (done) Learn(ClimbLesson.Ink);
-            if (done) Save();
-            return done;
-        }
-
         /// <summary>Call once when a climb ends: pays a won climb and saves.</summary>
         public static ClimbReward Finish(MaskClimb run)
         {
             if (run.Cheated) return Uncounted(run, run.State == MaskClimb.Phase.Won ? "won" : "lost");
             var reward = Progress.Finish(run);
+            // The tower fell: the run is done, and every place the night took back is shown again when it is freed.
+            bool night = reward.Place == ClimbTown.Tower;
+            if (night) Data.Seen.RemoveAll(Progress.Dark.Contains);
             Save();
-            if (reward.Won) KeepRun(run.After()); else EndRun(run);
+            if (reward.Won && !night) KeepRun(run.After()); else EndRun(run);
             PlayLog.ClimbEnd(run, reward.Won ? "won" : "lost", reward.Ink);
             return reward;
         }
@@ -384,15 +418,6 @@ namespace Drakepg
         public static void UnlockAll()
         {
             Progress.UnlockAll();
-            Save();
-        }
-
-        /// <summary>The test link (editor or -dev only): climb `tier` can be started at depths up to `upTo`, by counting
-        /// the depths below it as won (so their first-win ink is not paid again on this file). Saved.</summary>
-        public static void OpenDepths(int tier, int upTo)
-        {
-            int t = Mathf.Clamp(tier, 1, 3) - 1;
-            Progress.Deep[t] = Mathf.Max(Progress.Deep[t], Mathf.Clamp(upTo - 1, 0, ClimbGrowth.MaxDepth));
             Save();
         }
 

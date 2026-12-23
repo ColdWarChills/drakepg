@@ -19,7 +19,7 @@ namespace Drakepg.Rules
         // What grows between climbs (ClimbProgress.Setup fills them). At their defaults the climb is today's.
         // Depth 1 is the climb as it is; each depth more is tougher, and from 2 floor 1 has a twist too.
         public int Depth = 1;
-        // Per mask id, mastery steps taken (0 to 3): 1 starts it at level 2, 2 opens every floor with a pair of it, 3 its own line.
+        // Per mask id, the levels its house in the city adds (0 to 3): the mask begins at level 1 and as many more.
         public int[] Mastery;
         // The hero's steps (0 to 3 each), by ClimbGrowth.Slow, Sturdy, Mending, Picks.
         public int[] Hero;
@@ -41,6 +41,10 @@ namespace Drakepg.Rules
         public int Print = -1, Redeals, Toll = -1;
         // Started or changed by a cheat (MaskClimb.Cheats.cs): this climb and those after it count for nothing.
         public bool Cheat;
+        // The dark place of the city this fight is for (ClimbTown; Tower for the last one): won, it is his. -1: none.
+        public int Place = -1;
+        // The bell is his: the fight pays more.
+        public bool Bell;
     }
 
     public static class ClimbBook
@@ -103,9 +107,6 @@ namespace Drakepg.Rules
 
         /// <summary>What a cast leaves on the road (MaskClimb.Things.cs), by its mask ("" for one that leaves nothing).</summary>
         public static readonly string[] ThingNames = { "", "Bonfire", "", "Hedge", "Storm cloud", "Ice", "", "", "", "" };
-
-        public static string JobName(MaskClimb.Job j) => j == MaskClimb.Job.Tank ? "Tank" : j == MaskClimb.Job.Physical ? "Physical" : "Magic";
-        /// <summary>One plain line on the group size a mask is best cast in.</summary>
         /// <summary>The number of joined blocks a mask is for, and what for: what they put on the road, where they put something.</summary>
         public static string BestWords(int kind) => MaskClimb.Jumping && MaskClimb.LeavesAt(kind) > 0 ? kind switch
         {
@@ -181,9 +182,7 @@ namespace Drakepg.Rules
             return i >= 0 && i <= (int)ClimbCurse.ShortRow ? (ClimbCurse?)i : null;
         }
 
-        /// <summary>What a round this deep brings that the one before had not: a name of a word or two ("" for the first).</summary>
-        public static string DepthName(int depth) => depth < 2 ? "" : depth == 2 ? "More shields" : CurseOf(depth) is ClimbCurse c ? CurseNames[(int)c] : "Tougher";
-        /// <summary>The same in one line.</summary>
+        /// <summary>What a round this deep brings that the one before had not: one line ("" for the first).</summary>
         public static string DepthWords(int depth) => depth < 2 ? "" : depth == 2 ? "One more shield in every wave" : CurseOf(depth) is ClimbCurse c ? CurseWords(c) : "Tougher monsters";
 
         /// <summary>What each mask does when the big block is cast, on every monster in sight (MaskClimb.Big.cs).</summary>

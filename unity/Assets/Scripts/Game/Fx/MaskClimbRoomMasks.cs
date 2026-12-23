@@ -7,8 +7,8 @@ namespace Drakepg
 {
     // The masks in the city. The three he wears stand on plinths on the square, each with its name, exactly where the fight's
     // row starts; under the pointer one lifts, a gold ring round it and "Change" on its strip, and a click opens the masks panel
-    // for that place. Every other mask he owns hangs on the sign of its own house, and the next light's mask hangs grey on its
-    // model. A mask that changes places flies there with a trail of its colour; the rules' state changes at the click, the
+    // for that place. Every other mask he owns hangs on the sign of its own lit house.
+    // A mask that changes places flies there with a trail of its colour; the rules' state changes at the click, the
     // flight only follows it.
     public sealed partial class MaskClimbRoom
     {
@@ -114,7 +114,7 @@ namespace Drakepg
 
         void RefreshRow()
         {
-            for (int i = 0; i < 3; i++) rowWords[i].text = rowAt == i && !ClimbStore.RunGoesOn ? "Change" : Names[slots[i]];
+            for (int i = 0; i < 3; i++) rowWords[i].text = rowAt == i ? "Change" : Names[slots[i]];
         }
 
         Vector2 Home(int kind) => SlotOf(kind) is int s && s >= 0 ? wornAt[s] : town ? OnScreen(TownHouse.SignAt(kind)) - new Vector2(0, 2 * houses[kind].Hover) : new Vector2(640, 260);
@@ -192,11 +192,10 @@ namespace Drakepg
             m.Face.transform.localScale = m.Rim.transform.localScale = new Vector3(size, size, 1);
             // In the light of the square its card is thick: a dark edge under it.
             m.Rim.transform.localPosition = new Vector3(0, -.024f * size, 0);
-            bool his = P.Owns(k) && !held[k], up = on ? clock >= RowDue : town && clock >= HouseDue(k) + .34f;
+            bool his = P.Owns(k) && (on || LitNow(k)), up = on ? clock >= RowDue : town && clock >= HouseDue(k) + .34f;
             m.Shown = Mathf.MoveTowards(m.Shown, his && up ? 1 : 0, dt * 4);
             m.Rim.color = new Color(.36f, .26f, .22f, m.Shown);
-            // What the next light will give hangs grey on its model.
-            m.Face.color = his ? new Color(1, 1, 1, m.Shown) : new Color(.42f, .47f, .60f, town && IsNext(k) ? .92f * houses[k].Next : 0);
+            m.Face.color = new Color(1, 1, 1, m.Shown);
             int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(rowFeet.y + 6) + 60 + (2 - slot) * 3 : town ? Design.Depth(TownHouse.Spots[k].Feet.y) + 10 : 0;
             m.Rim.sortingOrder = order;
             m.Face.sortingOrder = order + 1;

@@ -794,7 +794,7 @@ namespace Drakepg
             Button(overlay,640,457,"Keep climbing",PauseButtons,310).name = "pause-give-up-no";
         }
 
-        /// <summary>The climb ends as lost (paid as a loss, saved) and the masks room opens.</summary>
+        /// <summary>The climb ends as lost (paid as a loss, saved) and the city opens.</summary>
         public void GiveUp()
         {
             if (!paused || gaveUp) return;
@@ -869,42 +869,19 @@ namespace Drakepg
                 float up = !won && Run.InRun ? 12 : 0;
                 Ui.Text(overlay,640,108-up,Run.Tier > 0 ? $"CLIMB {Run.Tier}{depth}   ·   FLOOR {Run.Floor}   /   {Last}" : $"FLOOR {Run.Floor}   /   {Last}",21,Word(Brass),true,.5f,.5f);
                 Title(overlay,640,164-up,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : SoClose ? "So close" : "The climb ends here",52,Word(Cream));
-                if (reward.Mask >= 0)
+                if (reward.Place >= 0 && reward.Place != ClimbTown.Tower)
                 {
-                    // A first win: the new mask big, its name and its best size in words; what it does at level 1 only on hover.
-                    int k = reward.Mask;
-                    main = null;
-                    // In a run it can be put on at once, so it says what it does, and under it stand the three it could take the
-                    // place of (2026-12-23).
-                    bool wear = Run.InRun && !Run.Wears(k);
-                    float ring = wear ? 66 : 92, mid = wear ? 304 : 346;
-                    Ui.Text(overlay,640,wear ? 216 : 232,"NEW MASK",18,Word(Brass),true,.5f,.5f);
-                    var glow = new ClimbBox(overlay,640-ring,mid-ring,2*ring,2*ring,ring);
-                    glow.Set(new Color(PaperPiece.Fill(k).r,PaperPiece.Fill(k).g,PaperPiece.Fill(k).b,.22f),ClimbSkin.Edge(k),2.5f);
-                    new ClimbMask(overlay,640,mid,wear ? 116 : 160,k);
-                    Title(overlay,640,wear ? 398 : 462,Names[k],wear ? 36 : 40,ClimbSkin.Edge(k));
-                    if (wear)
-                    {
-                        Ui.Text(overlay,640,432,ClimbBook.LevelWords[k,0],20,Word(Cream),false,.5f,.5f);
-                        Ui.Text(overlay,640,458,ClimbBook.BestWords(k),17,Word(Muted),true,.5f,.5f);
-                        WearRow(k,502);
-                    }
-                    else Ui.Text(overlay,640,508,ClimbBook.BestWords(k),20,Word(Cream),false,.5f,.5f);
-                    // Its level 1 in words, on hover over the mask, its name or its best size.
-                    var hit = Ui.Rect(overlay,640-150,wear ? 238 : 254,300,wear ? 180 : 276,Color.clear);
-                    Tooltip.Attach(hit,$"{Names[k]}  ·  {ClimbBook.JobName(JobOf[k])}",
-                        $"Lv 1  {ClimbBook.LevelNames[k,0]}: {ClimbBook.LevelWords[k,0]}");
-                    // Climb N open joins the ink line below.
+                    // The place is his: that and the ink, and a card this very climb found.
+                    PlaceWon(reward.Place);
+                    if (reward.Cards != null && reward.Cards.Count > 0) FindLine(reward,466);
                 }
                 else if (Run.InRun)
                 {
                     RunTrack(won ? 246 : 254);
-                    // A win counts what the run did and names the next card to find; a loss says what beat him, and nothing
+                    // A win here is the tower's or a cheated one: what the run did. A loss says what beat him, and nothing
                     // beside it but a card this very climb found (2026-12-22).
-                    // No card before the climb that deals the first ones (2026-12-23, his "I don't know what masks do yet and i'm
-                    // introduced to these things": "NEXT CARD" stood here after the very first boss).
-                    bool cards = Run.CardsKnown, found = cards && reward.Cards != null && reward.Cards.Count > 0;
-                    if (won) { RunNumbers(330); DeedStrip(reward,396); if (cards) FindLine(reward,458); }
+                    bool found = Run.CardsKnown && reward.Cards != null && reward.Cards.Count > 0;
+                    if (won) { RunNumbers(330); DeedStrip(reward,396); if (found) FindLine(reward,458); }
                     else { BrokenBy(338,found); if (found) FindLine(reward,452); }
                 }
                 else
@@ -926,41 +903,35 @@ namespace Drakepg
                 InkLine(reward);
                 // A way to lead earned in this climb comes first, over this panel (asked for once the panel is all there).
                 if (reward.Leads != null) Anim.After(0,() => NewWays(reward));
-                // The first win of climb 3: one way on, so no button leaves before the ending is seen.
+                // The tower fell for the first time: one way on, so no button leaves before the ending is seen.
                 if (reward.Ending) { Button(overlay,640,656,"Next",Ending,230,60,24); MainAction(Ending); return; }
                 if (Run.InRun)
                 {
-                    // One big way on; the others small beside it. A lost run goes by the town when its ink lights something.
-                    var next = won ? default : ClimbStore.Progress.Goal(true,Run.Setup?.Worn);
-                    bool lights = next.Price > 0;
-                    if (won) OnwardButton(640,656);
-                    else if (lights) LightButton(640,656,next);
-                    else Button(overlay,640,656,"Climb again",Restart,320,68,30);
-                    MainAction(won ? ClimbOn : lights ? MasksScreen : Restart);
-                    if (lights) Button(overlay,352,656,"Climb again",Restart,150,48,19,false);
-                    else Button(overlay,352,656,"Town",MasksScreen,150,48,19,false);
+                    // One big way on, won or lost: the city, by way of what the boss left.
+                    Button(overlay,640,656,"City",MasksScreen,320,68,30);
+                    MainAction(MasksScreen);
+                    if (Run.Cheated) Button(overlay,352,656,"Climb again",Restart,150,48,19,false);
                     Button(overlay,928,656,"Title",TitleScreen,150,48,19,false);
                     return;
                 }
-                // Three buttons of one size, the way on in colour; a mark on Masks when the ink buys something now.
+                // Three buttons of one size, the way on in colour.
                 Button(overlay,390,656,"Climb again",Restart,230,60,24);
-                var masksButton = Button(overlay,640,656,"Town",MasksScreen,230,60,24,false);
+                Button(overlay,640,656,"City",MasksScreen,230,60,24,false);
                 Button(overlay,890,656,"Title",TitleScreen,230,60,24,false);
-                if (Run.Tier > 0 && ClimbStore.Progress.Cheapest().Price > 0) BuyMark(masksButton,230);
             }
         }
 
-        /// <summary>The ending, once: the first win of climb 3, after that climb's own panel.</summary>
+        /// <summary>The ending, once: the first time the tower falls, after that climb's own panel.</summary>
         void Ending()
         {
             overlay?.RemoveFromHierarchy();
-            overlay = EndingPanel(Root,Run.InRun ? ClimbOn : MasksScreen,Run.InRun ? "Climb on" : "Town");
+            overlay = EndingPanel(Root,MasksScreen);
         }
 
         /// <summary>The ending's panel, for the fight and for the masks room when it is still owed (the game was closed
         /// before it): the three bosses with the fastest win over each, then the whole run's time, ink and masks. Always in
         /// climb 3's inks. Its one button marks the ending seen, then calls `on`.</summary>
-        internal static VisualElement EndingPanel(VisualElement root, Action on, string way = "Town")
+        internal static VisualElement EndingPanel(VisualElement root, Action on)
         {
             var tone = ToneOf(3);
             Color Word(Color c) => c == Cream ? tone.Ink : c == Brass ? tone.Accent : ClimbSkin.Quiet;
@@ -982,23 +953,22 @@ namespace Drakepg
             Total(360,"TIME",ClimbTotals.Clock(totals.Time));
             Total(640,"INK",totals.Ink.ToString());
             Total(920,"MASKS",$"{totals.Masks} / {totals.AllMasks}");
-            Ui.Text(sheet,640,540,way == "Climb on" ? "The climb goes on, a depth deeper" : "Climb on: deeper depths are open",22,Word(Muted),true,.5f,.5f);
+            Ui.Text(sheet,640,540,"Night falls again, deeper. Your dots stay.",22,Word(Muted),true,.5f,.5f);
             // A beat late, so a double click on Next never skips a panel that comes only once.
             Anim.After(.5f,() =>
             {
                 void Seen() { ClimbStore.SawEnding(); on(); }
-                PaperUi.Button(sheet,640,656,way,Seen,230,60,24,tone.Accent,tone.Ink);
+                PaperUi.Button(sheet,640,656,"City",Seen,230,60,24,tone.Accent,tone.Ink);
             });
             return sheet;
         }
 
         /// <summary>One short line above the buttons: the ink this climb paid, counted up beside its pot; and what else
-        /// is new that has no line of its own (the next climb open on a mask's first win, the next depth). In a run the next
-        /// climb stands on the button that goes there (OnwardButton).</summary>
+        /// is new that has no line of its own, in a climb outside a run (the next climb, the next depth).</summary>
         void InkLine(ClimbReward reward)
         {
             if (Run.Tier <= 0) return;
-            string more = reward.Mask >= 0 && reward.Opened > 0 ? Run.InRun ? "" : $"   ·   Climb {reward.Opened} is open"
+            string more = Run.InRun ? "" : reward.Mask >= 0 && reward.Opened > 0 ? $"   ·   Climb {reward.Opened} is open"
                 : reward.Deeper && reward.Depth >= 1 ? $"   ·   Depth {reward.Depth+1} is open"+(ClimbBook.CurseOf(reward.Depth+1) is ClimbCurse c ? ": "+ClimbBook.CurseWords(c).ToLowerInvariant() : "") : "";
             var row = Ui.Rect(overlay,0,540,1280,34,Color.clear);
             row.pickingMode = PickingMode.Ignore;
@@ -1015,8 +985,6 @@ namespace Drakepg
                 pot.style.left = left;
                 words.style.left = left+38;
             });
-            // Under it, how far his ink now is toward the next thing he cannot buy yet, that thing at the bar's end.
-            var fill = InkBar(reward.Ink);
             if (reward.Ink <= 0) return;
             // Counted up with a tick a step (never two at once, so they thin out as the count slows), a coin at the end.
             int shownInk = 0;
@@ -1024,74 +992,9 @@ namespace Drakepg
             {
                 int now = Mathf.RoundToInt(reward.Ink*u);
                 words.text = $"+{now} ink{more}";
-                fill?.Invoke(u);
                 if (now != shownInk) { shownInk = now; Sfx.Once("tick",1+.25f*u,.055f); }
             },Ease.CubicOut).OnComplete(() => Sfx.Play("coin"));
             Sfx.Play("glint");
-        }
-
-        /// <summary>The bar under the ink line (none when nothing is out of reach); returns the count-up's step (0 to 1),
-        /// which fills it from the ink before this climb to the ink now.</summary>
-        Action<float> InkBar(int won)
-        {
-            // The city's next light (2026-12-23), whether his ink reaches it or not yet.
-            var p = ClimbStore.Progress;
-            var next = p.NextLight(Run.Setup?.Worn);
-            if (next.Price <= 0) return null;
-            int now = ClimbStore.Progress.Ink, before = Mathf.Max(0,now-won);
-            const float W = 340, H = 12, Y = 584;
-            float left = 640-W*.5f-24;
-            // A pale track the length of the whole price, so the gold has something to measure against (2026-12-21).
-            var track = new ClimbBox(overlay,left,Y,W,H,H*.5f);
-            var ink = Word(Cream);
-            var pale = PaperLook ? Color.Lerp(PaperCream,ink,.1f) : new Color(ink.r,ink.g,ink.b,.16f);
-            track.Set(pale,new Color(ink.r,ink.g,ink.b,.5f),1.5f);
-            var bar = new ClimbBox(overlay,left,Y,0,H,H*.5f);
-            var gold = Word(Brass);
-            bar.Set(gold,Color.clear,0);
-            bar.pickingMode = PickingMode.Ignore;
-            // The count under the bar's right end: "117 / 180", or "Ready" once the ink buys the thing at the end.
-            var count = Ui.Text(overlay,left+W,Y+H+11,"",15,Word(Muted),true,1,.5f);
-            Fonts.Heavy(count);
-            void Fill(float u)
-            {
-                float have = Mathf.Lerp(before,now,u);
-                float w = W*Mathf.Clamp01(have/next.Price);
-                bar.style.width = w;
-                bar.style.display = w < 1 ? DisplayStyle.None : DisplayStyle.Flex;
-                int shown = Mathf.RoundToInt(have);
-                count.text = shown >= next.Price ? "Ready" : $"{shown} / {next.Price}";
-                count.style.color = shown >= next.Price ? gold : Word(Muted);
-            }
-            Fill(won > 0 ? 0 : 1);
-            // The thing itself at the bar's end: a mask's face (a mastery step with its diamond), or its place in the town.
-            float cx = left+W+42, cy = Y+H*.5f;
-            var end = Ui.Rect(overlay,cx-26,cy-26,52,52,Color.clear);
-            var (name, what) = p.Told(next);
-            if (next.Mask >= 0)
-            {
-                new ClimbMask(end,26,26,46,next.Mask);
-                if (next.Mastery)
-                {
-                    var pip = new ClimbBox(end,38,36,13,13,2);
-                    pip.style.rotate = new Rotate(new Angle(45,AngleUnit.Degree));
-                    pip.Set(Design.Hex(Darks[next.Mask]),PaperCream,1.5f);
-                }
-            }
-            else TownHouse.Picture(end,26,26,58,next.At,p.Lit(next.At));
-            // What it is, under the bar's left end: a picture alone says nothing.
-            Fonts.Heavy(Ui.Text(overlay,left,Y+H+11,"Next light: "+name,15,Word(Cream),true,0,.5f));
-            Tooltip.Attach(end,name,now >= next.Price ? $"{what}  ({next.Price} ink: yours to buy in the town)" : $"{what}  ({now} of {next.Price} ink)");
-            return Fill;
-        }
-
-        /// <summary>A small ink pot on a cream disc at a button's top right: the ink buys something now.</summary>
-        void BuyMark(VisualElement button,float w)
-        {
-            var disc = new ClimbBox(button,w-18,-12,30,30,15);
-            disc.Set(PaperCream,Tone.Ink,2);
-            disc.pickingMode = PickingMode.Ignore;
-            new InkPot(disc,4,3,22).Paint(Tone.Ink,PaperCream);
         }
 
         public override void Exit()

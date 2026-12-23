@@ -3,16 +3,16 @@ using System.Collections.Generic;
 
 namespace Drakepg.Rules
 {
-    // What grows between climbs, as the climb reads it from its setup: masks' mastery, the hero's steps, the depth.
+    // What grows between climbs, as the climb reads it from its setup: the houses' levels, the hero's steps, the depth.
     // A setup with none of them (and the old fixed climb) plays exactly as before.
     public sealed partial class MaskClimb
     {
         public const int MaxLevel = 4;
         int MasteryOf(int kind) => Setup?.Mastery != null && kind >= 0 && kind < Setup.Mastery.Length ? Setup.Mastery[kind] : 0;
         int HeroOf(int thing) => Setup?.Hero != null && thing < Setup.Hero.Length ? Math.Max(0, Math.Min(ClimbGrowth.Steps, Setup.Hero[thing])) : 0;
-        /// <summary>A mask's own line, in a setup climb only: from its third mastery step, or taken from a card this climb.</summary>
-        bool Sig(int kind) => plans != null && (MasteryOf(kind) >= 3 || lineTaken[kind]);
-        /// <summary>The mask's own line works in this climb (mastery, or a card).</summary>
+        /// <summary>A mask's own line, in a setup climb only: taken from a card this climb.</summary>
+        bool Sig(int kind) => plans != null && lineTaken[kind];
+        /// <summary>The mask's own line works in this climb.</summary>
         public bool HasLine(int kind) => kind >= 0 && kind < Kinds && Sig(kind);
         readonly bool[] lineTaken = new bool[Kinds];
 
@@ -241,10 +241,10 @@ namespace Drakepg.Rules
             }
         }
 
-        /// <summary>The worn masks start at level 2 from their first mastery step.</summary>
+        /// <summary>Each worn mask begins at its house's level.</summary>
         void StartLevels()
         {
-            foreach (int k in worn) if (MasteryOf(k) >= 1) Levels[k] = 2;
+            foreach (int k in worn) Levels[k] = Math.Max(1, Math.Min(MaxLevel, 1 + MasteryOf(k)));
         }
     }
 }

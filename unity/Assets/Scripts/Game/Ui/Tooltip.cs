@@ -53,7 +53,7 @@ namespace Drakepg
         {
             Hide(null);
             var root = GameRoot.I?.DesignRoot;
-            if (root == null || anchor.panel == null) return;
+            if (root == null || anchor.panel == null || string.IsNullOrEmpty(text.title) && string.IsNullOrEmpty(text.body)) return;
             owner = anchor;
             box = new VisualElement { pickingMode = PickingMode.Ignore, name = "tooltip" };
             box.style.position = Position.Absolute;

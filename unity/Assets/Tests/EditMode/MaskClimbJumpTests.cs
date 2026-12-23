@@ -589,36 +589,6 @@ namespace Drakepg.Tests
             Assert.AreEqual(new[] { 0, steps >= 1 ? 4 : 3, 0, steps >= 2 ? 4 : 3, steps >= 3 ? 4 : 3 }, shown);
         }
 
-        [Test]
-        public void TheCitySellsOneThingAtATimeUntilHeHasItAll()
-        {
-            var p = new ClimbProgress();
-            var worn = new[] { 0, 1, 2 };
-            Assert.AreEqual(Stone, p.NextLight(worn).Mask, "the first light is a new mask");
-            Assert.LessOrEqual(p.NextLight(worn).Price, ClimbGrowth.Pay(1, 1, 5, 0, false, false), "a run lost on its second floor pays for it");
-            Assert.IsFalse(p.TakeLight(p.NextLight(worn)), "not without ink");
-            p.Ink = 100000;
-            var masks = new List<int>();
-            int n = 0;
-            for (; p.NextLight(worn).Price > 0 && n < 200; n++)
-            {
-                var next = p.NextLight(worn);
-                int ink = p.Ink;
-                if (n < ClimbTown.RoadLong) Assert.IsFalse(next.Mastery, "mastery comes behind the road");
-                if (next.Mask >= 0 && !next.Mastery) masks.Add(next.Mask);
-                // What a dark house says about itself: how many lights from now it comes.
-                Assert.AreEqual(p.Lit(next.At) ? 0 : 1, p.LightsTo(next.At), "the next light is one light away");
-                if (n == 0) Assert.AreEqual(5, p.LightsTo(Shell), "the fifth light of the road");
-                Assert.IsTrue(p.TakeLight(next));
-                Assert.AreEqual(ink - next.Price, p.Ink);
-                Assert.IsTrue(p.Lit(next.At));
-                Assert.AreEqual(System.Math.Min(n + 1, ClimbTown.RoadLong), p.Lights().Lit);
-            }
-            Assert.AreEqual(ClimbGrowth.Buyable, masks.ToArray(), "the four masks ink buys, the cheapest first");
-            Assert.AreEqual(ClimbTown.RoadLong + 7 * ClimbGrowth.Steps, n, "the road, then every step of the seven masks he has");
-            Assert.IsTrue(p.PrintNow >= 0 && RowCards.InDeck((RowCard)p.PrintNow), "the printer works by itself");
-        }
-
         // A run in climb `tier` with one row card, and two masks fused when named.
         static MaskClimb With(RowCard card, int[] worn, int a = -1, int b = -1, int tier = 2)
         {

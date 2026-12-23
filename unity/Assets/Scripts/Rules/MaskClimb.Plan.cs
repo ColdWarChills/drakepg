@@ -62,6 +62,8 @@ namespace Drakepg.Rules
             new[] { new[] { 11, 12, 13 }, new[] { 12, 13, 14 }, new[] { 13, 14, 16, 18 }, new[] { 14, 16, 18, 19 } },
             new[] { new[] { 21, 23, 24 }, new[] { 23, 24, 26 }, new[] { 24, 26, 27, 28 }, new[] { 26, 27, 28, 29 } }
         };
+        /// <summary>The monsters that walk a floor (1 to 4) of a climb, as Tower.FloorDef numbers: the city stands them round its pins.</summary>
+        public static IReadOnlyList<int> WalkersOf(int tier, int floor) => Pools[tier - 1][floor - 1];
         static readonly int[][] Chargers = { new[] { 2, 5 }, new[] { 11, 17 }, new[] { 21, 22 } };
         static readonly int[] Counts = { 12, 15, 18, 20 };
         // Higher tiers hit harder through health, speed and the size of a hit.

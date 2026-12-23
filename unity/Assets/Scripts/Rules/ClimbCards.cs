@@ -164,6 +164,21 @@ namespace Drakepg.Rules
         // The big block's gauge, and one still held in the row.
         public float Built;
         public bool Big;
+
+        public ClimbKept Copy() => (ClimbKept)MemberwiseClone();
+
+        /// <summary>Between two fights `kind` takes place `slot` of the run's masks: it goes on with the run's level of the one
+        /// it replaces and with its part in a fused pair. The two levels change hands, so changing back loses nothing and no
+        /// level is ever there twice. One already worn only trades places.</summary>
+        public void Trade(int[] worn, int slot, int kind)
+        {
+            int was = worn[slot], at = Array.IndexOf(worn, kind);
+            worn[slot] = kind;
+            if (at >= 0) { worn[at] = was; return; }
+            (Levels[was], Levels[kind]) = (Levels[kind], Levels[was]);
+            if (FuseA == was) FuseA = kind;
+            if (FuseB == was) FuseB = kind;
+        }
     }
 
     /// <summary>What a door promises for clearing the floor behind it.</summary>
