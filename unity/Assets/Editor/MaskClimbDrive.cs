@@ -1827,7 +1827,7 @@ namespace Drakepg.EditorTools
                             continue;
                         }
                     }
-                    int slot=ClimbRunBot.NextCast(c,hand);
+                    int slot=ClimbRunBot.NextCast(c,hand,-1,rng);
                     if (slot<0) continue;
                     if (c.Row[slot].Big)
                     {

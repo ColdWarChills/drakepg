@@ -185,7 +185,7 @@ namespace Drakepg.Rules
             twists[f] = twist;
             var draw = new Random(unchecked(Seed * 31337 + f * 977 + (int)twist));
             plans[f - 1] = PlanFloor(f, twist, draw);
-            ArmourFloor(plans[f - 1], draw, ShieldsPerWave(f));
+            ArmourFloor(plans[f - 1], draw, ShieldsPerWave(f), ShieldWaves(f));
             AddPacks(plans[f - 1], f, twist);
         }
 
@@ -279,15 +279,19 @@ namespace Drakepg.Rules
         /// were). Never the boss or the mid boss; the wave's leader only when the rest are too few.</summary>
         void PlanArmour(Random pick)
         {
-            for (int f = 1; f <= plans.Length; f++) ArmourFloor(plans[f - 1], pick, ShieldsPerWave(f));
+            for (int f = 1; f <= plans.Length; f++) ArmourFloor(plans[f - 1], pick, ShieldsPerWave(f), ShieldWaves(f));
         }
 
-        void ArmourFloor(FloorPlan p, Random pick, int n)
+        // A first climb's first shield comes alone on its floor (2026-12-23): one of each of three waves stood together at the masks
+        // of whoever had not understood it yet, and he lost there (9 of 40 that only mash; 1 of 40 in any later climb 1).
+        int ShieldWaves(int floor) => Lesson && floor == 2 ? 1 : Waves;
+
+        void ArmourFloor(FloorPlan p, Random pick, int n, int waves)
         {
             if (n == 0) return;
             {
                 p.Armor = new bool[p.Source.Length];
-                for (int w = 0; w < Waves; w++)
+                for (int w = 0; w < waves; w++)
                 {
                     int s = p.Start[w], e = p.Start[w + 1];
                     var rest = new List<int>();
