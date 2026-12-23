@@ -205,3 +205,5 @@ Result of P4 (seeds 14001 on, 128 runs, A B C): waits 61 53 52, never 46 35 42: 
 His own masks (Stone, Fire, Necromancer) at his own pace (1.5 s), seeds 16001 on, 128 runs, depth 1 / depth 2. Today: waits 90 / 74, never 80 / 58, Picky 71 / 40, highest 37 / 7, anything 14 / 2; at depth 3 waits 31, never 27.
 P2: waits 76 / 38, never 71 / 41, Picky 58 / 21, highest 11 / 6, anything 7 / 0. So today waiting is worth 10, 16 and 4 to him at best, not nothing as the older hands said, and P2 would make the game clearly harder for him.
 End of it: P2 takes waiting's lead and makes speed pay instead. Not ready, not recommended as it is.
+A reviewer's point: today's columns and the rule's were played by differently tuned hands. The hands tuned for the rule on today's game (seeds 13001 on, 256 runs, A B C): waits 84 86 72, never 70 73 55. With the best hand on each
+side waiting is worth 17 13 19 today, 16 on average (19 as first counted), and the best never-waiting hand wins 66, so the rule costs it about 4. The bare rule had today's faster clock at two blocks or fewer (1.3 s). Verdict unchanged.
