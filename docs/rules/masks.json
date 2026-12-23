@@ -1,0 +1,202 @@
+{
+  "part": "masks",
+  "title": "The ten masks",
+  "line": "Each mask has one skill. Two and three joined blocks make it bigger.",
+  "rules": [
+    {
+      "id": "mask-answers",
+      "title": "Press three of one hero, and another one helps",
+      "rule": "Each mask has one small trick. It goes off by itself when somebody else's three is pressed, so it counts who goes together.",
+      "example": "You press three of Fire. His ball bursts, and Ranger sends an arrow after it for nothing.",
+      "from": "Crusaders Quest, seen in your video",
+      "when": "next"
+    },
+    {
+      "id": "mask-grades",
+      "title": "There are plain, better and best masks",
+      "rule": "A better mask does more with the same block. The two best go on after your click.",
+      "example": "Stone's spikes come once. Storm's cloud stays and strikes on, Necro's skeletons stay and fight.",
+      "from": "his words; which mask is which is our idea",
+      "when": "next"
+    },
+    {
+      "id": "mask-heap",
+      "title": "Ram makes a heap, Fire hits it",
+      "rule": "Ram shoves them into each other. Fire's ball goes for the thickest bunch by itself.",
+      "example": "Six sprouts come in a line, Ram runs in, one ball hits all six.",
+      "from": "our idea",
+      "when": "next"
+    }
+  ],
+  "ask": [
+    {
+      "id": "mask-ask-1",
+      "question": "Storm and Necro are the two best masks. The right two?",
+      "pick": "Yes. A storm cloud and an army of skeletons are the most to look forward to."
+    }
+  ],
+  "masks": [
+    {
+      "id": "mask-stone",
+      "name": "Stone",
+      "art": "stone",
+      "place": "front",
+      "grade": "plain",
+      "job": "Throws them off their feet",
+      "self": "Strikes who stands before him",
+      "one": "Spikes burst out of the road, those before him fly up",
+      "two": "Farther and higher",
+      "three": "Everybody in the picture flies up"
+    },
+    {
+      "id": "mask-fire",
+      "name": "Fire",
+      "art": "fire",
+      "place": "middle",
+      "grade": "plain",
+      "job": "Hits a whole bunch at once",
+      "self": "Spits sparks",
+      "one": "A ball of fire bursts in the thickest bunch",
+      "two": "A bigger ball",
+      "three": "The biggest ball"
+    },
+    {
+      "id": "mask-ranger",
+      "name": "Ranger",
+      "art": "ranger",
+      "place": "back",
+      "grade": "plain",
+      "job": "Hits those far behind too",
+      "self": "Shoots fast from far behind",
+      "one": "One arrow through the whole line",
+      "two": "Three arrows",
+      "three": "Nine arrows"
+    },
+    {
+      "id": "mask-thorn",
+      "name": "Thorn",
+      "art": "thorn",
+      "place": "middle",
+      "grade": "plain",
+      "job": "The only one who heals",
+      "self": "Whips the first one with a vine",
+      "one": "Leaves fly to the most hurt hero and heal him",
+      "two": "They heal two heroes",
+      "three": "They heal all three"
+    },
+    {
+      "id": "mask-ram",
+      "name": "Ram",
+      "art": "ram",
+      "place": "front",
+      "grade": "better",
+      "job": "Pushes them away from us",
+      "self": "Butts the first one",
+      "one": "Runs into the first ones and shoves them back",
+      "two": "Shoves more of them, and farther",
+      "three": "Shoves everybody out to the edge"
+    },
+    {
+      "id": "mask-shell",
+      "name": "Shell",
+      "art": "shell",
+      "place": "front",
+      "grade": "better",
+      "job": "Stands the longest",
+      "self": "Strikes slowly, hard to hurt",
+      "one": "Jumps up and lands on them as a big shell",
+      "two": "A bigger shell",
+      "three": "A shell as big as a house"
+    },
+    {
+      "id": "mask-fang",
+      "name": "Fang",
+      "art": "fang",
+      "place": "middle",
+      "grade": "better",
+      "job": "Kills the biggest one",
+      "self": "Leaps out and bites",
+      "one": "Big jaws snap shut on the biggest one",
+      "two": "Bigger jaws",
+      "three": "Jaws as high as the picture"
+    },
+    {
+      "id": "mask-frost",
+      "name": "Frost",
+      "art": "frost",
+      "place": "back",
+      "grade": "better",
+      "job": "Stops them",
+      "self": "Throws ice splinters",
+      "one": "The first one stands frozen in ice for a moment",
+      "two": "The first three",
+      "three": "Everybody"
+    },
+    {
+      "id": "mask-necro",
+      "name": "Necro",
+      "art": "necro",
+      "place": "back",
+      "grade": "best",
+      "job": "Brings you helpers",
+      "self": "Throws purple skulls",
+      "one": "A skeleton climbs out of the road and fights in front",
+      "two": "Two skeletons",
+      "three": "A whole crowd of skeletons"
+    },
+    {
+      "id": "mask-storm",
+      "name": "Storm",
+      "art": "storm",
+      "place": "back",
+      "grade": "best",
+      "job": "Goes on striking after your click",
+      "self": "Throws small sparks of lightning",
+      "one": "A dark cloud over them strikes again and again",
+      "two": "A bigger cloud",
+      "three": "The whole sky goes dark and strikes"
+    }
+  ],
+  "teams": [
+    {
+      "id": "team-stone-fire-ranger",
+      "masks": [
+        "stone",
+        "fire",
+        "ranger"
+      ],
+      "leader": "fire",
+      "why": "The first team: Stone stops them, Fire hits the bunch, Ranger those behind."
+    },
+    {
+      "id": "team-ram-fire-storm",
+      "masks": [
+        "ram",
+        "fire",
+        "storm"
+      ],
+      "leader": "fire",
+      "why": "For big crowds: Ram makes the heap, the ball and the cloud hit all of it."
+    },
+    {
+      "id": "team-shell-fang-thorn",
+      "masks": [
+        "shell",
+        "fang",
+        "thorn"
+      ],
+      "leader": "fang",
+      "why": "For a boss: Shell stands in front, Thorn heals him, Fang bites the boss."
+    },
+    {
+      "id": "team-necro-frost-ranger",
+      "masks": [
+        "frost",
+        "ranger",
+        "necro"
+      ],
+      "leader": "necro",
+      "why": "Nobody of yours in front: ice stops them, skeletons fight, Ranger shoots over them."
+    }
+  ]
+}

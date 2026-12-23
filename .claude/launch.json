@@ -25,6 +25,14 @@
         "unity/Build/WebGL"
       ],
       "port": 8765
+    },
+    {
+      "name": "rules",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/rules_page.mjs"
+      ],
+      "port": 5177
     }
   ]
 }

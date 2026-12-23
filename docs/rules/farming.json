@@ -1,0 +1,90 @@
+{
+  "part": "farming",
+  "title": "What we farm",
+  "line": "Masks, nothing else.",
+  "rules": [
+    {
+      "id": "farm-shown-before",
+      "title": "The last one on the road wears a mask. Beat him and it is yours",
+      "rule": "You see which mask it is before you go in.",
+      "example": "Stage 1 is Fire. One win, under a minute, one Fire mask.",
+      "from": "Crusaders Quest had its own drops for each stage; one mask, shown before, is our idea",
+      "when": "first",
+      "table": {
+        "head": [
+          "Place",
+          "First stage",
+          "Second",
+          "Third",
+          "Fourth",
+          "Fifth"
+        ],
+        "rows": [
+          [
+            "Wood, 1 to 5",
+            "Fire",
+            "Ranger",
+            "Ram joins",
+            "Stone",
+            "Thorn joins"
+          ],
+          [
+            "Swamp, 6 to 10",
+            "Fire",
+            "Stone",
+            "Shell joins",
+            "Thorn",
+            "Necro joins"
+          ],
+          [
+            "Ice, 11 to 15",
+            "Shell",
+            "Necro",
+            "Fang joins",
+            "Ranger",
+            "Frost joins"
+          ],
+          [
+            "Storm, 16 to 20",
+            "Ram",
+            "Frost",
+            "Fang",
+            "Thorn",
+            "Storm joins"
+          ],
+          [
+            "Town gate, 21 to 25",
+            "Storm",
+            "Stone",
+            "Fire",
+            "Ranger",
+            "Necro"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "farm-boss-joins",
+      "title": "A mask you do not have yet joins you",
+      "rule": "He stands at the end of the road, big and turned round. Beat him and he is in your team.",
+      "example": "Ram stands at the end of stage 3. You win, and Ram can go into the next fight with you.",
+      "from": "Crusaders Quest: there too one of the bosses of a stage joined you, by luck",
+      "when": "first"
+    },
+    {
+      "id": "farm-go-back",
+      "title": "You go back for the mask of the hero you like",
+      "rule": "Every stage you have won stays open, and its mask is there again.",
+      "example": "You like Fire: go back to stage 1, win once, and you have his mask again.",
+      "from": "Crusaders Quest had old stages to go back to; the same mask waiting there every time is our idea",
+      "when": "first"
+    }
+  ],
+  "ask": [
+    {
+      "id": "farm-ask-1",
+      "question": "Does a win always give the mask, or is it luck?",
+      "pick": "Always, so you never win for nothing. In Crusaders Quest it was luck, for some heroes with a bar that made it sure in the end."
+    }
+  ]
+}

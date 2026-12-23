@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- The rules of the new game, with a note under each one. Opened by rules.bat; the server is scripts/rules_page.mjs. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>The rules</title>
+<link rel="icon" href="/art/fire.webp">
+<link rel="stylesheet" href="/page.css">
+</head>
+<body>
+<div class="top" id="bar"><div class="wrap">
+  <button id="left" type="button"></button>
+  <nav><a href="#masks">Masks</a><a href="#progress">Progress</a><a href="#farming">Farming</a></nav>
+  <span id="saved" role="status"></span>
+</div></div>
+<main class="wrap">
+  <div id="loop"></div>
+  <div class="sheet free" data-free="missing"></div>
+  <section id="masks">
+    <div class="head"><h2>The masks</h2><p class="line"></p><p class="state"></p></div>
+    <div class="masks"></div>
+    <h2 class="sub">Teams</h2>
+    <div class="teams"></div>
+    <h2 class="sub">Rules</h2>
+    <div class="grid"><div class="rules"></div><div class="asks"></div></div>
+  </section>
+  <section id="progress">
+    <div class="head"><h2>Progress</h2><p class="line"></p><p class="state"></p></div>
+    <div class="grid"><div class="rules"></div><div class="asks"></div></div>
+  </section>
+  <section id="farming">
+    <div class="head"><h2>Farming</h2><p class="line"></p><p class="state"></p></div>
+    <div class="grid"><div class="rules"></div><div class="asks"></div></div>
+  </section>
+  <section id="gone" hidden>
+    <div class="head"><h2>Your notes on rules that are gone</h2></div>
+    <div id="gone-list"></div>
+  </section>
+  <div class="end"></div>
+</main>
+<script src="/loop.js"></script>
+<script src="/page.js"></script>
+</body>
+</html>

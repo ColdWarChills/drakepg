@@ -1,0 +1,80 @@
+{
+  "part": "progress",
+  "title": "How we get stronger and further",
+  "line": "Fight and your heroes grow. Find a hero's mask again and his blocks do more.",
+  "rules": [
+    {
+      "id": "prog-levels",
+      "title": "Heroes get stronger by fighting",
+      "rule": "All three get the same from a win, the weak one too, and a harder stage gives more. So take a new hero along with two strong ones and he catches up.",
+      "example": "Fire needs 4 blows for a sprout. One level later he needs 3, and the sprout is still the same.",
+      "from": "Crusaders Quest, in the guide you attached; that monsters never change is our idea",
+      "when": "first"
+    },
+    {
+      "id": "prog-stars",
+      "title": "The same mask again is a star: each of his blocks counts one more",
+      "rule": "With two stars one block does what two did before. With three stars it does what three did. Joined blocks grow on in the same way, so joining still pays.",
+      "example": "Ranger's one block shoots one arrow, his two shoot three. With his second star, one block shoots three.",
+      "from": "Crusaders Quest had stars; one more mask for a star, and what it does, is our idea",
+      "when": "first"
+    },
+    {
+      "id": "prog-road",
+      "title": "One road: a new monster on each stage, a boss at the end of each place",
+      "rule": "Between two fights you see your three heroes and the next stage. One click and you go on.",
+      "example": "You win against the sprouts, the mossling stands next on the road, you click, you fight.",
+      "from": "Crusaders Quest; one new monster a stage is our idea",
+      "when": "first",
+      "table": {
+        "head": [
+          "Place",
+          "New on the way",
+          "Boss"
+        ],
+        "rows": [
+          [
+            "Wood",
+            "sprout, mossling, bandit, boar",
+            "thorn giant"
+          ],
+          [
+            "Swamp",
+            "tadpole, crocodile, toad, mossy knight",
+            "giant toad"
+          ],
+          [
+            "Ice",
+            "wolf, owl, ice golem, ram",
+            "black bear"
+          ],
+          [
+            "Storm",
+            "wind sprite, storm cloud, heron, eel",
+            "storm serpent"
+          ],
+          [
+            "Town gate",
+            "beetle, imp, salamander, lava turtle",
+            "ice queen"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "prog-boss-blocks",
+      "title": "Some bosses are only hurt by one, by two or by three joined blocks",
+      "rule": "His picture shows which before you go in. What counts is how many blocks you join, not the stars.",
+      "example": "The bear's picture shows three blocks. One or two bounce off him, three hurt him.",
+      "from": "Crusaders Quest, in the guide you attached",
+      "when": "later"
+    }
+  ],
+  "ask": [
+    {
+      "id": "prog-ask-3",
+      "question": "Taking a weak hero along with two strong ones until he catches up: was that fun?",
+      "pick": "Yes. It gives an old stage a reason, and there is nothing to buy."
+    }
+  ]
+}
