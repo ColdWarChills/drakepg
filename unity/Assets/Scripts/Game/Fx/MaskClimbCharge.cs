@@ -288,9 +288,13 @@ namespace Drakepg
         /// outline the same ink is drawn solid): what the row's answering groups carry.</summary>
         static Color ChargeColor(int shown,bool paper)
         {
+            if (shown == ShieldMark) return ShieldInk;
             ChargeInks(paper,out var ink,out var lit,out _,out var goldHot);
             return shown >= 3 ? goldHot : shown == 2 ? lit : new Color(ink.r,ink.g,ink.b,1);
         }
+
+        /// <summary>The row's state while no charge is on but a shield bearer walks in: the pieces that break it carry the shield's colour.</summary>
+        const int ShieldMark = 4;
 
         void StepCharge(Foe e,Actor a,float dt)
         {

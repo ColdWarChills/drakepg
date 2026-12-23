@@ -103,6 +103,8 @@ namespace Drakepg.Rules
             // Armoured (depth 2 and deeper): a single bounces off it, and nothing of the single sticks; any bigger hit
             // (a pair or a triple, a smash, a crash, a bolt, a burst, a block's throw) breaks the armour and lands.
             public bool Armored;
+            // Joined blocks that break it (MaskClimb.Shield.cs).
+            public int Needs = 2;
             // Boss moves (MaskClimb.Boss.cs). Pulling: the Thornheart backs off to its mark before a charge. Called: the
             // Stormcoil's heavy. Open: seconds a turned Thornheart takes half again. Haste: the wind-up's rate (the Stormcoil
             // while its heavy stands).
@@ -651,7 +653,7 @@ namespace Drakepg.Rules
                         break;
                     }
                     // A single (a soul's shot too) bounces off armour: no damage, nothing sticks. It still lifts and shoves.
-                    bool bounce = e.Armored && s.Size == 1;
+                    bool bounce = Shrugs(e, s.Size);
                     if (bounce) Events.Add((Effect.Bounce, e, s.Kind + (s.Caster != null ? 16 : 0)));
                     else
                     {
@@ -763,7 +765,12 @@ namespace Drakepg.Rules
         {
             if (e.Hp <= 0) return;
             // Every hit that is not a single's shot (those bounce before this) breaks armour, then lands in full.
-            if (e.Armored && damage > 0) Crack(e);
+            if (e.Armored && damage > 0)
+            {
+                // A shield holds against a blast, a burn or a body thrown at it: only the piece itself breaks it.
+                if (e.Needs > 2) return;
+                Crack(e);
+            }
             // Its plates are shut: nothing gets through.
             if (e.Guard > 0) return;
             // A turned Thornheart stands open: it takes half again.
@@ -923,7 +930,7 @@ namespace Drakepg.Rules
                 {
                     int damage = (int)(e.Velocity*(e.Chain != 0 ? .178f : .065f));
                     // A body thrown into armour breaks it as it strikes.
-                    if (other.Armored && damage > 0) Crack(other);
+                    if (other.Armored && damage > 0 && other.Needs <= 2) Crack(other);
                     Apply(other, e.Chain);
                     if (e.Chain != 0 && other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
                     // One that runs in is hurt and runs on. (Thrown while it ran, it never came down: until its blow landed no

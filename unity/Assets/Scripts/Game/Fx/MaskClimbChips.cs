@@ -103,7 +103,6 @@ namespace Drakepg
             {
                 a.StatusKey = key;
                 a.Status.text = key%8 == 1 ? "NOW!" : key%8 == 3 ? "SMASH" : "";
-                Show(a.StatusCard,!paper && a.Status.text.Length > 0);
                 int n = 0;
                 c.ChargeAt = c.ArrowAt = -1;
                 void Put(Glyph g,int count,bool hot)
@@ -131,13 +130,14 @@ namespace Drakepg
                     n++;
                 }
                 // The Thornheart's charge: three joined blocks, beating gold in reach (only a triple turns it).
-                if (boss == 1) { c.ChargeAt = n; Put(Glyph.Triple,0,e.InReach); }
+                // (In the paper places the sign over it says so, StepNeed.)
+                if (boss == 1 && place == null) { c.ChargeAt = n; Put(Glyph.Triple,0,e.InReach); }
                 // In the paper places its own way lights up on the floor (MaskClimbCharge.cs): no chip says it again.
                 else if (charge && place == null) { c.ChargeAt = c.ArrowAt = n; c.Turn = 0; Put(Glyph.Charge,0,e.InReach); }
                 if (boss == 2) { c.ChargeAt = n; Put(Glyph.Bolt,0,true); }
                 if (boss == 3) { c.ChargeAt = n; Put(Glyph.Snow,0,false); }
                 // Armour: two blocks joined as one, so "a single will not do" is on screen with no words.
-                if (e.Armored) Put(Glyph.Pair,0,false);
+                if (e.Armored && e.Needs <= 2) Put(Glyph.Pair,0,false);
                 if (e.Stun > 0) Put(Glyph.Ice,0,false);
                 else if (e.Chill > 0) Put(Glyph.Snow,0,false);
                 if (e.Burn > 0) Put(Glyph.Flame,0,false);
@@ -177,6 +177,31 @@ namespace Drakepg
                 float beat = beating ? 1+.18f*Mathf.Abs(Mathf.Sin(maskClock*12)) : 1;
                 c.Chip[c.ChargeAt].style.scale = new Scale(new Vector3(beat,beat,1));
             }
+        }
+
+        /// <summary>A shield's colour: its card, its sign and the edge of the pieces that break it.</summary>
+        static readonly Color ShieldInk = Design.Hex(0x7ff0cb);
+
+        /// <summary>The sign over one that only a joined piece stops, with NOW! beside it while a charge is in reach.</summary>
+        void StepNeed(Foe e,Actor a)
+        {
+            bool paper = PaperLook, word = a.Status.text.Length > 0;
+            int charge = ChargeShown(e), need = charge > 0 ? e.Boss ? 3 : 2 : Shrugs(e,2) ? e.Needs : 0;
+            a.Marked = need > 0 && !paper && e.Hp > 0 && e.Visible && Run.State == Phase.Fighting;
+            if (a.Marked) a.Need ??= new ClimbNeed(a.Meter);
+            if (a.Need != null) Show(a.Need,a.Marked);
+            Show(a.StatusCard,!paper && (word || a.Marked));
+            float sign = a.Marked ? ClimbNeed.WidthOf(need) : 0, said = word ? 52 : 0, wide = sign+said+(word && a.Marked ? 5 : 0)+18, left = 47-wide*.5f;
+            if (word || a.Marked)
+            {
+                Ui.Place(a.StatusCard,left,-33);
+                Ui.Size(a.StatusCard,wide,27);
+                a.Status.style.left = left+wide-9-said*.5f;
+            }
+            if (!a.Marked) return;
+            var tint = charge > 0 ? ChargeColor(Mathf.Max(2,charge),false) : ShieldInk;
+            a.Need.Set(need,Run.Longest,tint,charge > 1 ? Mathf.Abs(Mathf.Sin(maskClock*12)) : .5f+.5f*Mathf.Sin(maskClock*5));
+            Ui.Place(a.Need,left+9,-28);
         }
 
         // --- Brush rings: the aim on a mask, the sight on a monster in the air ---

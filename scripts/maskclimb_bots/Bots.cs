@@ -489,6 +489,57 @@ public static class Bots
             }
             return;
         }
+        // shield 40: the shield bearers (MaskClimb.Shield.cs): how many a climb, how long one walks in the light until its shield
+        // breaks, how many stand at the masks with it, and whether the row held a piece of three when it stepped into the light.
+        if (args.Length > 0 && args[0] == "shield")
+        {
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            int runs = args.Length > 1 ? int.Parse(args[1]) : 40;
+            foreach (ClimbRunBot.Hand hand in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Holder })
+            {
+                var times = new List<float>[3] { new List<float>(), new List<float>(), new List<float>() };
+                var sum = new double[3, 6];
+                System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
+                {
+                    var rng = new Random(seed * 7919 + 17);
+                    var setup = new ClimbSetup { Tier = 1, Worn = Setup?.Worn ?? new[] { 0, 1, 2 }, Depth = depth, Run = true };
+                    for (int a2 = 0; a2 < 3; a2++)
+                    {
+                        var c = new MaskClimb(seed * 31 + a2, setup);
+                        var mine = new double[6];
+                        var since = new Dictionary<Foe, float>();
+                        var took = new List<float>();
+                        var there = new HashSet<Foe>();
+                        ClimbRunBot.Ticked = m =>
+                        {
+                            foreach (var e in m.Pack)
+                            {
+                                if (e.Needs <= 2 || !e.Visible || e.Hp <= 0) continue;
+                                if (e.Armored && !since.ContainsKey(e)) { since[e] = m.ClimbTime; mine[0]++; if (m.Longest >= e.Needs) mine[1]++; }
+                                if (e.Armored && e.Place >= 0 && e.X <= Front + e.Place * PlaceGap + 2 && there.Add(e)) mine[2]++;
+                            }
+                            foreach (var e in since.Keys.ToList())
+                                if (!e.Armored || e.Hp <= 0 || !m.Pack.Contains(e)) { took.Add(m.ClimbTime - since[e]); since.Remove(e); }
+                        };
+                        ClimbRunBot.Climb(c, hand, rng, pace, .33);
+                        ClimbRunBot.Ticked = null;
+                        lock (sum) { for (int k = 0; k < 3; k++) sum[a2, k] += mine[k]; sum[a2, 5]++; times[a2].AddRange(took); }
+                        if (c.State != Phase.Won) break;
+                        c.DealSpoils();
+                        while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                        setup = c.After();
+                    }
+                });
+                for (int a2 = 0; a2 < 3; a2++)
+                {
+                    if (times[a2].Count == 0) continue;
+                    times[a2].Sort();
+                    var t = times[a2];
+                    Console.WriteLine($"{hand} {pace:0.0#} s, climb {a2 + 1}: {sum[a2, 0] / sum[a2, 5]:0.0} bearers; a piece of {ShieldNeeds} in the row as it comes {100 * sum[a2, 1] / Math.Max(1, sum[a2, 0]):0}%; shield up {t[t.Count / 2]:0.0} s (median), {t[t.Count * 9 / 10]:0.0} s (one in ten longer); at the masks with it {100 * sum[a2, 2] / Math.Max(1, sum[a2, 0]):0}%");
+                }
+            }
+            return;
+        }
         // honest 30: how true the hover is. For every cast: who it said falls and did not (within 2.5 s of the click), and hits that
         // landed on somebody it did not show.
         if (args.Length > 0 && args[0] == "honest")

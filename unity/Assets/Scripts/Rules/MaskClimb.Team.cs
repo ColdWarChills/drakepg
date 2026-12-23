@@ -70,7 +70,7 @@ namespace Drakepg.Rules
                     continue;
                 }
                 standing[goes] -= Opened(Pack[goes], AnswerPower(k));
-                if (k == Storm) cracked[goes] = true;
+                if (k == Storm && Pack[goes].Needs <= 2) cracked[goes] = true;
             }
         }
 
@@ -84,7 +84,7 @@ namespace Drakepg.Rules
                 var e = Pack[j];
                 // Its burn's next tick comes before the helper does.
                 if (!Reachable(e) || e == smash || e.X >= Edge - 40 || standing[j] <= (e.Burn > 0 && e.Tick < .6f ? e.Heat : 0)) continue;
-                int rank = (e.Small ? 0 : 2) + (!e.Armored || cracked[j] || kind == Storm ? 1 : 0);
+                int rank = (e.Small ? 0 : 2) + (!e.Armored || cracked[j] || kind == Storm && e.Needs <= 2 ? 1 : 0);
                 if (best >= 0 && (rank < bestRank || rank == bestRank && (kind == Storm ? e.X <= Pack[best].X : e.X >= Pack[best].X))) continue;
                 best = j;
                 bestRank = rank;

@@ -33,11 +33,18 @@ namespace Drakepg
             gaugeClip.pickingMode = PickingMode.Ignore;
             gaugeClip.style.overflow = Overflow.Hidden;
             gaugeFill = new BigBlock(gaugeClip, 0, 0, GaugeW, GaugeH, Run.Worn);
-            var words = new System.Text.StringBuilder("Fills with every block you cast, twice as fast in a chain. Full, it drops a block with all three masks:");
+            var words = new System.Text.StringBuilder(Run.Leaps ? "Every hit fills it. Full, it drops a block with all three masks:" :
+                "Fills with every block you cast, twice as fast in a chain. Full, it drops a block with all three masks:");
             foreach (int k in Run.Worn) words.Append($"\n{Names[k]}: {ClimbBook.BigWords[k]}");
             Tooltip.Attach(gauge, "All out", words.ToString());
             Show(gauge, false);
+            gaugeGot = Ui.Text(tray, GaugeX, 122, "", 21, Design.Hex(0xffd35a), true, .5f, 1);
+            gaugeGot.pickingMode = PickingMode.Ignore;
+            Show(gaugeGot, false);
         }
+
+        // What came home to the gauge, for a moment ("+38").
+        Label gaugeGot;
 
         /// <summary>RefreshRow: slot i shows the big block in place of a mask's piece (or shows its piece again).</summary>
         void PaintBig(int i, bool big, bool hot)
@@ -58,12 +65,21 @@ namespace Drakepg
 
         void StepBig(float dt)
         {
-            bool on = Run.HasBig && Run.State != Phase.Choosing;
+            // It stays for the hits that come home as a floor ends.
+            gotAge += dt;
+            bool on = Run.HasBig && (Run.State != Phase.Choosing || homes.Count > 0 || gotAge < 1);
             Show(gauge, on);
+            Show(gaugeGot, on && gotAge < 1);
+            if (gotAge < 1)
+            {
+                if (gaugeGot.text != "+" + got) gaugeGot.text = "+" + got;
+                gaugeGot.style.translate = new Translate(0, -14 * Mathf.Min(1, gotAge * 4));
+                gaugeGot.style.opacity = Mathf.Clamp01((1 - gotAge) * 3);
+            }
             if (Run.BigSlot < 0) { bigShown = -1; Show(bigFace, false); }
             if (!on) return;
             bool waits = Run.BigSlot >= 0;
-            gaugeShown = Mathf.MoveTowards(gaugeShown, waits ? 1 : Run.Built, dt * (waits ? 6 : 1.6f));
+            gaugeShown = Mathf.MoveTowards(gaugeShown, waits ? 1 : Mathf.Max(0, Run.Built - HitsComing / Run.BigHitsNeeded), dt * (waits ? 6 : 1.6f));
             float h = GaugeH * Mathf.Clamp01(gaugeShown);
             gaugeClip.style.top = GaugeH - h;
             gaugeClip.style.height = h;

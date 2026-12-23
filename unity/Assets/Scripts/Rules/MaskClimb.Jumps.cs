@@ -58,12 +58,12 @@ namespace Drakepg.Rules
         }
         // The next one from lane x: the nearest on this road not struck in this round; nobody left: a new round.
         // `left`: the health the plan counts on (null: as they stand). `held`: hits `at` has had in a row. -1: nobody at all.
-        int NextFrom(float x, Foe at, int road, HashSet<int> struck, int kind, int[] left, int held)
+        int NextFrom(float x, Foe at, int road, HashSet<int> struck, int kind, int size, int[] left, int held)
         {
             if (at != null && (kind == Fang || !at.Small && held < Stays))
             {
                 int same = Pack.IndexOf(at);
-                if (same >= 0 && JumpsTo(at) && (left == null || left[same] > 0 && !shut.Contains(at.Id))) return same;
+                if (same >= 0 && !Shut(same, size, left) && JumpsTo(at) && (left == null || left[same] > 0 && !shut.Contains(at.Id))) return same;
             }
             // Its own road first; nobody left on that one, it leaps across to another (2026-12-23: a third of the last climb's hits
             // were lost on an empty road while the next one was full).
@@ -80,10 +80,10 @@ namespace Drakepg.Rules
                     if (d < near) { near = d; best = j; }
                 }
                 if (best >= 0) return best;
-                if (!Crossing || cross) struck.Clear();
+                if (!Crossing || cross) NewRound(struck, size, left);
             }
             int again = at != null ? Pack.IndexOf(at) : -1;
-            return again >= 0 && JumpsTo(at) && (left == null || left[again] > 0 && !shut.Contains(at.Id)) ? again : -1;
+            return again >= 0 && !Shut(again, size, left) && JumpsTo(at) && (left == null || left[again] > 0 && !shut.Contains(at.Id)) ? again : -1;
         }
 
         readonly HashSet<int> planned = new HashSet<int>();
@@ -116,13 +116,13 @@ namespace Drakepg.Rules
                             if (j != at && standing[j] > 0 && JumpsTo(Pack[j]) && OnRoad(into.Road, Pack[j]) && Math.Abs(Pack[j].X - e.X) <= Num(RowCard.Finish)) Strikes(into, j, size, power);
                     break;
                 }
-                int next = NextFrom(e.X, e, into.Road, planned, kind, standing, held);
+                int next = NextFrom(e.X, e, into.Road, planned, kind, size, standing, held);
                 if (next != at) held = 0;
                 if ((at = next) < 0) break;
             }
             if (fork < 0 || into.Ways >= CastPreview.MostWays) return;
             // The other half flies on from where they parted.
-            int from = NextFrom(Pack[fork].X, Pack[fork], into.Road, planned, kind, standing, Stays);
+            int from = NextFrom(Pack[fork].X, Pack[fork], into.Road, planned, kind, size, standing, Stays);
             if (from < 0) return;
             int other = into.Ways++;
             into.Fork[shot] = other;
@@ -143,7 +143,8 @@ namespace Drakepg.Rules
 
         void CountUp(Foe e, Shot s)
         {
-            if (e.Slot >= Pack.Count || Pack[e.Slot] != e || standing[e.Slot] <= 0 || e.Guard > 0 || e.Armored && s.Size == 1) return;
+            if (e.Slot >= Pack.Count || Pack[e.Slot] != e || standing[e.Slot] <= 0 || e.Guard > 0 || Shrugs(e, s.Size) && !cracked[e.Slot]) return;
+            cracked[e.Slot] = true;
             standing[e.Slot] = Math.Max(MarkOf(e), standing[e.Slot] - Opened(e, s.Power));
         }
 
@@ -155,7 +156,7 @@ namespace Drakepg.Rules
             int first = Pack.IndexOf(into.Hits[0]);
             // What Fly wrote down for the first one struck is counted again here.
             standing[first] = whole[first];
-            cracked[first] = false;
+            cracked[first] = broke[first];
             var mark = into.Marks[0] & CastPreview.Mark.Lift;
             into.Marks[0] = mark | (into.ChillSeconds > 0 ? CastPreview.Mark.Chill : 0);
             // The shots' own ways come first, 0 to count - 1; the ones that split off after them.
@@ -188,7 +189,7 @@ namespace Drakepg.Rules
             }
             into.Times[i]++;
             into.Total++;
-            if (e.Armored && !cracked[j] && size == 1) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
+            if (Shut(j, size, standing)) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
             if (e.Guard > 0 || shut.Contains(e.Id)) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
             standing[j] -= Opened(e, power);
             cracked[j] = true;
@@ -218,7 +219,7 @@ namespace Drakepg.Rules
             }
             if (s.To == null)
             {
-                int j = NextFrom(s.X, s.At, s.Road, s.Struck, s.Kind, null, s.Held);
+                int j = NextFrom(s.X, s.At, s.Road, s.Struck, s.Kind, s.Size, null, s.Held);
                 if (j >= 0) { s.To = Pack[j]; if (s.Way != null) OffWay++; }
             }
             s.U = 0;
@@ -336,7 +337,7 @@ namespace Drakepg.Rules
             e.By = s;
             CountHit();
             var what = s.Landed > 0 ? Effect.Jump : Effect.Hit;
-            bool bounce = e.Armored && s.Size == 1 || e.Guard > 0;
+            bool bounce = Shrugs(e, s.Size) || e.Guard > 0;
             if (bounce) Events.Add((Effect.Bounce, e, s.Kind + (s.Caster != null ? 16 : 0)));
             else
             {

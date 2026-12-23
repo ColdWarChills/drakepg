@@ -65,7 +65,8 @@ namespace Drakepg
             static Color A(Color c,float a) => new Color(c.r,c.g,c.b,c.a*a);
             const int Steps = 40;
 
-            // One of many: a ring for one that is hurt, a full disc for one that falls. Drawn light, for there may be forty.
+            // One of many: a thin ring for one that is hurt, a strong one for one that falls. Only outlines (2026-12-23, the second
+            // critic: "target discs cover monsters"). Drawn light, for there may be forty.
             void Foot(Painter2D p,Ring r)
             {
                 const int Few = 16;
@@ -82,15 +83,14 @@ namespace Drakepg
                 }
                 if (r.Falls)
                 {
-                    p.fillColor = A(Shade,Alpha);
-                    Oval(3,Fall);
-                    p.Fill();
-                    p.fillColor = A(Under,Alpha);
-                    Oval(2.6f,Vector2.zero);
-                    p.Fill();
-                    p.fillColor = A(r.Color,Alpha);
+                    p.lineWidth = r.Width+2.6f;
+                    p.strokeColor = A(Under,Alpha);
                     Oval(0,Vector2.zero);
-                    p.Fill();
+                    p.Stroke();
+                    p.lineWidth = r.Width;
+                    p.strokeColor = A(r.Color,Alpha);
+                    Oval(0,Vector2.zero);
+                    p.Stroke();
                     return;
                 }
                 p.lineWidth = r.Width+2.6f;
@@ -371,10 +371,21 @@ namespace Drakepg
             var pointer = Pointer.current;
             if (pointer == null || Root.panel == null) return -1;
             var at = pointer.position.ReadValue();
-            var p = RuntimePanelUtils.ScreenToPanel(Root.panel,new Vector2(at.x,Screen.height-at.y));
-            for (int i = 0; i < Run.Row.Count && i < Slots; i++)
-                if (tiles[i].resolvedStyle.display != DisplayStyle.None && tiles[i].worldBound.Contains(p)) return i;
-            return -1;
+            return PlaceAt(RuntimePanelUtils.ScreenToPanel(Root.panel,new Vector2(at.x,Screen.height-at.y)),hover);
+        }
+
+        /// <summary>The block at a point of the panel (-1: none). The row's places stand still, whatever its blocks do (lift under
+        /// the pointer, slide shut), and at a seam the block he was on stays the one (2026-12-23, the second critic: "between two
+        /// blocks the preview flips back and forth").</summary>
+        int PlaceAt(Vector2 world,int held)
+        {
+            var p = tray.WorldToLocal(world);
+            if (p.y < 18 || p.y > 142 || p.x < 130 || p.x > 142+Pitch*Slots) return -1;
+            float from = p.x-136;
+            int k = Mathf.Clamp(Mathf.FloorToInt(from/Pitch),0,Slots-1);
+            float into = from-Pitch*k;
+            if (held == k-1 && into < 9 || held == k+1 && into > Pitch-9) k = held;
+            return k < Run.Row.Count ? k : -1;
         }
 
         void StepAim(float dt)

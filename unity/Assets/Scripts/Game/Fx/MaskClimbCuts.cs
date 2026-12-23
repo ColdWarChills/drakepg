@@ -486,7 +486,7 @@ namespace Drakepg
                 parts.Add(new ShotPart { P = p, Off = off * k, Up = up });
             }
             // A chained cast trails the chain's own pink ribbons, one more with every second link.
-            if (links > 0) Part(PaperShape.Streamers, 92 + 7 * Mathf.Min(8, links), PaperOf(0xff4f97), new Vector2(-10, 0), -2, Mathf.Min(4, 1 + (links + 1) / 2), glow: 0);
+            if (links > 0) Part(PaperShape.Streamers, 64 + 4 * Mathf.Min(8, links), PaperOf(0xff4f97), new Vector2(-8, 0), -2, Mathf.Min(2, 1 + (links + 1) / 2), glow: 0);
             if (ally) Part(PaperShape.Ghost, 48, Card(GhostCard), up: true, thick: 2);
             else if (ShotArt(kind) != null) look.Dart = DartOf(root, kind, o);
             else if (kind == Fire) Part(PaperShape.Comet, 19, Ream(Fire));

@@ -342,12 +342,13 @@ namespace Drakepg.Rules
                 Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
                 StartTier = StartTier, StartDepth = StartDepth, Built = built, Big = BigSlot >= 0 };
             for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }
-            kept.FuseA = fuseA; kept.FuseB = fuseB;
+            kept.FuseA = Passes(fuseA); kept.FuseB = Passes(fuseB);
+            kept.Passed = passed.ToArray();
             kept.Bigs = bigsBefore + bigsMade;
             bool lap = Tier >= 3;
             return new ClimbSetup
             {
-                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = (int[])worn.Clone(),
+                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = Onward,
                 Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked, Lead = Setup.Lead,
                 Redeals = Setup.Redeals, Toll = Setup.Toll, Cheat = Cheated
             };
@@ -367,6 +368,7 @@ namespace Drakepg.Rules
                 lineTaken[k] = kept.Lines[k];
             }
             for (int i = 0; i < cards.Length && i < kept.Cards.Length; i++) cards[i] = kept.Cards[i];
+            if (kept.Passed != null) passed.AddRange(kept.Passed);
             built = kept.Built;
             bigsBefore = kept.Bigs;
             if (kept.FuseA >= 0 && Wears(kept.FuseA) && Wears(kept.FuseB)) Fuse(kept.FuseA, kept.FuseB);

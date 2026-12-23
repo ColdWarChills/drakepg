@@ -208,6 +208,58 @@ namespace Drakepg
             NextClimb();
         }
 
+        // The town or the title from a won climb: what the boss left is chosen first (2026-12-23: "Town" dropped it without a
+        // word, the fusion of the whole run too).
+        Func<GameScreen> leaveTo;
+        void LeaveTo(Func<GameScreen> to)
+        {
+            Anim.TimeScale = 1;
+            if (Run.State == Phase.Won && Run.InRun && !spoilsUp && Run.DealSpoils() && Run.Offer.Count > 0) { leaveTo = to; SpoilsPanel(); return; }
+            GameRoot.I.Go(to());
+        }
+
+        /// <summary>The boss's new mask can be put on there and then: the three he wears, and a click on one gives its place
+        /// to the new one; the same click again takes it back.</summary>
+        void WearRow(int kind, float y)
+        {
+            var row = Ui.Rect(overlay, 0, y - 32, 1280, 64, Color.clear);
+            row.name = "climb-wear";
+            row.pickingMode = PickingMode.Ignore;
+            var words = Ui.Text(row, 612, 32, "", 20, Word(Brass), true, 1, .5f);
+            var plates = new ClimbBox[3];
+            var faces = new ClimbMask[3];
+            void Paint(int over)
+            {
+                words.text = Run.TradedAt >= 0 ? "Worn from now on" : "Wear it instead of";
+                for (int i = 0; i < 3; i++)
+                {
+                    bool on = Run.TradedAt == i;
+                    faces[i].Kind = on ? kind : Run.Worn[i];
+                    plates[i].Set(new Color(.07f, .05f, .09f, .9f), on || over == i ? ClimbSkin.Edge(kind) : ClimbSkin.Quiet, on ? 3.5f : over == i ? 2.5f : 1.5f);
+                }
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                int slot = i, was = Run.Worn[i];
+                var spot = Ui.Rect(row, 628 + i * 68, 2, 60, 60, Color.clear);
+                spot.name = "climb-wear-" + i;
+                plates[i] = new ClimbBox(spot, 0, 0, 60, 60, 30);
+                faces[i] = new ClimbMask(spot, 30, 31, 50, was);
+                Click(spot, () =>
+                {
+                    if (!InputEnabled || !Run.TradeIn(kind, slot)) return;
+                    Sfx.Play("swish", 1.1f);
+                    // Kept with the run at once, should he leave here.
+                    ClimbStore.KeepRun(Run.After());
+                    Paint(slot);
+                });
+                spot.RegisterCallback<PointerEnterEvent>(_ => Paint(slot));
+                spot.RegisterCallback<PointerLeaveEvent>(_ => Paint(-1));
+                Tooltip.Attach(spot, $"{Names[was]}  ·  Lv {Run.Levels[was]}", $"{Names[kind]} takes its place and its level.");
+            }
+            Paint(-1);
+        }
+
         // Where the cards of a choice lie: a row round the middle of the screen, a little smaller when there are four.
         VisualElement CardFan(VisualElement parent, float top, int n, out float x0)
         {
@@ -286,6 +338,7 @@ namespace Drakepg
             Anim.TimeScale = 1;
             // The spoils go along too, should he leave before the next boss.
             ClimbStore.KeepRun(setup);
+            if (leaveTo != null) { GameRoot.I.Go(leaveTo()); return; }
             GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(Environment.TickCount, setup)));
         }
 

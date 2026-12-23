@@ -157,6 +157,8 @@ namespace Drakepg.Rules
         public int StartTier = 1, StartDepth = 1;
         // The two masks fused after the first boss (-1: none).
         public int FuseA = -1, FuseB = -1;
+        // The cards he passed over at the last stop (MaskClimb.Growth.cs, Code): not dealt at the next.
+        public int[] Passed = new int[0];
         // Big blocks the run has dropped: the next takes more hits.
         public int Bigs;
         // The big block's gauge, and one still held in the row.

@@ -122,13 +122,14 @@ namespace Drakepg
             }
             if (effect == Effect.Crack)
             {
+                if (e.Needs > 2) Learn(ClimbLesson.Shield);
                 // The plates burst off: shell pieces, a sea-green ring, a crunch.
                 if (a != null) DropArmour(a);
                 RingAt(x,y,0x4fd8b4,1.9f,.9f);
                 Shed(x,y,12,460,520,ShellBits);
                 Bloom(x,y,Fx.Tex.Soft,0x8fe3c8,.55f,220,220,.25f,1.3f,Fx.OrderFx-2);
                 KickAlong(4,-1);
-                StampLine("ARMOUR BROKEN");
+                if (e.Needs <= 2) StampLine("ARMOUR BROKEN");
                 Sfx.Play("shatter",.85f);
                 Sfx.Play("block",.75f);
                 return true;

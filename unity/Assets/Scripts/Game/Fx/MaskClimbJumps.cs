@@ -186,6 +186,7 @@ namespace Drakepg
         void StepHops(float dt)
         {
             hopClock += dt;
+            StepHomes();
             foreach (var p in hops) DrawHop(p.Value, true);
             for (int i = loose.Count - 1; i >= 0; i--)
             {
@@ -241,7 +242,44 @@ namespace Drakepg
                 last.T1 = Mathf.Min(last.T1, hopClock);
                 h.Legs[h.Legs.Count - 1] = last;
             }
+            for (int i = 0; i < Run.Back.Count; i++)
+            {
+                if (Run.Back[i].Shot != s) continue;
+                h.Legs.Add(new Leg { From = h.At, To = view.FromHud(GaugeX, 566), High = 130, T0 = hopClock, T1 = hopClock + HomeTime });
+                homes.Add((hopClock + HomeTime, Run.Back[i].Hits));
+                Run.Back.RemoveAt(i);
+                break;
+            }
             loose.Add(h);
+        }
+
+        // --- Hits that found nobody (MaskClimb.ComeBack) ---
+        // The shot turns round and flies home, down to the gauge under NEXT, which fills when it gets there.
+        const float HomeTime = .45f, GaugeX = 74;
+        readonly List<(float At, int Hits)> homes = new List<(float, int)>();
+        /// <summary>Hits on their way home: the gauge does not show them yet.</summary>
+        int HitsComing { get { int n = 0; foreach (var h in homes) n += h.Hits; return n; } }
+        float gotAge = 9;
+        int got;
+        void StepHomes()
+        {
+            // One that never landed has no way to draw: its hits are simply there.
+            foreach (var b in Run.Back) homes.Add((hopClock + .1f, b.Hits));
+            Run.Back.Clear();
+            for (int i = homes.Count - 1; i >= 0; i--)
+            {
+                if (homes[i].At > hopClock) continue;
+                got = gotAge < .5f ? got + homes[i].Hits : homes[i].Hits;
+                homes.RemoveAt(i);
+                gotAge = 0;
+                gaugePop = 1;
+                for (int k = 0; k < 7; k++)
+                {
+                    float a = k / 7f * Mathf.PI * 2;
+                    Star(GaugeX, 148, Mathf.Cos(a) * 120, Mathf.Sin(a) * 90, 16, .34f);
+                }
+                Sfx.Play("glint", 1.1f);
+            }
         }
 
         // --- The hits after the first ---

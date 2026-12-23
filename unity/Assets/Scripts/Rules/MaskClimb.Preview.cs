@@ -127,7 +127,9 @@ namespace Drakepg.Rules
             return rush != null && rush.InReach && size >= SmashSize ? rush : AtCrest(lead);
         }
 
-        bool Launches(int kind) => kind != Ram || plans == null;
+        // Where shots leap no single throws anybody up: a lift, its crest and its smash were a second game inside the first
+        // (2026-12-23, the second critic: "SMASH ... I still don't know what to do about them").
+        bool Launches(int kind) => !Jumps && (kind != Ram || plans == null);
 
         /// <summary>Frost from L3 (the old climb: a triple; a setup climb: a pair or a triple) stops the leader's swing.</summary>
         bool FrostStuns(int kind, int size, Foe lead) =>
@@ -153,6 +155,7 @@ namespace Drakepg.Rules
         bool[] cracked = new bool[64];
         // The same before the flight is played forward (the bolts and the shots in the air counted).
         int[] whole = new int[64];
+        bool[] broke = new bool[64];
         readonly bool[] placeTaken = new bool[MostRoads * Places];
         readonly int[] waitingOn = new int[MostRoads];
 
@@ -222,8 +225,9 @@ namespace Drakepg.Rules
             }
             into.Launcher = size == 1 && Launches(kind);
             into.Passed = skip;
-            if (whole.Length < standing.Length) whole = new int[standing.Length];
+            if (whole.Length < standing.Length) { whole = new int[standing.Length]; broke = new bool[standing.Length]; }
             Array.Copy(standing, whole, Pack.Count);
+            Array.Copy(cracked, broke, Pack.Count);
             Fly(into, kind, size, power, Jumps ? 1 : pierce, skip, lead);
             if (Jumps) PlanWays(into, kind, size, power, pierce, count);
             PlanHelpers(into, power, count);
@@ -245,6 +249,8 @@ namespace Drakepg.Rules
 
         void ShowBolt(CastPreview into, int j, int damage)
         {
+            // A shield takes a bolt.
+            if (Pack[j].Needs > 2 && Shut(j, 0, standing)) return;
             standing[j] -= Opened(Pack[j], damage);
             cracked[j] = true;
             int at = Array.IndexOf(into.Bolt, Pack[j], 0, into.Bolts);
@@ -324,7 +330,7 @@ namespace Drakepg.Rules
         {
             if (into.Count >= CastPreview.Cap) return;
             var mark = CastPreview.Mark.None;
-            bool bounce = e.Armored && !cracked[j] && size == 1;
+            bool bounce = Shrugs(e, size) && !cracked[j];
             if (bounce) mark |= CastPreview.Mark.Bounce;
             else
             {

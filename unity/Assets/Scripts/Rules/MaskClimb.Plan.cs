@@ -174,7 +174,7 @@ namespace Drakepg.Rules
             twists[f] = twist;
             var draw = new Random(unchecked(Seed * 31337 + f * 977 + (int)twist));
             plans[f - 1] = PlanFloor(f, twist, draw);
-            ArmourFloor(plans[f - 1], draw, ArmouredPerWave(Depth));
+            ArmourFloor(plans[f - 1], draw, ShieldsPerWave(f));
             AddPacks(plans[f - 1], f, twist);
         }
 
@@ -257,7 +257,7 @@ namespace Drakepg.Rules
             float speed = small ? WalkSpeed(1, false, 17) * SmallPace : WalkSpeed(mass, runner, extra.Next(35));
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
                 Speed = speed, Mass = mass, Haste = boss ? BossRate : WindOf(),
-                Armored = p.Armor != null && p.Armor[spawned], Side = NextSide(), Small = small, File = small ? p.File[spawned] : 0 });
+                Armored = p.Armor != null && p.Armor[spawned], Needs = Jumps ? ShieldNeeds : 2, Side = NextSide(), Small = small, File = small ? p.File[spawned] : 0 });
             spawned++;
         }
 
@@ -268,9 +268,7 @@ namespace Drakepg.Rules
         /// were). Never the boss or the mid boss; the wave's leader only when the rest are too few.</summary>
         void PlanArmour(Random pick)
         {
-            int n = ArmouredPerWave(Depth);
-            if (n == 0) return;
-            foreach (var p in plans) ArmourFloor(p, pick, n);
+            for (int f = 1; f <= plans.Length; f++) ArmourFloor(plans[f - 1], pick, ShieldsPerWave(f));
         }
 
         void ArmourFloor(FloorPlan p, Random pick, int n)

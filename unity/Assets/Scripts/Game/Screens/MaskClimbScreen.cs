@@ -176,10 +176,16 @@ namespace Drakepg
             // blocks did nothing).
             var seams = Ui.Rect(tray,133,25,Pitch*Slots+6,114,Color.clear);
             Click(seams, () => { if (seamAt >= 0) Press(seamAt); });
-            seams.RegisterCallback<PointerDownEvent>(e => seamAt = SeamSlot(e.localPosition.x), TrickleDown.TrickleDown);
-            seams.RegisterCallback<PointerEnterEvent>(e => hover = SeamSlot(e.localPosition.x));
-            seams.RegisterCallback<PointerMoveEvent>(e => hover = SeamSlot(e.localPosition.x));
-            seams.RegisterCallback<PointerLeaveEvent>(_ => hover = -1);
+            // One rule for the whole row, its blocks and its seams: the pointer is on the place it is over (PlaceAt), and a click
+            // takes the block that was shown.
+            void Points(VisualElement on)
+            {
+                on.RegisterCallback<PointerDownEvent>(e => seamAt = hover = PlaceAt(e.position,hover), TrickleDown.TrickleDown);
+                on.RegisterCallback<PointerEnterEvent>(e => hover = PlaceAt(e.position,hover));
+                on.RegisterCallback<PointerMoveEvent>(e => hover = PlaceAt(e.position,hover));
+                on.RegisterCallback<PointerLeaveEvent>(e => hover = PlaceAt(e.position,hover));
+            }
+            Points(seams);
             for (int i = 0; i < Slots; i++)
             {
                 int slot = i;
@@ -192,9 +198,8 @@ namespace Drakepg
                 extra[i] = new ClimbMask(tile,19,90,32,0);
                 lengths[i] = Ui.Text(tile,68,14,"",19,Cream,true,.5f,.5f,stroke:true);
                 Fonts.Heavy(lengths[i]);
-                tile.RegisterCallback<PointerEnterEvent>(_ => hover = slot);
-                tile.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == slot) hover = -1; });
-                Click(tile, () => Press(slot));
+                Points(tile);
+                Click(tile, () => Press(seamAt >= 0 ? seamAt : slot));
             }
             sparkles = Ui.Rect(tray,0,0,1280,180,Color.clear);
             for (int i=0;i<stars.Length;i++) stars[i]=new ClimbStar(sparkles);
@@ -206,19 +211,6 @@ namespace Drakepg
         }
 
         int seamAt = -1;
-        /// <summary>The block a point between two of them belongs to (tray px from the seams' own left end), -1 on an empty place.</summary>
-        int SeamSlot(float x)
-        {
-            x += 133;
-            int best = -1;
-            float near = 9;
-            for (int k = 0; k < Run.Row.Count && k < Slots; k++)
-            {
-                float left = 139+Pitch*k+offsetX[k], off = Mathf.Max(left-x,x-(left+87));
-                if (off < near) { near = off; best = k; }
-            }
-            return best;
-        }
 
         bool Rising => Run.Lifting || (Run.Aloft is MaskClimb.Foe up && up.Flight < up.CrestStart);
 
@@ -414,6 +406,8 @@ namespace Drakepg
             int charge = shown >= 2 || (shown == 1 && !crest) ? shown : 0;
             // The Thornheart's charge (and its backing off to charge) turns only for a triple.
             int need = rush != null && rush.Boss && Run.Move == MaskClimb.BossMove.Charge ? 3 : 2;
+            // No charge, but a shield on its way in: the pieces that break it carry its colour (2026-12-23).
+            if (charge == 0 && Run.Bearer is MaskClimb.Foe bearer) { charge = ShieldMark; need = bearer.Needs; }
             bool gold = crest && charge < 2;
             // A swing meter under each winding monster's health bar: where the eyes already are. The one whose swing lands
             // next is full strength, the others fainter.
@@ -586,7 +580,8 @@ namespace Drakepg
             StepStamp(dt);
             if (ended && !cleared) { cleared = true; EndStamp(); }
             // Quick to the cards and the result: the stage clear is heard and seen, then the next choice is up.
-            if (ended && (linger += dt) >= (Run.State == Phase.Choosing ? .45f : .75f)) Result();
+            // The last shots come home to the gauge before the cards cover it.
+            if (ended && (linger += dt) >= (Run.State == Phase.Choosing ? .45f : .75f) && (homes.Count == 0 && gotAge > .4f || linger > 1.2f)) Result();
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.EndTick();
 #endif
@@ -628,7 +623,9 @@ namespace Drakepg
             choice.Clear();
             bool two = Run.PicksLeft > 1;
             const bool paper = true;
-            Title(choice,640,121,Run.InRun ? two ? "Take two" : "Take one" : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
+            // (A run left before its boss's choice was made asks for the fusion here.)
+            bool fuse = Run.Offer.Count > 0 && Run.Offer[0].IsFuse;
+            Title(choice,640,121,fuse ? "Fuse two masks" : Run.InRun ? two ? "Take two" : "Take one" : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
             Ui.Text(choice,640,164,Run.InRun ? "Every mask mends. A broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
                 : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
             var fan = CardFan(choice,204,Run.Offer.Count,out float x0);
@@ -812,8 +809,8 @@ namespace Drakepg
             if (ClimbCheats.Again(Run)) return;
             GameRoot.I.Go(new MaskClimbScreen(Run.Setup != null ? new MaskClimb(Environment.TickCount,ClimbStore.Again(Run.Setup)) : null));
         }
-        void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbRoom()); }
-        void TitleScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbTitle()); }
+        void MasksScreen() => LeaveTo(() => new MaskClimbRoom());
+        void TitleScreen() => LeaveTo(() => new MaskClimbTitle());
 
         void Result()
         {
@@ -871,14 +868,24 @@ namespace Drakepg
                     // A first win: the new mask big, its name and its best size in words; what it does at level 1 only on hover.
                     int k = reward.Mask;
                     main = null;
-                    Ui.Text(overlay,640,232,"NEW MASK",18,Word(Brass),true,.5f,.5f);
-                    var glow = new ClimbBox(overlay,640-92,254,184,184,92);
+                    // In a run it can be put on at once, so it says what it does, and under it stand the three it could take the
+                    // place of (2026-12-23).
+                    bool wear = Run.InRun && !Run.Wears(k);
+                    float ring = wear ? 66 : 92, mid = wear ? 304 : 346;
+                    Ui.Text(overlay,640,wear ? 216 : 232,"NEW MASK",18,Word(Brass),true,.5f,.5f);
+                    var glow = new ClimbBox(overlay,640-ring,mid-ring,2*ring,2*ring,ring);
                     glow.Set(new Color(PaperPiece.Fill(k).r,PaperPiece.Fill(k).g,PaperPiece.Fill(k).b,.22f),ClimbSkin.Edge(k),2.5f);
-                    new ClimbMask(overlay,640,346,160,k);
-                    Title(overlay,640,462,Names[k],40,ClimbSkin.Edge(k));
-                    Ui.Text(overlay,640,508,ClimbBook.BestWords(k),20,Word(Cream),false,.5f,.5f);
+                    new ClimbMask(overlay,640,mid,wear ? 116 : 160,k);
+                    Title(overlay,640,wear ? 398 : 462,Names[k],wear ? 36 : 40,ClimbSkin.Edge(k));
+                    if (wear)
+                    {
+                        Ui.Text(overlay,640,432,ClimbBook.LevelWords[k,0],20,Word(Cream),false,.5f,.5f);
+                        Ui.Text(overlay,640,458,ClimbBook.BestWords(k),17,Word(Muted),true,.5f,.5f);
+                        WearRow(k,502);
+                    }
+                    else Ui.Text(overlay,640,508,ClimbBook.BestWords(k),20,Word(Cream),false,.5f,.5f);
                     // Its level 1 in words, on hover over the mask, its name or its best size.
-                    var hit = Ui.Rect(overlay,640-150,254,300,276,Color.clear);
+                    var hit = Ui.Rect(overlay,640-150,wear ? 238 : 254,300,wear ? 180 : 276,Color.clear);
                     Tooltip.Attach(hit,$"{Names[k]}  ·  {ClimbBook.JobName(JobOf[k])}",
                         $"Lv 1  {ClimbBook.LevelNames[k,0]}: {ClimbBook.LevelWords[k,0]}");
                     // Climb N open joins the ink line below.

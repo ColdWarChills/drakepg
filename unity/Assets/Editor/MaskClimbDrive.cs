@@ -962,7 +962,10 @@ namespace Drakepg.EditorTools
                 bool threeTaken=false, windTaken=false, reachTaken=false, farTaken=false, middleTaken=false;
                 int reachWait=-1, middleWait=-1, middleHad=0;
                 float next=0, since=0, floorSince=0;
-                int hits=-1, hitWait=-1, lastFloor=1;
+                int hits=-1, hitWait=-1, lastFloor=1, home=-1, cracks=0, crackWait=-1, bounces=0, bounceWait=-1;
+                float bearerFor=0;
+                bool bearerTaken=false, cueTaken=false, chargeTaken=false, crackTaken=false, clangTaken=false;
+                var coming=typeof(MaskClimbScreen).GetProperty("HitsComing",BindingFlags.NonPublic|BindingFlags.Instance);
                 for (int tick=0;tick<60*300;tick++)
                 {
                     yield return wait;
@@ -1036,9 +1039,24 @@ namespace Drakepg.EditorTools
                     if (save==null && !floorTaken && c.Floor==2 && fight && floorSince>.35f) { floorTaken=true; save="floor2"; }
                     // Climb 1's floor 3 is another room (the fen): the paper's fresh sheet over a rebuilt stage.
                     if (save==null && !floor3Taken && c.Floor==3 && fight && floorSince>.35f) { floor3Taken=true; save="floor3"; }
+                    // A shield bearer a second into the light, the first hints, its shield breaking and one clanging off it.
+                    bearerFor=c.Bearer!=null ? bearerFor+Time.deltaTime : 0;
+                    if (save==null && !bearerTaken && bearerFor>1) { bearerTaken=true; save="bearer"; }
+                    if (save==null && !cueTaken && s.CueNow=="Shield" && bearerFor>.7f) { cueTaken=true; save="cueshield"; }
+                    if (save==null && !chargeTaken && s.CueNow=="Charge" && c.Charger!=null && c.Charger.InReach) { chargeTaken=true; save="cuecharge"; }
+                    int nowCracks=s.Seen[(int)MaskClimb.Effect.Crack], nowBounces=s.Seen[(int)MaskClimb.Effect.Bounce];
+                    if (!crackTaken && crackWait<0 && nowCracks>cracks) crackWait=4;
+                    if (!clangTaken && bounceWait<0 && nowBounces>bounces && c.Bearer!=null) bounceWait=2;
+                    cracks=nowCracks;
+                    bounces=nowBounces;
+                    if (save==null && crackWait>=0 && crackWait--==0) { crackTaken=true; save="crack"; }
+                    if (save==null && bounceWait>=0 && bounceWait--==0) { clangTaken=true; save="clang"; }
+                    // Hits that found nobody on their way home to the gauge, and the moment they are in it.
+                    if (home<0 && (int)coming.GetValue(s)>7) home=0;
+                    if (save==null && home>=0 && home<60 && (++home==15 || home==34)) save=home<20 ? "home" : "got";
                     if (save!=null) { File.WriteAllBytes(Path.Combine(folder,$"{name}_{save}.jpg"),Grab(rt,buffer)); taken.Add(save); }
                     if (frame>=last && crowd && charge && hitTaken && floorTaken && floor3Taken && aimTaken) break;
-                    if (c.State==MaskClimb.Phase.Choosing) { if (s.Cards) s.Choose(c.Worn[c.Floor%3]); }
+                    if (c.State==MaskClimb.Phase.Choosing) { if (s.Cards && (home<0 || home>=36)) s.Choose(c.Worn[c.Floor%3]); }
                     else if (c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Lost) break;
                     else if (since>.9f) Bot(s,c,ref next);
                 }
@@ -1691,6 +1709,9 @@ namespace Drakepg.EditorTools
                             continue;
                         }
                         Save((c.State==MaskClimb.Phase.Won ? "won_" : "lost_")+c.Tier+(taken.Contains("won_"+c.Tier) ? "_ending" : ""));
+                        // The boss's new mask put on there and then, in the last one's place.
+                        var wear=s.Root.Q("climb-wear-2");
+                        if (wear!=null && taken.Add("wear_"+c.Tier)) { Tap(wear); yield return Frames(20); Save("won_"+c.Tier+"_worn"); }
                         if (c.State==MaskClimb.Phase.Lost || won>=acts) { log.Append($"{c.State} on climb {c.Tier} floor {c.Floor}, chain {c.RunChain}, felled {c.RunFelled}, {c.RunTime:0} s, casts {string.Join("/",c.Casts)}, broken {string.Join(" ",c.Breaks.ConvertAll(b => $"f{b.Floor}w{b.Wave} mask {b.Mask} by {b.Source}{(b.Charge ? " charge" : "")}"))}; "); break; }
                         wait=0;
                         press.Invoke(s,null);

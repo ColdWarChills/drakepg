@@ -309,6 +309,7 @@ namespace Drakepg.Tests
                 var pick = new System.Random(seed);
                 var run = Climb(seed, 1, true);
                 int stops = 0;
+                var passed = new HashSet<(int, RowCard)>();
                 for (int act = 0; act < 3; act++)
                 {
                     for (int floor = 1; floor <= Last; floor++)
@@ -321,8 +322,11 @@ namespace Drakepg.Tests
                         foreach (var card in run.Offer) if (card.IsRow) Assert.IsTrue(RowCards.InDeck(card.Row), card.Row.ToString());
                         foreach (var card in run.Offer) Assert.IsFalse(card.Line, "no mask's own line in the deal");
                         Assert.AreEqual(act == 0 && floor == Last, run.Offer.All(o => o.IsFuse), "the first boss lets two masks be fused");
+                        if (stops < 7) foreach (var card in run.Offer) Assert.IsFalse(!card.IsFuse && passed.Contains((card.Kind, card.Row)), "what he passed over stays away from the next stop");
                         stops++;
                         int at = pick.Next(3);
+                        passed.Clear();
+                        for (int i = 0; i < 3; i++) if (i != at && !run.Offer[i].IsFuse) passed.Add((run.Offer[i].Kind, run.Offer[i].Row));
                         if (floor < Last) Assert.IsTrue(run.Pick(at)); else Assert.IsTrue(run.TakeSpoil(at));
                         Assert.IsFalse(run.Doors.Count > 0, "no doors");
                     }

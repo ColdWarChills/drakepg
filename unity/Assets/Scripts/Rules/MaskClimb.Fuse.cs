@@ -34,10 +34,46 @@ namespace Drakepg.Rules
         void DealFusions()
         {
             offer.Clear();
-            for (int i = 0; i < 3; i++) for (int j = i + 1; j < 3; j++) offer.Add(new Card { Kind = worn[i], Other = worn[j], IsFuse = true });
+            var on = Onward;
+            for (int i = 0; i < 3; i++) for (int j = i + 1; j < 3; j++) offer.Add(new Card { Kind = on[i], Other = on[j], IsFuse = true });
         }
         internal static bool Fusing2 = true;
         /// <summary>The boss just beaten is the one that lets two masks be fused.</summary>
         bool FusionDue => Fusing2 && InRun && ActsDone == 0 && fuseA < 0;
+        /// <summary>He closed the game before he chose: the next stop of the run asks again.</summary>
+        bool FusionLate => Fusing2 && InRun && ActsDone > 0 && fuseA < 0;
+
+        // The mask a boss gives can be put on at once, in another's place (2026-12-23, the second critic: "my prize sat unused
+        // all run"). It takes over all that one had: its level and its part in a fused pair. The three of this climb stay as
+        // they are, for the stage behind the panel still shows them.
+        int tradeSlot = -1, tradeKind = -1, tradeLevel;
+        /// <summary>The place the new mask takes (-1: none).</summary>
+        public int TradedAt => tradeSlot;
+        /// <summary>The three the run goes on with.</summary>
+        public int[] Onward
+        {
+            get
+            {
+                var on = (int[])worn.Clone();
+                if (tradeSlot >= 0) on[tradeSlot] = tradeKind;
+                return on;
+            }
+        }
+        int Passes(int kind) => tradeSlot >= 0 && kind == worn[tradeSlot] ? tradeKind : kind;
+
+        /// <summary>`kind` goes on in place `slot`; the same once more takes it back. Only between a won boss and its spoils.</summary>
+        public bool TradeIn(int kind, int slot)
+        {
+            if (!InRun || State != Phase.Won || spoiled || slot < 0 || slot > 2 || kind < 0 || kind >= Kinds || Wears(kind)) return false;
+            if (tradeSlot >= 0) Levels[tradeKind] = tradeLevel;
+            Taken.RemoveAll(t => t.StartsWith("wear "));
+            if (tradeSlot == slot && tradeKind == kind) { tradeSlot = -1; return true; }
+            tradeSlot = slot;
+            tradeKind = kind;
+            tradeLevel = Levels[kind];
+            Levels[kind] = Math.Max(tradeLevel, Levels[worn[slot]]);
+            Taken.Add($"wear {ClimbBook.MaskNames[kind]} for {ClimbBook.MaskNames[worn[slot]]}");
+            return true;
+        }
     }
 }

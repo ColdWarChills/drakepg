@@ -105,9 +105,9 @@ namespace Drakepg.Rules
         /// <summary>One plain line on the group size a mask is best cast in.</summary>
         public static string BestWords(int kind) => MaskClimb.BestOf[kind] switch
         {
-            1 => "Best cast as single blocks",
-            2 => "Best cast as pairs",
-            _ => "Best cast as threes"
+            1 => "Strong alone",
+            2 => "Best in pairs",
+            _ => "Best in threes"
         };
 
         /// <summary>What a mask does when another casts a gold piece (MaskClimb.Team.cs).</summary>
@@ -150,9 +150,9 @@ namespace Drakepg.Rules
         }
 
         /// <summary>What a round this deep brings that the one before had not: a name of a word or two ("" for the first).</summary>
-        public static string DepthName(int depth) => depth < 2 ? "" : depth == 2 ? "Armour" : CurseOf(depth) is ClimbCurse c ? CurseNames[(int)c] : "Tougher";
+        public static string DepthName(int depth) => depth < 2 ? "" : depth == 2 ? "More shields" : CurseOf(depth) is ClimbCurse c ? CurseNames[(int)c] : "Tougher";
         /// <summary>The same in one line.</summary>
-        public static string DepthWords(int depth) => depth < 2 ? "" : depth == 2 ? "Some wear armour. Two joined break it" : CurseOf(depth) is ClimbCurse c ? CurseWords(c) : "Tougher monsters";
+        public static string DepthWords(int depth) => depth < 2 ? "" : depth == 2 ? "One more shield in every wave" : CurseOf(depth) is ClimbCurse c ? CurseWords(c) : "Tougher monsters";
 
         /// <summary>What each mask does when the big block is cast, on every monster in sight (MaskClimb.Big.cs).</summary>
         public static readonly string[] BigWords = { "an arrow into everyone", "sets everyone on fire", "three curses on everyone",

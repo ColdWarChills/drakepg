@@ -112,6 +112,8 @@ namespace Drakepg.Rules
             var card = offer[index];
             card.Taken = true;
             offer[index] = card;
+            passed.Clear();
+            foreach (var c in offer) if (!c.Taken) passed.Add(Code(c));
             Taken.Add(card.IsFuse ? $"fuse {ClimbBook.MaskNames[card.Kind]} and {ClimbBook.MaskNames[card.Other]}" : card.IsRow ? "row " + card.Row : (card.Line ? "line " : "level ") + ClimbBook.MaskNames[card.Kind]);
             if (card.IsFuse) Fuse(card.Kind, card.Other);
             else if (card.IsRow) TakeRowCard(card.Row);
@@ -139,21 +141,34 @@ namespace Drakepg.Rules
         public static bool Deals(RowCard card) => !Merged || RowCards.InDeck(card);
         bool StopsAfter(int floor) => !InRun || !Merged || floor != 2;
 
+        // What he passed over at one stop is not dealt at the next (2026-12-23, the second critic: one card lay in four of five
+        // choices, "my runs felt alike"), unless there is nothing else.
+        readonly List<int> passed = new List<int>();
+        static int Code(Card c) => c.IsFuse ? -1 : c.IsRow ? 100 + (int)c.Row : c.Kind;
+
         void DealOne()
         {
+            if (FusionLate) { DealFusions(); return; }
+            var on = Onward;
             var masks = new List<Card>();
-            foreach (int k in worn) if (Levels[k] < MaxLevel) masks.Add(new Card { Kind = k });
+            foreach (int k in on) if (Levels[k] < MaxLevel) masks.Add(new Card { Kind = k });
             Shuffle(masks);
             var finds = RowCardDue ? FreeCards(1) : new List<RowCard>();
             Shuffle(finds);
+            var oldMasks = masks.FindAll(c => passed.Contains(Code(c)));
+            var oldFinds = finds.FindAll(c => passed.Contains(100 + (int)c));
+            masks.RemoveAll(c => passed.Contains(Code(c)));
+            finds.RemoveAll(c => passed.Contains(100 + (int)c));
             // Two of one kind and one of the other, turn about by the deal's own draw; two of each where four are shown.
             int show = Shown;
             int steps = Math.Min(masks.Count, finds.Count == 0 ? 3 : show > 3 ? 2 : deal.Next(2) + 1);
             steps = Math.Max(steps, Math.Min(masks.Count, show - finds.Count));
             for (int i = 0; i < steps; i++) offer.Add(masks[i]);
-            offer.Sort((a, b) => Array.IndexOf(worn, a.Kind).CompareTo(Array.IndexOf(worn, b.Kind)));
+            foreach (var c in oldMasks) if (offer.Count + finds.Count + oldFinds.Count < show) offer.Add(c);
+            offer.Sort((a, b) => Array.IndexOf(on, a.Kind).CompareTo(Array.IndexOf(on, b.Kind)));
+            finds.AddRange(oldFinds);
             for (int i = 0; i < finds.Count && offer.Count < show; i++) offer.Add(new Card { Kind = -1, Row = finds[i], IsRow = true });
-            foreach (int k in worn) if (offer.Count < 3 && !offer.Exists(c => c.Kind == k)) offer.Add(new Card { Kind = k });
+            foreach (int k in on) if (offer.Count < 3 && !offer.Exists(c => c.Kind == k)) offer.Add(new Card { Kind = k });
         }
 
         // "Four cards", the hero's fourth thing: one more card to choose from at this stop (floor 1, floor 3, the boss: a step

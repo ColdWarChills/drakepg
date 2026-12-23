@@ -103,10 +103,31 @@ namespace Drakepg
                 want = ClimbLesson.Big;
                 piece = Run.BigSlot;
             }
+            // What only a joined piece stops, the first time each comes: the piece that answers it, or the block whose leaving makes one.
+            string said = null;
+            if (Run.Leaps && Run.State == Phase.Fighting && !paused && overlay == null)
+            {
+                if (!Knows(ClimbLesson.Charge) && Run.Charger is Foe rush && ChargeShown(rush) > 0 && PieceOf(Run.SmashSize) is int stops && stops >= 0)
+                {
+                    want = ClimbLesson.Charge;
+                    piece = stops;
+                    said = "Stops the charge";
+                }
+                else if (!Knows(ClimbLesson.Shield) && Run.Bearer is Foe bearer)
+                {
+                    int breaks = PieceOf(bearer.Needs), joins = breaks < 0 ? Run.JoinFor(bearer.Needs) : -1;
+                    if (breaks >= 0 || joins >= 0)
+                    {
+                        want = ClimbLesson.Shield;
+                        piece = breaks >= 0 ? breaks : joins;
+                        said = breaks >= 0 ? "Breaks the shield" : $"Take it out: {bearer.Needs} join";
+                    }
+                }
+            }
             cueOn = want;
             CuePiece = piece;
             // The row's arrow and ring: on the whole piece holding the tile.
-            bool rowCue = want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize || want == ClimbLesson.Chain || want == ClimbLesson.Big;
+            bool rowCue = want == ClimbLesson.Click || want == ClimbLesson.Together || want == ClimbLesson.BestSize || want == ClimbLesson.Chain || want == ClimbLesson.Big || said != null;
             // The arrow and its words step aside while the wave's words sit low in the same band (its ring stays).
             cueRow.On = rowCue && !LowStampUp;
             if (rowCue && piece >= 0 && piece < Run.Row.Count)
@@ -117,7 +138,7 @@ namespace Drakepg
                 float left = 139 + Pitch * first + offsetX[first], right = 139 + Pitch * last + offsetX[last] + 87;
                 float top = 25 + Mathf.Min(liftY[first], 0);
                 cueRow.Point((left + right) * .5f, top - 16);
-                var words = want == ClimbLesson.Big ? "All three, on everyone" : want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold edge: best size";
+                var words = said ?? (want == ClimbLesson.Big ? "All three, on everyone" : want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold edge: best size");
                 cueRow.Q<Label>().text = words;
                 float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);
                 cueRing.style.display = DisplayStyle.Flex;
@@ -132,13 +153,21 @@ namespace Drakepg
             if (cueMouse.On && foe != null && actors.TryGetValue(foe, out var a)) cueMouse.Point(a.MeterX + 47, a.MeterY + 34);
             cueMouse.Step(dt);
             // The driver's log: each cue's first time fully up.
-            foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow), (ClimbLesson.Chain, cueRow), (ClimbLesson.Big, cueRow),
+            foreach (var (l, c) in new[] { (ClimbLesson.Click, cueRow), (ClimbLesson.Together, cueRow), (ClimbLesson.BestSize, cueRow), (ClimbLesson.Chain, cueRow), (ClimbLesson.Big, cueRow), (ClimbLesson.Shield, cueRow), (ClimbLesson.Charge, cueRow),
                 (ClimbLesson.Slow, cueMouse) })
                 if (want == l && c.Up && logged.Add(l)) CueLog.Add($"cue {l} f{Run.Floor} w{Run.Wave} {Run.Time:0.0}s");
         }
 
         /// <summary>A setup climb at climb 1, depth 1: the only one the fight's cues show on.</summary>
         public bool FirstClimbCues => Run.Setup != null && Run.Tier == 1 && Run.Depth == 1;
+
+        /// <summary>The first piece of at least that many blocks (of a mask still standing; -1: none).</summary>
+        int PieceOf(int need)
+        {
+            for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
+                if (Run.Span(i) >= need && !Run.Row[i].Big && !Run.Broken(Run.Row[i].Kind)) return i;
+            return -1;
+        }
 
         /// <summary>The first of the row's biggest pieces (of a mask still standing).</summary>
         bool Biggest(out int at, out int size)

@@ -41,7 +41,7 @@ namespace Drakepg
             RefreshRack();
         }
 
-        static readonly string[] BestIn = { "", "Best as singles", "Best in pairs", "Best in threes" };
+        static readonly string[] BestIn = { "", "Strong alone", "Best in pairs", "Best in threes" };
         const string Stays = "These three stay until this run ends.";
 
         /// <summary>How a mask, or another dark place of the city, comes to him.</summary>
