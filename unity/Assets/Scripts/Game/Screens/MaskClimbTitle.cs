@@ -98,14 +98,14 @@ namespace Drakepg
                 road.name = "title-road-reset";
                 road.style.opacity = .7f;
                 road.pickingMode = PickingMode.Position;
-                bool asked = false;
+                float asked = -1;
                 road.RegisterCallback<PointerDownEvent>(e =>
                 {
-                    if (e.button != 0 || leaving) return;
+                    // Everything won on the road goes: it takes a second press, and a double click is only the first.
+                    if (e.button != 0 || leaving || asked >= 0 && Time.unscaledTime < asked + .8f) return;
                     Sfx.Play("click");
-                    // Everything won on the road goes: it takes a second press.
-                    if (!asked) { asked = true; road.text = "Sure? Press again: paper, masks and giants are gone (test)"; return; }
-                    asked = false;
+                    if (asked < 0) { asked = Time.unscaledTime; road.text = "Sure? Press again: all is gone"; return; }
+                    asked = -1;
                     RoadStore.Reset();
                     road.text = "The road is new again (test)";
                 });

@@ -229,11 +229,16 @@ namespace Drakepg
             }
         }
 
-        /// <summary>The monster that stands where a blow landed.</summary>
+        /// <summary>The monster that stands where a blow landed; nobody when that blow felled it (the next one may stand far off).</summary>
         RoadFoe Struck(float x)
         {
             RoadFoe best = null;
-            foreach (var f in Foes) if (f.Made && !f.Of.Down && (best == null || Mathf.Abs((float)f.Of.X - x) < Mathf.Abs((float)best.Of.X - x))) best = f;
+            float near = 150;
+            foreach (var f in Foes)
+            {
+                float off = Mathf.Abs((float)f.Of.X - x);
+                if (f.Made && !f.Of.Down && off < near) { best = f; near = off; }
+            }
             return best;
         }
 
