@@ -25,7 +25,11 @@ namespace Drakepg.Rules
         internal static float GrowEvery = 1.7f;
         // The mask that makes blocks (2026-12-23, his "blocks come in slower, unless block generator mask"): worn and standing, Thorn
         // grows its oldest piece short of a three by one block every so many seconds. The other masks get only what falls.
-        internal static float SproutEvery = 2.2f;
+        // Later that day 3 s, was 2.2: with Thorn worn a hand that mashes the biggest piece won climb 2 in 31 of 32 runs (5 of 32
+        // with the three of the start), now in 19; whoever waits for joined blocks still wins nearly all (`feel 32 pace=1.3 worn=0,3,2`).
+        internal static float SproutEvery = 3;
+        /// <summary>How long a piece it grows to: what falls beside it may still join on.</summary>
+        internal static int SproutTo = 3;
         /// <summary>Thorn is worn and stands: its blocks grow in the row by themselves.</summary>
         public bool Sprouts => Jumps && plans != null && SproutEvery > 0 && !LessonFloor && CarrierOf(Thorn) is int k && k >= 0 && !Broken(k);
         public const int MovesMax = 3, OwedMax = 6;
@@ -374,9 +378,9 @@ namespace Drakepg.Rules
         // The oldest piece (leftmost) short of a full one grows a block at a time: any mask's under the leader, else Thorn's own.
         void StepGarden(float dt, float every, bool all)
         {
-            int at = -1;
+            int at = -1, cap = all ? PieceCap : Math.Min(PieceCap, SproutTo);
             for (int i = 0; i < row.Count && at < 0; i += Span(i))
-                if (!row[i].Big && row[i].Ice <= 0 && Span(i) < PieceCap && !Broken(row[i].Kind) && (all || HasThorn(i))) at = i + Span(i) - 1;
+                if (!row[i].Big && row[i].Ice <= 0 && Span(i) < cap && !Broken(row[i].Kind) && (all || HasThorn(i))) at = i + Span(i) - 1;
             if (at < 0 || row.Count >= Room) { growing = at; growLeft = Math.Min(growLeft, every); return; }
             if (growing < 0) growLeft = 0;
             growing = at;

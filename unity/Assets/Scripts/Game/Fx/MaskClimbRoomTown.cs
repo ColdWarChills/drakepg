@@ -281,7 +281,7 @@ namespace Drakepg
             var at = OnScreen(TownHouse.Spots[place].Feet) - new Vector2(0, TownHouse.High(place) + 16);
             var s = toldStrip = new VisualElement { name = "room-told", pickingMode = PickingMode.Ignore };
             var feet = OnScreen(TownHouse.Spots[place].Feet);
-            Ui.Place(s, 0, feet.y > 400 ? feet.y + 38 : Mathf.Max(108, at.y) - 57);
+            Ui.Place(s, 0, feet.y > 400 ? feet.y + 62 : Mathf.Max(108, at.y) - 57);
             s.style.height = 57;
             s.style.alignItems = Align.Center;
             s.style.paddingLeft = s.style.paddingRight = 22;

@@ -872,9 +872,9 @@ namespace Drakepg
                 Title(overlay,640,164-up,won ? (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier)+" falls" : "The Spire is clear") : SoClose ? "So close" : "The climb ends here",52,Word(Cream));
                 if (reward.Place >= 0 && reward.Place != ClimbTown.Tower)
                 {
-                    // The place is his: that and the ink, and a card this very climb found.
+                    // The place is his: that and the ink, and a card this very climb found (none is named before he has met one).
                     PlaceWon(reward.Place,reward.Again);
-                    if (reward.Cards != null && reward.Cards.Count > 0) FindLine(reward,470);
+                    if (Run.CardsKnown && reward.Cards != null && reward.Cards.Count > 0) FindLine(reward,470);
                 }
                 else if (Run.InRun)
                 {

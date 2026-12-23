@@ -322,7 +322,7 @@ namespace Drakepg
             }
             fresh.Clear();
             freeing = -1;
-            toldLeft = Mathf.Min(toldLeft, 1.2f);
+            toldLeft = Mathf.Min(toldLeft, ClimbStore.FusionOwed ? .3f : 1.2f);
             ClearTaken();
             DropPins();
             Refresh();

@@ -136,8 +136,8 @@ namespace Drakepg.Rules
         public int NightDepth => Math.Min(ClimbGrowth.MaxDepth, Math.Max(0, Nights) + 1);
 
         /// <summary>The fight for a place: the next of the run that waits (its setup, `waiting`), or a new run's first. A place
-        /// that is not open gives way to the first that is. The tower is the third stage a depth deeper than the night, never
-        /// easier than a run's third fight.</summary>
+        /// that is not open gives way to the first that is. The tower is the third stage, never easier than a run's third fight,
+        /// and a depth deeper than the night for a run that gets there: one that begins there has no levels and no cards yet.</summary>
         public ClimbSetup FightFor(int place, int[] worn, ClimbSetup waiting = null)
         {
             var open = OpenPlaces();
@@ -146,7 +146,7 @@ namespace Drakepg.Rules
             s.Place = open.Contains(place) ? place : open[0];
             if (s.Place != ClimbTown.Tower) return s;
             s.Tier = 3;
-            s.Depth = Math.Min(ClimbGrowth.MaxDepth, Math.Max(s.Depth, NightDepth + 1));
+            s.Depth = Math.Min(ClimbGrowth.MaxDepth, Math.Max(s.Depth, NightDepth + (waiting != null ? 1 : 0)));
             // A run may begin at the tower: it is no first fight then.
             s.Kept = s.Kept?.Copy() ?? new ClimbKept { StartTier = 3, StartDepth = s.Depth };
             s.Kept.Acts = Math.Max(TowerActs, s.Kept.Acts);

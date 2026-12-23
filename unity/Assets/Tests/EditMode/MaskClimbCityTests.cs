@@ -200,8 +200,13 @@ namespace Drakepg.Tests
             var p = new ClimbProgress { Ink = 500 };
             foreach (int i in ClimbTown.Order) Assert.IsTrue(p.Win(i));
             Assert.IsTrue(p.AddDot(Thorn));
+            var gets = p.Setup(2, Three);
+            gets.Kept = Begun();
+            gets = p.FightFor(ClimbTown.Tower, Three, gets);
+            Assert.AreEqual((ClimbTown.Tower, 3, 2, 2), (gets.Place, gets.Tier, gets.Depth, gets.Kept.Acts), "a run that gets there: a depth deeper");
+            Assert.AreEqual(3, gets.Kept.Levels[Fire], "with all it has");
             var s = p.FightFor(ClimbTown.Tower, Three);
-            Assert.AreEqual((ClimbTown.Tower, 3, 2, 2), (s.Place, s.Tier, s.Depth, s.Kept.Acts), "the third stage, a depth deeper");
+            Assert.AreEqual((ClimbTown.Tower, 3, 1, 2), (s.Place, s.Tier, s.Depth, s.Kept.Acts), "one that begins there has no levels yet");
             var c = Win(new MaskClimb(1, s));
             var r = p.Finish(c);
             Assert.AreEqual((ClimbTown.Tower, true), (r.Place, r.Ending));

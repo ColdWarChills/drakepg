@@ -327,7 +327,9 @@ namespace Drakepg
                     }
                     Shape(p, dark, 0, mouth.ToArray());
                     for (int i = 0; i < 4; i++) Shape(p, light, 0, 20 + i * 15.5f, 47, 33.5f + i * 15.5f, 47, 26.75f + i * 15.5f, 60);
-                    for (int i = 0; i < 3; i++) Shape(p, light, 0, 28 + i * 16, 72 + (i == 1 ? 6 : 0), 41 + i * 16, 72 + (i == 1 ? 6 : 0), 34.5f + i * 16, 61);
+                    Shape(p, light, 0, 31, 70, 42, 70, 36.5f, 60);
+                    Shape(p, light, 0, 44, 77.5f, 56, 77.5f, 50, 62);
+                    Shape(p, light, 0, 58, 70, 69, 70, 63.5f, 60);
                     Disc(p, 36, 28, 7.5f, light, 0);
                     Disc(p, 64, 28, 7.5f, light, 0);
                     Disc(p, 38, 30, 3.5f, dark, 0);

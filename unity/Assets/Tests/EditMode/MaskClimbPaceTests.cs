@@ -83,14 +83,22 @@ namespace Drakepg.Tests
             for (int i = 0; i < 400 && c.Quiet; i++) Step(c);
             c.LayRow(Bow, Thorn, Fire);
             Assert.AreEqual(1, c.Span(1));
-            float t = 0;
-            for (; t < 12 && c.Span(1) < 3; t += .01f) Step(c, .01f);
-            Assert.AreEqual(3, c.Span(1), "one became three");
-            Assert.AreEqual(2 * SproutEvery, t, .1f);
-            Assert.AreEqual(1, c.Span(0), "nobody else's grows");
-            Assert.AreEqual(Fire, c.Row[4].Kind, "the one behind it only moves up");
-            for (int i = 0; i < 400; i++) Step(c, .01f);
-            Assert.AreEqual(3, c.Row.Skip(1).TakeWhile(b => b.Kind == Thorn).Count(), "no longer than a three");
+            // Nothing falls meanwhile: a full row has no room to grow in, and nobody clicks here. Nor does a mask break.
+            void Whole() { foreach (int k in c.Worn) c.Masks[k] = c.Full(k); Step(c, .01f); }
+            float beat = DrawBeat;
+            try
+            {
+                DrawBeat = 100;
+                float t = 0;
+                for (; t < 12 && c.Span(1) < 3; t += .01f) Whole();
+                Assert.AreEqual(3, c.Span(1), "one became three");
+                Assert.AreEqual(2 * SproutEvery, t, .1f);
+                Assert.AreEqual(1, c.Span(0), "nobody else's grows");
+                Assert.AreEqual(Fire, c.Row[4].Kind, "the one behind it only moves up");
+                for (int i = 0; i < 400; i++) Whole();
+                Assert.AreEqual(3, c.Row.Skip(1).TakeWhile(b => b.Kind == Thorn).Count(), "no longer than a three");
+            }
+            finally { DrawBeat = beat; }
         }
 
         [Test]

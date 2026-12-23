@@ -98,6 +98,13 @@ namespace Drakepg
                     // The fused one stays as it is for this run; under the pointer it says what it is.
                     if (pair.A >= 0 && k == pair.A) { ClosePanel(); figs[k].PopSpeed = 3; Sfx.Play("click"); return; }
                     if (!ClimbStore.FusionOwed) OpenMasks(slot);
+                    else if (fresh.Count == 0)
+                    {
+                        // Quicker than the words over the place he just won: his press is the first one.
+                        toldLeft = Mathf.Min(toldLeft, .3f);
+                        Ask();
+                        PressRow(slot);
+                    }
                     return;
                 case Fusion.First:
                     pair = (k, -1);
@@ -195,7 +202,8 @@ namespace Drakepg
 
         void StepFuse(float dt)
         {
-            if (fusing == Fusion.Off && ClimbStore.FusionOwed && fresh.Count == 0 && clock > .9f && InputEnabled) Ask();
+            // One thing said at a time: the words over the place just won go first.
+            if (fusing == Fusion.Off && ClimbStore.FusionOwed && fresh.Count == 0 && toldLeft < .3f && clock > .9f && InputEnabled) Ask();
             if (fusing == Fusion.Meeting && figs[pair.B].Fly >= 1) Met();
             if (thirdIn > 0 && (thirdIn -= dt) <= 0 && fusing == Fusion.Third && panel == null && InputEnabled) OpenMasks(freeSlot);
             if (fusing == Fusion.Off) fuseStays -= dt;
