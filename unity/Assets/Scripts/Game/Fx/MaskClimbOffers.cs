@@ -12,6 +12,9 @@ namespace Drakepg
     // says what one will see. Row cards keep their own panel (MaskClimbDoors.cs); all three look alike.
     public sealed partial class MaskClimbScreen
     {
+        /// <summary>Two masks are to be fused: what is the same on every card stands under the title.</summary>
+        bool OffersFusion { get { foreach (var c in Run.Offer) if (c.IsFuse) return true; return false; } }
+
         /// <summary>What the choice up now is called.</summary>
         string OfferTitle()
         {
@@ -49,7 +52,7 @@ namespace Drakepg
                 Ui.Text(box, 104, 142, Names[kind], 16, ClimbSkin.Quiet, true, .5f, .5f);
                 Ui.Text(box, 248, 142, Names[card.Other], 16, ClimbSkin.Quiet, true, .5f, .5f);
                 title = ClimbBook.FusedName(kind, card.Other);
-                words = ClimbBook.FusedWords(kind, card.Other);
+                words = ClimbBook.FusedAdds(kind, card.Other);
                 button = "Fuse";
             }
             else

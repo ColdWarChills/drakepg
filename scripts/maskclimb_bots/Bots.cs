@@ -672,7 +672,7 @@ public static class Bots
                 System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
                 {
                     var rng = new Random(seed * 7919 + 17);
-                    var setup = new ClimbSetup { Tier = 1, Worn = new[] { 0, 1, 2 }, Run = true, Lessons = flags.ContainsKey("lesson"),
+                    var setup = new ClimbSetup { Tier = 1, Worn = flags.TryGetValue("worn", out var on) ? on.Split(',').Select(int.Parse).ToArray() : new[] { 0, 1, 2 }, Run = true, Lessons = flags.ContainsKey("lesson"),
                         Mastery = flags.TryGetValue("master", out var steps) ? Enumerable.Repeat(int.Parse(steps), MaskClimb.Kinds).ToArray() : null };
                     var see = new CastPreview();
                     for (int act = 0; act < 3; act++)

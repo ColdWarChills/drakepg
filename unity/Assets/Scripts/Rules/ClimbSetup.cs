@@ -137,16 +137,20 @@ namespace Drakepg.Rules
         static readonly string[] FusedDoes = { "", "burns", "frees souls", "plants thorns", "calls lightning",
             "chills", "mends a mask", "shields a mask", "shoves back", "bites" };
         static bool FromPairs(int kind) => kind == MaskClimb.Storm || kind == MaskClimb.Shell;
-        /// <summary>What fusing these two does, in two short sentences, no two pairs alike (2026-12-23: "Cursed arrows" and
-        /// "Cursed flames" said the same).</summary>
-        public static string FusedWords(int a, int b)
+        /// <summary>What every fusion does: said once, under the title of the choice.</summary>
+        public const string FusedJoin = "Their blocks join each other.";
+        /// <summary>What fusing these two does, in two short sentences.</summary>
+        public static string FusedWords(int a, int b) => FusedJoin + "\n" + FusedAdds(a, b);
+        /// <summary>What this pair alone adds, in one, no two pairs alike (2026-12-23: "Cursed arrows" and "Cursed flames"
+        /// said the same).</summary>
+        public static string FusedAdds(int a, int b)
         {
             int one = FusedRank[a] >= FusedRank[b] ? a : b, two = one == a ? b : a;
             string who = FromPairs(two) && (FromPairs(one) || FusedDoes[one].Length == 0) ? "Every pair" : "Every cast";
             string does = FusedDoes[one].Length == 0 ? FusedDoes[two]
                 : FromPairs(one) == FromPairs(two) ? $"{FusedDoes[one]} and {FusedDoes[two]}"
                 : FromPairs(one) ? $"{FusedDoes[two]}, a pair {FusedDoes[one]}" : $"{FusedDoes[one]}, a pair {FusedDoes[two]}";
-            return $"Their blocks join each other.\n{who} {does}.";
+            return $"{who} {does}.";
         }
 
         /// <summary>A curse in two words, beside the row.</summary>

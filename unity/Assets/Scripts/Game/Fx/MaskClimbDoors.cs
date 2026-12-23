@@ -286,6 +286,7 @@ namespace Drakepg
             overlay.name = "climb-spoils";
             Ui.Text(overlay, 640, 76, (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier) : "The boss").ToUpperInvariant() + " LEFT THESE", 20, Word(Brass), true, .5f, .5f);
             Title(overlay, 640, 127, Run.SpoilPicks > 1 ? "Take two" : OfferTitle(), 50, Word(Cream));
+            if (OffersFusion) Ui.Text(overlay, 640, 170, ClimbBook.FusedJoin, 21, Word(Muted), false, .5f, .5f);
             bool any = false;
             var fan = CardFan(overlay, 196, Run.Offer.Count, out float x0);
             for (int i = 0; i < Run.Offer.Count; i++)
