@@ -66,6 +66,13 @@ namespace Drakepg
             Send();
         }
 
+        /// <summary>The light walks along with the team (the road, Fx/RoadStage.cs): only its middle moves, what burns goes on burning.</summary>
+        public static void Follow(Vector2 mid)
+        {
+            Mid = mid;
+            Shader.SetGlobalVector(MidId, new Vector4(mid.x, mid.y, Reach, Squash));
+        }
+
         /// <summary>The light ends on the way (PaperField): `up` floor px up the roads' far legs from the landing at `at`. `ways`: how
         /// many roads; where their far legs begin on the side; how far up the one straight ahead; half their width.
         /// `figure`: what a figure's own colours are multiplied by behind that line; `left`: the light left there on the floor.</summary>

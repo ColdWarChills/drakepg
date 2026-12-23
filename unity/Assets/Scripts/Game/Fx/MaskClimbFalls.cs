@@ -17,7 +17,7 @@ namespace Drakepg
         const int Crushed = 99;
         static readonly int GoneId = Shader.PropertyToID("_CardGone"), MidId = Shader.PropertyToID("_CardMid");
 
-        static void GoneOn(SpriteRenderer r, float kind, float u, float seed, float angle, Vector4 mid)
+        internal static void GoneOn(SpriteRenderer r, float kind, float u, float seed, float angle, Vector4 mid)
         {
             if (r == null) return;
             r.GetPropertyBlock(cardBlock);

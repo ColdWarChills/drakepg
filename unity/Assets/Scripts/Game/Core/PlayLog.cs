@@ -973,6 +973,7 @@ namespace Drakepg
         {
             // A climb still going at quitting is written as left (it needs no hero file).
             if (climb != null && !ended) ClimbEnd(climb, "left", 0);
+            if (GameRoot.I != null && GameRoot.I.Screen is RoadScreen road) road.Left();
             if (!open || ended) return;
             try
             {
@@ -1058,6 +1059,27 @@ namespace Drakepg
             catch
             {
                 // Never let the record break the climb.
+            }
+        }
+
+        /// <summary>A fight on the heroes' road is over (`won`, `lost`, `left`): one `road` line with every press in it.</summary>
+        public static void RoadEnd(RoadFight fight, List<string> casts, string result)
+        {
+            try
+            {
+                if (!Active) return;
+                var left = new Dictionary<string, int>();
+                foreach (var h in fight.Heroes) left[MaskName(h.Kind)] = (int)Math.Ceiling(h.Hp);
+                var took = new Dictionary<string, int>();
+                for (int i = 0; i < fight.Took.Length; i++) if (fight.Took[i] > 0) took[RoadKits.Foes[i].Art] = (int)Math.Round(fight.Took[i]);
+                climbBuffer.Add(new PlayLogText.Line(T, "road").Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
+                    .Add("result", result).Add("s", Math.Round(fight.Time, 1)).Add("stood", Math.Round(fight.Stood, 1)).Add("left", left).Add("hurt_by", took)
+                    .Add("boss", Math.Round(fight.Boss != null ? fight.Boss.Hp / fight.Boss.MaxHp : 0, 2)).Add("casts", casts).Add("driven", Driven).ToString());
+                ClimbFlush();
+            }
+            catch
+            {
+                // Never let the record break the fight.
             }
         }
 

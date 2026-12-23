@@ -11,7 +11,7 @@ namespace Drakepg
     public sealed partial class MaskClimbScreen
     {
         // Closed-form damped spring. Offset and speed survive a second hit mid-recovery.
-        struct Spring
+        internal struct Spring
         {
             public float Offset, Speed;
             public float Step(float dt,float target,float frequency,float damping)

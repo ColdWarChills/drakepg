@@ -572,7 +572,7 @@ namespace Drakepg
             return r;
         }
 
-        static float Smooth(float a,float b,float x)
+        internal static float Smooth(float a,float b,float x)
         {
             float t = Mathf.Clamp01((x-a)/(b-a));
             return t*t*(3-2*t);

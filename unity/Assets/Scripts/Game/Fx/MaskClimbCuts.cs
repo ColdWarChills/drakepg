@@ -17,7 +17,7 @@ namespace Drakepg
     {
         PaperStack cuts;
         /// <summary>Holes in the floor lie over the shadows, so their light shows.</summary>
-        const int CutOrder = -4100;
+        internal const int CutOrder = -4100;
 
         // --- Colours: each mask's five sheets, the outermost first; how much of the place's light the pile takes ---
 
@@ -36,21 +36,21 @@ namespace Drakepg
         };
         static readonly long[] Lights = { 0x54dcff, 0xff7a26, 0x9a68ff, 0xa4f060, 0xffe04a, 0xbfeeff, 0xffcf8a, 0x5af0c8, 0xff8a50, 0xa8d0ff };
         // Things cut out of card have the pale border every figure has.
-        static readonly long[] ThornCard = { 0xf3efd0, 0x2c7430, 0x86d65f }, CrystalCard = { 0xffffff, 0x5ea9de, 0xbde5fb, 0xf6fdff },
+        internal static readonly long[] ThornCard = { 0xf3efd0, 0x2c7430, 0x86d65f }, CrystalCard = { 0xffffff, 0x5ea9de, 0xbde5fb, 0xf6fdff },
             SlabCard = { 0xf6ead3, 0x86705a, 0xe0caa0, 0x3b2c23 }, FanCard = { 0xf4fff8, 0x1c7a66, 0x63dcb8, 0xe2fff4 },
             GhostCard = { 0xf8f1ff, 0x3a1c78, 0xb596ff, 0xe0d0ff };
         static readonly Dictionary<long, Color[]> reams = new Dictionary<long, Color[]>();
 
-        static Color Light(int kind) => Design.Hex(Lights[Mathf.Clamp(kind, 0, Lights.Length - 1)]);
+        internal static Color Light(int kind) => Design.Hex(Lights[Mathf.Clamp(kind, 0, Lights.Length - 1)]);
 
-        static Color[] Ream(int kind)
+        internal static Color[] Ream(int kind)
         {
             if (reams.TryGetValue(-1 - kind, out var had)) return had;
             // Fire and storm burn by themselves, the rest take a little of the place's light.
             return reams[-1 - kind] = Sheets(Reams[kind], kind == Fire || kind == Storm ? 0 : .35f);
         }
 
-        static Color[] Sheets(long[] hex, float lit)
+        internal static Color[] Sheets(long[] hex, float lit)
         {
             var c = new Color[hex.Length];
             for (int i = 0; i < c.Length; i++) c[i] = Design.Hex(hex[i]);
@@ -59,7 +59,7 @@ namespace Drakepg
         }
 
         /// <summary>Five sheets of any one colour, dark outside, pale inside.</summary>
-        static Color[] PaperOf(long color)
+        internal static Color[] PaperOf(long color)
         {
             if (reams.TryGetValue(color, out var had)) return had;
             Color c = Design.Hex(color), deep = Color.Lerp(c, Design.Hex(0x1c1030), .62f);
@@ -68,7 +68,7 @@ namespace Drakepg
             return reams[color] = r;
         }
 
-        static Color[] Card(long[] hex)
+        internal static Color[] Card(long[] hex)
         {
             long key = -100 - hex[1];
             return reams.TryGetValue(key, out var had) ? had : reams[key] = Sheets(hex, 1);
@@ -107,7 +107,7 @@ namespace Drakepg
         }
 
         /// <summary>A way on the screen as an angle in the floor's own plane.</summary>
-        static float FloorTurn(Vector2 way) => Mathf.Atan2(-way.y / PaperLight.Squash, way.x) * Mathf.Rad2Deg;
+        internal static float FloorTurn(Vector2 way) => Mathf.Atan2(-way.y / PaperLight.Squash, way.x) * Mathf.Rad2Deg;
 
         /// <summary>The spot `far` px from `at` on the floor, `angle` in radians round it.</summary>
         static Vector2 Round(Vector2 at, float angle, float far) => at + new Vector2(Mathf.Cos(angle) * far, Mathf.Sin(angle) * far * PaperLight.Squash);
@@ -309,7 +309,7 @@ namespace Drakepg
         }
 
         /// <summary>What a pair or a triple sounds like as it lands (the payoffs' own sounds).</summary>
-        static void BlowSound(int kind, bool big)
+        internal static void BlowSound(int kind, bool big)
         {
             var (name, low, high) = kind switch
             {
@@ -441,7 +441,7 @@ namespace Drakepg
         }
 
         /// <summary>What a mask throws as a card of its own (its picture), or null.</summary>
-        static SpriteRenderer DartOf(Transform parent, int kind, int order)
+        internal static SpriteRenderer DartOf(Transform parent, int kind, int order)
         {
             var sprite = ShotArt(kind);
             if (sprite == null) return null;

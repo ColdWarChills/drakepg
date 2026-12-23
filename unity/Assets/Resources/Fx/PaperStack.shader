@@ -729,7 +729,9 @@ Shader "Drakepg/PaperStack"
                     {
                         float3 ledge = _Ink[min(j, SHEETS - 1)].rgb;
                         float ledgeOut = max(0, -d[min(j, SHEETS - 1)]);
-                        float3 face = last ? lerp(light, 1, .42 + .4 * saturate(d[j - 1] / 9)) * lerp(.92, 1.12, power) : ledge * .35 + light * ledge * (1.5 * exp(-ledgeOut / 6)) * power;
+                        // `_More.w` 1: burnt down to coals, not through (the heroes' road).
+                        float3 coals = float3(.15, .06, .055) * (.7 + .7 * vnoise(q / 10 + SEED)) + light * pow(vnoise(q / 7 + float2(SEED, AGE * 1.5)), 4) * 1.7 * power;
+                        float3 face = last ? (_More.w > .5 && shape > 21.5 && shape < 22.5 ? coals : lerp(light, 1, .42 + .4 * saturate(d[j - 1] / 9)) * lerp(.92, 1.12, power)) : ledge * .35 + light * ledge * (1.5 * exp(-ledgeOut / 6)) * power;
                         deep = lerp(deep, face, j == 1 ? 1 : into);
                     }
                 }
