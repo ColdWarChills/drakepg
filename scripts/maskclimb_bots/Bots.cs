@@ -661,7 +661,8 @@ public static class Bots
             // click and how many are cast; how many each piece would fell (the best one, the middle one); the share of the fight with
             // nobody in the light, a lull's length and the blocks it leaves; the blocks in the row over time while somebody is there
             // and the share of it with two or fewer; where they fall (0 the masks, 100 the light's end), small ones and bigger ones,
-            // and the share that falls in the near half; the health lost; clicks a wave. `lesson`: climb 1 as a first climb.
+            // and the share that falls in the near half; the health lost; clicks a wave. `lesson`: climb 1 as a first climb; `master=1`: every mask with that many of its lasting steps,
+            // `start=3`: the run begins with all three at that level.
             foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
             int runs = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).FirstOrDefault();
             if (runs == 0) runs = 16;
@@ -671,11 +672,13 @@ public static class Bots
                 System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
                 {
                     var rng = new Random(seed * 7919 + 17);
-                    var setup = new ClimbSetup { Tier = 1, Worn = new[] { 0, 1, 2 }, Run = true, Lessons = flags.ContainsKey("lesson") };
+                    var setup = new ClimbSetup { Tier = 1, Worn = new[] { 0, 1, 2 }, Run = true, Lessons = flags.ContainsKey("lesson"),
+                        Mastery = flags.TryGetValue("master", out var steps) ? Enumerable.Repeat(int.Parse(steps), MaskClimb.Kinds).ToArray() : null };
                     var see = new CastPreview();
                     for (int act = 0; act < 3; act++)
                     {
                         var c = new MaskClimb(seed * 31 + act, setup);
+                        if (act == 0 && flags.TryGetValue("start", out var begins)) foreach (int k in c.Worn) c.Levels[k] = int.Parse(begins);
                         var n = new double[30];
                         double lull = 0, low = 1; float last = 0; bool lit = false;
                         ClimbRunBot.Picking = (m, at) =>

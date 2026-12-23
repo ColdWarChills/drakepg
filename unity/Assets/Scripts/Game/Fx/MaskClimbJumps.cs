@@ -405,6 +405,12 @@ namespace Drakepg
         // Off since 2026-12-23, his "I just mash any highlighted combos and it works out": the number on a piece is the question's
         // help, a mark on the best one was its answer.
         internal static bool GoldMark = false;
+        // The other marks that named the piece to click went the same day: the pink frame round the chain's piece (half of his own
+        // clicks were on it; a hand that clicks only that wins climb 2 5 times of 15, one that clicks anything 12 of 16), the orange
+        // edge of the pieces that stop a charge and the green one of those that break a shield. Each shows until it has been done
+        // once; after that the sign over the monster asks for so many joined, and his eyes find them in the row.
+        internal static bool RowMarks = false;
+        static bool Unmarked(ClimbLesson l) => !RowMarks && Knows(l);
         int goldAt = -1;
         int GoldNow()
         {

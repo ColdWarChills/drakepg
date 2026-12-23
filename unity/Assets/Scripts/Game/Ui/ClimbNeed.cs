@@ -7,7 +7,7 @@ namespace Drakepg
     /// The sign over a monster only a joined piece stops (2026-12-23, the second critic: "I can't aim for what I can't read"):
     /// so many blocks, joined, as they stand in the row. As many are filled as the longest piece in the row has; all of them,
     /// and it is lit: that piece stops it now. One sign for a shield and for a charge, each in its own colour, the same the
-    /// answering piece in the row has round it. Drawn with fills and lines only.
+    /// answering piece in the row has round it until that has been done once. Drawn with fills and lines only.
     /// </summary>
     internal sealed class ClimbNeed : VisualElement
     {

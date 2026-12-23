@@ -339,11 +339,6 @@ namespace Drakepg.Rules
             return bag[left];
         }
 
-        // The blocks still to drop in quickly on a "Full hand" floor that ran straight on from the one before (its row is kept, so
-        // until 2026-12-23 the floor said "a full row" and nothing came), and how many times quicker they do.
-        int filling;
-        const float FillDraw = 8;
-
         void BeginFloor()
         {
             // A floor that ran straight on from the one before (StopsAfter): the row, its chain and the focus stay as they are.
@@ -359,10 +354,8 @@ namespace Drakepg.Rules
                 answers.Clear();
                 Wave = 1;
                 LineUp(Wave);
-                filling = CurrentTwist == ClimbTwist.FullHand ? Room - row.Count : 0;
                 return;
             }
-            filling = 0;
             State = Phase.Waiting;
             Focus = FocusMax;
             PicksLeft = PicksFor(Floor);
@@ -623,10 +616,9 @@ namespace Drakepg.Rules
             StepFinds(dt);
             StepLead(dt);
             StepWards(dt);
-            if ((draw += (filling > 0 ? FillDraw : plans != null && Refill && row.Count <= 2 ? 2 : Jumps && Asleep ? RestDraw : 1) * dt) >= DrawPeriod)
+            if ((draw += (plans != null && Refill && row.Count <= 2 ? 2 : Jumps && Asleep ? RestDraw : 1) * dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
-                if (filling > 0) filling--;
                 // A broken mask's block is drawn and dropped, so the draw order never changes. While shots leap no beat is lost
                 // on it: the masks that stand fill the row (2026-12-23, the second critic had nothing to click for 2 s).
                 for (int i = 0; Jumps && i < 40 && Health > 0 && Broken(Next); i++) DrawNext();

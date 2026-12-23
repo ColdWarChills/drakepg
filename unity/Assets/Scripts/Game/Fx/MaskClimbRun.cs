@@ -347,6 +347,9 @@ namespace Drakepg
             {
                 while (first + Run.Span(first) <= at) first += Run.Span(first);
                 size = Run.Span(first);
+            }
+            if (size > 0 && !Unmarked(ClimbLesson.Chain))
+            {
                 var (l, r, t) = PieceAt(first, size);
                 Mark(chainRing, l, r, t, 1, beat);
             }
