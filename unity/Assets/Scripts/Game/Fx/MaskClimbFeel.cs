@@ -444,7 +444,7 @@ namespace Drakepg
             // the ice over a frozen block, and the Next card of a broken mask keeps the strong fade.
             // A charger still walking in to its mark can be hit with anything: the singles stay lit.
             // While others fight in front of it, a single still hits the nearest: only a charger that is the nearest dims them.
-            bool charge = foe?.Rushing == true && !foe.Aimed && Run.Break <= 0 && foe.Enter <= 0 && foe == Run.Attacker;
+            bool charge = foe?.Rushing == true && !foe.Aimed && Run.Break <= 0 && foe.Enter <= 0 && foe == Run.Attacker && !Unmarked(ClimbLesson.Charge);
             bool dim = false;
             if (charge)
                 for (int i = 0; i < Run.Row.Count && !dim; i += Run.Span(i))

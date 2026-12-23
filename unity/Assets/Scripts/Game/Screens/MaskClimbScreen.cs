@@ -409,11 +409,11 @@ namespace Drakepg
             bool crest = foe?.AtCrest == true;
             // Only while a click on it would turn the charge (2026-12-23, the third critic: orange came a moment before NOW!, he
             // clicked at once and was hit). Until then the ones too small step back a little (StepRow), nothing more.
-            int charge = shown >= 2 ? shown : 0;
+            int charge = shown >= 2 && !Unmarked(ClimbLesson.Charge) ? shown : 0;
             // The Thornheart's charge (and its backing off to charge) turns only for a triple.
             int need = Run.StopsAt(rush);
             // No charge, but a shield on its way in: the pieces that break it carry its colour (2026-12-23).
-            if (charge == 0 && Run.Bearer is MaskClimb.Foe bearer) { charge = ShieldMark; need = bearer.Needs; }
+            if (shown < 2 && !Unmarked(ClimbLesson.Shield) && Run.Bearer is MaskClimb.Foe bearer) { charge = ShieldMark; need = bearer.Needs; }
             bool gold = crest && charge < 2;
             // A swing meter under each winding monster's health bar: where the eyes already are. The one whose swing lands
             // next is full strength, the others fainter.
