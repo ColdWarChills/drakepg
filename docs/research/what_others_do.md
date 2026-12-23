@@ -311,6 +311,7 @@ A fight of two players against one late boss that he sent (1:23, the file is in 
 - **A press:** the block is gone within a tenth of a second, a ball of light in its colour swells in its place, the others close the gap at once, and the effect stands on the stage about 0.35 s later. Three that join flash white.
 - **Every hit writes its number on the monster:** small ones for the heroes' own blows, yellow for skills, huge red ones now and then; green for healing.
 - **The boss** fills nearly half of the picture and his bar runs across the whole top. Skills are pictures up to half the screen.
+- **The round blocks are the heroes' own special skills** (he pointed them out at 21:00; Claude's notes had missed them). They lie among the square ones and join with nobody, not even with a round one of the same colour beside them. The first comes 5 s after the first press, when eight blocks have been used. They are kept: five of the eight blocks in the row are round at 1:13, and a blue one lies at the right end for more than seven seconds. At 1:17 a round one is pressed and three red ones come together. The subtitles say what they are kept for: "Save your buff SP skill until you get pulled in". A kept one drifts to the right end as the others are used; there it parts nothing any more and only takes a place, so keeping it costs most right after it has come. (A wiki, about 2015: a hero of three stars or more gets one after five of his own blocks; the video neither shows nor rules out whose blocks count.)
 - **A hero's own trick goes off when another hero's three is pressed** (the game's own text on a hero says so). That is what makes three heroes a team: who goes with whom decides which threes do more.
 
 ### Built the same evening
@@ -319,5 +320,6 @@ A fight of two players against one late boss that he sent (1:23, the file is in 
 
 ### Not built
 
+- **The round block.** Verdict: his wish, in the proposed slice (`docs/PLANS.md`, "Next"). It answers what his own fight showed: lone blocks of Stone and Ranger are only in the way, and nothing ever asks for the right moment.
 - **The trick on another one's three.** Verdict: the first thing to add once he says the bare fight is fun.
 - **A bar that fills until the boss's big blow, and a gauge the blocks fill for one big own strike.** Verdict: later, a boss's thing.

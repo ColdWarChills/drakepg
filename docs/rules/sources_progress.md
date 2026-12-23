@@ -41,7 +41,7 @@ For Claude and the main session, not for the page. The links were read by two lo
 
 **prog-stars**
 - In Crusaders Quest three stars could take a special skill, four gave the block skill a passive, five and six better ones: https://crusadersquest.fandom.com/wiki/Promotion
-- The designer, who played it, says it gives no special block; nothing here rests on one.
+- That special skill comes as a round block that joins with nobody (the designer, 2026-12-23, 21:00, and his video); nothing here rests on it yet.
 - A promoted hero could turn into another one, which players disliked as too random: https://app.famitsu.com/20150717_536580 and https://techraptor.net/gaming/review/crusaders-quest-review-match-win. Ours never does.
 - Copies that raise a hero, a new skill at the top: Just King: https://just-king.fandom.com/wiki/Heroes
 

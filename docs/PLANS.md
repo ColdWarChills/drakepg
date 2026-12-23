@@ -14,11 +14,11 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 - **His first fight on the road** (20:45, `climbs-20261223-204504.jsonl`): won at the first try in 45.9 s, Stone at 428 of 620, Fire and Ranger untouched; then he left, no second fight. 27 presses, 8 threes, 7 of them Fire's; 13 of the 17 presses of Stone and Ranger were lone blocks, often right before a three of Fire. He has not said whether it was fun.
 - **So this is decided:**
   - Crusaders Quest's fight and loop is the base (never its names, art or story). Heroes go right and attack by themselves; the blocks in one row are their skills.
-  - **The bare core first.** Nothing is added to the fight before he says that it is fun, and no script plays it a hundred times to tune it.
+  - **The bare core first.** Nothing is added to the fight that he has not asked for or said yes to, and no script plays it a hundred times to tune it.
   - Three joined at most. Nothing is written on a block, nothing fuses, no sign shows the best click. What a hit took stands over the monster it hit.
   - Not tower defense: the heroes walk, the monsters wait for them on the road.
-  - The heroes are the masks and they float. Bodies, new pictures and other looks are done in their own sessions, never in the one that builds the game.
-  - Farming, progress and what masks do together are written as rules first, on a page where he notes on each one.
+  - The heroes are the masks. Those with a body get it on the road (his word, 21:00), the others float. Bodies, new pictures and other looks are done by helpers or in their own sessions, never in the one that builds the game.
+  - Farming, progress and what masks do together come to him one at a time, in the chat, before they are built (the page of rules is parked, see below).
 - **What he can play:** the title's first entry, Play: one fight, four waves and a giant, about 50 seconds. It pays nothing and touches no progress. The game before it is "Old climb", as it was.
 
   | | by himself | his one skill | with two and three joined |
@@ -43,19 +43,26 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 - **Three things in them do not fit yet** (found by the sessions that wrote them): a star makes a block count one more, so three joined would need the sizes four and five, and the fight has one to three; Stone, Thorn, Ram, Frost and Storm reach everybody with three already, so above that they could only get stronger, not bigger to look at; and a sure mask for every win with one mask a star gives nearly every star on the first way through, so little is left to go back for: a star must cost more.
 - **Nothing of it is built** but the first fight. No chat builds a rule he has not said yes to.
 
-## Next: one good slice (proposed 2026-12-23, 20:55, waits for his yes, nothing of it is built)
+## Next: one good slice, the loop of getting further (proposed 2026-12-23, 21:10, waits for his yes)
 
-His word: "FIrst we get a good slice then we can expand." Three lines, nothing else goes in; he can strike any of them.
+**His words** (21:00), to a first slice of Claude's (beat the giant and Frost joins, pick three of four, a second fight; dropped): "I don't know if that's how I want to recruit masks. seems like very linear and straightforward. And if I don't beat it, do i get something? where is the general progress? masks unlock is like a meta loop, where core loop is progressing". And: "have you noticed each hero has a unique skill which appears as a block once enough of blocks ahs been cast, they do not stack or connect with others. That mechanic is also nice making me decide if I want to use it to connect 3 blocks or if it's better to maintain the skill for a particular case or wherever."
 
-1. **Beat the giant and Frost joins.** He freezes monsters where they stand.
-2. **Pick three of the four masks** before the next fight.
-3. **A second, harder fight that can be lost.**
+**So:** the core loop is getting further. New masks are the slower loop over it, and no giant hands them out. The slice is the core loop, with the three masks there are:
 
-- **Why these three:** a win on the road leads nowhere today (the end offers only Again and Title). They give a reason to win, one hero more who is different, and a team to choose. Not in it: farming, levels, stars, better and worse masks, other masks, a map, saving between plays, new rules for the blocks.
-- **For whoever builds it:** Frost has his mask, blocks for one, two and three, and the sounds `ice`, `freeze`, `shatter`. Missing: his skill and his own small blow (in `RoadFight.cs`, `Cast` and `OwnBlow`, every mask but Stone and Fire shoots Ranger's arrows; `Aim` too), their look in `RoadFx.cs`, a screen to pick, a second list of groups, and `RoadScreen` taking a team and a fight. The win is kept only while the game is open: his progress file is not touched.
-- **The danger:** a pick that means nothing. Fire hits hardest at every size, so any team with him may win. The second fight has to need Frost: heavy monsters, which Stone hardly lifts (`Throw`, the heavier the shorter).
-- **A drawer, not to be put in unasked:** the giant rears up for one big blow now and then and any block of Stone stops it (the stopping is in the code already, unseen: `Throw` ends the blow being raised); another hero answers a three (from his video); somebody at the back whom only Ranger reaches.
-- **Pictures and bodies** stay in sessions of their own, whenever he wants them (`art/heroes/` holds loose pieces of the first three, not used).
+1. **What falls from the monsters is yours, won or lost** (scraps of paper).
+2. **After a fight you give it to one mask.** He hits harder, and the first time he also gets his own round block.
+3. **The giant beats you at first.** You come back stronger, he falls, and from then on you start behind him.
+
+- **General progress is two things one sees:** how strong the masks are, and how far the road is open.
+- **The round block** (his wish; Crusaders Quest has it, see `docs/research/what_others_do.md`): every mask has one skill of his own that comes as a round block among the square ones after enough of his own blocks (so a lone block of Stone or Ranger is good for something). It joins with nobody, not even with another round one. Pressed now it lets its neighbours come together; kept, it parts them and takes one of the nine places. In the original a hero had to grow to three stars to get one, and so it is here the first thing a mask gets when he is made stronger: the first choice is whose comes first, never "a bit more damage".
+- **A skill is only kept if there is a moment to keep it for.** The first one: the giant rears up for one big blow, and Stone's round block stops it (the stopping is in the code, unseen: `Throw` ends the blow being raised). Fire's is for the thickest crowd, Ranger's for the giant. Which skills exactly is open; he sees them by playing.
+- **After a loss:** give the paper to a mask, one press, and the same stretch again. No list of stages, no map, no second thing to collect, no cards.
+- **First hand-over:** the paper, giving it, the round blocks, a giant who wins at first. **Second:** the road behind him with new monsters and a second giant, and keeping it all between plays.
+- **New masks: open.** An idea for after this, nobody has said yes to it: now and then a monster in the crowd wears a mask one does not own and uses its skill on the team; each time it is beaten the mask cracks, also in a lost fight, until it breaks off and is yours.
+- **For whoever builds it:** every hit is the mask's `Might` times a fixed number (`RoadFight.cs`, `Cast`, `OwnBlow`), so one value lifts all his numbers; the giant is a group of his own already (`RoadKits.Wood`), a stretch is a list of groups; the choice after a fight belongs on the end panel (`RoadScreen.End`); what is kept goes into a small file of its own, never into `mask-climb-editor.json`.
+- **The dangers:** he won at the first try with nobody near falling, so the giant must become clearly harder or the loop never starts; Fire has half of the blocks and hits hardest, so if a gift is only "more damage", giving it to Fire is always right; the first stretch gets dull the third time, so stronger masks must be seen running through it.
+- **A drawer, not to be put in unasked:** another hero answers a three (from his video); somebody at the back whom only Ranger reaches.
+- **Bodies: he asked for them** (21:00, "since you already have made mask bodies, you can probably add them as well instead of floating masks, maybe a sub agent could do that"). A helper puts the first three on the road (`Fx/RoadHero.cs` and a new file beside it); a mask without a body keeps floating.
 
 **Rests until the road stands:** the city, the stages with two and three roads, things on the road, row cards, the painted title, the Steam page, the demo. They stay playable under "Old climb"; what comes back is his call. The older fight's code is not taken out before he says so.
 

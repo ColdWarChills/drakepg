@@ -7,7 +7,7 @@ One page where the designer reads every rule of the new game in one line and wri
 - "feels like we would solve most of the issues if we followed crusaders quest and build form it. There I had a reason to farm, to progress, heroes felt unique, they attacked, they were unique and team building was fun. There were worse heroes and there were better heroes. Currently we just have tower defense, which was not what we were going for at all. Over blocks there are random numbers which I don't understand. At some point blocks started fusing for no apparent reason, more than 3 blocks became a thing at some point."
 - "have you made subsessions that do game design rules? anything that we farm? how do we progress? interactions of masks."
 - "nothing works out and most of it is bloat" (the same day): fewer rules, each one clear.
-- "cq doesnt give a special block": he played it, he is right about it where a wiki says otherwise.
+- The special block: on 2026-12-22 "cq doesnt give a special block"; on 2026-12-23 he pointed it out himself ("each hero has a unique skill which appears as a block once enough of blocks ahs been cast, they do not stack or connect with others") and likes it. The newer word counts, and his video shows it: the round ones.
 
 ## Fixed
 

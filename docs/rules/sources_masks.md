@@ -71,7 +71,7 @@ The pattern: one starts, one answers, one feeds or protects the starter. A 2020 
 ### Not found
 - A player vote on best teams. The Reddit thread I opened showed only the question.
 - The current Google Play reviews (page came back cut).
-- One conflict: a 2015 review says the special attack appears as a circle in the row [B]. The designer says there is no special block. I leave that to them.
+- One conflict: a 2015 review says the special attack appears as a circle in the row [B]. Settled on 2026-12-23, 21:00: there is one, the designer described it and his video shows it, round blocks that join with nobody.
 
 ### Lessons for us
 1. **Use both kinds of answer.** Ranger shoots for free. Let another mask's *next block* change after someone else's three: that gives a reason to choose the next click.
