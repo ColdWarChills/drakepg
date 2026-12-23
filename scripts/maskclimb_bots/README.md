@@ -27,7 +27,7 @@ The fight and the town of 2026-12-23 (hits, bosses, the road of lights):
 
     dotnet bots.dll punch 40 pace=1.1               # what one click does, floor by floor: hits, monsters felled, hits a second, shots in the air
     dotnet bots.dll boss 24                         # how long each boss stands in the light and what it costs
-    dotnet bots.dll feel 12 pace=1.3 hand=Masher,Any,Holder wear=3  # has a click a reason: pieces in the row, what the best and a middling one fell, waits between waves, where small and big ones fall (0 = the masks), climbs won; wear=3 puts Thorn on after the first boss, lesson=1 is a first climb of all, master=1..3 gives the masks that many lasting steps, start=2..4 has all three begin at that level
+    dotnet bots.dll feel 12 pace=1.3 hand=Masher,Any,Holder wear=3  # (wear=3: Thorn put on after the first boss; worn=0,3,2: those three from the start) has a click a reason: pieces in the row, what the best and a middling one fell, waits between waves, where small and big ones fall (0 = the masks), climbs won; wear=3 puts Thorn on after the first boss, lesson=1 is a first climb of all, master=1..3 gives the masks that many lasting steps, start=2..4 has all three begin at that level
     dotnet bots.dll loss 60 pace=1.3 hand=Any worn=4,2,0  # climbs 1 to 3 won, how low the health went, how the lost ones went down, how many clicks were lone blocks of masks best joined
     dotnet bots.dll loss 60 pace=1.1 hand=Holder turns=.8 RushHit:1.5,1.5,1.5  # the same by a hand that stops that share of the charges: how many land, is a pair in the row at NOW!; here at the old price of a charge
     dotnet bots.dll far 40 8 lit=6 pace=1.3         # how far a run goes with so many lights of the road lit
