@@ -296,7 +296,11 @@ namespace Drakepg.Rules
             }
             // A fight of a run frees the place it was for; only a climb on its own gives its boss's mask.
             int prize = ClimbBook.Prize[t];
-            if (climb.InRun) { if (Win(climb.Place)) reward.Place = climb.Place; }
+            if (climb.InRun)
+            {
+                bool had = Lit(climb.Place);
+                if (Win(climb.Place)) { reward.Place = climb.Place; reward.Again = had; }
+            }
             else if (!Owns(prize))
             {
                 Owned.Add(prize);
@@ -368,6 +372,8 @@ namespace Drakepg.Rules
         public int Mask = -1, Opened, Ink;
         // The place of the city this fight freed (ClimbTown.Tower: the tower fell); -1: none.
         public int Place = -1;
+        // He had won that place in an earlier night already.
+        public bool Again;
         // Row cards found by this climb (null: none), dealt from the next run on.
         public List<RowCard> Cards;
         // Masks whose way to lead this climb earned (null: none), and each worn mask's deed share before it.

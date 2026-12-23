@@ -249,6 +249,7 @@ namespace Drakepg
             int order = TownOrder(at.y);
             b.Shade = Fx.Image(stage, Fx.Tex.Soft, 0, 0, 0x0a0410, 0, 1, false, order - 1);
             b.Shade.transform.SetParent(b.Root, false);
+            b.Shade.transform.localPosition = Vector3.zero;
             Stretch(b.Shade, b.Wide * 1.15f, b.Wide * .34f);
             // Its foot at the root: the pictures leave 7 % free under it.
             float scale = high / (Art.Size(art).y * .92f), lift = (.5f - .07f) * Art.Size(art).y * scale / Design.PixelsPerUnit;
