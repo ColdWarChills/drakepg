@@ -181,10 +181,10 @@ namespace Drakepg
                 return;
             }
             if (look != RoadLook.FireBall) return;
-            float hole = size == 1 ? 60 : size == 2 ? 96 : 155, wide = size == 1 ? 145 : size == 2 ? 230 : 350, high = 70 + 26 * size, life = .3f + .1f * size;
+            float hole = size == 1 ? 66 : size == 2 ? 108 : 185, wide = size == 1 ? 160 : size == 2 ? 265 : 450, high = 76 + 32 * size, life = .3f + .1f * size;
             CutIn(PaperShape.Burn, at, hole, Fire, .5f + .28f * size, up: .12f, down: .5f, more: Coals, thick: 3 + size);
             Raise(PaperShape.Burst, at.x, at.y - 40 - 10 * size, wide, Ream(Fire), life, Over, 9 + 3 * size, Random.Range(0, 60f), thick: 2.6f + .8f * size, more: new Vector4(0, .60f), glow: .8f);
-            if (size == 3) Raise(PaperShape.Burst, at.x, at.y - 70, 200, Ream(Fire), .46f, Over + 1, 12, wait: .06f, thick: 5, more: new Vector4(0, .55f), glow: .9f);
+            if (size == 3) Raise(PaperShape.Burst, at.x, at.y - 80, 265, Ream(Fire), .46f, Over + 1, 12, wait: .06f, thick: 5, more: new Vector4(0, .55f), glow: .9f);
             float a0 = Random.Range(0, 6.28f);
             int flames = 2 + 3 * size;
             for (int i = 0; i < flames; i++)
@@ -261,7 +261,7 @@ namespace Drakepg
         }
 
         static Vector2 Place(RoadShot s) => new Vector2((float)s.X, RoadStage.Floor - (float)s.Y);
-        static float Ball(int size) => size == 1 ? 28 : size == 2 ? 50 : 88;
+        static float Ball(int size) => size == 1 ? 32 : size == 2 ? 58 : 106;
 
         Flying Launch(RoadShot s)
         {
@@ -277,8 +277,8 @@ namespace Drakepg
             {
                 case RoadLook.Arrow: Dart(.62f); break;
                 case RoadLook.LongArrow:
-                    Dart(1.15f);
-                    v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, 22, Ream(Bow), 1, Over - 6, 9, thick: 2.6f, glow: .6f));
+                    Dart(1.1f + .2f * s.Size);
+                    v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, 20 + 4 * s.Size, Ream(Bow), 1, Over - 6, 9, thick: 2.6f, glow: .6f));
                     // One light for three arrows.
                     if (s.Wait <= 0 && s.Id % 3 == 0 || s.Size == 1) v.Lamp = PaperLight.Hold(at, Light(Bow), .9f, 260, 70);
                     break;

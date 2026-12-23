@@ -132,12 +132,12 @@ namespace Drakepg.Rules
         // --- The three skills, for one, two and three joined ---
 
         /// <summary>Stone strikes the ground: how far it goes, how long they fly, how hard (times his might).</summary>
-        static readonly double[] GroundFar = { 170, 340, Far }, GroundUp = { .5, .85, 1.35 }, GroundHits = { 1.3, 3, 6.5 };
+        static readonly double[] GroundFar = { 170, 340, Far }, GroundUp = { .5, .85, 1.35 }, GroundHits = { 1.6, 3.6, 7.8 };
         /// <summary>Fire throws a ball: how far from its middle it burns, how hard, how long it flies and how high.</summary>
-        static readonly double[] BallWide = { 110, 180, 300 }, BallHits = { 2.4, 6, 13 }, BallTime = { .34, .42, .52 }, BallHigh = { 90, 130, 180 };
+        static readonly double[] BallWide = { 110, 180, 300 }, BallHits = { 3, 7.5, 16.25 }, BallTime = { .24, .30, .38 }, BallHigh = { 70, 105, 150 };
         /// <summary>Ranger shoots through all of them: how many arrows, how hard each.</summary>
         static readonly int[] Arrows = { 1, 3, 9 };
-        static readonly double[] ArrowHits = { 2.4, 2, 1.6 };
+        static readonly double[] ArrowHits = { 2.75, 2.3, 1.85 };
 
         public readonly List<RoadUnit> Heroes = new List<RoadUnit>(), Foes = new List<RoadUnit>();
         public readonly List<RoadShot> Shots = new List<RoadShot>();
@@ -198,14 +198,18 @@ namespace Drakepg.Rules
 
         void FirstRow()
         {
-            // The first five say it all without a word: take the one in the middle out and three of the leader's join.
+            // Seven lie there from the first second, as in the video of Crusaders Quest he sent, three of the leader's joined. Behind
+            // them is how three are made: the next one that comes is the leader's too, and taking out the one before it joins them.
             int a = Leader, b = (Leader + 1) % Heroes.Count, c = (Leader + 2) % Heroes.Count;
             Refill();
-            foreach (int s in Heroes.Count < 3 ? new[] { a, a } : new[] { c, a, a, b, a })
+            foreach (int s in Heroes.Count < 3 ? new[] { a, a, a } : new[] { a, a, a, b, a, a, c })
             {
-                pack.Remove(s);
+                if (Row.Count > 2) pack.Remove(s);
                 Row.Add(new RoadBlock { Id = ids++, Seat = s });
             }
+            Grown(Sizes());
+            pack.Remove(a);
+            pack.Add(a);
         }
 
         /// <summary>Twelve blocks, six of them the leader's, shuffled; dealt out before the next twelve come.</summary>
@@ -411,7 +415,7 @@ namespace Drakepg.Rules
             if (next && !h.Holds)
             {
                 int size = h.Next.Dequeue();
-                Begin(h, RoadAct.Skill, size == 3 ? .24 : .16, size == 3 ? .5 : .34);
+                Begin(h, RoadAct.Skill, size == 3 ? .18 : .12, size == 3 ? .46 : .32);
                 h.Size = size;
                 h.Cool = Math.Max(h.Cool, .35);
                 Events.Add(new RoadEvent(RoadCue.Skill, h.Id, h.X, size));

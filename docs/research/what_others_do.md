@@ -300,3 +300,24 @@ A player's guide he attached (a Reddit wiki, 18 pages, last changed about nine y
 ### What it complains about, not to copy
 
 - Energy, long luck, seven or more kinds of upgrades side by side, a weekly fight against other players that wants hours.
+
+## 2026-12-23: a video of Crusaders Quest
+
+A fight of two players against one late boss that he sent (1:23, the file is in his Downloads), after "If I add a video of gameplay to you, would it help?". Taken apart picture by picture; the counts are Claude's and rough. It has no groups of small monsters, so it says nothing about a stage's first half.
+
+### What one sees
+
+- **The row:** nine places, a block is about a tenth of the picture's width. The fight begins with seven blocks: three joined, one, one, two joined. A new one about every 0.8 s, a press about once a second, usually three blocks lying there. Two of three presses are lone blocks.
+- **A press:** the block is gone within a tenth of a second, a ball of light in its colour swells in its place, the others close the gap at once, and the effect stands on the stage about 0.35 s later. Three that join flash white.
+- **Every hit writes its number on the monster:** small ones for the heroes' own blows, yellow for skills, huge red ones now and then; green for healing.
+- **The boss** fills nearly half of the picture and his bar runs across the whole top. Skills are pictures up to half the screen.
+- **A hero's own trick goes off when another hero's three is pressed** (the game's own text on a hero says so). That is what makes three heroes a team: who goes with whom decides which threes do more.
+
+### Built the same evening
+
+- Numbers on every hit, bigger blocks, seven at the start, the light on a press, the flash on three, a bigger giant, sooner skills. Verdict: none of it is a rule, all of it is how one reads the fight; Claude had taken the numbers out as an extra and was wrong.
+
+### Not built
+
+- **The trick on another one's three.** Verdict: the first thing to add once he says the bare fight is fun.
+- **A bar that fills until the boss's big blow, and a gauge the blocks fill for one big own strike.** Verdict: later, a boss's thing.

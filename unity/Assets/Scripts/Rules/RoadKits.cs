@@ -37,9 +37,9 @@ namespace Drakepg.Rules
 
     public static class RoadKits
     {
-        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Hp = 620, Might = 12, Every = 1.3, Reach = 58, Wide = 50, Let = 150 };
-        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 1, Hp = 200, Might = 10, Every = 1.3, Reach = 260, Shoots = true, Let = 330 };
-        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 2, Hp = 200, Might = 8, Every = .85, Reach = 430, Shoots = true, Let = 420 };
+        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Let = 150 };
+        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 1, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Let = 330 };
+        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Let = 420 };
 
         /// <summary>The first team.</summary>
         public static readonly RoadKit[] First = { Stone, Fire, Ranger };
@@ -47,11 +47,11 @@ namespace Drakepg.Rules
         public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4;
         public static readonly RoadFoeKind[] Foes =
         {
-            new RoadFoeKind { Art = "mini_climb_sprout", Tall = 84, Hp = 40, Might = 4, Every = 1.5, Reach = 16, Speed = 100, Wide = 30 },
-            new RoadFoeKind { Art = "mon_climb_mossling", Tall = 138, Hp = 150, Might = 9, Every = 1.8, Reach = 20, Speed = 70, Wide = 58, Weight = 1.7, Wind = .55 },
-            new RoadFoeKind { Art = "mon_climb_bramble_bandit", Tall = 158, Hp = 105, Might = 8, Every = 1.25, Reach = 24, Speed = 135, Wide = 46, Weight = 1.3, Wind = .35 },
-            new RoadFoeKind { Art = "mon_climb_thornback_boar", Tall = 160, Hp = 270, Might = 14, Every = 1.9, Reach = 22, Speed = 90, Wide = 92, Weight = 2.4, Wind = .5 },
-            new RoadFoeKind { Art = "mon_climb_thornheart", Tall = 350, Hp = 1350, Might = 26, Every = 2.4, Reach = 46, Speed = 60, Wide = 165, Weight = 6, Boss = true, Wind = .9 }
+            new RoadFoeKind { Art = "mini_climb_sprout", Tall = 96, Hp = 40, Might = 4, Every = 1.5, Reach = 16, Speed = 100, Wide = 33 },
+            new RoadFoeKind { Art = "mon_climb_mossling", Tall = 162, Hp = 150, Might = 9, Every = 1.8, Reach = 20, Speed = 70, Wide = 66, Weight = 1.7, Wind = .55 },
+            new RoadFoeKind { Art = "mon_climb_bramble_bandit", Tall = 178, Hp = 105, Might = 8, Every = 1.25, Reach = 24, Speed = 135, Wide = 52, Weight = 1.3, Wind = .35 },
+            new RoadFoeKind { Art = "mon_climb_thornback_boar", Tall = 186, Hp = 270, Might = 14, Every = 1.9, Reach = 22, Speed = 90, Wide = 104, Weight = 2.4, Wind = .5 },
+            new RoadFoeKind { Art = "mon_climb_thornheart", Tall = 470, Hp = 1350, Might = 26, Every = 2.4, Reach = 46, Speed = 60, Wide = 215, Weight = 6, Boss = true, Wind = .9 }
         };
 
         /// <summary>The first road: the wood, four waves and the thorn giant at its end.</summary>
@@ -61,7 +61,7 @@ namespace Drakepg.Rules
             new RoadGroup { At = 1500, Who = new[] { (Sprout, 0.0, -.5), (Sprout, 34.0, .5), (Mossling, 90.0, 0), (Sprout, 130.0, .8), (Sprout, 165.0, -.7), (Sprout, 200.0, .3), (Sprout, 240.0, -.4), (Sprout, 275.0, .7) } },
             new RoadGroup { At = 2200, Who = new[] { (Bandit, 0.0, .4), (Bandit, 70.0, -.5), (Sprout, 110.0, .8), (Sprout, 140.0, -.1), (Mossling, 200.0, .2), (Bandit, 260.0, -.6), (Sprout, 300.0, .6), (Mossling, 360.0, -.2) } },
             new RoadGroup { At = 2920, Who = new[] { (Sprout, 0.0, .6), (Sprout, 30.0, -.6), (Boar, 90.0, .1), (Sprout, 130.0, .8), (Sprout, 170.0, -.8), (Bandit, 220.0, .4), (Sprout, 250.0, -.3), (Bandit, 300.0, -.6), (Sprout, 330.0, .7) } },
-            new RoadGroup { At = 3680, Who = new[] { (Thornheart, 0.0, 0.0), (Sprout, -200.0, .7), (Sprout, -170.0, -.7), (Sprout, 190.0, .5), (Sprout, 220.0, -.5), (Sprout, 260.0, .2) } }
+            new RoadGroup { At = 3680, Who = new[] { (Thornheart, 0.0, 0.0), (Sprout, -260.0, .7), (Sprout, -225.0, -.7), (Sprout, 250.0, .5), (Sprout, 285.0, -.5), (Sprout, 330.0, .2) } }
         };
     }
 }

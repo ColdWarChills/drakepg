@@ -10,16 +10,17 @@ namespace Drakepg
     /// <summary>
     /// The row of the road (2026-12-23): the heroes' skills as blocks. They come in from the right, neighbours of one hero join,
     /// three at the most, and a press sends the whole piece up to its hero, who does it. Nothing is written on a block and
-    /// nothing marks the best one: the face says whose it is, the joined paper how many go at once.
+    /// nothing marks the best one: the face says whose it is, the joined paper how many go at once. A press bursts into light,
+    /// and three that join flash white, as in the video of Crusaders Quest he sent.
     /// </summary>
     internal sealed class RoadRow : VisualElement
     {
-        const float Top0 = 540, W = 87, H = 114, Pitch = 93, Left = 221.5f, Top = 34;
+        const float Top0 = 540, W = 99, H = 129.7f, Pitch = 106, Left = 166.5f, Top = 31;
 
         sealed class Tile
         {
             public int Id, Seat, Kind;
-            public float X, Lift, Pop, Tilt, Gone;
+            public float X, Lift, Pop, Tilt, Gone, Grow;
             /// <summary>The piece it has just grown into: shown once the two sides have met.</summary>
             public int Grew;
             public bool Cast;
@@ -32,6 +33,11 @@ namespace Drakepg
         readonly Func<int, Vector2> place;
         readonly List<Tile> tiles = new List<Tile>(), leaving = new List<Tile>();
         readonly Stack<Tile> free = new Stack<Tile>();
+
+        /// <summary>Light over the row for a moment: a pressed block's burst, or the flash of a piece that has joined (Wide over 0).</summary>
+        sealed class Shine { public Vector2 At; public Color C; public float T, Last, Wide; public int Size; public float Turn; public Tile Of; }
+        readonly List<Shine> shines = new List<Shine>();
+        readonly VisualElement light;
         float sunk;
         /// <summary>A driven play points here (a place in the row), -1: the mouse does.</summary>
         public int Point = -1;
@@ -64,6 +70,11 @@ namespace Drakepg
                 if (id != 0) Press(id);
             });
             foreach (var b in fight.Row) tiles.Add(Make(b, Pitch * tiles.Count));
+            light = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(light, 0, 0);
+            Ui.Size(light, 1280, 180);
+            light.generateVisualContent += Shining;
+            Add(light);
             Step(0);
         }
 
@@ -72,6 +83,82 @@ namespace Drakepg
             ClimbRack.Fall(ctx, -34, 84, 184);
             ClimbRack.Sheet(ctx, new Rect(Left - 9, Top - 8, RoadFight.Places * Pitch + 12, H + 17), 7);
             for (int i = 0; i < RoadFight.Places; i++) ClimbRack.Hole(ctx, new Rect(Left + Pitch * i, Top, W, H), 4);
+        }
+
+        void Shining(MeshGenerationContext ctx)
+        {
+            var p = ctx.painter2D;
+            foreach (var s in shines)
+            {
+                float u = Mathf.Clamp01(s.T / s.Last), out_ = 1 - (1 - u) * (1 - u) * (1 - u), left = 1 - u;
+                if (s.Wide > 0)
+                {
+                    // White over the whole piece while it swells, and a soft edge of light round it.
+                    if (!s.Of.Cast) Flash(ctx, s.At + new Vector2(0, s.Of.Lift - 12 * s.Of.Grow), new Vector2(s.Wide, H) * (.5f * (1 + s.Of.Grow)), left * left * (s.Size == 3 ? 1 : .5f));
+                    continue;
+                }
+                Glow(ctx, s.At, Mathf.Lerp(46, 104 + 10 * s.Size, out_), s.C, left);
+                // Scraps of its paper fly off.
+                for (int i = 0; i < 9; i++)
+                {
+                    float way = (s.Turn + i * 40 + 13 * Mathf.Sin(i * 7.3f + s.Turn)) * Mathf.Deg2Rad, far = (46 + 74 * Mathf.Abs(Mathf.Sin(i * 3.7f + s.Turn))) * out_, side = 3.6f * left + 1.4f;
+                    var at = s.At + new Vector2(Mathf.Cos(way) * far, Mathf.Sin(way) * far + 46 * u * u);
+                    Vector2 d1 = new Vector2(Mathf.Cos(way * 2 + 9 * u), Mathf.Sin(way * 2 + 9 * u)) * side, d2 = new Vector2(-d1.y, d1.x);
+                    var c = Color.Lerp(s.C, Color.white, i % 3 * .4f);
+                    c.a = Mathf.Clamp01(left * 2.2f);
+                    p.fillColor = c;
+                    p.BeginPath();
+                    p.MoveTo(at + d1); p.LineTo(at + d2); p.LineTo(at - d1); p.LineTo(at - d2);
+                    p.ClosePath();
+                    p.Fill();
+                }
+            }
+        }
+
+        static readonly float[] FlashOut = { 0, 0, 20 }, FlashLit = { .74f, .5f, 0 };
+        static void Flash(MeshGenerationContext ctx, Vector2 mid, Vector2 half, float a)
+        {
+            var mesh = ctx.Allocate(12, 6 + 24);
+            for (int k = 0; k < 3; k++)
+                for (int i = 0; i < 4; i++)
+                    mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x + (i == 0 || i == 3 ? -1 : 1) * (half.x + FlashOut[k]), mid.y + (i < 2 ? -1 : 1) * (half.y + FlashOut[k]), Vertex.nearZ),
+                        tint = new Color(1, 1, 1, a * FlashLit[k]) });
+            foreach (int v in new[] { 0, 1, 2, 0, 2, 3 }) mesh.SetNextIndex((ushort)v);
+            for (int i = 0; i < 4; i++)
+            {
+                int j = (i + 1) % 4;
+                // The edge, from the inside out, in the same turn as the middle.
+                foreach (int v in new[] { 4 + i, 8 + i, 8 + j, 4 + i, 8 + j, 4 + j }) mesh.SetNextIndex((ushort)v);
+            }
+        }
+
+        // A soft ball of light: white in the middle, the mask's colour round it, nothing at its edge.
+        static readonly float[] GlowAt = { 0, .26f, .55f, 1 }, GlowLit = { 1, .9f, .42f, 0 }, GlowWhite = { 1, .7f, .12f, 0 };
+        static void Glow(MeshGenerationContext ctx, Vector2 at, float r, Color c, float a)
+        {
+            const int Round = 28;
+            int rings = GlowAt.Length;
+            var mesh = ctx.Allocate(rings * Round, (rings - 1) * Round * 6);
+            for (int k = 0; k < rings; k++)
+                for (int i = 0; i < Round; i++)
+                {
+                    float w = i * Mathf.PI * 2 / Round;
+                    var ink = Color.Lerp(c, Color.white, GlowWhite[k]);
+                    ink.a = a * GlowLit[k];
+                    mesh.SetNextVertex(new Vertex { position = new Vector3(at.x + Mathf.Cos(w) * r * GlowAt[k], at.y + Mathf.Sin(w) * r * GlowAt[k], Vertex.nearZ), tint = ink });
+                }
+            for (int k = 0; k + 1 < rings; k++)
+                for (int i = 0; i < Round; i++)
+                {
+                    int j = (i + 1) % Round, a0 = k * Round + i, a1 = k * Round + j, b0 = a0 + Round, b1 = a1 + Round;
+                    foreach (int v in new[] { a0, b0, b1, a0, b1, a1 }) mesh.SetNextIndex((ushort)v);
+                }
+        }
+
+        void Light(Shine s)
+        {
+            shines.Add(s);
+            light.BringToFront();
         }
 
         Tile Make(RoadBlock b, float x)
@@ -148,6 +235,7 @@ namespace Drakepg
                 t.Gone = 0;
                 t.To = to + new Vector2((i - (size - 1) * .5f) * Pitch * .42f, 0);
                 leaving.Add(t);
+                Light(new Shine { At = new Vector2(Left + t.X + W * .5f, Top + H * .5f), C = MaskClimbScreen.Light(t.Kind), Last = .24f + .04f * size, Size = size, Turn = t.Id * 47 % 360 });
             }
             Sfx.Once("deal", size == 3 ? .8f : size == 2 ? .95f : 1.12f);
             return true;
@@ -206,7 +294,7 @@ namespace Drakepg
                 var t = tiles[i];
                 float to = Pitch * i, way = (to - t.X) * (1 - Mathf.Exp(-dt * 14));
                 // They glide in at one speed and come to rest softly.
-                t.X += Mathf.Clamp(way, -2700 * dt, 2700 * dt);
+                t.X += Mathf.Clamp(way, -3100 * dt, 3100 * dt);
             }
             for (int i = 0; i < tiles.Count;)
             {
@@ -224,6 +312,7 @@ namespace Drakepg
                     int g = tiles[i].Grew;
                     for (int j = i; j < i + n; j++) { tiles[j].Pop = 1; tiles[j].Grew = 0; }
                     Sfx.Once("join", g >= 3 ? 1.18f : .95f);
+                    Light(new Shine { At = new Vector2(Left + (tiles[i].X + tiles[i + n - 1].X) * .5f + W * .5f, Top + H * .5f), Wide = tiles[i + n - 1].X - tiles[i].X + W, Last = n == 3 ? .36f : .24f, Size = n, Of = tiles[i] });
                 }
                 float mid = (tiles[i].X + tiles[i + n - 1].X) * .5f;
                 for (int j = i; j < i + n; j++)
@@ -233,6 +322,7 @@ namespace Drakepg
                     t.Pop = Mathf.Max(0, t.Pop - dt * (n == 3 ? 3.2f : 4.2f));
                     // The whole piece swells as one card, about its own middle.
                     float grow = (n == 3 ? .15f : .08f) * Mathf.Sin(Mathf.PI * t.Pop);
+                    t.Grow = grow;
                     t.Box.style.translate = new Translate(t.X + (t.X - mid) * grow, t.Lift - 12 * grow);
                     t.Box.style.scale = new Scale(Vector3.one * (1 + grow));
                     t.Box.style.opacity = Mathf.Clamp01((Pitch * (RoadFight.Places + .45f) - t.X) / (Pitch * .5f));
@@ -266,6 +356,12 @@ namespace Drakepg
                     t.Box.style.rotate = new Rotate(new Angle(t.Tilt * u));
                     t.Box.style.opacity = 1 - u;
                 }
+            }
+            if (shines.Count > 0)
+            {
+                foreach (var s in shines) s.T += dt;
+                shines.RemoveAll(s => s.T >= s.Last);
+                light.MarkDirtyRepaint();
             }
             sunk = Mathf.MoveTowards(sunk, Down ? 1 : 0, dt / .5f);
             style.translate = new Translate(0, 210 * sunk * sunk * (3 - 2 * sunk));

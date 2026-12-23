@@ -26,6 +26,7 @@ namespace Drakepg
         readonly Dictionary<int, RoadFoe> foeOf = new Dictionary<int, RoadFoe>();
         readonly HashSet<int> aimed = new HashSet<int>();
         RoadFx fx;
+        RoadNumbers numbers;
         VisualElement hud, veil;
         int priorRate;
         float over, lead;
@@ -56,6 +57,9 @@ namespace Drakepg
             hud = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             hud.pickingMode = PickingMode.Ignore;
             fx = new RoadFx(World, Fight);
+            var layer = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
+            layer.pickingMode = PickingMode.Ignore;
+            numbers = new RoadNumbers(layer);
             lead = (float)Fight.Heroes[0].X;
             foreach (var h in Fight.Heroes) Heroes.Add(new RoadHero(World, h));
             Meet();
@@ -144,6 +148,7 @@ namespace Drakepg
                 f.Step(dt, Stage.Sees((float)f.Of.X, 260));
             }
             fx.Step(dt, Heroes);
+            numbers.Step(dt, Stage);
             Row.Step(dt);
             StepHud(dt);
             if (!Over) return;
@@ -165,7 +170,12 @@ namespace Drakepg
                 case RoadCue.Act: if (hero != null) fx.Act(hero, e.Size); break;
                 case RoadCue.Hurt:
                     if (hero != null) { hero.Hurt(e.Amount); fx.Harm(hero, e.Amount); }
-                    else if (foe != null && foe.Made) { foe.Struck(e.Amount, e.Size); fx.Hit(foe, e); }
+                    else if (foe != null && foe.Made)
+                    {
+                        foe.Struck(e.Amount, e.Size);
+                        fx.Hit(foe, e);
+                        if (e.By >= 0) numbers.Add(foe, e.Amount, Fight.Heroes[e.By].Kind, e.Size);
+                    }
                     break;
                 case RoadCue.Land: fx.Land(e.Look, (float)e.X, e.Size); break;
                 case RoadCue.Fall:

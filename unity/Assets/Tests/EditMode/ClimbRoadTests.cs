@@ -45,11 +45,14 @@ namespace Drakepg.Tests
         public void TheFirstRowShowsHowThreeAreMade()
         {
             var f = Quiet(1);
+            Assert.AreEqual(7, f.Row.Count);
+            Assert.AreEqual(3, f.Play(f.Row[0].Id), "three lie ready");
+            Assert.AreEqual(4, f.Row.Count);
             Assert.AreEqual(2, f.PieceAt(1).size);
+            while (f.Row.Count < 5 || f.Row[4].Slide > 0) f.Step(1 / 60.0);
             Assert.AreEqual(1, f.Play(f.Row[3].Id), "the one between them");
             Assert.AreEqual(3, f.PieceAt(1).size);
             Assert.AreEqual(3, f.Play(f.Row[2].Id));
-            Assert.AreEqual(1, f.Row.Count);
         }
 
         static double Dealt(int seat, int size)
