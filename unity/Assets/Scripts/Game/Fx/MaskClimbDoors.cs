@@ -120,7 +120,7 @@ namespace Drakepg
 
         // Two short lines at most; the full sentence stays on the pause screen's hover.
         static string DoorWords(ClimbTwist t) => t == ClimbTwist.Stampede ? "A charger leads every wave." : t == ClimbTwist.Swarm ? "Many more, but weaker."
-            : t == ClimbTwist.FullHand ? "A full row, and blocks come faster." : t == ClimbTwist.SlowHands ? "New blocks come slower."
+            : t == ClimbTwist.FullHand ? "The row fills up." : t == ClimbTwist.SlowHands ? "New blocks come slower."
             : t == ClimbTwist.TwinLeaders ? "Two heavies lead every wave." : t == ClimbTwist.RearGuard ? "A giant walks at the back." : "";
 
         string PrizeWords(ClimbDoor door) => door.Prize == DoorPrize.Ink ? $"{door.Amount} ink" : door.Prize == DoorPrize.Mend ? $"Every mask mends {door.Amount} now"
@@ -285,8 +285,7 @@ namespace Drakepg
             overlay = Veil(Design.Hex(0x0c1820, .94f));
             overlay.name = "climb-spoils";
             Ui.Text(overlay, 640, 76, (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier) : "The boss").ToUpperInvariant() + " LEFT THESE", 20, Word(Brass), true, .5f, .5f);
-            bool fuse = Run.Offer.Count > 0 && Run.Offer[0].IsFuse;
-            Title(overlay, 640, 127, fuse ? "Fuse two masks" : Run.SpoilPicks > 1 ? "Take two" : "Take one", 50, Word(Cream));
+            Title(overlay, 640, 127, Run.SpoilPicks > 1 ? "Take two" : OfferTitle(), 50, Word(Cream));
             bool any = false;
             var fan = CardFan(overlay, 196, Run.Offer.Count, out float x0);
             for (int i = 0; i < Run.Offer.Count; i++)
@@ -300,7 +299,7 @@ namespace Drakepg
             }
             // Every row card at its best: nothing left to choose here.
             if (!any) { NextClimb(); return; }
-            Ui.Text(overlay, 640, 604, "Every mask is whole again. Your cards come along.", 21, Word(Muted), false, .5f, .5f);
+            Ui.Text(overlay, 640, 604, Run.Leaps ? "Every mask is whole again." : "Every mask is whole again. Your cards come along.", 21, Word(Muted), false, .5f, .5f);
             AgainButton(overlay, 656);
             Sfx.Once("deal");
         }

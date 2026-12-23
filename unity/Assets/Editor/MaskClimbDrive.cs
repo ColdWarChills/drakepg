@@ -1623,6 +1623,11 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>FullRun also saves a picture every so many seconds of the fight, by climb and time (0: none), to see its pace.</summary>
+        public static float Lapse = 0;
+        /// <summary>Seconds between two clicks of FullRun's hand; a person takes 1.1 to 1.4.</summary>
+        public static float Beat = .6f;
+
         /// <summary>
         /// A whole run as a new player starts it, on a test progress file (never his): climb 1 with its lessons, the cards,
         /// the doors, the bosses' spoils, on through climb 3 and the ending into the next lap, until it is lost or `acts`
@@ -1686,6 +1691,7 @@ namespace Drakepg.EditorTools
                 else GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,begin)),0);
                 yield return Frames(20);
                 float next=0, bearerFor=0;
+                int floorAt=0;
                 int won=0, wait=0, chainFrames=0, hadCards=0, flown=0, fused=-1, cueFrames=0;
                 string cue="";
                 var strongFrames=new int[RowCards.Count];
@@ -1698,6 +1704,13 @@ namespace Drakepg.EditorTools
                     yield return new WaitForEndOfFrame();
                     if (!(GameRoot.I.Screen is MaskClimbScreen s)) { log.Append("left the climb; "); break; }
                     var c=s.Run;
+                    if (Lapse>0 && c.State==MaskClimb.Phase.Fighting)
+                    {
+                        string at=$"t{won+1}_{(int)(c.ClimbTime/Lapse)*Lapse:000}";
+                        if (!taken.Contains(at)) Save(at);
+                    }
+                    // Its clock starts again with every floor, also one that ran straight on.
+                    if (c.Floor!=floorAt) { floorAt=c.Floor; next=0; }
                     if (c!=known) { known=c; boss=null; fell=0; next=0; wait=0; hadCards=c.CardsTaken; flown=0; log.Append($"climb {c.Tier} depth {c.Depth}, cards {c.CardsTaken}; "); }
                     if (tick%600==0) Status=$"Full run: climb {c.Tier} floor {c.Floor} wave {c.Wave} {c.State} health {c.Health}; "+log;
                     // A floor or a climb is clear: its word.
@@ -1814,7 +1827,7 @@ namespace Drakepg.EditorTools
                             continue;
                         }
                     }
-                    int slot=ClimbRunBot.NextCast(c,hand);
+                    int slot=ClimbRunBot.NextCast(c,hand,-1,rng);
                     if (slot<0) continue;
                     if (c.Row[slot].Big)
                     {
@@ -1855,7 +1868,7 @@ namespace Drakepg.EditorTools
                         if (i==16 || i==26) Save("team_"+shots+(i==16 ? "b" : "c")+"_act");
                     }
                     if (c.LinksCast>before && !taken.Contains("link")) { for (int i=0;i<9;i++) yield return new WaitForEndOfFrame(); Save("link"); }
-                    next=c.Time+.5f+(float)rng.NextDouble()*.2f;
+                    next=c.Time+Beat-.1f+(float)rng.NextDouble()*.2f;
                 }
                 GameRoot.I.Go(new MaskClimbTitle(),0);
                 yield return Frames(20);

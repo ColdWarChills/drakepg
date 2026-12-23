@@ -191,7 +191,8 @@ namespace Drakepg.Rules
 
         // --- The deal ---
         // In a run one of the three cards is a row card (from the second deal of a first climb's lesson).
-        bool RowCardDue => InRun && !(Lesson && Floor <= 1) && FreeCards(1).Count > 0;
+        // 2026-12-23: none before the masks are known, a run's first two climbs (RowCardsFrom, MaskClimb.Growth.cs).
+        bool RowCardDue => InRun && (Merged ? ActsDone + (State == Phase.Won ? 1 : 0) >= RowCardsFrom : !(Lesson && Floor <= 1)) && FreeCards(1).Count > 0;
 
         List<RowCard> FreeCards(int needed)
         {
@@ -385,7 +386,9 @@ namespace Drakepg.Rules
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.
         // The fourth to sixth climb go through the first three stages again: from there it climbs on, so each is a little harder
         // than the last (2026-12-23, the bots' `far`; before, the fourth and fifth were a rest).
-        internal static float[] RunHp = { 1, 2.3f, 4.2f, 5, 6, 7.2f }, RunHit = { 1, 1.5f, 1.9f, 2.6f, 2.9f, 3.2f };
+        // With climb 1 sturdier itself (EaseHp) and a click every 1.3 s (`bots.dll feel 10`): one that mashes the biggest piece wins
+        // climb 1, 4 of 10 at climb 2 and 1 of 4 at climb 3; a careless hand all, 9 of 10 and 3 of 9; a careful one all, all and 9 of 10.
+        internal static float[] RunHp = { 1, 2.4f, 4.2f, 5, 6, 7 }, RunHit = { 1, 1.5f, 1.9f, 2.6f, 2.9f, 3.2f };
         static float ByActs(float[] table, int acts) => acts < table.Length ? table[acts] : table[table.Length - 1] * (1 + .2f * (acts - table.Length + 1));
         float RunTough => ActsDone == 0 ? 1 : ByActs(RunHp, ActsDone);
         float RunHard => ActsDone == 0 ? 1 : ByActs(RunHit, ActsDone);

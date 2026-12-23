@@ -216,11 +216,14 @@ namespace Drakepg
 
         /// <summary>Whether a click on the row plays a block now (a setup climb: at every moment of a floor).</summary>
         public bool TakesBlocks => InputEnabled && !paused && overlay == null && Run.CanPlay;
+        /// <summary>A block may be moved now (Storm leading), asleep or not.</summary>
+        bool MovesBlocks => InputEnabled && !paused && overlay == null && Run.Acting;
         /// <summary>The three upgrade cards are up and take a click or the keys 1, 2, 3.</summary>
         public bool Cards => InputEnabled && !paused && overlay != null && Run.State == Phase.Choosing;
 
         public void Play(int slot)
         {
+            if (MovesBlocks && Run.Asleep && slot >= 0 && slot < Run.Row.Count) { StillAsleep(slot); return; }
             if (!TakesBlocks || slot < 0 || slot >= Run.Row.Count) return;
             int start = 0;
             while (start+Run.Span(start) <= slot) start += Run.Span(start);
@@ -248,7 +251,7 @@ namespace Drakepg
             // Four or five blocks (a row card) sound, look and teach as a triple does.
             size = Math.Min(3,size);
             if (linked) Learn(ClimbLesson.Chain);
-            LessonCast(size,golden);
+            LessonCast(size,golden,kind);
             // Frost leading keeps a joined piece: it freezes where it lies.
             bool kept = Run.Lead == Frost && start < Run.Row.Count && Run.Row[start].Kept && blocks > 1;
             if (kept) joined = false; else CloseRow(start,blocks,stayed,joined,kind,hunts ? reach : null);
@@ -491,7 +494,7 @@ namespace Drakepg
                 bool smash = gold && n >= Run.SmashSize && t.Ice <= 0;
                 // A charge on its way: a group that turns it carries the charge's colour on its outline, nothing more.
                 bool answers = charge > 0 && n >= need && t.Ice <= 0;
-                bool hot = hover >= first && hover < first+n;
+                bool hot = hover >= first && hover < first+n && !Run.Asleep;
                 cards[i].Kind=t.Kind;
                 // The lesson's pick: tile 2 in the dark bar; on paper the whole piece holding it, so a pair never steps.
                 // In the first climb of all only: later its gold rim lay on a plain block of 6 (2026-12-23).
@@ -628,9 +631,7 @@ namespace Drakepg
             choice.Clear();
             bool two = Run.PicksLeft > 1;
             const bool paper = true;
-            // (A run left before its boss's choice was made asks for the fusion here.)
-            bool fuse = Run.Offer.Count > 0 && Run.Offer[0].IsFuse;
-            Title(choice,640,121,fuse ? "Fuse two masks" : Run.InRun ? two ? "Take two" : "Take one" : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
+            Title(choice,640,121,Run.InRun ? two ? "Take two" : OfferTitle() : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
             Ui.Text(choice,640,164,Run.InRun ? "Every mask mends. A broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
                 : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
             var fan = CardFan(choice,204,Run.Offer.Count,out float x0);

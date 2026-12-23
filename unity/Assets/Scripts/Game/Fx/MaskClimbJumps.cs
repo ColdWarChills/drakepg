@@ -402,10 +402,13 @@ namespace Drakepg
         // The one gold piece: the click that makes the most hits now. (Without leaping hits: a piece at its mask's best size.)
         // It rests while a charge runs in (2026-12-23: gold lay on the very piece to keep for it), and while a hint's arrow stands
         // on another piece (the first second of all said "Click" over one block and lit the one beside it).
+        // Off since 2026-12-23, his "I just mash any highlighted combos and it works out": the number on a piece is the question's
+        // help, a mark on the best one was its answer.
+        internal static bool GoldMark = false;
         int goldAt = -1;
         int GoldNow()
         {
-            if (!Run.Leaps || ChargeShown(Run.Charger) > 0 || FirstClimbCues && !Knows(ClimbLesson.Click)) return -1;
+            if (!GoldMark || !Run.Leaps || ChargeShown(Run.Charger) > 0 || FirstClimbCues && !Knows(ClimbLesson.Click)) return -1;
             int best = Run.BestPiece;
             bool elsewhere = cueOn is ClimbLesson cue && cue != ClimbLesson.Slow && cue != ClimbLesson.BestSize &&
                 CuePiece >= 0 && CuePiece < Run.Row.Count && Run.StartOf(CuePiece) != best;

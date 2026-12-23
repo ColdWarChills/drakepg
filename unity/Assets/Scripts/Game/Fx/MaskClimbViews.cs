@@ -670,7 +670,7 @@ namespace Drakepg
                 return d <= all ? first+close*d-(close-far)*d*d/(2*all) : end+(d-all)*far;
             }
             /// <summary>Where on a road the light of the masks ends: nobody can be struck beyond it.</summary>
-            public float LightEnds(int road) => S(Edge-40,road);
+            public float LightEnds(int road) => S(Lit,road);
             public override float Zoom => Plan.Zoom;
             public override Vector2 Centre => Plan.Centre;
             public override int Roads => Plan.Roads;

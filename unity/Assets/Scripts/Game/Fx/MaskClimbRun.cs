@@ -100,7 +100,7 @@ namespace Drakepg
             // Beside the row: the run's cards by name.
             corner = Ui.Rect(tray, 985, 26, 290, 154, Color.clear);
             corner.pickingMode = PickingMode.Ignore;
-            cardsWord = Ui.Text(corner, 0, 8, "YOUR CARDS", 13, ClimbSkin.Quiet, true, 0, .5f);
+            cardsWord = Ui.Text(corner, 0, 8, "YOUR MASKS", 13, ClimbSkin.Quiet, true, 0, .5f);
             cardRow = Ui.Rect(corner, 0, 20, 290, SignsHigh, Color.clear);
             cardRow.pickingMode = PickingMode.Ignore;
             // How long the chain is by now, off the stage, over the slow bar. How much harder the next link hits is said once, on
@@ -161,7 +161,7 @@ namespace Drakepg
             for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++) if (Run.Under((ClimbCurse)i)) all++;
             var (one, other) = Run.Fused;
             if (one >= 0) all++;
-            foreach (int k in Run.Worn) if (Run.Levels[k] > 1) all++;
+            all += Run.Worn.Count;
             Show(cardsWord, all > 0);
             if (all == 0) return;
             int per = all <= 5 ? 5 : Mathf.Max(5, (all + 1) / 2);
@@ -193,14 +193,16 @@ namespace Drakepg
                 new ClimbMask(row, side * .78f, (step - 1) * .5f, side * .76f, other);
                 Tooltip.Attach(row, pair, $"{ClimbBook.MaskNames[one]} and {ClimbBook.MaskNames[other]}. {ClimbBook.FusedWords(one, other)}");
             }
-            // The step each mask is at (two critics took "Double shot" and looked for it here in vain).
+            // The three masks and how many of their blocks to join, always there (2026-12-23, his "I can't distinguish any reason
+            // behind blocks", "I don't know what masks do yet"); under the pointer what each does at its level.
             foreach (int k in Run.Worn)
             {
-                int open = Run.Levels[k] - 1;
-                if (open < 1) continue;
-                var (row, _, _, _) = Row(ClimbBook.LevelNames[k, open], ClimbSkin.Words);
+                string best = ClimbBook.BestWords(k).ToLowerInvariant();
+                var (row, _, _, _) = Row(all <= 5 ? $"{ClimbBook.MaskNames[k]}: {best}" : ClimbBook.MaskNames[k], ClimbSkin.Words);
                 new ClimbMask(row, side * .5f, (step - 1) * .5f, side, k);
-                Tooltip.Attach(row, $"{ClimbBook.MaskNames[k]}  \u00b7  {ClimbBook.LevelNames[k, open]}", ClimbBook.LevelWords[k, open]);
+                string does = "";
+                for (int l = 0; l < Run.Levels[k]; l++) does += (l > 0 ? "\n" : "") + ClimbBook.LevelWords[k, l];
+                Tooltip.Attach(row, $"{ClimbBook.MaskNames[k]}  \u00b7  level {Run.Levels[k]}  \u00b7  {best}", does);
             }
             foreach (int i in signOrder)
             {

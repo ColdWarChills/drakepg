@@ -66,7 +66,7 @@ namespace Drakepg.Rules
               "Explosions hit twice as hard." },
             { "Who falls to it leaves a soul that shoots for you.", "Each soul shot strikes three times.", "Souls set what they hit on fire.",
               "Each soul also mends your weakest mask." },
-            { "Who falls to it bursts into thorns.", "Thorns slow whoever wears them.", "Six thorns in one burst at once.",
+            { "Its blocks grow by themselves. Who falls to it bursts into thorns.", "Thorns slow whoever wears them.", "Six thorns in one burst at once.",
               "Bursting thorns stick in the next one." },
             { "A pair also calls lightning on the farthest one.", "The lightning strikes everyone on its way.", "Lightning hits half again as hard.",
               "A pair calls two bolts of lightning." },
@@ -103,7 +103,7 @@ namespace Drakepg.Rules
 
         public static string JobName(MaskClimb.Job j) => j == MaskClimb.Job.Tank ? "Tank" : j == MaskClimb.Job.Physical ? "Physical" : "Magic";
         /// <summary>One plain line on the group size a mask is best cast in.</summary>
-        public static string BestWords(int kind) => MaskClimb.BestOf[kind] switch
+        public static string BestWords(int kind) => kind == MaskClimb.Thorn && MaskClimb.Jumping ? "Grows into threes" : MaskClimb.BestOf[kind] switch
         {
             1 => "Strong alone",
             2 => "Best in pairs",
@@ -194,7 +194,7 @@ namespace Drakepg.Rules
             ClimbTwist.SlowHands => "Blocks come a quarter slower.",
             ClimbTwist.TwinLeaders => "The first two of every wave are heavy.",
             ClimbTwist.RearGuard => "A bigger heavy walks at the back and drives the tougher line in front faster.",
-            ClimbTwist.FullHand => "The row starts full and blocks come faster.",
+            ClimbTwist.FullHand => "The row starts full.",
             _ => ""
         };
 

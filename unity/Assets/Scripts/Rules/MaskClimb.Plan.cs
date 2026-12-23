@@ -39,11 +39,16 @@ namespace Drakepg.Rules
         float EnterFrom => Edge + 130 + (LessonFloor ? LessonMarch : March);
         const float EaseIn = 75, EaseFloor = .22f;
         static float Ease(float gap) => Math.Max(EaseFloor, Math.Min(1, gap / EaseIn));
-        // Tests and bots: the quicker draw when the row runs low (2 blocks or fewer).
-        internal static bool Refill = true;
+        // The quicker draw when the row runs low (2 blocks or fewer): off since 2026-12-23, it paid whoever spent his blocks
+        // without looking (tests and bots may put it on).
+        internal static bool Refill = false;
+        /// <summary>How much quicker blocks come while they sleep (nobody in the light): each wave is met with a full row, and in the
+        /// fight itself they come slowly.</summary>
+        internal static float RestDraw = 2;
         // Monsters' health in setup climbs, on top of HpScale: the walk-in gives free hits, so they come a little tougher
         // (1.3 before the crowd, which takes some of the casts).
-        internal static float Tougher = 1.1f;
+        // 2026-12-23: .6 with the slow blocks, for about a third of the casts.
+        internal static float Tougher = .6f;
         int lined;
 
         FloorPlan[] plans;
@@ -74,11 +79,14 @@ namespace Drakepg.Rules
         // boss fight, half of the Frostbinder's without one freeze.
         // 2026-12-23: in climbs 2 and 3 they swing half again as often and each blow takes less: danger comes in small bites one
         // can answer, not in one late blow (as many climbs won, the health goes in more and smaller steps).
+        // Later that day PlainHit .5, .16 and .13 to .28, .09 and .08: they take several good pieces now (EaseHp) and so more of
+        // them reach the masks.
         internal static float[] PlainWind = { .8f, 1.2f, 1 }, BossWind = { .7f, .9f, .8f },
-            PlainHit = { .5f, .16f, .13f }, BossScale = { .5f, .22f, .19f };
-        // How much harder than its plain swing a monster's charge hits, climb by climb. So one that nobody stops costs 12 to 16
-        // of a mask's 44 in climb 1 and 3 to 6 in climbs 2 and 3; HardCharges (the cheats' sheet) makes it the same everywhere.
-        internal static float[] RushHit = { 1.5f, 1.5f, 1.5f };
+            PlainHit = { .28f, .09f, .08f }, BossScale = { .5f, .22f, .19f };
+        // How much harder than its plain swing a monster's charge hits, climb by climb: one that nobody stops costs about a quarter
+        // of a mask in every climb (2026-12-23; until then 3 to 6 of 44 in climbs 2 and 3: the loudest sign of the fight cost
+        // nothing to ignore). As many climbs are won either way; it is the reason to keep two blocks joined.
+        internal static float[] RushHit = { 2.7f, 7, 7 };
         /// <summary>The boss's wind-up rate in this climb.</summary>
         float BossRate => BossWind[Setup.Tier - 1];
 
@@ -86,7 +94,7 @@ namespace Drakepg.Rules
         public ClimbTwist TwistOf(int floor) => plans == null || floor < 1 || floor > Last ? ClimbTwist.None : twists[floor];
         public ClimbTwist CurrentTwist => TwistOf(Floor);
         public ClimbTwist NextTwist => TwistOf(Floor + 1);
-        static float DrawScale(ClimbTwist t) => t == ClimbTwist.SlowHands ? 1.25f : t == ClimbTwist.FullHand ? .8f : 1;
+        static float DrawScale(ClimbTwist t) => t == ClimbTwist.SlowHands ? 1.25f : 1;
 
         void Plan()
         {
@@ -177,7 +185,7 @@ namespace Drakepg.Rules
             twists[f] = twist;
             var draw = new Random(unchecked(Seed * 31337 + f * 977 + (int)twist));
             plans[f - 1] = PlanFloor(f, twist, draw);
-            ArmourFloor(plans[f - 1], draw, ShieldsPerWave(f));
+            ArmourFloor(plans[f - 1], draw, ShieldsPerWave(f), ShieldWaves(f));
             AddPacks(plans[f - 1], f, twist);
         }
 
@@ -271,15 +279,19 @@ namespace Drakepg.Rules
         /// were). Never the boss or the mid boss; the wave's leader only when the rest are too few.</summary>
         void PlanArmour(Random pick)
         {
-            for (int f = 1; f <= plans.Length; f++) ArmourFloor(plans[f - 1], pick, ShieldsPerWave(f));
+            for (int f = 1; f <= plans.Length; f++) ArmourFloor(plans[f - 1], pick, ShieldsPerWave(f), ShieldWaves(f));
         }
 
-        void ArmourFloor(FloorPlan p, Random pick, int n)
+        // A first climb's first shield comes alone on its floor (2026-12-23): one of each of three waves stood together at the masks
+        // of whoever had not understood it yet, and he lost there (9 of 40 that only mash; 1 of 40 in any later climb 1).
+        int ShieldWaves(int floor) => Lesson && floor == 2 ? 1 : Waves;
+
+        void ArmourFloor(FloorPlan p, Random pick, int n, int waves)
         {
             if (n == 0) return;
             {
                 p.Armor = new bool[p.Source.Length];
-                for (int w = 0; w < Waves; w++)
+                for (int w = 0; w < waves; w++)
                 {
                     int s = p.Start[w], e = p.Start[w + 1];
                     var rest = new List<int>();

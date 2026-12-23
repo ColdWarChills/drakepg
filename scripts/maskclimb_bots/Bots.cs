@@ -655,6 +655,93 @@ public static class Bots
             }
             return;
         }
+        if (args.Length > 0 && args[0] == "feel")
+        {
+            // `feel [runs]`: does the row give a choice, and is a wave seen coming? By climb: the pieces and blocks in the row at a
+            // click and how many are cast; how many each piece would fell (the best one, the middle one); the share of the fight with
+            // nobody in the light, a lull's length and the blocks it leaves; the blocks in the row over time while somebody is there
+            // and the share of it with two or fewer; where they fall (0 the masks, 100 the light's end), small ones and bigger ones,
+            // and the share that falls in the near half; the health lost; clicks a wave. `lesson`: climb 1 as a first climb.
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
+            int runs = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).FirstOrDefault();
+            if (runs == 0) runs = 16;
+            foreach (var h in flags.TryGetValue("hand", out var one) ? one.Split(',').Select(x => (ClimbRunBot.Hand)Enum.Parse(typeof(ClimbRunBot.Hand), x)).ToArray() : new[] { ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Holder })
+            {
+                var sum = new double[3, 30];
+                System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
+                {
+                    var rng = new Random(seed * 7919 + 17);
+                    var setup = new ClimbSetup { Tier = 1, Worn = new[] { 0, 1, 2 }, Run = true, Lessons = flags.ContainsKey("lesson") };
+                    var see = new CastPreview();
+                    for (int act = 0; act < 3; act++)
+                    {
+                        var c = new MaskClimb(seed * 31 + act, setup);
+                        var n = new double[30];
+                        double lull = 0, low = 1; float last = 0; bool lit = false;
+                        ClimbRunBot.Picking = (m, at) =>
+                        {
+                            var fells = new System.Collections.Generic.List<int>();
+                            int mine = 0;
+                            for (int k = 0; k < m.Row.Count; k += m.Span(k))
+                            {
+                                if (m.Row[k].Ice > 0) continue;
+                                int f = 0;
+                                if (m.Preview(k, see)) for (int j = 0; j < see.Count; j++) if ((see.Marks[j] & CastPreview.Mark.Kill) != 0) f++;
+                                fells.Add(f);
+                                if (k == at) mine = f;
+                            }
+                            fells.Sort();
+                            n[0]++; n[1] += fells.Count; n[2] += m.Row.Count; n[3] += m.Row[at].Big ? 0 : m.SizeAt(at);
+                            n[4] += fells.Count > 0 ? fells[fells.Count - 1] : 0; n[5] += fells.Count > 0 ? fells[fells.Count / 2] : 0; n[6] += mine;
+                            if (fells.Count > 1) n[7]++;
+                        };
+                        ClimbRunBot.Ticked = m =>
+                        {
+                            double dt = Math.Max(0, m.ClimbTime - last); last = m.ClimbTime;
+                            if (m.State != Phase.Fighting) return;
+                            float near = MaskClimb.Lit;
+                            foreach (var e in m.Pack) if (e.Hp > 0 && e.Visible) near = Math.Min(near, e.X);
+                            bool now = near < MaskClimb.Lit;
+                            n[8] += dt;
+                            if (!now) { n[9] += dt; lull += dt; }
+                            else
+                            {
+                                if (!lit && lull > 1.5) { n[10]++; n[11] += lull; n[12] += m.Row.Count; }
+                                lull = 0;
+                                n[13] += dt * m.Row.Count; n[14] += dt; if (m.Row.Count <= 2) n[15] += dt;
+                            }
+                            lit = now;
+                            foreach (var (effect, foe, _) in m.Events)
+                                if (effect == Effect.Death && foe != null && !foe.Routed && !foe.Boss)
+                                {
+                                    double way = Math.Max(0, foe.X - MaskClimb.Front) / (MaskClimb.Lit - MaskClimb.Front);
+                                    int at = foe.Small ? 19 : 22;
+                                    n[at]++; n[at + 1] += Math.Min(1.3, way); if (way < .5) n[at + 2]++;
+                                }
+                            double have = 0, all = 0; foreach (int k in m.Worn) have += m.Masks[k];
+                            all = m.FullHealth; low = Math.Min(low, have / Math.Max(1, all));
+                        };
+                        ClimbRunBot.Climb(c, h, rng, pace, .33);
+                        ClimbRunBot.Ticked = null; ClimbRunBot.Picking = null;
+                        n[16] = 1; n[17] = c.State == Phase.Won ? 1 : 0; n[18] = (c.Floor - 1) * 3 + c.Wave;
+                        n[25] = low;
+                        lock (sum) for (int k = 0; k < 30; k++) sum[act, k] += n[k];
+                        if (c.State != Phase.Won) break;
+                        if (act == 0 && flags.TryGetValue("wear", out var puton)) c.TradeIn(int.Parse(puton), 2);
+                        c.DealSpoils();
+                        while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                        setup = c.After();
+                    }
+                });
+                for (int t = 0; t < 3; t++)
+                {
+                    double S(int k) => sum[t, k]; double D(double a, double b) => b > 0 ? a / b : 0;
+                    if (S(16) == 0) continue;
+                    Console.WriteLine($"  {h,-7} {t + 1}: won {S(17):0}/{S(16):0} {D(S(8), S(16)):0}s | at a click {D(S(1), S(0)):0.0} pieces of {D(S(2), S(0)):0.0} blocks, casts {D(S(3), S(0)):0.0} | fells best {D(S(4), S(0)):0.0} middle {D(S(5), S(0)):0.0} his {D(S(6), S(0)):0.0} | dark {100 * D(S(9), S(8)):0}%, lull {D(S(11), S(10)):0.0}s x{D(S(10), S(16)):0} leaves {D(S(12), S(10)):0.0} | row {D(S(13), S(14)):0.0}, {100 * D(S(15), S(14)):0}% at 2 or fewer | small fall at {100 * D(S(20), S(19)):0} ({100 * D(S(21), S(19)):0}% near), big at {100 * D(S(23), S(22)):0} ({100 * D(S(24), S(22)):0}% near) | low {100 * D(S(25), S(16)):0}% | {D(S(0), S(18)):0.0} clicks a wave");
+                }
+            }
+            return;
+        }
         if (args.Length > 0 && args[0] == "loss")
         {
             // `loss [runs]`: how climbs are lost: seconds from 70% and from 40% of the health to the end, who broke the masks, and

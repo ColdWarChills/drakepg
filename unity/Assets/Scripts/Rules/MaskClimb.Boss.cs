@@ -193,7 +193,7 @@ namespace Drakepg.Rules
             int t = Setup.Tier - 1;
             float scale = Tougher * HpScale[t] * ClimbGrowth.DepthHealth(Depth);
             int hp = (int)((36 + Last * 21) * 2 * scale);
-            CallX = Math.Min(Edge - 160, Math.Max(b.X, Front) + 175);
+            CallX = Math.Min(Lit - 120, Math.Max(b.X, Front) + 175);
             // It walks up beside the serpent and swings too (the stream: whoever stands at the masks fights).
             return new Foe { Id = Total + 100 + MovesMade, Source = Pools[t][Last - 1][0], Called = true, X = CallX, Full = hp, Hp = hp,
                 Speed = WalkSpeed(1.38f, false, 17), Mass = 1.38f, Side = b.Side, Haste = WindOf() };

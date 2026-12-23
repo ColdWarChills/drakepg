@@ -139,7 +139,30 @@ namespace Drakepg.Rules
         internal static bool Merged = true;
         /// <summary>A row card runs deal now.</summary>
         public static bool Deals(RowCard card) => !Merged || RowCards.InDeck(card);
-        bool StopsAfter(int floor) => !InRun || !Merged || floor != 2;
+        // Not in a run's first climb (2026-12-23, his "I don't know what masks do yet and i'm introduced to these things"): there
+        // the mask that did the most rises by itself (RaiseUsed), and the first choice of all comes after the boss.
+        bool StopsAfter(int floor) => !InRun || !Merged || floor != 2 && !Unasked;
+        /// <summary>A climb that asks nothing between its floors: a run's first.</summary>
+        public bool Unasked => InRun && Merged && ActsDone < AskFrom;
+        // Climbs behind him in this run before floors stop for a choice; before a row card can be in it; before two masks fuse.
+        internal static int AskFrom = 1, RowCardsFrom = 2, FuseAfter = 1;
+
+        // Hits each mask made since it last came to a raise.
+        readonly int[] used = new int[Kinds];
+        /// <summary>Masks that rose a level by themselves; the screen shows each and empties this.</summary>
+        public readonly List<int> Raised = new List<int>();
+        // After floors 1 and 3 of a run's first climb: a level for the mask that made the most hits since the last time.
+        void RaiseUsed(int floor)
+        {
+            if (!Unasked || floor == 2) return;
+            int best = -1;
+            foreach (int k in worn) if (Levels[k] < MaxLevel && !Broken(k) && (best < 0 || used[k] > used[best])) best = k;
+            Array.Clear(used, 0, used.Length);
+            if (best < 0) return;
+            Levels[best]++;
+            Raised.Add(best);
+            Taken.Add("level " + ClimbBook.MaskNames[best]);
+        }
 
         // What he passed over at one stop is not dealt at the next (2026-12-23, the second critic: one card lay in four of five
         // choices, "my runs felt alike"), unless there is nothing else.
@@ -179,7 +202,7 @@ namespace Drakepg.Rules
 
         void OpenCards()
         {
-            if (!StopsAfter(Floor)) { MendAll(); BeginFloor(); return; }
+            if (!StopsAfter(Floor)) { MendAll(); RaiseUsed(Floor); BeginFloor(); return; }
             State = Phase.Choosing;
             PayDoor();
             Deal();

@@ -196,22 +196,20 @@ namespace Drakepg.Tests
             Assert.IsTrue(c.TradeIn(Thorn, 2));
             Assert.IsTrue(c.TradeIn(Thorn, 1), "straight to another place");
             CollectionAssert.AreEqual(new[] { Storm, Thorn, Dead }, c.Onward);
-            // The fusion after it is of the three he goes on with.
+            // The choice after it is about the three he goes on with.
             Assert.IsTrue(c.DealSpoils());
-            Assert.IsTrue(c.Offer.All(o => o.IsFuse && o.Kind != Fire && o.Other != Fire));
+            Assert.IsTrue(c.Offer.All(o => !o.IsRow && !o.IsFuse && o.Kind != Fire));
             Assert.IsFalse(c.TradeIn(Thorn, 0), "too late now");
             Assert.IsTrue(c.TakeSpoil(0));
             var next = c.After();
             CollectionAssert.AreEqual(new[] { Storm, Thorn, Dead }, next.Worn);
-            var on = new MaskClimb(3, next);
-            Assert.AreEqual(3, on.Levels[Thorn]);
-            Assert.IsTrue(on.IsFused(Storm) && on.IsFused(Thorn));
+            Assert.GreaterOrEqual(new MaskClimb(3, next).Levels[Thorn], 3);
         }
 
         [Test]
         public void AFusedMaskPassesItsPartOn()
         {
-            var c = WonBoss(2);
+            var c = WonBoss(3);
             Assert.IsTrue(c.Worn.Count(c.IsFused) == 2);
             int slot = System.Array.FindIndex(c.Worn.ToArray(), k => c.IsFused(k)), partner = c.PartnerOf(c.Worn[slot]);
             Assert.IsTrue(c.TradeIn(Frost, slot));
@@ -222,7 +220,7 @@ namespace Drakepg.Tests
         [Test]
         public void ARunLeftBeforeItsFusionIsAskedAgainAtTheNextStop()
         {
-            var c = WonBoss(1);
+            var c = WonBoss(2);
             var next = c.After();
             Assert.Less(next.Kept.FuseA, 0);
             var on = new MaskClimb(3, next);

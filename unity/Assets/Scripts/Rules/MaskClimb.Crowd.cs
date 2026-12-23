@@ -22,17 +22,17 @@ namespace Drakepg.Rules
         /// <summary>A pack walks this many abreast.</summary>
         public const int Abreast = 3;
         // Packs a wave and small ones a pack, by floor.
-        internal static int[] PacksPerWave = { 14, 14, 14, 14 }, PackSize = { 6, 7, 7, 7 };
+        internal static int[] PacksPerWave = { 6, 6, 6, 6 }, PackSize = { 7, 8, 8, 8 };
         /// <summary>So many times as many packs (for the bots' trials).</summary>
         internal static float PackTimes = 1;
         // More in a pack, by climb.
         internal static int[] PackMore = { 0, 2, 4 };
         // Seconds between two packs of a wave setting off: a march of its own beside the bigger ones' (WaveGap).
-        internal static float PackGap = .45f;
+        internal static float PackGap = .8f;
         double lastPack = -9;
         // The march closes up while fewer small ones than this are on the roads, so whoever clears them fast meets as many.
         internal static int RoadFull = 70;
-        internal static float PackHurry = 3;
+        internal static float PackHurry = 1;
         // The beat of the wave now setting off. A floor's last wave spreads its packs over as long as its bigger ones take
         // and one beat more: a floor ends on a pack, not on one last walker.
         float packBeat = 1.1f;
@@ -61,7 +61,8 @@ namespace Drakepg.Rules
         // A steady crowd (2026-12-23, the second critic's "shots into nothing"): before, each floor's packs came in one lump and
         // then one by one, and for a careful hand nobody was in the light for a third of climb 1's floors 2 and 3. Now the packs
         // pour whenever fewer small ones than this are out on the road, by climb, up to the floor's last pack.
-        internal static bool SteadyCrowd = true;
+        // Off again the same day (his "waves are short and quick"): whoever killed quickly had the whole wave poured out at once.
+        internal static bool SteadyCrowd = false;
         bool Steady => SteadyCrowd && Jumps && !LessonFloor;
         internal static int[] RoadKeep = { 60, 60, 70 };
         internal static float PourHurry = 8;
@@ -137,13 +138,15 @@ namespace Drakepg.Rules
 
         // They pour out of the gate and press on slowly once they are in the light (2026-12-23): so the crowd masses in the
         // middle of the stage, where it is seen and struck, and not in a string at the gate.
-        internal static float PourPace = 5, PressPace = .5f, PourFrom = 1350, PressFrom = 950;
+        // One pace all the way again since his "monsters should come from further away" (2026-12-23): at five times their pace
+        // they were through the far half of the road in two seconds, so nobody was ever seen coming.
+        internal static float PourPace = 1, PressPace = 1, PourFrom = 1350, PressFrom = 950;
         float Stride(float x) => !Jumps || LessonFloor ? 1 : x >= PourFrom ? PourPace : x <= PressFrom ? PressPace * wind :
             PressPace * wind + (PourPace - PressPace * wind) * (x - PressFrom) / (PourFrom - PressFrom);
         // The headwind (2026-12-23): while nobody is near the masks the crowd presses on quicker and quicker, up to so many times
         // its pace, and it eases off once somebody is there. So a quick hand has as much at the masks as a slow one, and the
         // front stands where it is seen.
-        internal static float[] WindMost = { 1.5f, 2.5f, 2.5f };
+        internal static float[] WindMost = { 1, 1, 1 };
         internal static float WindRise = .15f, WindFall = .6f, WindNear = 640;
         float wind = 1;
         void StepWind(float dt)

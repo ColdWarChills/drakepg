@@ -251,7 +251,7 @@ namespace Drakepg.Tests
                 case ClimbTwist.FullHand:
                     Assert.AreEqual(Slots, c.Row.Count);
                     Assert.AreEqual(6, plain.Row.Count);
-                    Assert.AreEqual(plain.DrawPeriod * .8f, c.DrawPeriod, 1e-4);
+                    Assert.AreEqual(plain.DrawPeriod, c.DrawPeriod, 1e-4, "only a mask that makes blocks brings more of them");
                     break;
             }
         }

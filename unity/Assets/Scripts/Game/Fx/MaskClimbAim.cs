@@ -551,9 +551,9 @@ namespace Drakepg
         void SidePath(CastPreview pv,Foe last)
         {
             var muzzle = MuzzleOf(pv.Kind);
-            float from = HandX, range = Edge-from;
+            float from = HandX, range = Lit+40-from;
             float arc = pv.Kind == Bow ? 25 : 48, rise = -49;
-            float end = last != null ? Mathf.Max(from+40,last.X) : Edge+40;
+            float end = last != null ? Mathf.Max(from+40,last.X) : Lit+80;
             float offX = muzzle.x-from, offY = muzzle.y-(Ground-118);
             var skip = pv.Passed;
             const float Step = 14;
@@ -579,7 +579,7 @@ namespace Drakepg
                 if (last != null)
                 {
                     aim.FadeFrom = aim.Path.Count-1;
-                    for (float x = end+Step; x <= Mathf.Min(Edge+40,end+420); x += Step)
+                    for (float x = end+Step; x <= Mathf.Min(Lit+80,end+420); x += Step)
                     {
                         float u = (x-from)/range;
                         float y = skip != null ? Ground-118+91-52*Mathf.Clamp01((x-skip.X)/235) : Ground-118-rise*u-Mathf.Sin(u*Mathf.PI)*arc;
