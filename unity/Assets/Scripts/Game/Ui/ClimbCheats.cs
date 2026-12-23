@@ -109,14 +109,14 @@ namespace Drakepg
             Mark(screen);
         }
 
-        // What is switched on, in the corner of the fight.
+        // What is switched on, in the corner of the fight, below the place of the boss's bar.
         static void Mark(MaskClimbScreen screen)
         {
             screen.Root.Q("cheats-on")?.RemoveFromHierarchy();
             string on = screen.Run.NoDamage ? "no damage" : MaskClimb.HardCharges ? "hard charges" : null;
             if (on == null) return;
             var tag = new ClimbStrip(screen.Root) { name = "cheats-on", Slant = 0 };
-            Ui.Place(tag, 18, 17);
+            Ui.Place(tag, 24, 74);
             Ui.Size(tag, 112, 28);
             Ui.Text(tag, 56, 14, on, 15, ClimbSkin.Gold, true, .5f, .5f);
         }
