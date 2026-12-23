@@ -31,6 +31,9 @@ The fight and the town of 2026-12-23 (hits, bosses, the road of lights):
     dotnet bots.dll far 40 8 lit=6 pace=1.3         # how far a run goes with so many lights of the road lit
     dotnet bots.dll lights 8 16 who=steady          # the road of lights run after run: learner, steady, good
     dotnet bots.dll honest 24                       # how true the hover is: who it said falls and did not
+    dotnet bots.dll shield 40 pace=1.1              # shield bearers: how many, is a piece of three in the row as they come, how long the shield stays up
+    dotnet bots.dll row 40 pace=1.1                 # how full the row is, floor by floor, and how often a mask is lost
+    dotnet bots.dll out 90                          # what is left in the light and in the air as a floor ends
     dotnet bots.dll nan 60                          # no place or wind-up ever stops being a number
 
 They run on every core and take half a minute to a minute: start one hand a call, not all at once.

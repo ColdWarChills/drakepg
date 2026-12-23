@@ -13,7 +13,8 @@ namespace Drakepg
 {
     /// <summary>
     /// Frame times in a built game: `MaskClimb.exe -framelog &lt;file&gt; &lt;seconds&gt;` starts climb 3 (or -framelogtier, with
-    /// -framelogworn a,b,c, -framelogtown s (the town first, all lit), -framelogview n, -framelogpaper 0|1, -framelogseed n) by itself on a
+    /// -framelogworn a,b,c, -framelogtown s (the town first, all lit), -framelogview n, -framelogpaper 0|1, -framelogseed n,
+    /// -framelogfloor n: a run standing at that floor, with the cards found on the way and no damage) by itself on a
     /// test progress file next to `file` (never the player's), plays it with a simple caster (the editor driver's bot,
     /// which also picks the upgrade cards), saves one screenshot at about second 20 next to the file, writes the mean
     /// and worst frame time and the count of frames over 10, 13, 16 and 25 ms, every frame over 25 ms with what was on
@@ -55,6 +56,7 @@ namespace Drakepg
             if (int.TryParse(ClimbDev.Has("-framelogview") ? ClimbDev.After("-framelogview") : null, out var view)) View = view;
             if (int.TryParse(ClimbDev.Has("-framelogpaper") ? ClimbDev.After("-framelogpaper") : null, out var paper)) Paper = paper;
             if (int.TryParse(ClimbDev.Has("-framelogseed") ? ClimbDev.After("-framelogseed") : null, out var seed)) Seed = seed;
+            if (int.TryParse(ClimbDev.Has("-framelogfloor") ? ClimbDev.After("-framelogfloor") : null, out var floor)) AtFloor = floor;
             ScanFirstDraws = ClimbDev.Has("-framelogscan");
             Begin(path, s, true);
             return true;
@@ -69,6 +71,9 @@ namespace Drakepg
         public static bool ScanFirstDraws;
         /// <summary>The first climb's seed (each new climb in the run takes the next one); -1: a random fight.</summary>
         public static int Seed = -1;
+        /// <summary>Above 0 (2026-12-23): each climb begins as a run that came as far as this floor, and no mask takes damage: the
+        /// late floors' crowds with a late run's hits, however the hand plays.</summary>
+        public static int AtFloor;
         static int climbs;
 
         // What the fight did this frame (its rule events as the stage drew them, a cast), for the per-frame list.
@@ -505,7 +510,10 @@ namespace Drakepg
             if (View >= 0) MaskClimbScreen.ChosenView = View;
             if (Paper >= 0) MaskClimbScreen.PaperLook = Paper == 1;
             var setup = ClimbStore.Progress.Setup(Mathf.Clamp(Tier, 1, 3), Worn, 1);
-            var screen = new MaskClimbScreen(new MaskClimb(Seed >= 0 ? Seed + climbs++ : Environment.TickCount, setup));
+            int seed = Seed >= 0 ? Seed + climbs++ : Environment.TickCount;
+            var run = AtFloor > 0 ? MaskClimb.CheatStart(setup, Tier, AtFloor, false, seed) : new MaskClimb(seed, setup);
+            if (AtFloor > 0) run.NoDamage = true;
+            var screen = new MaskClimbScreen(run);
             GameRoot.I.Go(screen, 0);
             return screen;
         }
