@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-23_1236_fusing-press-one-mask-then-another",
+  "at": "2026-12-23T12:36:31",
+  "job": "your message: build the city, no waiting, setup skills, fusing",
+  "kind": "visuals",
+  "title": "Fusing: press one mask, then another",
+  "line": "After a run's second fight, on the city's square. The two fly together into one face. Every cast of it does both.\n\nThe free stand takes a third mask. Your waiting run opens on exactly this.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-23_1236_fusing-press-one-mask-then-another/fuse_ask.jpg",
+      "label": "Your waiting run asks for two"
+    },
+    {
+      "src": "2026-12-23_1236_fusing-press-one-mask-then-another/fuse_one.jpg",
+      "label": "Ranger and Fire are one"
+    }
+  ]
+}
