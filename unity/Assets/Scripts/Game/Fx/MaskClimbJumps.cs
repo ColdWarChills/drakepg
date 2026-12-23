@@ -393,14 +393,24 @@ namespace Drakepg
             l.style.fontSize = 21;
             bool gold = Golden(first, n);
             l.style.backgroundColor = gold ? Design.Hex(0xffd257) : new Color(PaperCream.r, PaperCream.g, PaperCream.b, .97f);
-            l.style.color = gold ? Design.Hex(0x2a1506) : ClimbSkin.Words;
+            // Pink: this click keeps the chain, and the chain's share is in its number (a single between two of a kind said 15
+            // beside its like at 6, and nothing said why).
+            l.style.color = gold ? Design.Hex(0x2a1506) : Run.LinksOf(first, n) > 0 ? RowCardArt.ChainInk : ClimbSkin.Words;
             return hitsShown[i] > 0 ? hitsShown[i].ToString() : "";
         }
 
         // The one gold piece: the click that makes the most hits now. (Without leaping hits: a piece at its mask's best size.)
-        // None while a charge runs in and no click can stop it yet: gold lay on the very piece to keep for it (2026-12-23).
+        // It rests while a charge runs in (2026-12-23: gold lay on the very piece to keep for it), and while a hint's arrow stands
+        // on another piece (the first second of all said "Click" over one block and lit the one beside it).
         int goldAt = -1;
-        int GoldNow() => !Run.Leaps || Run.Charger is Foe rush && ChargeShown(rush) == 1 ? -1 : Run.BestPiece;
+        int GoldNow()
+        {
+            if (!Run.Leaps || ChargeShown(Run.Charger) > 0 || FirstClimbCues && !Knows(ClimbLesson.Click)) return -1;
+            int best = Run.BestPiece;
+            bool elsewhere = cueOn is ClimbLesson cue && cue != ClimbLesson.Slow && cue != ClimbLesson.BestSize &&
+                CuePiece >= 0 && CuePiece < Run.Row.Count && Run.StartOf(CuePiece) != best;
+            return elsewhere ? -1 : best;
+        }
         bool Golden(int first, int n) => Run.Leaps ? first == goldAt : GoldPiece(Run.Row[first].Kind, n);
 
         // A chain, a card or a level changes what a piece makes without the row changing.

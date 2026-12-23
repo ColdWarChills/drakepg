@@ -16,7 +16,8 @@ namespace Drakepg
         const int CallAll = 99;
         BigBlock bigFace, gaugeBack, gaugeFill;
         VisualElement gauge, gaugeClip;
-        const float GaugeW = 46, GaugeH = 50;
+        Label gaugeWord;
+        const float GaugeW = 32, GaugeH = 35;
         // The slot drawn as the big block now (-1: none).
         int bigShown = -1;
         float gaugeShown, gaugePop;
@@ -26,7 +27,10 @@ namespace Drakepg
         {
             bigFace = new BigBlock(tray, 0, 0, 87, 114, Run.Worn);
             Show(bigFace, false);
-            gauge = Ui.Rect(tray, 51, 123, GaugeW, GaugeH, Color.clear);
+            // Its word over it, as NEXT has (2026-12-23: two strangers took it for a locked bag).
+            gaugeWord = Ui.Text(tray, GaugeX, 132, "ALL OUT", 13, ClimbSkin.Quiet, true, .5f, .5f);
+            Show(gaugeWord, false);
+            gauge = Ui.Rect(tray, GaugeX - GaugeW * .5f, 141, GaugeW, GaugeH, Color.clear);
             gauge.pickingMode = PickingMode.Position;
             gaugeBack = new BigBlock(gauge, 0, 0, GaugeW, GaugeH, Run.Worn) { Gold = false };
             gaugeClip = Ui.Rect(gauge, 0, 0, GaugeW, GaugeH, Color.clear);
@@ -69,6 +73,7 @@ namespace Drakepg
             gotAge += dt;
             bool on = Run.HasBig && (Run.State != Phase.Choosing || homes.Count > 0 || gotAge < 1);
             Show(gauge, on);
+            Show(gaugeWord, on);
             Show(gaugeGot, on && gotAge < 1);
             if (gotAge < 1)
             {

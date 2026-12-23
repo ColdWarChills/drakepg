@@ -146,7 +146,11 @@ namespace Drakepg
                 cueRing.style.display = DisplayStyle.Flex;
                 Ui.Place(cueRing, left - 8, top - 8);
                 Ui.Size(cueRing, right - left + 16, 114 + 16);
-                cueRing.Set(Color.clear, new Color(tone.Accent.r, tone.Accent.g, tone.Accent.b, .55f + .45f * pulse), 3 + 1.5f * pulse);
+                // The ring wears the colour of what it points out: gold only on the gold piece, else it said "the most hits".
+                var mark = want == ClimbLesson.Chain ? RowCardArt.ChainInk : first == goldAt || want == ClimbLesson.Big ? tone.Accent :
+                    want == ClimbLesson.Charge && ChargeShown(Run.Charger) > 1 ? ChargeColor(2, PaperLook) :
+                    want == ClimbLesson.Shield && Run.Bearer is Foe held && n >= held.Needs ? ShieldInk : ClimbSkin.Words;
+                cueRing.Set(Color.clear, new Color(mark.r, mark.g, mark.b, .55f + .45f * pulse), 3 + 1.5f * pulse);
             }
             else cueRing.style.display = DisplayStyle.None;
             cueRow.Step(dt);

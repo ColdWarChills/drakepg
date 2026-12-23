@@ -597,15 +597,21 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void EveryTwoMasksHaveAFusedNameOfTheirOwn()
+        public void EveryTwoMasksHaveAFusedNameAndWordsOfTheirOwn()
         {
-            var names = new HashSet<string>();
+            HashSet<string> names = new HashSet<string>(), words = new HashSet<string>();
             for (int a = 0; a < Kinds; a++) for (int b = a + 1; b < Kinds; b++)
             {
                 Assert.AreEqual(ClimbBook.FusedName(a, b), ClimbBook.FusedName(b, a));
+                Assert.AreEqual(ClimbBook.FusedWords(a, b), ClimbBook.FusedWords(b, a));
                 Assert.IsTrue(names.Add(ClimbBook.FusedName(a, b)), ClimbBook.FusedName(a, b));
+                Assert.IsTrue(words.Add(ClimbBook.FusedWords(a, b)), ClimbBook.FusedWords(a, b));
             }
             Assert.AreEqual(45, names.Count);
+            StringAssert.EndsWith("Every cast burns.", ClimbBook.FusedWords(Bow, Fire));
+            StringAssert.EndsWith("Every cast burns and frees souls.", ClimbBook.FusedWords(Fire, Dead));
+            StringAssert.EndsWith("Every cast burns, a pair calls lightning.", ClimbBook.FusedWords(Fire, Storm));
+            StringAssert.EndsWith("Every pair calls lightning and shields a mask.", ClimbBook.FusedWords(Storm, Shell));
         }
 
         [Test]
