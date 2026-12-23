@@ -1,0 +1,427 @@
+using System.Collections.Generic;
+using Drakepg.Rules;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace Drakepg
+{
+    /// <summary>
+    /// A hero as he was drawn: loose pieces on one sheet, each with the pin it turns about, and where they hang on the body
+    /// (Resources/Data/heroes.json: art/heroes/heroes.json with the outlines, heels and toes measured). Sheet px, y down.
+    /// </summary>
+    internal sealed class RoadDoll
+    {
+        /// <summary>The pieces, from back to front. The arm with the weapon is his own right one: nearest to us, over all the rest.</summary>
+        public const int Back = 0, FarLeg = 1, Leg = 2, Body = 3, Head = 4, Arm = 5, Parts = 6;
+        static readonly string[] Names = { "back", "farLeg", "leg", "body", "head", "arm" }, Joints = { "tail", "farHip", "hip", "pin", "neck", "shoulder" };
+
+        public sealed class Piece
+        {
+            /// <summary>Its box and its pin on the sheet. Everything after that is counted from the pin.</summary>
+            public Rect Box;
+            public Vector2 Pin;
+            /// <summary>The corners of its outline; the weapon's tip and middle; the sole's heel, lowest point and toe.</summary>
+            public Vector2[] Rim;
+            public Vector2 Tip, Middle, Heel, Sole, Toe;
+            /// <summary>Where it hangs, from the body's own pin (his hips).</summary>
+            public Vector2 Joint;
+        }
+
+        public readonly Piece[] Of = new Piece[Parts];
+        /// <summary>The whole figure, and how high his hips are over the road when he stands.</summary>
+        public readonly float Tall, Hips;
+
+        RoadDoll(JToken t)
+        {
+            Tall = (float)t["tall"];
+            Vector2 At(JToken p, Vector2 from) => p == null ? Vector2.zero : new Vector2((float)p[0], (float)p[1]) - from;
+            var body = t["body"];
+            var hips = At(body["pin"], Vector2.zero);
+            for (int i = 0; i < Parts; i++)
+            {
+                var p = t[Names[i]];
+                if (p == null) continue;
+                var pin = At(p["pin"], Vector2.zero);
+                var rim = new List<Vector2>();
+                foreach (var c in p["rim"]) rim.Add(At(c, pin));
+                Of[i] = new Piece
+                {
+                    Box = new Rect((float)p["rect"][0], (float)p["rect"][1], (float)p["rect"][2], (float)p["rect"][3]), Pin = pin, Rim = rim.ToArray(),
+                    Tip = At(p["tip"], pin), Middle = At(p["middle"], pin), Heel = At(p["heel"], pin), Sole = At(p["sole"], pin), Toe = At(p["toe"], pin),
+                    Joint = At(body[Joints[i]], hips)
+                };
+            }
+            Hips = Mathf.Max(Of[Leg].Sole.y + Of[Leg].Joint.y, Of[FarLeg].Sole.y + Of[FarLeg].Joint.y);
+        }
+
+        public static Dictionary<string, RoadDoll> Read(string json)
+        {
+            var all = new Dictionary<string, RoadDoll>();
+            foreach (var kv in JObject.Parse(json)) all[kv.Key] = new RoadDoll(kv.Value);
+            return all;
+        }
+    }
+
+    /// <summary>
+    /// How a hero's pieces stand on the road right now: only sums, RoadBody draws them. Places are px from the spot he stands on
+    /// (x to the right, y down, the road at 0), turns are degrees clockwise. His feet go by the ground he covers: one stands
+    /// still on its own spot and rolls from heel to toe under him while the other comes past it, so no sole ever slides. What his
+    /// arm does comes from the rules (RoadUnit.Gather and Strike).
+    /// </summary>
+    internal sealed class RoadPose
+    {
+        const int Bow = 0, Fire = 1, Stone = 6;
+        /// <summary>px his hip goes on over a flat foot before the foot begins to roll.</summary>
+        const float Flat = 3.5f;
+
+        /// <summary>How he holds himself: the arm's turn and the body's, px the hips go forward and down, how big the weapon is.</summary>
+        struct Move
+        {
+            public float Arm, Lean, X, Down, Big;
+            public Move(float arm, float lean, float x, float down = 0, float big = 1) { Arm = arm; Lean = lean; X = x; Down = down; Big = big; }
+            public static Move operator +(Move a, Move b) => new Move(a.Arm + b.Arm, a.Lean + b.Lean, a.X + b.X, a.Down + b.Down, a.Big + b.Big);
+            public static Move operator *(Move a, float s) => new Move(a.Arm * s, a.Lean * s, a.X * s, a.Down * s, a.Big * s);
+            public static Move Mix(Move a, Move b, float u) => a * (1 - u) + b * u;
+        }
+
+        sealed class Foot
+        {
+            public RoadDoll.Piece Of;
+            public int Part;
+            /// <summary>Where on the road it stands, how far his hip is past that, where the hip is with nothing going on.</summary>
+            public double Spot;
+            public float Past, Home;
+            /// <summary>In the air: how much of its way is done, and how it left.</summary>
+            public float Way, Turn0, Slip0, Lift0;
+            public float Turn, Slip, Lift;
+        }
+
+        readonly RoadDoll doll;
+        readonly int kind;
+        readonly float phase, unit;
+        readonly Foot[] feet;
+        /// <summary>His height, px.</summary>
+        public readonly float Tall;
+        /// <summary>How high he hops, px.</summary>
+        public float Up { get; private set; }
+
+        readonly Vector2[] at = new Vector2[RoadDoll.Parts];
+        readonly float[] turn = new float[RoadDoll.Parts], size = new float[RoadDoll.Parts];
+        double walked = -1;
+        float time, still = 1, pace, go, run, step, swing, rise, shove;
+        // Which foot is in the air (-1: none), and whether it only comes home because he has stopped.
+        int air = -1;
+        bool home;
+        Move shown, carry;
+        float cut;
+        RoadAct doing;
+        double doneAt;
+        MaskClimbScreen.Spring tail;
+
+        public RoadPose(RoadDoll doll, int kind, int seat)
+        {
+            this.doll = doll;
+            this.kind = kind;
+            phase = seat * 1.9f;
+            Tall = kind == Stone ? 214 : 200;
+            unit = Tall / doll.Tall;
+            feet = new[] { new Foot { Part = RoadDoll.Leg }, new Foot { Part = RoadDoll.FarLeg } };
+            foreach (var f in feet) f.Of = doll.Of[f.Part];
+            shown = Rest(0);
+        }
+
+        static float Smooth(float a, float b, float x) { x = Mathf.Clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
+
+        static Vector2 Turned(Vector2 p, float degrees)
+        {
+            float a = degrees * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            return new Vector2(p.x * c - p.y * s, p.x * s + p.y * c);
+        }
+
+        // --- What he does with his weapon ---
+
+        /// <summary>0: his own blow, 1 to 3 the skill of so many blocks; anything bigger looks like three.</summary>
+        static int Big(RoadAct act, int size) => act == RoadAct.Skill ? Mathf.Clamp(size, 1, 3) : 0;
+
+        /// <summary>He stands (0) or walks (1).</summary>
+        Move Rest(float walks) => kind == Stone ? new Move(-7 + 4 * walks, 0, 0) : new Move(0, 0, 0);
+
+        /// <summary>A skill held up until somebody is near. Stone's hammer stays beside his face: raised higher it hides it.</summary>
+        Move Held => kind == Stone ? new Move(-11, -5, -3, 0, 1.2f) : kind == Fire ? new Move(-32, -3, -2, 0, 1.08f) : new Move(-15, -3, -2, 0, 1.06f);
+
+        /// <summary>The weapon raised for a blow of this size (0: his own, 1 to 3 the skill).</summary>
+        Move High(int n)
+        {
+            if (kind == Stone) return n == 0 ? new Move(-74, -8, -7) : new Move(-76 - 2 * n, -7 - 1.5f * n, -6 - 2 * n, 0, 1 + .11f * n);
+            if (kind == Fire) return n == 0 ? new Move(-36, -6, -5) : new Move(-38 - 5 * n, -6 - 2 * n, -5 - 2 * n, n, 1 + .09f * n);
+            return n == 0 ? new Move(2, -2, -1) : new Move(2, -3 - n, -2 - n, n, 1 + .08f * n);
+        }
+
+        /// <summary>And where that blow lands: the hammer on them, or with the skill on the road; the staff thrust forward; he leans
+        /// back out of the shot, the bow stays level.</summary>
+        Move Low(int n)
+        {
+            if (kind == Stone)
+            {
+                if (n == 0) return new Move(40, 12, 9, 4);
+                var m = new Move(0, 11 + 2 * n, 8 + 2 * n, 6 + 1.5f * n, 1 + .11f * n);
+                m.Arm = Meets(m);
+                return m;
+            }
+            if (kind == Fire) return n == 0 ? new Move(22, 10, 9, 2) : new Move(24 + n, 10 + 2 * n, 9 + 2 * n, 2 + n, 1 + .09f * n);
+            return n == 0 ? new Move(-3, -8, -6) : new Move(-3 - n, -9 - 3 * n, -7 - 2 * n, n, 1 + .08f * n);
+        }
+
+        /// <summary>How far down the arm turns until the hammer's face is on the road (his fist a little nearer to us).</summary>
+        float Meets(Move m)
+        {
+            var arm = doll.Of[RoadDoll.Arm];
+            float high = (doll.Hips - Turned(arm.Joint, m.Lean).y) * unit - m.Down;
+            return (Mathf.Asin(Mathf.Clamp01(high / (arm.Tip.magnitude * unit * m.Big))) - Mathf.Atan2(arm.Tip.y, arm.Tip.x)) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>Where the weapon's tip is when his blow of this size lands (0: his own).</summary>
+        public Vector2 Lands(int n)
+        {
+            var m = Low(Mathf.Clamp(n, 0, 3));
+            var arm = doll.Of[RoadDoll.Arm];
+            var p = new Vector2(m.X, m.Down - doll.Hips * unit) + Turned(arm.Joint, m.Lean) * unit + Turned(arm.Tip, m.Arm) * (unit * m.Big);
+            return new Vector2(p.x, Mathf.Min(0, p.y));
+        }
+
+        Move Now(float dt, RoadUnit of, float lit, float hold, float cheer, float walks)
+        {
+            var m = Move.Mix(Rest(walks), Held, Smooth(0, 1, hold));
+            m.Arm -= (kind == Stone ? 6 : kind == Fire ? 9 : 5) * lit;
+            if (cheer > 0)
+            {
+                // Up with every hop, down again on the road, so that his face is seen.
+                float hop = Mathf.Sin(cheer * 6.5f + phase);
+                hop *= hop;
+                m = Move.Mix(m, new Move(Mathf.Lerp(kind == Stone ? -10 : 0, kind == Stone ? -72 : kind == Fire ? -42 : -20, hop), -4 * hop, 0, 0, 1 + .06f * hop), Smooth(0, .4f, cheer));
+            }
+            if (of.Doing != RoadAct.None)
+            {
+                // He raises it, and the last third of that is the blow: it lands as the rules count it, then he comes back.
+                float g = (float)of.Gather, s = (float)of.Strike, q = Mathf.Clamp01((g - .64f) / .36f), hit = of.Struck ? s * s * (3 - 2 * s) : q * q, raise = Smooth(0, .56f, g) * (1 - hit);
+                int n = Big(of.Doing, of.Size);
+                m = m * (1 - raise - hit) + High(n) * raise + Low(n) * hit;
+            }
+            // Cut short by the next one: he goes on from where he is.
+            if (of.Doing != doing || of.T < doneAt) { carry = shown + m * -1; cut = 1; }
+            doing = of.Doing;
+            doneAt = of.T;
+            cut = Mathf.MoveTowards(cut, 0, dt / .08f);
+            return shown = m + carry * Smooth(0, 1, cut);
+        }
+
+        // --- One frame ---
+
+        /// <summary>`lit`: the pointer is on his block, `hold`: he holds a skill up (0 to 1); `cheer`: seconds he has been hopping; `push`,
+        /// `tilt`, `pop`: what a blow does to him, px, degrees, part of his size.</summary>
+        public void Step(float dt, RoadUnit of, float lit, float hold, float cheer, float push, float tilt, float pop)
+        {
+            time += dt;
+            if (fallen > 0) { Lie(dt); return; }
+            shove = push;
+            float moved = walked < 0 ? 0 : Mathf.Max(0, (float)(of.Walked - walked));
+            walked = of.Walked;
+            still = moved > .001f ? 0 : still + dt;
+            if (dt > 0) pace = Mathf.MoveTowards(pace, moved / dt, 1500 * dt);
+            go = Mathf.MoveTowards(go, still < .05f ? 1 : 0, dt * 6);
+            run = Smooth(195, 330, pace);
+            float walks = Smooth(0, 1, go), k = unit * (1 + .05f * lit + pop);
+            // He sways with every step; one broken off lets go of it softly.
+            swing = Mathf.MoveTowards(swing, Mathf.Sin(step * Mathf.PI) * walks, 25 * dt);
+            rise = Mathf.MoveTowards(rise, Mathf.Abs(Mathf.Sin(step * Mathf.PI)) * walks, 25 * dt);
+            float breath = Mathf.Sin(time * (2.1f + .12f * phase) + phase) * (1 - walks);
+            Up = cheer > 0 ? Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 32 * Smooth(0, .4f, cheer) : 0;
+
+            var m = Now(dt, of, lit, hold, cheer, walks);
+            float lean = m.Lean + (4 + 5 * run) * walks + 1.4f * swing - tilt + .4f * breath;
+            // Lowest when a foot comes down, highest when the other goes past it.
+            float bob = (2.6f + 2 * run) * walks - (4 + 3 * run) * rise + .8f * breath;
+            var hips = new Vector2(push + m.X, m.Down + bob - doll.Hips * k - Up);
+            hips.y += Walk(dt, moved, still < .05f, of.X, hips, lean, k);
+            Set(RoadDoll.Body, hips, lean, k);
+            Vector2 Joint(int part) => hips + Turned(doll.Of[part].Joint, lean) * k;
+            Set(RoadDoll.Head, Joint(RoadDoll.Head), .45f * lean + .5f * breath - .8f * swing, k);
+            Set(RoadDoll.Arm, Joint(RoadDoll.Arm), m.Arm + 3 * swing - .6f * tilt + Mathf.Sin(time * (2.1f + .12f * phase) + phase - .7f) * (1 - walks), k * m.Big);
+            if (doll.Of[RoadDoll.Back] != null)
+                Set(RoadDoll.Back, Joint(RoadDoll.Back), .5f * lean + tail.Step(dt, -.5f * lean - 4 * walks * (1 + run) + Mathf.Sin(time * 2.7f + phase) * (2 + walks), 10, .45f), k);
+        }
+
+        void Set(int part, Vector2 where, float turned, float big) { at[part] = where; turn[part] = turned; size[part] = big; }
+
+        // --- His feet ---
+
+        /// <summary>How low the sole is under the pin with the leg turned so, sheet px.</summary>
+        static float Under(RoadDoll.Piece p, float turned) => Mathf.Max(Turned(p.Sole, turned).y, Mathf.Max(Turned(p.Heel, turned).y, Turned(p.Toe, turned).y));
+
+        /// <summary>The leg over a foot that stands: his hip is `past` px beyond its spot. The foot rolls on its toes when he is ahead of it,
+        /// on its heel when he is behind.</summary>
+        static void Stand(RoadDoll.Piece p, float past, float k, out float turned, out float slip)
+        {
+            slip = Mathf.Clamp(past, -Flat, Flat);
+            turned = 0;
+            if (past == slip) return;
+            var on = past < 0 ? p.Heel : p.Toe;
+            turned = (Mathf.Atan2(on.x, on.y) + Mathf.Asin(Mathf.Clamp(((past - slip) / k - on.x) / on.magnitude, -1, 1))) * Mathf.Rad2Deg;
+        }
+
+        /// <summary>The other way round: how far his hip is past the foot when the leg is turned so.</summary>
+        static float Reach(RoadDoll.Piece p, float turned, float k)
+        {
+            var on = turned < 0 ? p.Heel : p.Toe;
+            float a = turned * Mathf.Deg2Rad;
+            return (on.x * (1 - Mathf.Cos(a)) + on.y * Mathf.Sin(a)) * k + Mathf.Sign(turned) * Flat;
+        }
+
+        void Lift(int i, bool comesHome)
+        {
+            air = i;
+            home = comesHome;
+            var f = feet[i];
+            f.Way = 0;
+            f.Turn0 = f.Turn;
+            f.Slip0 = f.Slip;
+            f.Lift0 = f.Lift;
+        }
+
+        /// <summary>Sets both legs. Back comes how far his hips must sink so that neither leg shows its upper end under the hem.</summary>
+        float Walk(float dt, float moved, bool on, double x, Vector2 hips, float lean, float k)
+        {
+            float far = Mathf.Lerp(26, 36, run);
+            for (int i = 0; i < 2; i++)
+            {
+                var f = feet[i];
+                f.Home = f.Of.Joint.x * k;
+                double hip = x + hips.x + Turned(f.Of.Joint, lean).x * k;
+                if (time <= dt) f.Spot = x + f.Home;
+                f.Past = (float)(hip - f.Spot);
+                if (i == air) continue;
+                Stand(f.Of, f.Past, k, out f.Turn, out f.Slip);
+                f.Lift = 0;
+            }
+            if (air < 0)
+            {
+                // Both stand. He goes: the one he has left farther behind comes along. He has stopped: whichever stands off comes home.
+                float a = feet[0].Past, b = feet[1].Past;
+                if (on && moved > 0) { if (Mathf.Max(a, b) > Flat + 1) Lift(Mathf.Abs(a - b) < 2 ? phase > 1 && phase < 3 ? 1 : 0 : a > b ? 0 : 1, false); }
+                else if (!on)
+                    for (int i = 0; i < 2 && air < 0; i++)
+                        if (Mathf.Abs((float)(x - feet[i].Spot) + feet[i].Home) > 5) Lift(i, true);
+            }
+            if (air >= 0)
+            {
+                var f = feet[air];
+                var other = feet[1 - air];
+                if (home == on) Lift(air, !on);
+                float left = home ? 0 : Reach(other.Of, far, k) - other.Past;
+                // By the ground: it comes down just when the other has rolled onto its toes. Only the last short step home goes by time.
+                f.Way = Mathf.Min(1, f.Way + (home ? dt / .13f : left > 0 ? (1 - f.Way) * moved / (moved + left) : 1));
+                // How far past it his hip will be when it comes down.
+                float then = home ? hips.x + Turned(f.Of.Joint, lean).x * k - f.Home : Reach(f.Of, -far, k);
+                Stand(f.Of, then, k, out float turnTo, out float slipTo);
+                float e = Smooth(0, 1, f.Way);
+                f.Turn = Mathf.Lerp(f.Turn0, turnTo, e);
+                f.Slip = Mathf.Lerp(f.Slip0, slipTo, e);
+                f.Lift = f.Lift0 * (1 - f.Way) + Mathf.Sin(f.Way * Mathf.PI) * (home ? 4 : Mathf.Lerp(7, 10, run));
+                step = air + f.Way;
+                if (f.Way >= .9999f)
+                {
+                    f.Spot += f.Past - then - Mathf.Max(0, -left);
+                    Stand(f.Of, then + Mathf.Max(0, -left), k, out f.Turn, out f.Slip);
+                    f.Lift = 0;
+                    int next = 1 - air;
+                    air = -1;
+                    if (!home) Lift(next, false);
+                }
+            }
+            // In a hop they hang from him.
+            float hangs = Smooth(0, 16, Up), sinks = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                var f = feet[i];
+                var hip = hips + Turned(f.Of.Joint, lean) * k;
+                var stands = new Vector2(hip.x - f.Slip, -Under(f.Of, f.Turn) * k - f.Lift - Up);
+                Set(f.Part, Vector2.Lerp(stands, hip, hangs), Mathf.Lerp(f.Turn, i == 0 ? 13 : -7, hangs), k);
+                sinks = Mathf.Max(sinks, (stands.y - hip.y - (kind == Stone ? 2 : 5)) * (1 - hangs));
+            }
+            return sinks;
+        }
+
+        // --- He falls ---
+
+        float fallen, tip, spin, flat, thrown, sink;
+        bool bounced;
+        Vector2 heel;
+        readonly Vector2[] from = new Vector2[RoadDoll.Parts];
+        readonly float[] fromTurn = new float[RoadDoll.Parts];
+        /// <summary>He lies still: nothing moves any more.</summary>
+        public bool Lies { get; private set; }
+        /// <summary>How much he lies, 0 to 1.</summary>
+        public float Down => Smooth(0, 80, -tip);
+        /// <summary>He has come down on the road just now.</summary>
+        public bool Thud { get; private set; }
+
+        public void Fall()
+        {
+            fallen = .0001f;
+            spin = -70;
+            flat = 1;
+            for (int i = 0; i < RoadDoll.Parts; i++) { from[i] = at[i]; fromTurn[i] = turn[i]; }
+            heel = new Vector2(at[RoadDoll.Leg].x + doll.Of[RoadDoll.Leg].Heel.x * unit, 0);
+        }
+
+        // Backwards over his heels; he bounces once and stays on his back, the weapon beside him.
+        void Lie(float dt)
+        {
+            Thud = false;
+            if (Lies) return;
+            fallen += dt;
+            spin -= (220 + 1150 * Mathf.Sin(-tip * Mathf.Deg2Rad)) * dt;
+            tip += spin * dt;
+            if (tip < -86)
+            {
+                tip = -86;
+                if (!bounced) { bounced = true; Thud = true; spin = -spin * .2f; }
+                else { spin = 0; Lies = fallen > .8f; }
+            }
+            float u = Smooth(0, .42f, fallen);
+            var hips = new Vector2(from[RoadDoll.Body].x, -doll.Hips * unit);
+            for (int i = 0; i < RoadDoll.Parts; i++)
+            {
+                if (doll.Of[i] == null) continue;
+                float to = i == RoadDoll.Arm ? kind == Stone ? 122 : kind == Fire ? 138 : 172 : i == RoadDoll.Leg ? 9 : i == RoadDoll.FarLeg ? -5 : i == RoadDoll.Head ? -5 : i == RoadDoll.Back ? 12 : 0;
+                Set(i, Vector2.Lerp(from[i], i == RoadDoll.Body ? hips : hips + doll.Of[i].Joint * unit, u), Mathf.Lerp(fromTurn[i], to, i == RoadDoll.Arm ? Smooth(.10f, .56f, fallen) : u), unit);
+            }
+            flat = 1 - .24f * Down;
+            thrown = -24 * Smooth(0, .5f, fallen);
+            sink = 0;
+            float low = -1e9f;
+            for (int i = RoadDoll.FarLeg; i <= RoadDoll.Head; i++)
+                foreach (var p in doll.Of[i].Rim) low = Mathf.Max(low, Whole(at[i] + Turned(p, turn[i]) * size[i]).y);
+            sink = -low;
+        }
+
+        Vector2 Whole(Vector2 p)
+        {
+            if (fallen <= 0) return p;
+            p = Turned(p - heel, tip);
+            return new Vector2(heel.x + thrown + p.x, p.y * flat + sink);
+        }
+
+        // --- Where things are ---
+
+        /// <summary>How far his picture goes along with him, pushed back or falling, px: so nothing of him is ever cut off at its edge.</summary>
+        public Vector2 Pan => new Vector2(shove - 150 * Mathf.Min(1, 1.15f * Down), 0);
+
+        /// <summary>Where a point of a piece (sheet px) is now.</summary>
+        public Vector2 Put(int part, Vector2 sheet) => Whole(at[part] + Turned(sheet - doll.Of[part].Pin, turn[part]) * size[part]);
+
+        /// <summary>The weapon's tip (the hammer's face, the flame, the bow) and the middle of what he holds.</summary>
+        public Vector2 Tip => Whole(at[RoadDoll.Arm] + Turned(doll.Of[RoadDoll.Arm].Tip, turn[RoadDoll.Arm]) * size[RoadDoll.Arm]);
+        public Vector2 Middle => Whole(at[RoadDoll.Arm] + Turned(doll.Of[RoadDoll.Arm].Middle, turn[RoadDoll.Arm]) * size[RoadDoll.Arm]);
+    }
+}

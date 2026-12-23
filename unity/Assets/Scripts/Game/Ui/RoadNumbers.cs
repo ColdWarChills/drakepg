@@ -25,11 +25,11 @@ namespace Drakepg
             public bool Live;
         }
 
-        // For a hero's own blow, one, two and three: letters, seconds, how far it jumps up in size.
-        static readonly float[] Letters = { 27, 38, 48, 62 }, Life = { .55f, .8f, .95f, 1.15f }, Jump = { 1.2f, 1.3f, 1.35f, 1.4f };
+        // For a hero's own blow, one, two, three and a round block: letters, seconds, how far it jumps up in size.
+        static readonly float[] Letters = { 27, 38, 48, 62, 66 }, Life = { .55f, .8f, .95f, 1.15f, 1.35f }, Jump = { 1.2f, 1.3f, 1.35f, 1.4f, 1.5f };
         // Each mask's ink for them, light enough to stand on its own fire (Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang).
         static readonly long[] Inks = { 0x74e0ff, 0xffd257, 0xd9bfff, 0xbdf27f, 0xfff08c, 0xe2f6ff, 0xfbeac6, 0x9ff0d6, 0xffc49a, 0xcfe3fa };
-        static readonly Color Edge = Design.Hex(0x1a0a10);
+        static readonly Color Edge = Design.Hex(0x1a0a10), Loss = Design.Hex(0xff5a42);
 
         readonly VisualElement layer;
         readonly List<One> all = new List<One>();
@@ -61,17 +61,40 @@ namespace Drakepg
             if (fresh)
             {
                 bool boss = foe.Of.Of.Boss;
-                float letters = Letters[size] * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
-                n.Text.style.fontSize = letters;
-                n.Text.style.color = size == 0 ? Color.Lerp(Design.Hex(Inks[kind]), Color.white, .65f) : Design.Hex(Inks[kind]);
-                n.Box = new Vector2(text.Length * letters * .54f + 8, letters * .8f) / RoadStage.Zoom;
-                n.At = n.Now = Free(boss
+                // One great arrow, one great number; the sun writes on a whole crowd.
+                float letters = Letters[size] * (size == Drakepg.Rules.RoadFight.Round && kind == 0 ? 1.3f : 1) * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
+                Stand(n, text, letters, size == 0 ? Color.Lerp(Design.Hex(Inks[kind]), Color.white, .65f) : Design.Hex(Inks[kind]), boss
                     ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
-                    : new Vector2(foe.Feet.x + Random.Range(-8f, 8f), foe.Feet.y - foe.Lift - foe.Tall - (size > 0 ? 30 : 14)), n.Box);
-                n.Live = true;
-                n.Text.style.display = DisplayStyle.Flex;
+                    : new Vector2(foe.Feet.x + Random.Range(-8f, 8f), foe.Feet.y - foe.Lift - foe.Tall - (size > 0 ? 30 : 14)));
             }
             if (size > 0) n.Text.BringToFront();
+        }
+
+        /// <summary>What the giant's big blow took from a hero, red, over him.</summary>
+        public void Lose(RoadHero hero, double amount)
+        {
+            One n = null;
+            foreach (var o in all) if (!o.Live) { n = o; break; }
+            if (n == null) all.Add(n = Make());
+            n.Sum = amount;
+            n.Foe = hero.Of.Id;
+            n.Kind = -1;
+            n.Size = 3;
+            n.Age = 0;
+            string text = "-" + (int)Math.Round(amount);
+            n.Text.text = text;
+            Stand(n, text, 54, Loss, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
+            n.Text.BringToFront();
+        }
+
+        void Stand(One n, string text, float letters, Color ink, Vector2 at)
+        {
+            n.Text.style.fontSize = letters;
+            n.Text.style.color = ink;
+            n.Box = new Vector2(text.Length * letters * .54f + 8, letters * .8f) / RoadStage.Zoom;
+            n.At = n.Now = Free(at, n.Box);
+            n.Live = true;
+            n.Text.style.display = DisplayStyle.Flex;
         }
 
         // The nearest place where no other number stands: first to its right, then a row higher. Never to the left, there the heroes are.

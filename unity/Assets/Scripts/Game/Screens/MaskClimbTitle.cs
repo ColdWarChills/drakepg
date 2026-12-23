@@ -94,6 +94,21 @@ namespace Drakepg
                     again.text = "First minutes cleared (test)";
                 });
                 ClimbCheats.Word(this, 1262, 50, 1);
+                var road = Ui.Text(Root, 1262, 76, "The road from the first day (test)", 14, Graphite, false, 1, .5f);
+                road.name = "title-road-reset";
+                road.style.opacity = .7f;
+                road.pickingMode = PickingMode.Position;
+                bool asked = false;
+                road.RegisterCallback<PointerDownEvent>(e =>
+                {
+                    if (e.button != 0 || leaving) return;
+                    Sfx.Play("click");
+                    // Everything won on the road goes: it takes a second press.
+                    if (!asked) { asked = true; road.text = "Sure? Press again: paper, masks and giants are gone (test)"; return; }
+                    asked = false;
+                    RoadStore.Reset();
+                    road.text = "The road is new again (test)";
+                });
             }
         }
 

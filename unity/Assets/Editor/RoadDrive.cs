@@ -22,15 +22,16 @@ namespace Drakepg.EditorTools
         /// `hand`: 0 nobody, 1 the first piece at once, 2 waits for threes, 3 spends pairs. `every`: seconds between presses.
         /// `at`: the seconds at which a picture is taken; `moments`: also one of every hero's one, two and three, the
         /// giant and the end. `until`: stop there. `point`: rest the pointer on this place of the row. `real`: no
-        /// pictures, real time, and Status says how long the frames took.
+        /// pictures, real time, and Status says how long the frames took. `start`: what he has won before (null: the first day); it
+        /// lives in a file of its own in `folder`. `give`: after the fight the paper goes to this mask (its number, -1: to nobody).
         /// </summary>
         public static string Run(string folder, int hand = 2, float every = .8f, int seed = 7, float[] at = null, bool moments = true, float until = 200,
-            int point = -1, bool real = false, bool safe = false, int width = 1920, int height = 1080)
+            int point = -1, bool real = false, bool safe = false, int width = 1920, int height = 1080, RoadGains start = null, int give = -1)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(Loop(folder, hand, every, seed, at ?? new float[0], moments, until, point, real, safe, width, height));
+            GameRoot.I.StartCoroutine(Loop(folder, hand, every, seed, at ?? new float[0], moments, until, point, real, safe, width, height, start, give));
             return Status;
         }
 
@@ -64,6 +65,7 @@ namespace Drakepg.EditorTools
             {
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
+                Won(folder, null);
                 Time.captureFramerate = 60;
                 UnityEngine.Random.InitState(seed);
                 GameRoot.I.Go(new RoadScreen(seed), 0);
@@ -137,9 +139,19 @@ namespace Drakepg.EditorTools
                 Time.captureFramerate = oldRate;
                 GameRoot.I.Go(new MaskClimbTitle(), 0);
                 ClimbStore.Use(null);
+                RoadStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(small);
             }
+        }
+
+        /// <summary>The road's own progress, in a file of this folder: never his.</summary>
+        static void Won(string folder, RoadGains start)
+        {
+            string road = Path.Combine(folder, "road.json");
+            if (File.Exists(road)) File.Delete(road);
+            if (start != null) File.WriteAllText(road, JsonUtility.ToJson(start));
+            RoadStore.Use(road);
         }
 
         static byte[] Grab(RenderTexture rt, Texture2D buffer)
@@ -162,23 +174,35 @@ namespace Drakepg.EditorTools
         static int Choose(RoadFight f, int hand)
         {
             if (hand == 0 || f.Row.Count == 0) return -1;
-            if (hand == 1) return 0;
+            // A round one waits for its moment: the wall for the big blow, the sun for a crowd, the great arrow for the giant.
+            bool big = f.Boss.Big && !f.Boss.Struck, near = f.Boss.X - f.Heroes[0].X < 520;
+            int crowd = 0, held = 0;
+            foreach (var e in f.Foes) if (!e.Down && e.Awake && e.X - f.Heroes[0].X < RoadFight.Far) crowd++;
+            for (int i = 0; i < f.Row.Count; i++)
+            {
+                if (!f.Row[i].Round) continue;
+                held++;
+                int kind = f.Heroes[f.Row[i].Seat].Kind;
+                if (kind == 6 ? big && f.Boss.Gather > .4 && f.Wall <= 0 : kind == 1 ? crowd >= 5 : near) return i;
+            }
+            if (hand == 1) { for (int i = 0; i < f.Row.Count; i++) if (!f.Row[i].Round) return i; return -1; }
             int best = -1, bestSize = 0;
             for (int i = 0; i < f.Row.Count;)
             {
                 int n = f.PieceAt(i).size;
-                if (n > bestSize) { bestSize = n; best = i; }
+                if (n > bestSize && !f.Row[i].Round) { bestSize = n; best = i; }
                 i += n;
             }
             int want = hand == 2 ? 3 : 2;
             if (bestSize >= want) return best;
             // One between two others, taken out to bring them together; or the row is nearly full.
             for (int i = 1; i + 1 < f.Row.Count; i++)
-                if (f.Row[i - 1].Seat == f.Row[i + 1].Seat && f.Row[i].Seat != f.Row[i - 1].Seat && f.PieceAt(i).size == 1) return i;
-            return f.Row.Count >= 8 ? 0 : -1;
+                if (!f.Row[i - 1].Round && !f.Row[i].Round && !f.Row[i + 1].Round && f.Row[i - 1].Seat == f.Row[i + 1].Seat && f.Row[i].Seat != f.Row[i - 1].Seat && f.PieceAt(i).size == 1) return i;
+            for (int i = 0; i < f.Row.Count && f.Row.Count >= 8; i++) if (!f.Row[i].Round) return i;
+            return -1;
         }
 
-        static IEnumerator Loop(string folder, int hand, float every, int seed, float[] at, bool moments, float until, int point, bool real, bool safe, int width, int height)
+        static IEnumerator Loop(string folder, int hand, float every, int seed, float[] at, bool moments, float until, int point, bool real, bool safe, int width, int height, RoadGains start, int give)
         {
             active = true;
             int oldRate = Time.captureFramerate;
@@ -193,6 +217,7 @@ namespace Drakepg.EditorTools
             {
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
+                Won(folder, start);
                 if (!real) Time.captureFramerate = 60;
                 UnityEngine.Random.InitState(seed);
                 GameRoot.I.Go(new RoadScreen(seed), 0);
@@ -205,6 +230,7 @@ namespace Drakepg.EditorTools
                 var due = new List<(int frame, string name)>();
                 var seen = new HashSet<string>();
                 var struck = new Dictionary<int, bool>();
+                bool gave = false;
                 int frame = 0, swept = GC.CollectionCount(0);
                 var f = s.Fight;
                 var last = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -243,22 +269,27 @@ namespace Drakepg.EditorTools
                             }
                             struck[h.Id] = h.Struck;
                             if (h.Down) Once("fallen", 40);
+                            if (h.Doing == RoadAct.Skill && h.Size == RoadFight.Round && h.Struck) Once($"round{h.Kind}_d", 62);
                             if (h.Holds) Once("hold" + h.Kind, 16);
                         }
                         foreach (var e in f.Foes)
                         {
                             if (!e.Awake || e.Down) continue;
-                            if (e.Of.Boss && e.Doing == RoadAct.Blow) Once(e.Struck ? "boss_hit" : "boss_wind", e.Struck ? 3 : 36);
+                            if (e.Big) { string how = f.Wall > 0 ? "stopped" : "big"; if (!e.Struck) { Once("rear_a", 20); Once("rear_b", 84); } else { Once(how + "_a", 4); Once(how + "_b", 14); Once(how + "_c", 30); } }
+                            else if (e.Of.Boss && e.Doing == RoadAct.Blow) Once(e.Struck ? "boss_hit" : "boss_wind", e.Struck ? 3 : 36);
                             if (e.Of.Boss && s.Stage.Sees((float)e.X, -120)) Once("boss", 30);
                         }
-                        if (f.Won || f.Lost) { Once("over", 60); Once("end", 170); }
+                        if (f.Row.Exists(b => b.Round && b.Slide <= 0)) Once("round", 12);
+                        if (f.Paper > 0) { Once("paper_a", 14); Once("paper_b", 46); }
+                        if (f.Won || f.Lost) { Once("over", 60); Once("end", 190); if (give >= 0) { Once("given_a", 214); Once("given_b", 300); } }
                     }
+                    if (give >= 0 && s.Gift != null && !gave && due.Exists(d => d.name == "end" && d.frame <= frame)) gave = s.Gift.Give(give);
                     foreach (var d in due) if (d.frame == frame) save = save == null ? d.name : save + "_" + d.name;
                     if (save != null && !real) { File.WriteAllBytes(Path.Combine(folder, save + ".jpg"), Grab(rt, buffer)); taken.Add(save); }
-                    Status = $"{f.Time:0.0}s frame {frame} x {f.Heroes[0].X:0} team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))} pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}";
+                    Status = $"{f.Time:0.0}s frame {frame} x {f.Heroes[0].X:0} team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))} pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, giant {f.Boss.Hp / f.Boss.MaxHp:0.00}, big {f.Smashes}/{f.Walled}";
                     if (s.Over && (!moments || due.TrueForAll(d => d.frame <= frame)) && frame > 10) { if (!real || times.Count > 100) { if (moments || real) break; } }
                 }
-                Status = $"Done: {(f.Won ? "won" : f.Lost ? "lost" : "stopped")} at {f.Time:0.0}s, team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))}, pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}, stills {taken.Count}";
+                Status = $"Done: {(f.Won ? "won" : f.Lost ? "lost" : "stopped")} at {f.Time:0.0}s, team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))}, pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, giant {f.Boss.Hp / f.Boss.MaxHp:0.00}, big {f.Smashes}/{f.Walled}, stills {taken.Count}";
                 if (real && times.Count > 0)
                 {
                     times.Sort();
@@ -271,6 +302,7 @@ namespace Drakepg.EditorTools
                 Time.captureFramerate = oldRate;
                 GameRoot.I.Go(new MaskClimbTitle(), 0);
                 ClimbStore.Use(null);
+                RoadStore.Use(null);
                 Object.Destroy(rt);
                 Object.Destroy(buffer);
             }

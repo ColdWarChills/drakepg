@@ -111,6 +111,10 @@ namespace Drakepg
             if (!string.IsNullOrEmpty(from)) File.Copy(from, save, true);
             else if (File.Exists(save)) File.Delete(save);
             ClimbStore.Use(save);
+            // The road's own file too: a new player's.
+            var road = Path.Combine(folder, "progress-road.json");
+            if (File.Exists(road)) File.Delete(road);
+            RoadStore.Use(road);
         }
 
         // --- Standing still ---

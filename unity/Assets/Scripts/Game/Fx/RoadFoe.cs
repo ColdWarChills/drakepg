@@ -44,7 +44,8 @@ namespace Drakepg
         public void Make()
         {
             if (Made) return;
-            Fig = Figure.Create(world, Feet.x, Feet.y, new Look { Shape = "blob", Color = 0x6a8a4a, Accent = 0xf2e6c8, Art = new List<string> { Of.Of.Art } }, -1);
+            // The small ones are painted looking left already, the big ones to the right.
+            Fig = Figure.Create(world, Feet.x, Feet.y, new Look { Shape = "blob", Color = 0x6a8a4a, Accent = 0xf2e6c8, Art = new List<string> { Of.Of.Art } }, small ? 1 : -1);
             Fig.SetScale((float)Of.Of.Tall / Mathf.Max(1, Fig.TopY));
             Fig.SetLight(Color.white);
             // It throws its own shape as a shadow, not the soft round one.
@@ -82,14 +83,24 @@ namespace Drakepg
             bob *= Smooth(0, 1, walk);
 
             float g = (float)Of.Gather, s = (float)Of.Strike;
-            float raise = Smooth(0, .7f, g) * (1 - Smooth(.78f, 1, g)), hit = Of.Struck ? s * s * (3 - 2 * s) : Smooth(.78f, 1, g);
+            // The big blow: up in half a second, there he stands and shakes, and down in a tenth.
+            float low = Of.Big ? .94f : .78f, raise = Smooth(0, Of.Big ? .3f : .7f, g) * (1 - Smooth(low, 1, g)), hit = Of.Struck ? s * s * (3 - 2 * s) : Smooth(low, 1, g);
             float x = (float)Of.X + give.Step(dt, 0, 26, .6f), angle = turn.Step(dt, 0, 26, .55f), up = bob, crouch = squash.Step(dt, 0, 30, .5f) * .05f, grow = 1;
-            if (Of.Doing == RoadAct.Blow)
+            if (Of.Big)
+            {
+                x += 64 * raise - 120 * hit + Mathf.Sin(time * 58) * 4 * raise * g;
+                // Back as he rears up, forward as it comes down.
+                angle += 20 * hit - 25 * raise;
+                grow += .20f * raise + .06f * hit;
+                up += 48 * raise;
+                crouch += .15f * hit;
+            }
+            else if (Of.Doing == RoadAct.Blow)
             {
                 // The giant takes all of himself up and comes down with it.
                 bool boss = Of.Of.Boss;
                 x += (boss ? 34 : 20) * raise - (boss ? 80 : 46) * hit;
-                angle += (boss ? 17 : 9) * raise - (boss ? 13 : 15) * hit;
+                angle += (boss ? 13 : 15) * hit - (boss ? 17 : 9) * raise;
                 grow += boss ? .08f * raise : 0;
                 up += boss ? 26 * raise : 0;
                 crouch += .07f * raise + (boss ? .10f * hit : 0);
@@ -113,8 +124,8 @@ namespace Drakepg
             Feet = new Vector2(x, floor);
             Fig.SetFeet(x, floor);
             Tall = Fig.TopY;
-            // It faces left, so its own turn goes the other way round. In the air it turns about its middle.
-            float own = -angle, pivot = Tall * .48f * Mathf.Clamp01(Lift / 40), rad = own * Mathf.Deg2Rad;
+            // A mirrored one's own turn goes the other way round. In the air it turns about its middle.
+            float own = small ? angle : -angle, pivot = Tall * .48f * Mathf.Clamp01(Lift / 40), rad = own * Mathf.Deg2Rad;
             var art = Fig.ArtRoot;
             art.localPosition = new Vector3(pivot * Mathf.Sin(rad), up + Lift + pivot * (1 - Mathf.Cos(rad)), 0) / (Design.PixelsPerUnit * Fig.transform.localScale.y);
             art.localRotation = Quaternion.Euler(0, 0, own);
@@ -127,7 +138,10 @@ namespace Drakepg
             {
                 lit = Mathf.MoveTowards(lit, Lit ? 1 : 0, dt * 9);
                 // Whom the block under the pointer will hit: they glow and swell in one beat.
-                Fig.SetTint(Color.white * (1 + (.34f + .26f * Mathf.Sin(Time.unscaledTime * 9)) * lit + .55f * bright));
+                var tint = Color.white * (1 + (.34f + .26f * Mathf.Sin(Time.unscaledTime * 9)) * lit + .55f * bright);
+                // Reared up he burns red, faster and faster.
+                if (Of.Big) tint = Color.Lerp(tint, new Color(2, .62f, .46f, 1), raise * (.5f + .3f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
+                Fig.SetTint(tint);
                 foreach (var r in Fig.Renderers) if (r != null && r.name != "shadow") MaskClimbScreen.CardOn(r, x, floor);
             }
             Shade(1);
@@ -215,8 +229,11 @@ namespace Drakepg
             float unit = Mathf.Abs(body.transform.lossyScale.y) * Design.PixelsPerUnit, tall = Tall, seed = Random.Range(1f, 50f), from = Lift;
             var mid = new Vector4(0, tall * .5f / Mathf.Max(.01f, unit), unit, tall);
             var art = Fig.ArtRoot;
+            // As it stands right now: leaning, reared up and bigger. From there it goes over.
             var rest = art.localPosition;
-            float thick = body.sprite.bounds.size.x * .17f * Mathf.Abs(body.transform.lossyScale.x) / Mathf.Max(.01f, Mathf.Abs(Fig.transform.localScale.y));
+            var grown = art.localScale;
+            float lean = Mathf.DeltaAngle(0, art.localEulerAngles.z);
+            float thick = body.sprite.bounds.size.x * .17f * Mathf.Abs(body.transform.lossyScale.x) / Mathf.Max(.01f, Mathf.Abs(Fig.transform.localScale.y) * Mathf.Abs(grown.x));
             float life = burnt ? .75f : boss ? 1.9f : .95f, down = burnt ? 2 : boss ? .52f : .36f;
             bool landed = false;
             if (!burnt) Fig.Order -= 160;
@@ -228,8 +245,9 @@ namespace Drakepg
                     // Slow off its feet, then faster and faster, and one small bounce.
                     float t = Mathf.Clamp01(u / down), fall = t * t * t, bounce = u > down ? Mathf.Sin(Mathf.Clamp01((u - down) / .16f) * Mathf.PI) * 6 : 0;
                     float shake = boss && t < .5f ? Mathf.Sin(u * life * 70) * 3 * (1 - t * 2) : 0;
-                    art.localRotation = Quaternion.Euler(0, 0, 84 * fall - bounce + shake);
+                    art.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(lean, 84, fall) - bounce + shake);
                     art.localPosition = Vector3.Lerp(rest, new Vector3(0, thick, 0), t);
+                    art.localScale = Vector3.Lerp(grown, Vector3.one, t);
                     if (!landed && t >= 1)
                     {
                         landed = true;

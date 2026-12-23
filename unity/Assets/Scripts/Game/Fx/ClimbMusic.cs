@@ -131,7 +131,7 @@ namespace Drakepg
                     ending = true;
                     if (!ReferenceEquals(roadOver, r)) { roadOver = r; Stinger(r.Won ? win : loss); }
                 }
-                else want = r.BossUp ? Track.Boss : Track.Climb1;
+                else want = r.BossUp ? Track.Boss : r.Stretch > 0 ? Track.Climb2 : Track.Climb1;
             }
             if (!(screen is MaskClimbScreen)) fight = null;
             if (!(screen is RoadScreen)) road = roadOver = null;

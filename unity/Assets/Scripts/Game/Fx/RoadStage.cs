@@ -6,7 +6,8 @@ namespace Drakepg
     /// <summary>
     /// The road the heroes walk (2026-12-23, his "followed crusaders quest and build from it"): sheets of cut paper seen from the
     /// side (Resources/Fx/PaperRoad.shader), trees that go by slower the farther off they stand, a light that walks along with
-    /// the team, and the camera. Places on it are stage px: x along the road as in the rules (RoadFight), y down.
+    /// the team, and the camera. Places on it are stage px: x along the road as in the rules (RoadFight), y down. The wood is the
+    /// first stretch, the fen lies behind the thorn giant's gate.
     /// </summary>
     internal sealed class RoadStage
     {
@@ -33,13 +34,20 @@ namespace Drakepg
             public readonly Dictionary<int, Stand> Here = new Dictionary<int, Stand>();
         }
 
-        readonly Line[] lines =
+        static Line[] Wood() => new[]
         {
             new Line { By = .36f, Y = 404, Every = 150, Low = 210, High = 290, Dark = .42f, Salt = 11, Keys = new[] { "stand_wood_tree2", "stand_wood_tree1" } },
             new Line { By = .60f, Y = 424, Every = 290, Low = 330, High = 450, Dark = .20f, Salt = 23, Keys = new[] { "stand_wood_tree1", "stand_wood_tree2" }, Miss = .12f },
             // No toadstools beside the road: they look like the monsters.
             new Line { By = .88f, Y = 446, Every = 205, Low = 62, High = 112, Dark = .05f, Salt = 37, Keys = new[] { "stand_wood_fern", "stand_wood_bramble", "stand_wood_fern" }, Miss = .25f }
         };
+        static Line[] Fen() => new[]
+        {
+            new Line { By = .36f, Y = 404, Every = 190, Low = 200, High = 280, Dark = .40f, Salt = 13, Keys = new[] { "stand_fen_willow" } },
+            new Line { By = .60f, Y = 424, Every = 340, Low = 320, High = 430, Dark = .18f, Salt = 29, Keys = new[] { "stand_fen_willow" }, Miss = .15f },
+            new Line { By = .88f, Y = 446, Every = 190, Low = 84, High = 138, Dark = .05f, Salt = 41, Keys = new[] { "stand_fen_reeds" }, Miss = .25f }
+        };
+        readonly Line[] lines;
         readonly Stack<Stand> free = new Stack<Stand>();
         readonly Transform root;
         readonly Material material;
@@ -56,9 +64,14 @@ namespace Drakepg
         public Vector2 Hud(float x, float y) => new Vector2(640 + Zoom * (x - cam), 360 + Zoom * (y - Middle));
         public bool Sees(float x, float room = 0) => Mathf.Abs(x - cam) < Half + room;
 
-        public RoadStage(Transform world, float lead, float end)
+        /// <summary>The colours of a stretch (its number in RoadKits.Stretches).</summary>
+        public static FieldLook Look(int stretch) => stretch > 0 ? PaperField.Fen : PaperField.Wood;
+
+        public RoadStage(Transform world, float lead, float end, int stretch)
         {
-            var look = PaperField.Wood;
+            var look = Look(stretch);
+            bool fen = stretch > 0;
+            lines = fen ? Fen() : Wood();
             root = new GameObject("road").transform;
             root.SetParent(world, false);
             PaperLight.Place(new Vector2(lead, Floor - 30), 800, Flat, Design.Hex(look.Sun), .92f, look.Dusk);
@@ -69,15 +82,17 @@ namespace Drakepg
             {
                 material = new Material(shader) { name = "paper road", hideFlags = HideFlags.DontSave };
                 Vector4 Of(long hex, float a) { Vector4 c = Design.Hex(hex); c.w = a; return c; }
-                material.SetVectorArray("_Back", new[] { Of(0x1f3c4c, .10f), Of(0x274f4c, .22f), Of(0x3a6243, .46f), Of(0x66753c, .78f) });
+                material.SetVectorArray("_Back", fen ? new[] { Of(0x153242, .10f), Of(0x1b4553, .22f), Of(0x275f63, .46f), Of(0x3f7c69, .78f) }
+                    : new[] { Of(0x1f3c4c, .10f), Of(0x274f4c, .22f), Of(0x3a6243, .46f), Of(0x66753c, .78f) });
                 material.SetVectorArray("_BackAt", new[] { new Vector4(196, 44, 420, .15f), new Vector4(272, 40, 330, 1), new Vector4(344, 30, 260, .1f), new Vector4(408, 16, 210, 1) });
-                material.SetVector("_Sky", Design.Hex(0x101c30));
-                material.SetVector("_Glow", Design.Hex(0x4b6a5e));
+                material.SetVector("_Sky", Design.Hex(fen ? 0x0b1a26 : 0x101c30));
+                material.SetVector("_Glow", Design.Hex(fen ? 0x3f6f74 : 0x4b6a5e));
                 material.SetVector("_Face", Design.Hex(look.Road));
                 material.SetVector("_Edge", Design.Hex(look.Edge));
                 material.SetVector("_Dark", Design.Hex(look.Dark));
                 material.SetVector("_Under", Design.Hex(look.Under));
-                material.SetVectorArray("_Front", new Vector4[] { Design.Hex(0x84803f), Design.Hex(0x466040), Design.Hex(0x27463f) });
+                material.SetVectorArray("_Front", fen ? new Vector4[] { Design.Hex(0x44806f), Design.Hex(0x276163), Design.Hex(0x184853) }
+                    : new Vector4[] { Design.Hex(0x84803f), Design.Hex(0x466040), Design.Hex(0x27463f) });
                 var go = new GameObject("ground");
                 go.transform.SetParent(root, false);
                 ground = go.transform;
@@ -91,8 +106,9 @@ namespace Drakepg
                 r.sharedMaterial = material;
                 r.sortingOrder = -32000;
             }
-            // Where the road ends the thorn giant stands before his gate.
-            Put(new Stand { Home = end + 420, Y = Back + 4, High = 400, Dark = .06f }, "stand_wood_gate");
+            // Where a stretch ends its giant stands before his gate; the next one begins with that gate behind them.
+            Put(new Stand { Home = end + 420, Y = Back + 4, High = 400, Dark = .06f }, fen ? "stand_fen_gate" : "stand_wood_gate");
+            if (fen) Put(new Stand { Home = lead - 290, Y = Back + 4, High = 400, Dark = .06f }, "stand_wood_gate");
             cam = lead + Ahead;
             Step(0, lead);
         }

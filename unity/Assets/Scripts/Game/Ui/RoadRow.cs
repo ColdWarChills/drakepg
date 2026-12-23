@@ -11,7 +11,8 @@ namespace Drakepg
     /// The row of the road (2026-12-23): the heroes' skills as blocks. They come in from the right, neighbours of one hero join,
     /// three at the most, and a press sends the whole piece up to its hero, who does it. Nothing is written on a block and
     /// nothing marks the best one: the face says whose it is, the joined paper how many go at once. A press bursts into light,
-    /// and three that join flash white, as in the video of Crusaders Quest he sent.
+    /// and three that join flash white, as in the video of Crusaders Quest he sent. A round block among them (RoadRound) is a
+    /// hero's own other skill: it joins with nobody and waits until he wants it.
     /// </summary>
     internal sealed class RoadRow : VisualElement
     {
@@ -23,10 +24,12 @@ namespace Drakepg
             public float X, Lift, Pop, Tilt, Gone, Grow;
             /// <summary>The piece it has just grown into: shown once the two sides have met.</summary>
             public int Grew;
-            public bool Cast;
+            public bool Cast, Came;
             public Vector2 From, To;
             public VisualElement Box;
+            /// <summary>The square block's paper, or the round one.</summary>
             public PaperPiece Piece;
+            public RoadRound Disc;
         }
 
         readonly RoadFight fight;
@@ -43,8 +46,8 @@ namespace Drakepg
         public int Point = -1;
         /// <summary>The block under the pointer (its id), 0: none.</summary>
         public int Hovered { get; private set; }
-        /// <summary>How many times one, two and three were pressed.</summary>
-        public readonly int[] Pressed = new int[4];
+        /// <summary>How many times one, two and three were pressed, and round ones (RoadFight.Round).</summary>
+        public readonly int[] Pressed = new int[RoadFight.Round + 1];
         /// <summary>Every press for the play record: when, whose, how many.</summary>
         public readonly List<string> Casts = new List<string>();
         /// <summary>The fight is over: the row goes down.</summary>
@@ -99,7 +102,7 @@ namespace Drakepg
                 }
                 Glow(ctx, s.At, Mathf.Lerp(46, 104 + 10 * s.Size, out_), s.C, left);
                 // Scraps of its paper fly off.
-                for (int i = 0; i < 9; i++)
+                for (int i = 0; i < 9 && s.Size > 0; i++)
                 {
                     float way = (s.Turn + i * 40 + 13 * Mathf.Sin(i * 7.3f + s.Turn)) * Mathf.Deg2Rad, far = (46 + 74 * Mathf.Abs(Mathf.Sin(i * 3.7f + s.Turn))) * out_, side = 3.6f * left + 1.4f;
                     var at = s.At + new Vector2(Mathf.Cos(way) * far, Mathf.Sin(way) * far + 46 * u * u);
@@ -165,7 +168,7 @@ namespace Drakepg
         {
             int kind = fight.Heroes[b.Seat].Kind;
             Tile t = null;
-            foreach (var f in free) if (f.Kind == kind) { t = f; break; }
+            foreach (var f in free) if (f.Kind == kind && f.Disc != null == b.Round) { t = f; break; }
             if (t != null)
             {
                 var keep = new List<Tile>(free);
@@ -180,15 +183,19 @@ namespace Drakepg
                 Ui.Place(t.Box, Left, Top);
                 Ui.Size(t.Box, W, H);
                 Add(t.Box);
-                t.Piece = new PaperPiece(t.Box, 0, 0, W, H, kind);
-                new ClimbMask(t.Box, W * .5f, H * .5f, 64, kind) { OnBlock = true };
+                if (b.Round) t.Disc = new RoadRound(t.Box, 0, 0, W, H, kind);
+                else
+                {
+                    t.Piece = new PaperPiece(t.Box, 0, 0, W, H, kind);
+                    new ClimbMask(t.Box, W * .5f, H * .5f, 64, kind) { OnBlock = true };
+                }
             }
             t.Id = b.Id;
             t.Seat = b.Seat;
             t.X = x;
             t.Lift = t.Pop = t.Tilt = t.Gone = 0;
             t.Grew = 0;
-            t.Cast = false;
+            t.Cast = t.Came = false;
             t.Box.style.opacity = 1;
             t.Box.style.scale = new Scale(Vector3.one);
             t.Box.style.rotate = new Rotate(new Angle(0));
@@ -218,11 +225,12 @@ namespace Drakepg
             var (start, _) = fight.PieceAt(at);
             var ids = new List<int>();
             int size = fight.PieceAt(at).size;
+            bool round = fight.Row[at].Round;
             for (int i = start; i < start + size; i++) ids.Add(fight.Row[i].Id);
             if (fight.Play(id) == 0) return false;
-            Pressed[size]++;
+            Pressed[round ? RoadFight.Round : size]++;
             int seat = tiles.Find(t => t.Id == id).Seat;
-            Casts.Add(System.FormattableString.Invariant($"{fight.Time:0.0} {ClimbBook.MaskNames[fight.Heroes[seat].Kind]} {size}"));
+            Casts.Add(System.FormattableString.Invariant($"{fight.Time:0.0} {ClimbBook.MaskNames[fight.Heroes[seat].Kind]} {(round ? "round" : size.ToString())}"));
             var to = place(seat) - new Vector2(Left + W * .5f, Top0 + Top + H * .5f);
             for (int i = 0; i < ids.Count; i++)
             {
@@ -235,9 +243,10 @@ namespace Drakepg
                 t.Gone = 0;
                 t.To = to + new Vector2((i - (size - 1) * .5f) * Pitch * .42f, 0);
                 leaving.Add(t);
-                Light(new Shine { At = new Vector2(Left + t.X + W * .5f, Top + H * .5f), C = MaskClimbScreen.Light(t.Kind), Last = .24f + .04f * size, Size = size, Turn = t.Id * 47 % 360 });
+                Light(new Shine { At = new Vector2(Left + t.X + W * .5f, Top + H * .5f), C = MaskClimbScreen.Light(t.Kind), Last = round ? .42f : .24f + .04f * size, Size = round ? 5 : size, Turn = t.Id * 47 % 360 });
             }
-            Sfx.Once("deal", size == 3 ? .8f : size == 2 ? .95f : 1.12f);
+            Sfx.Once("deal", round || size == 3 ? .8f : size == 2 ? .95f : 1.12f);
+            if (round) Sfx.Play("glint", .8f);
             return true;
         }
 
@@ -295,6 +304,11 @@ namespace Drakepg
                 float to = Pitch * i, way = (to - t.X) * (1 - Mathf.Exp(-dt * 14));
                 // They glide in at one speed and come to rest softly.
                 t.X += Mathf.Clamp(way, -3100 * dt, 3100 * dt);
+                if (t.Disc == null || t.Came || t.X - to > 3) continue;
+                // A round one comes to rest in its own light.
+                t.Came = true;
+                Light(new Shine { At = new Vector2(Left + to + W * .5f, Top + H * .5f), C = MaskClimbScreen.Light(t.Kind), Last = .5f });
+                Sfx.Once("rare", 1.1f, .1f);
             }
             for (int i = 0; i < tiles.Count;)
             {
@@ -305,7 +319,8 @@ namespace Drakepg
                     // A seam closes only once the two have met.
                     bool l = j == i || tiles[j].X - tiles[j - 1].X > Pitch + 1.5f, r = j == i + n - 1 || tiles[j + 1].X - tiles[j].X > Pitch + 1.5f;
                     if (j > i && l) met = false;
-                    tiles[j].Piece.Set(tiles[j].Kind, l, r, false, over == i ? 3 : 2);
+                    tiles[j].Piece?.Set(tiles[j].Kind, l, r, false, over == i ? 3 : 2);
+                    if (tiles[j].Disc != null) tiles[j].Disc.Lit = over == i;
                 }
                 if (met && tiles[i].Grew > 0 && n > 1)
                 {

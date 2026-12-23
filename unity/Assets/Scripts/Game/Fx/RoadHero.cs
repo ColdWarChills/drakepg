@@ -4,25 +4,27 @@ using UnityEngine;
 namespace Drakepg
 {
     /// <summary>
-    /// A hero on the road: his mask, floating (2026-12-23, his "they can float, no?"). It leans into its way and bobs by the
-    /// ground it covers, never by a clock; Stone strikes with himself, Fire breathes in and spits, Ranger kicks back. What it
-    /// does comes from the rules (RoadUnit.Gather and Strike), so what is seen lands when it counts.
+    /// A hero on the road. The first three have a body and walk (RoadBody). A mask without one floats (2026-12-23, his "they can
+    /// float, no?"): it leans into its way and bobs by the ground it covers, never by a clock; Stone strikes with himself, Fire
+    /// breathes in and spits, Ranger kicks back. What he does comes from the rules (RoadUnit.Gather and Strike), so what is seen
+    /// lands when it counts.
     /// </summary>
     internal sealed class RoadHero
     {
         const int Bow = 0, Fire = 1, Stone = 6;
         const float High = 94;
-        /// <summary>The masks stand in front of everything on the road, the one in front over the ones behind.</summary>
+        /// <summary>The heroes stand in front of everything on the road, the one in front over the ones behind.</summary>
         public const int Top = 20950;
         public int Order => Top + Mathf.RoundToInt(lane * 20);
 
         public readonly RoadUnit Of;
-        /// <summary>The mask's middle now, stage px, and the floor under it.</summary>
+        /// <summary>His middle now, stage px, and the floor under him; how high he is drawn.</summary>
         public Vector2 At { get; private set; }
         public float Floor { get; private set; }
         public readonly float Side;
         readonly Transform root;
         readonly SpriteRenderer face, shade;
+        readonly RoadBody body;
         readonly float lane, phase, breath;
         MaskClimbScreen.Spring push, tilt, pop;
         float time, walk, lift, hold, flash, sore, fallen, cheer;
@@ -33,7 +35,6 @@ namespace Drakepg
         public RoadHero(Transform world, RoadUnit of)
         {
             Of = of;
-            Side = of.Kind == Stone ? 172 : 146;
             lane = of.Seat == 0 ? .10f : of.Seat == 1 ? -.55f : .40f;
             phase = of.Seat * 1.9f;
             breath = 2.1f + .33f * of.Seat;
@@ -41,10 +42,23 @@ namespace Drakepg
             root.SetParent(world, false);
             face = root.gameObject.AddComponent<SpriteRenderer>();
             shade = MaskClimbScreen.MakeShade(world, "hero");
+            body = RoadBody.Make(of.Kind, of.Seat, root.gameObject);
+            Side = body != null ? body.Pose.Tall : of.Kind == Stone ? 172 : 146;
         }
+
+        /// <summary>He has a body: what he does starts at his weapon, not at a mask's middle.</summary>
+        public bool Bodied => body != null;
+
+        /// <summary>The middle of what he holds now (a mask: its own middle).</summary>
+        public Vector2 Weapon => body != null ? new Vector2((float)Of.X, Floor) + body.Pose.Middle : At;
+
+        /// <summary>Where his weapon is when a blow of this size lands (0: his own): the hammer on the road, the flame, the bow.</summary>
+        public Vector2 Lands(int size) => body != null ? new Vector2((float)Of.X, Floor) + body.Pose.Lands(size) : At;
 
         public void Skill(int size)
         {
+            // His own round block (4) is as big as three.
+            size = Mathf.Min(size, 3);
             pop.Speed += .9f + .5f * size;
             PaperLight.Flash(new Vector2(At.x, Floor), MaskClimbScreen.Light(Of.Kind), .55f + .25f * size, 190 + 70 * size, .45f, 110);
         }
@@ -60,6 +74,7 @@ namespace Drakepg
 
         public void Fall()
         {
+            body?.Pose.Fall();
             fallAt = At;
             fallSpeed = new Vector2(-95, -330);
             fallTurn = root.localEulerAngles.z;
@@ -75,6 +90,7 @@ namespace Drakepg
 
         public void Step(float dt, bool lit)
         {
+            if (body != null) { StepBody(dt, lit); return; }
             if (face.sprite == null)
             {
                 face.sprite = MaskClimbScreen.MaskPicture(Of.Kind);
@@ -140,6 +156,49 @@ namespace Drakepg
             }
             Shade(up, k * Design.PixelsPerUnit, 1);
         }
+
+        // --- With a body ---
+
+        void StepBody(float dt, bool lit)
+        {
+            time += dt;
+            Floor = RoadStage.Y(lane);
+            lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
+            hold = Mathf.MoveTowards(hold, Of.Holds ? 1 : 0, dt * 7);
+            sore = Mathf.Max(0, sore - dt * 4.5f);
+            if (cheer > 0) cheer += dt;
+            var pose = body.Pose;
+            float shoved = push.Step(dt, 0, 17, .55f);
+            pose.Step(dt, Of, Smooth(0, 1, lift), hold, cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
+            body.Paint();
+            if (face.sprite != body.Picture) { face.sprite = body.Picture; Fx.BindTexture(face); }
+            float x = (float)Of.X;
+            At = new Vector2(x + shoved, Floor - pose.Up - Side * .5f);
+            root.position = Design.World(x + pose.Pan.x, Floor);
+            face.sortingOrder = fallen > 0 ? Design.Depth(Floor) - 400 : Order;
+            var tint = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
+            if (fallen > 0)
+            {
+                fallen += dt;
+                if (pose.Thud) Sfx.Play("thud", .9f);
+                tint = Color.Lerp(tint, new Color(.46f, .43f, .50f), Smooth(.25f, .8f, fallen));
+            }
+            if (flash > 0)
+            {
+                flash -= dt;
+                face.sharedMaterial = Fx.FillMaterial;
+                face.color = new Color(1, .84f, .74f);
+            }
+            else
+            {
+                face.color = tint;
+                MaskClimbScreen.CardOn(face, x, Floor, 3, 5);
+            }
+            // It begins a little under his soles, or he seems to hover on his border.
+            MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x, Floor - 6), 0, Design.PixelsPerUnit, Design.PixelsPerUnit, Side, .8f);
+        }
+
+        // --- A floating mask ---
 
         void Shade(float up, float side, float strength) =>
             MaskClimbScreen.LayShade(shade, face.sprite, new Vector2(At.x, Floor), Mathf.Max(20, up), side, side, up + side * .5f, .5f * strength, 14, new Vector2(0, .34f));

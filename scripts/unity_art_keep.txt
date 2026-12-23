@@ -253,3 +253,8 @@ stand_storm_tree
 stand_frost_pine
 stand_frost_ice
 stand_frost_arch
+
+# The bodies of the heroes on the road, in loose pieces (scripts/climb_heroes.py)
+hero_stone
+hero_fire
+hero_ranger
