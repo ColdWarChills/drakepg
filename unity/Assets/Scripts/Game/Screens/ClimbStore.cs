@@ -175,13 +175,10 @@ namespace Drakepg
         /// <summary>This place was freed and the city has not shown it yet.</summary>
         public static bool IsNew(int place) => Progress.Free(place) && !Data.Seen.Contains(place);
 
-        /// <summary>A whole run was won and the room has not lit the bell for it yet (kept among the masks shown, by its place).</summary>
-        public static bool BellIsNew => Progress.RunDepth > 1 && !Data.Seen.Contains(ClimbTown.Bell);
-
         /// <summary>The room showed it: saved only when it was new, so opening the room never makes a file.</summary>
         public static void MarkSeen(int kind)
         {
-            if (!(kind == ClimbTown.Bell ? BellIsNew : IsNew(kind))) return;
+            if (!IsNew(kind)) return;
             Data.Seen.Add(kind);
             Save();
         }
@@ -289,8 +286,13 @@ namespace Drakepg
             return true;
         }
 
-        /// <summary>Pays for a house's next dot.</summary>
-        public static bool AddDot(int place) => Saved(Progress.AddDot(place));
+        /// <summary>Pays for a house's next dot, saved at once. False (and nothing saved) without the ink.</summary>
+        public static bool AddDot(int place)
+        {
+            bool done = Progress.AddDot(place);
+            if (done) Save();
+            return done;
+        }
 
         /// <summary>Keeps a run at the start of its next climb (after a boss, and again once its spoils are taken).</summary>
         public static void KeepRun(ClimbSetup next)
@@ -349,26 +351,6 @@ namespace Drakepg
             if (!RunGoesOn) return;
             Data.Run = new Going();
             Save();
-        }
-
-        // Spending ink, saved at once. False (and nothing saved) without the ink.
-        public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
-        public static bool Master(int kind) => Saved(Progress.Master(kind));
-        public static bool HeroStep(int thing) => Saved(Progress.HeroStep(thing));
-        public static bool LightPlace(int place) => Saved(Progress.LightPlace(place));
-        /// <summary>The one thing the town sells now, bought.</summary>
-        public static bool TakeLight(ClimbBuy buy) => Saved(Progress.TakeLight(buy));
-
-        /// <summary>The printer's card and the bell's curse for the next run (-1: none), kept like the masks worn.</summary>
-        public static bool PickPrint(int card) { bool done = Progress.PickPrint(card); if (done) Save(); return done; }
-        public static bool PickToll(int curse) { bool done = Progress.PickToll(curse); if (done) Save(); return done; }
-
-        static bool Saved(bool done)
-        {
-            // The first thing bought with ink: the room's cue is done.
-            if (done) Learn(ClimbLesson.Ink);
-            if (done) Save();
-            return done;
         }
 
         /// <summary>Call once when a climb ends: pays a won climb and saves.</summary>
@@ -434,15 +416,6 @@ namespace Drakepg
         public static void UnlockAll()
         {
             Progress.UnlockAll();
-            Save();
-        }
-
-        /// <summary>The test link (editor or -dev only): climb `tier` can be started at depths up to `upTo`, by counting
-        /// the depths below it as won (so their first-win ink is not paid again on this file). Saved.</summary>
-        public static void OpenDepths(int tier, int upTo)
-        {
-            int t = Mathf.Clamp(tier, 1, 3) - 1;
-            Progress.Deep[t] = Mathf.Max(Progress.Deep[t], Mathf.Clamp(upTo - 1, 0, ClimbGrowth.MaxDepth));
             Save();
         }
 

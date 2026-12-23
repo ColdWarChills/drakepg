@@ -9,8 +9,7 @@ namespace Drakepg.Rules
     {
         // The highest tier that can be climbed (1 to 3).
         public int Open = 1;
-        // Mask ids owned: Bow, Fire and Dead from the start; Thorn, Storm and Frost from the first win of tiers 1, 2 and 3;
-        // Stone, Shell, Ram and Fang bought with ink.
+        // Mask ids owned: Bow, Fire and Dead from the start, the others won with their houses.
         public List<int> Owned = new List<int> { MaskClimb.Bow, MaskClimb.Fire, MaskClimb.Dead };
         // Per tier (index tier-1): climbs won, and the fastest win in climb seconds (0 = none yet).
         public int[] Wins = new int[3];
@@ -28,10 +27,9 @@ namespace Drakepg.Rules
         public int[] Deeds = new int[MaskClimb.Kinds];
         public List<int> Leads = new List<int>();
         public int[] LeadWins = new int[MaskClimb.Kinds], LeadDeep = new int[MaskClimb.Kinds];
-        // The town (ClimbTown): the places lit with ink that are not a mask's or an upgrade's; the row cards ever carried in a
-        // run, one bit each (the printer has a plate of each); the card printed and the curse taken along, each its number + 1
-        // (0: none); per tier, the most floors ever cleared in one climb (0 to 4).
+        // The city (ClimbTown): the places won that are not a mask's or a thing's, and per climb the most floors cleared.
         public List<int> Town = new List<int>();
+        // What the printer and the bell could be set to before the city was won back: nothing reads it, his file keeps it.
         public int Plates, Print, Toll;
         public int[] Far = new int[3];
         // The tower's falls. Each brings the night back, a depth deeper (NightDepth), and it takes every place it held (Dark)
@@ -108,12 +106,12 @@ namespace Drakepg.Rules
             Tier = tier, Worn = worn != null ? (int[])worn.Clone() : null, Depth = Math.Max(1, depth),
             Mastery = Mastery != null ? (int[])Mastery.Clone() : null, Hero = Hero != null ? (int[])Hero.Clone() : null,
             Locked = LockedCards, Lead = CanLead(lead) && worn != null && Array.IndexOf(worn, lead) >= 0 ? lead : -1,
-            Print = PrintNow, Redeals = Lit(ClimbTown.Fortune) ? 1 : 0, Toll = TollNow, Bell = Lit(ClimbTown.Bell)
+            Print = PrintNow, Redeals = Lit(ClimbTown.Fortune) ? 1 : 0, Bell = Lit(ClimbTown.Bell)
         };
 
         // --- The town ---
 
-        /// <summary>The place is lit: its mask is owned, its upgrade has a step, or it was lit with ink.</summary>
+        /// <summary>The place is lit: its mask is owned, its upgrade has a step, or it was won.</summary>
         public bool Lit(int place) => ClimbTown.IsMask(place) ? Owns(place)
             : ClimbTown.ThingOf(place) is int t && t >= 0 ? Hero != null && t < Hero.Length && Hero[t] > 0 : Town != null && Town.Contains(place);
 
@@ -171,7 +169,7 @@ namespace Drakepg.Rules
             if (Lit(place)) return true;
             if (ClimbTown.IsMask(place)) Owned.Add(place);
             else if (ClimbTown.ThingOf(place) is int t && t >= 0) Hero[t] = Math.Max(1, Hero[t]);
-            else SetLit(place);
+            else (Town ??= new List<int>()).Add(place);
             return true;
         }
 
@@ -206,41 +204,10 @@ namespace Drakepg.Rules
             return true;
         }
 
-        /// <summary>It has come out of the dark: lit, or beside a lit one.</summary>
-        public bool Seen(int place)
-        {
-            if (Lit(place) || ClimbTown.OneRoad) return true;
-            var near = ClimbTown.NearOf(place);
-            return near == null || Array.Exists(near, Lit);
-        }
-
         public int LitCount { get { int n = 0; for (int i = 0; i < ClimbTown.Places; i++) if (Lit(i)) n++; return n; } }
 
-        /// <summary>The ink that lights it, or takes its next step (0: not for ink, not seen yet, or all done).</summary>
-        public int PlacePrice(int place) => ClimbTown.IsMask(place) ? MaskPrice(place)
-            : ClimbTown.ThingOf(place) is int t && t >= 0 ? HeroPrice(t) : Lit(place) || !Seen(place) ? 0 : ClimbTown.PriceOf(place);
-
-        public bool LightPlace(int place)
-        {
-            if (!ClimbTown.IsShop(place) || !Spend(PlacePrice(place))) return false;
-            SetLit(place);
-            return true;
-        }
-
-        void SetLit(int place)
-        {
-            (Town ??= new List<int>()).Add(place);
-            if (place == ClimbTown.Printer) foreach (var card in ClimbTown.FirstPlates) Plates |= 1 << (int)card;
-        }
-
-        public bool HasPlate(RowCard card) => (Plates & 1 << (int)card) != 0;
-        public int PlateCount { get { int n = 0; for (int i = 0; i < RowCards.Count; i++) if (HasPlate((RowCard)i)) n++; return n; } }
-
-        /// <summary>The printer's card for the next run (-1: none). On the road it works by itself: every run opens with another
-        /// one of the cards he can find.</summary>
-        public int PrintNow => ClimbTown.OneRoad ? Lit(ClimbTown.Printer) ? PrintTurn() : -1 : Lit(ClimbTown.Printer) && Print > 0 && Print <= RowCards.Count && HasPlate((RowCard)(Print - 1)) ? Print - 1 : -1;
-        /// <summary>The bell's curse for the next climb (-1: none).</summary>
-        public int TollNow => !ClimbTown.OneRoad && Lit(ClimbTown.Bell) && Toll > 0 && Toll <= ClimbTown.Tolls ? Toll - 1 : -1;
+        /// <summary>The printer's card for the next run (-1: none): another one each time, of the cards he can find.</summary>
+        public int PrintNow => Lit(ClimbTown.Printer) ? PrintTurn() : -1;
 
         int PrintTurn()
         {
@@ -250,94 +217,10 @@ namespace Drakepg.Rules
             return can.Count == 0 ? -1 : can[(int)((uint)Earned * 2654435761u >> 8) % can.Count];
         }
 
-        /// <summary>The one thing the city sells now: the first on its road that is not his yet, behind it the cheapest mastery
-        /// step of the masks he wears, then of the others (Price 0: he has it all).</summary>
-        public ClimbBuy NextLight(int[] worn = null)
-        {
-            for (int i = 0; i < ClimbTown.RoadLong; i++)
-            {
-                var (place, step) = ClimbTown.OnRoad(i);
-                int thing = ClimbTown.ThingOf(place);
-                if (thing >= 0 ? Hero[thing] >= step : Lit(place)) continue;
-                return new ClimbBuy(ClimbTown.PriceOn(i), thing, ClimbTown.IsMask(place) ? place : -1, false, ClimbTown.IsShop(place) ? place : -1);
-            }
-            var best = ClimbBuy.None;
-            for (int own = 1; own >= 0 && best.Price == 0; own--)
-                for (int k = 0; k < MaskClimb.Kinds; k++)
-                    if (MasteryPrice(k) > 0 && (worn != null && Array.IndexOf(worn, k) >= 0) == (own == 1) && (best.Price == 0 || MasteryPrice(k) < best.Price))
-                        best = new ClimbBuy(MasteryPrice(k), -1, k, true);
-            return best;
-        }
-
-        /// <summary>A light's name and what it brings, one short line each.</summary>
-        public (string Name, string Line) Told(ClimbBuy buy) => buy.Price <= 0 ? ("", "")
-            : buy.Mastery ? (ClimbBook.MaskNames[buy.Mask], ClimbGrowth.MasteryWords(buy.Mask, Mastery[buy.Mask]))
-            : buy.Mask >= 0 ? (ClimbBook.MaskNames[buy.Mask], ClimbBook.LevelWords[buy.Mask, 0])
-            : buy.Thing >= 0 ? (ClimbGrowth.HeroNames[buy.Thing], ClimbGrowth.HeroWords(buy.Thing, Hero[buy.Thing] + 1))
-            : (ClimbTown.NameOf(buy.Place), ClimbTown.Words(buy.Place));
-
-        /// <summary>The deepest a new run may start: one more than all three climbs were won at.</summary>
-        public int RunDepth => Math.Min(MaxDepth(1), Math.Min(MaxDepth(2), MaxDepth(3)));
-
-        /// <summary>How many lights of the road are his, and how many there are.</summary>
-        public (int Lit, int All) Lights()
-        {
-            int n = 0;
-            for (int i = 0; i < ClimbTown.RoadLong; i++)
-            {
-                var (place, step) = ClimbTown.OnRoad(i);
-                int thing = ClimbTown.ThingOf(place);
-                if (thing >= 0 ? Hero[thing] >= step : Lit(place)) n++;
-            }
-            return (n, ClimbTown.RoadLong);
-        }
-
-        /// <summary>How many lights from now this place gets its first one (1: it is the next); 0: it is no light of the road, or it is on.</summary>
-        public int LightsTo(int place)
-        {
-            int n = 0;
-            for (int i = 0; i < ClimbTown.RoadLong; i++)
-            {
-                var (at, step) = ClimbTown.OnRoad(i);
-                int thing = ClimbTown.ThingOf(at);
-                if (thing >= 0 ? Hero[thing] >= step : Lit(at)) { if (at == place) return 0; continue; }
-                n++;
-                if (at == place) return n;
-            }
-            return 0;
-        }
-
-        /// <summary>Pays for the next light and takes it. False when his ink does not reach.</summary>
-        public bool TakeLight(ClimbBuy buy)
-        {
-            if (buy.Mastery) return Master(buy.Mask);
-            if (!Spend(buy.Price)) return false;
-            if (buy.Mask >= 0) Owned.Add(buy.Mask);
-            else if (buy.Thing >= 0) Hero[buy.Thing]++;
-            else SetLit(buy.Place);
-            return true;
-        }
-
-        /// <summary>Puts a card on the press, or takes it off again (-1). False without the printer or its plate.</summary>
-        public bool PickPrint(int card)
-        {
-            if (!Lit(ClimbTown.Printer) || card >= RowCards.Count || card >= 0 && !HasPlate((RowCard)card)) return false;
-            Print = Math.Max(0, card + 1);
-            return true;
-        }
-
-        public bool PickToll(int curse)
-        {
-            if (!Lit(ClimbTown.Bell) || curse >= ClimbTown.Tolls) return false;
-            Toll = Math.Max(0, curse + 1);
-            return true;
-        }
-
-        /// <summary>What a climb leaves in the town however it ended: a plate of each row card it carried, and how far it got.</summary>
+        /// <summary>What a climb leaves in the town however it ended: how far it got.</summary>
         public void KeepMarks(MaskClimb climb)
         {
             if (climb?.Setup == null) return;
-            if (climb.InRun) for (int i = 0; i < RowCards.Count; i++) if (climb.RankOf((RowCard)i) > 0) Plates |= 1 << i;
             int t = climb.Tier - 1;
             if (t < 0 || t > 2) return;
             if (Far == null || Far.Length != 3) Far = new int[3];
@@ -351,95 +234,18 @@ namespace Drakepg.Rules
             return 0;
         }
 
-        // Masks worn in a climb that ended, one bit a mask: what he owns and never tried is offered after a loss.
+        // Masks worn in a climb that ended, one bit a mask: kept in his file.
         public int Tried;
-        public bool Untried(int kind) => Owns(kind) && (Tried & 1 << kind) == 0;
 
         // Row cards found for good (RowCards.ToFind); the others are dealt from the start.
         public List<int> Cards = new List<int>();
         public bool Found(RowCard card) => Array.IndexOf(RowCards.ToFind, card) < 0 || Cards != null && Cards.Contains((int)card);
         public int LockedCards { get { int bits = 0; foreach (var c in RowCards.ToFind) if (!Found(c)) bits |= 1 << (int)c; return bits; } }
 
-        // --- Spending ink ---
-
-        int BoughtCount()
-        {
-            int n = 0;
-            foreach (int k in ClimbGrowth.Buyable) if (Owns(k)) n++;
-            return n;
-        }
-
-        /// <summary>The ink this mask costs now (0 when it is not for sale, not seen yet or already owned).</summary>
-        public int MaskPrice(int kind) => !ClimbGrowth.ForSale(kind) || Owns(kind) || !Seen(kind) ? 0 :
-            ClimbGrowth.MaskPrice[Math.Min(BoughtCount(), ClimbGrowth.MaskPrice.Length - 1)];
-
-        /// <summary>The next mastery step's price (0 when not owned or all three are taken).</summary>
-        public int MasteryPrice(int kind) => !Owns(kind) || Mastery[kind] >= ClimbGrowth.Steps ? 0 : ClimbGrowth.MasteryPrice[Mastery[kind]];
-
-        /// <summary>The next step of a hero thing's price (0 when all three are taken, or its place is not seen yet).</summary>
-        public int HeroPrice(int thing) => Hero[thing] >= ClimbGrowth.Steps || !Seen(ClimbTown.Clock + thing) ? 0 : ClimbGrowth.HeroPriceOf(thing, Hero[thing]);
-
-        /// <summary>Everything ink buys now, in the order ties are settled: the upgrades, the town's three, the masks, then
-        /// the masks' mastery steps.</summary>
-        public IEnumerable<ClimbBuy> ForInk()
-        {
-            for (int i = 0; i < ClimbGrowth.Things; i++) if (HeroPrice(i) > 0) yield return new ClimbBuy(HeroPrice(i), i, -1, false);
-            for (int i = ClimbTown.Printer; i <= ClimbTown.Bell; i++) if (PlacePrice(i) > 0) yield return new ClimbBuy(PlacePrice(i), -1, -1, false, i);
-            for (int k = 0; k < MaskClimb.Kinds; k++) if (MaskPrice(k) > 0) yield return new ClimbBuy(MaskPrice(k), -1, k, false);
-            for (int k = 0; k < MaskClimb.Kinds; k++) if (MasteryPrice(k) > 0) yield return new ClimbBuy(MasteryPrice(k), -1, k, true);
-        }
-
-        /// <summary>Buying this lights a dark place (a step of a lit one only adds to it).</summary>
-        public bool Lights(ClimbBuy buy) => buy.Price > 0 && !buy.Mastery && !Lit(buy.At);
-
-        /// <summary>The cheapest thing he can buy with his ink now (Price 0: nothing).</summary>
-        public ClimbBuy Cheapest()
-        {
-            if (ClimbTown.OneRoad) { var next = NextLight(); return next.Price <= Ink ? next : ClimbBuy.None; }
-            var best = ClimbBuy.None;
-            foreach (var b in ForInk()) if (b.Price <= Ink && (best.Price == 0 || b.Price < best.Price)) best = b;
-            return best;
-        }
-
-        /// <summary>What the ink is best shown for after a climb: the cheapest dark place, else the cheapest step; `reach`:
-        /// among what he can pay now, else among what he cannot yet.</summary>
-        public ClimbBuy Goal(bool reach, int[] worn = null)
-        {
-            if (ClimbTown.OneRoad) { var next = NextLight(worn); return next.Price <= Ink == reach ? next : ClimbBuy.None; }
-            var best = ClimbBuy.None;
-            foreach (var b in ForInk())
-            {
-                if (b.Price <= Ink != reach) continue;
-                if (best.Price == 0 || Lights(b) && !Lights(best) || Lights(b) == Lights(best) && b.Price < best.Price) best = b;
-            }
-            return best;
-        }
-
         bool Spend(int price)
         {
             if (price <= 0 || Ink < price) return false;
             Ink -= price;
-            return true;
-        }
-
-        public bool BuyMask(int kind)
-        {
-            if (!Spend(MaskPrice(kind))) return false;
-            Owned.Add(kind);
-            return true;
-        }
-
-        public bool Master(int kind)
-        {
-            if (!Spend(MasteryPrice(kind))) return false;
-            Mastery[kind]++;
-            return true;
-        }
-
-        public bool HeroStep(int thing)
-        {
-            if (thing < 0 || thing >= ClimbGrowth.Things || !Spend(HeroPrice(thing))) return false;
-            Hero[thing]++;
             return true;
         }
 
@@ -518,15 +324,13 @@ namespace Drakepg.Rules
             return t;
         }
 
-        // Testing: every tier open, every mask owned, and a pile of ink to try the buying.
+        // Testing: every tier open, every place won, and a pile of ink to try the dots.
         public const int TestInk = 2000;
         public void UnlockAll()
         {
             Open = 3;
-            for (int k = 0; k < MaskClimb.Kinds; k++) if (!Owns(k)) Owned.Add(k);
+            foreach (int place in ClimbTown.Order) Win(place);
             for (int k = 0; k < MaskClimb.Kinds; k++) if (!CanLead(k)) { Leads.Add(k); Deeds[k] = ClimbLeads.DeedAt[k]; }
-            for (int i = ClimbTown.Printer; i <= ClimbTown.Bell; i++) if (!Lit(i)) (Town ??= new List<int>()).Add(i);
-            Plates = (1 << RowCards.Count) - 1;
             Ink += TestInk;
             Earned += TestInk;
         }

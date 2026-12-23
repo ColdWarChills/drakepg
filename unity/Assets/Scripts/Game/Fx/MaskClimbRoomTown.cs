@@ -23,7 +23,7 @@ namespace Drakepg
 
         static Material cityMaterial;
         static readonly int CityPlaceId = Shader.PropertyToID("_TownPlace"), CityCourtId = Shader.PropertyToID("_TownCourt"),
-            CityAllId = Shader.PropertyToID("_TownAll"), CityEyeId = Shader.PropertyToID("_TownEye"), CityWarmId = Shader.PropertyToID("_TownWarm"),
+            CityAllId = Shader.PropertyToID("_TownAll"), CityEyeId = Shader.PropertyToID("_TownEye"),
             HouseId = Shader.PropertyToID("_House"), SheetId = Shader.PropertyToID("_Sheet");
         readonly Vector4[] cityPlace = new Vector4[ClimbTown.Places], cityCourt = new Vector4[ClimbTown.Places];
         static MaterialPropertyBlock houseBlock;
@@ -231,7 +231,6 @@ namespace Drakepg
                 cityMaterial.SetVectorArray(CityCourtId, cityCourt);
                 cityMaterial.SetVector(CityAllId, new Vector4(cityShare, clock, Ease01(cityUp), gate));
                 cityMaterial.SetVector(CityEyeId, new Vector4(eye.x, eye.y, EyeZoom, EyeAbout.y));
-                cityMaterial.SetFloat(CityWarmId, 1);
             }
             StepTold(dt);
             StepLamps();

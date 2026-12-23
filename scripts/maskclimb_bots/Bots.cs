@@ -812,19 +812,21 @@ public static class Bots
         }
         if (args.Length > 0 && args[0] == "far")
         {
-            // `far [runs] [climbs] lit=6 depth=1 worn=0,1,2 pace= hand=`: how far a run goes with so many lights of the road lit.
+            // `far [runs] [climbs] lit=6 dots=1 depth=1 worn=0,1,2 pace= hand=`: how far a run goes, and so how many places it
+            // frees, with the first `lit` places of the city won and `dots` more on every mask worn.
             foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
             var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
             int runs = nums.Length > 0 ? nums[0] : 40, most = nums.Length > 1 ? nums[1] : 9;
-            int lit = flags.TryGetValue("lit", out var ls) ? int.Parse(ls) : 0, deep = flags.TryGetValue("depth", out var ds) ? int.Parse(ds) : 1;
+            int lit = flags.TryGetValue("lit", out var ls) ? int.Parse(ls) : 0, dots = flags.TryGetValue("dots", out var dt) ? int.Parse(dt) : 0, deep = flags.TryGetValue("depth", out var ds) ? int.Parse(ds) : 1;
             var hand = flags.TryGetValue("hand", out var hs) ? (ClimbRunBot.Hand)Enum.Parse(typeof(ClimbRunBot.Hand), hs) : ClimbRunBot.Hand.Any;
             var set = flags.TryGetValue("worn", out var ws) ? ws.Split(',').Select(int.Parse).ToArray() : new[] { 0, 1, 2 };
             var won = new int[most + 1]; var low = new List<double>[most]; for (int i = 0; i < most; i++) low[i] = new List<double>();
             var boss = new double[most]; var tried = new int[most]; var time = new double[most];
             System.Threading.Tasks.Parallel.For(1, runs + 1, seed =>
             {
-                var rng = new Random(seed * 7919 + 17); var p = new ClimbProgress { Ink = 99999 };
-                for (int i = 0; i < lit; i++) p.TakeLight(p.NextLight());
+                var rng = new Random(seed * 7919 + 17); var p = new ClimbProgress();
+                for (int i = 0; i < lit; i++) p.Win(ClimbTown.Order[i]);
+                foreach (int k in set) p.Mastery[k] = dots;
                 var setup = p.Setup(1, set, 1); setup.Run = true; setup.Depth = deep;
                 int act = 0;
                 for (; act < most; act++)
@@ -840,62 +842,24 @@ public static class Bots
                 }
                 lock (won) won[act]++;
             });
-            Console.WriteLine($"{hand} {pace:0.0} s, {lit} lit, depth {deep}: climbs won " + string.Join(" ", Enumerable.Range(1, most).Select(i => $"{100 * low[i - 1].Count / (double)runs:0}%")) +
+            Console.WriteLine($"{hand} {pace:0.0} s, {lit} won, {dots} dots, depth {deep}: {Enumerable.Range(0, most + 1).Sum(i => i * won[i]) / (double)runs:0.0} places freed a run (none in {100 * won[0] / (double)runs:0}% of them); fights won " + string.Join(" ", Enumerable.Range(1, most).Select(i => $"{100 * low[i - 1].Count / (double)runs:0}%")) +
                 "; lowest health " + string.Join(" ", low.Select(l => l.Count == 0 ? "-" : $"{100 * l.OrderBy(x => x).ElementAt(l.Count / 2):0}%")) + "; s " + string.Join(" ", Enumerable.Range(0, most).Select(i => tried[i] == 0 ? "-" : $"{time[i] / tried[i]:0}")));
-            return;
-        }
-        if (args.Length > 0 && args[0] == "lights")
-        {
-            // `lights [players] [runs]`: the road of lights run after run, each player at his own pace of clicking (the learner
-            // starts at 2 s a click and ends at 1.2 s). A run goes on until it is lost. who= learner, steady or good alone.
-            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
-            var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
-            int players = nums.Length > 0 ? nums[0] : 12, runs = nums.Length > 1 ? nums[1] : 24;
-            foreach (var (who, hand, from, to) in new[] { ("learner", ClimbRunBot.Hand.Any, 2.0, 1.2), ("steady", ClimbRunBot.Hand.Any, 1.4, 1.1), ("good", ClimbRunBot.Hand.Holder, 1.2, 1.0) })
-            {
-                if (flags.TryGetValue("who", out var only) && only != who) continue;
-                var lit = new double[runs]; var ink = new double[runs]; var min = new double[runs]; var acts = new double[runs]; var dry = new double[runs];
-                System.Threading.Tasks.Parallel.For(1, players + 1, seed =>
-                {
-                    var rng = new Random(seed * 7919 + 17); var p = new ClimbProgress(); double clock = 0;
-                    for (int run = 0; run < runs; run++)
-                    {
-                        float beat = (float)(from + (to - from) * Math.Min(1, run / 10.0));
-                        var setup = p.Setup(1, new[] { 0, 1, 2 }, 1); setup.Run = true; int won = 0, was = p.Earned;
-                        for (int act = 0; act < 12; act++)
-                        {
-                            var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
-                            ClimbRunBot.Climb(c, hand, rng, beat, .33); clock += c.ClimbTime + 40; p.Finish(c);
-                            if (c.State != Phase.Won) break;
-                            won++; c.DealSpoils(); while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
-                            setup = c.After(); setup.Locked = p.LockedCards;
-                        }
-                        clock += 30; int had = p.Lights().Lit;
-                        for (int i = 0; i < 40; i++) { var n = p.NextLight(); if (n.Mastery || !p.TakeLight(n)) break; }
-                        lock (lit) { lit[run] += p.Lights().Lit; ink[run] += p.Earned - was; min[run] += clock / 60; acts[run] += won; if (p.Lights().Lit == had) dry[run]++; }
-                    }
-                });
-                string Row(double[] v, string f = "0") => string.Join(" ", v.Select(x => (x / players).ToString(f).PadLeft(4)));
-                Console.WriteLine($"{who}\n  lights  {Row(lit, "0.0")}\n  ink     {Row(ink)}\n  climbs  {Row(acts, "0.0")}\n  minutes {Row(min)}\n  nothing {Row(dry, "0.0")}");
-            }
             return;
         }
         if (args.Length > 0 && args[0] == "town")
         {
-            // `town [players] [runs]`: how the town fills, run after run; a player who never wins (55 ink a run) first.
+            // `town [players] [runs]`: the city run after run: places free, dots bought, ink a run, fights won, minutes played.
+            // Three players, each at his own pace of clicking (the learner starts at 2 s a click and ends at 1.2 s);
+            // who= learner, steady or good alone.
+            foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a);
             var nums = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToArray();
-            int players = nums.Length > 0 ? nums[0] : 16, runs = nums.Length > 1 ? nums[1] : 20;
-            foreach (int pay in new[] { 40, 55, 70 })
-                foreach (bool lights in new[] { true, false })
-                {
-                    var t = ClimbRunBot.Town(ClimbRunBot.Hand.Any, 1, 40, pace, pay, lights);
-                    Console.WriteLine($"never wins, {pay} ink a run, {(lights ? "lights first" : "cheapest first")}: lit {string.Join(" ", t.After)}, first mask after run {t.Bought}");
-                }
-            foreach (var h in new[] { ClimbRunBot.Hand.Any, ClimbRunBot.Hand.Masher, ClimbRunBot.Hand.Holder })
+            int players = nums.Length > 0 ? nums[0] : 12, runs = nums.Length > 1 ? nums[1] : 24;
+            foreach (var (who, hand, from, to) in new[] { ("learner", ClimbRunBot.Hand.Any, 2f, 1.2f), ("steady", ClimbRunBot.Hand.Any, 1.4f, 1.1f), ("good", ClimbRunBot.Hand.Holder, 1.2f, 1f) })
             {
-                var all = Enumerable.Range(1, players).AsParallel().Select(i => ClimbRunBot.Town(h, i, runs, pace)).ToArray();
-                double Mid(IEnumerable<double> x) { var v = x.OrderBy(a => a).ToArray(); return v[v.Length / 2]; }
-                Console.WriteLine($"{h}: lit after each run {string.Join(" ", Enumerable.Range(0, runs).Select(r => Mid(all.Select(a => (double)a.After[r]))))}; runs with nothing new of the first ten {all.Average(a => a.New.Take(10).Count(n => n == 0)):0.0}; first mask after run {Mid(all.Select(a => a.Bought < 0 ? 99.0 : a.Bought))}; all lit at {Mid(all.Select(a => a.Full < 0 ? 9999 : a.Full)):0} min");
+                if (flags.TryGetValue("who", out var only) && only != who) continue;
+                var all = Enumerable.Range(1, players).AsParallel().Select(i => ClimbRunBot.City(hand, i, runs, from, to)).ToArray();
+                string Row(Func<ClimbRunBot.Evening, double> v, string f = "0") => string.Join(" ", Enumerable.Range(0, runs).Select(r => all.Average(a => v(a[r])).ToString(f).PadLeft(4)));
+                Console.WriteLine($"{who}\n  free    {Row(d => d.Free, "0.0")}\n  dots    {Row(d => d.Dots, "0.0")}\n  ink     {Row(d => d.Ink)}\n  fights  {Row(d => d.Won, "0.0")}\n  minutes {Row(d => d.Minutes)}\n  nights  {Row(d => d.Nights, "0.0")}");
             }
             return;
         }

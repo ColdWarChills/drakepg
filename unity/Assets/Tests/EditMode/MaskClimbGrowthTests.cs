@@ -87,36 +87,24 @@ namespace Drakepg.Tests
         public void NothingIsBoughtWithoutTheInk()
         {
             var p = new ClimbProgress();
-            Assert.IsFalse(p.BuyMask(Stone));
-            Assert.IsFalse(p.Master(Bow));
-            Assert.IsFalse(p.HeroStep(ClimbGrowth.Slow));
-            Assert.IsFalse(p.Owns(Stone));
+            Assert.IsFalse(p.Owns(Shell));
             Assert.IsFalse(p.Allowed(new ClimbSetup { Worn = new[] { Shell, Fire, Dead } }));
-
-            // Every place of the town out of the dark (MaskClimbTownTests has how).
-            p.Hero[ClimbGrowth.Slow] = p.Hero[ClimbGrowth.Sturdy] = 1;
-            p.Owned.Add(Fang);
-            p.Ink = ClimbGrowth.MaskPrice[1] - 1;
-            Assert.IsFalse(p.BuyMask(Shell));
-            p.Ink++;
-            Assert.IsTrue(p.BuyMask(Shell));
-            Assert.AreEqual(0, p.Ink);
-            Assert.IsTrue(p.Owns(Shell));
-            Assert.AreEqual(ClimbGrowth.MaskPrice[2], p.MaskPrice(Stone), "the next mask costs more");
+            Assert.IsTrue(p.Win(Shell));
             var setup = p.Setup(1, new[] { Shell, Fire, Dead });
             Assert.IsTrue(p.Allowed(setup));
             Assert.IsTrue(new MaskClimb(1, setup).Wears(Shell));
 
+            p.Ink = ClimbGrowth.DotPrice[0] - 1;
+            Assert.IsFalse(p.AddDot(Shell));
+            p.Ink++;
+            Assert.IsTrue(p.AddDot(Shell));
+            Assert.AreEqual(0, p.Ink);
             p.Ink = 9999;
-            Assert.IsFalse(p.BuyMask(Thorn), "a boss's mask is never for sale");
-            Assert.IsFalse(p.BuyMask(Shell), "owned");
-            Assert.IsFalse(p.Master(Thorn), "not owned");
-            for (int i = 0; i < 3; i++) Assert.IsTrue(p.Master(Bow));
-            Assert.IsFalse(p.Master(Bow), "three steps");
-            for (int i = 0; i < 3; i++) Assert.IsTrue(p.HeroStep(ClimbGrowth.Picks));
-            Assert.IsFalse(p.HeroStep(ClimbGrowth.Picks));
-            // "Two upgrades" costs what mastery costs.
-            Assert.AreEqual(9999 - ClimbGrowth.PicksPrice.Sum() - ClimbGrowth.MasteryPrice.Sum(), p.Ink);
+            Assert.IsFalse(p.AddDot(Thorn), "not owned");
+            Assert.IsFalse(p.AddDot(ClimbTown.School), "still dark");
+            for (int i = 0; i < 3; i++) Assert.IsTrue(p.AddDot(Bow));
+            Assert.IsFalse(p.AddDot(Bow), "four dots");
+            Assert.AreEqual(9999 - ClimbGrowth.DotPrice.Sum(), p.Ink);
         }
 
         [Test]
@@ -127,8 +115,7 @@ namespace Drakepg.Tests
             p.Hero[ClimbGrowth.Sturdy] = 2;
             Assert.AreEqual(1, ClimbGrowth.Sturdy);
             Assert.AreEqual(ClimbGrowth.Things, p.Hero.Length);
-            Assert.AreEqual("Tougher masks", ClimbGrowth.HeroNames[ClimbGrowth.Sturdy]);
-            Assert.AreEqual(ClimbGrowth.HeroPrice[2], p.HeroPrice(ClimbGrowth.Sturdy), "the next step costs what it did");
+            Assert.AreEqual(ClimbGrowth.DotPrice[1], p.DotPrice(ClimbTown.Mender), "its house has two dots");
             var c = new MaskClimb(2, p.Setup(1, new[] { Stone, Fire, Dead }));
             foreach (int k in c.Worn)
             {
@@ -222,7 +209,7 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void TheDepthNumbersAndThePriceOfTwoUpgrades()
+        public void TheDepthNumbers()
         {
             Assert.AreEqual(1.15f, ClimbGrowth.DepthHealth(2), 1e-4);
             // Depths 3 to 6 bring a curse each and only a little more of the numbers (MaskClimb.Finds.cs).
@@ -234,23 +221,6 @@ namespace Drakepg.Tests
             Assert.AreEqual(1, ArmouredPerWave(2));
             Assert.AreEqual(2, ArmouredPerWave(4));
             Assert.AreEqual(3, ArmouredPerWave(9));
-            var p = new ClimbProgress { Ink = 9999 };
-            Assert.AreEqual(8, p.HeroPrice(ClimbGrowth.Slow), "the other upgrades keep their prices");
-            p.Hero[ClimbGrowth.Slow] = p.Hero[ClimbGrowth.Sturdy] = 1;
-            Assert.AreEqual(60, p.HeroPrice(ClimbGrowth.Picks));
-            p.HeroStep(ClimbGrowth.Picks);
-            Assert.AreEqual(140, p.HeroPrice(ClimbGrowth.Picks));
-            p.HeroStep(ClimbGrowth.Picks);
-            Assert.AreEqual(280, p.HeroPrice(ClimbGrowth.Picks));
-            // The room's first cue: the cheapest thing he can afford, whatever it is.
-            var fresh = new ClimbProgress { Ink = 30 };
-            Assert.AreEqual(new ClimbBuy(8, ClimbGrowth.Slow, -1, false), fresh.Cheapest());
-            fresh.Ink = 7;
-            Assert.AreEqual(0, fresh.Cheapest().Price);
-            fresh.Ink = 70;
-            fresh.Hero = new[] { 3, 3, 3, 0 };
-            fresh.Town.Add(ClimbTown.Printer);
-            Assert.AreEqual(new ClimbBuy(60, ClimbGrowth.Picks, -1, false), fresh.Cheapest(), "a tie goes to the upgrades");
         }
 
         [Test]
@@ -340,7 +310,7 @@ namespace Drakepg.Tests
         public void ALineTakenFromACardWorksForThatClimbOnly()
         {
             var q = new ClimbProgress();
-            q.UnlockAll();
+            q.Win(Thorn);
             var worn = new[] { Thorn, Fire, Dead };
             var setup = q.Setup(1, worn);
             setup.Twists = new[] { ClimbTwist.None, ClimbTwist.None, ClimbTwist.None };
@@ -386,15 +356,14 @@ namespace Drakepg.Tests
                 Assert.AreEqual(3, last.Tier);
                 Assert.AreEqual(1, last.Depth);
                 CollectionAssert.AreEqual(new[] { 4, 3, 5 }, last.Worn);
-                Assert.AreEqual(0, p.MaskPrice(Fang), "its house is still in the dark");
-                Assert.IsFalse(ClimbStore.BuyMask(Fang));
+                Assert.IsFalse(ClimbStore.AddDot(Fang), "its house is still in the dark");
                 ClimbStore.UnlockAll();
                 Assert.AreEqual(ClimbProgress.TestInk, p.Ink);
-                Assert.IsTrue(ClimbStore.Master(Storm));
+                Assert.IsTrue(ClimbStore.AddDot(Storm));
                 // Saved: a fresh read has the step.
                 ClimbStore.Use(path);
                 Assert.AreEqual(1, ClimbStore.Progress.Mastery[Storm]);
-                Assert.AreEqual(ClimbProgress.TestInk - ClimbGrowth.MasteryPrice[0], ClimbStore.Progress.Ink);
+                Assert.AreEqual(ClimbProgress.TestInk - ClimbGrowth.DotPrice[0], ClimbStore.Progress.Ink);
             }
             finally
             {

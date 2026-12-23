@@ -118,7 +118,7 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>How long there is something new (2026-12-22): a new progress file played run after run from the first climb
-        /// (from the deepest depth open once all three bosses fell), nothing bought. Returns the minute each thing was first
+        /// (as deep as the night is), nothing bought. Returns the minute each thing was first
         /// met: row card i offered (0 to 20), then the six twists, three bosses, four curses. Play time is the fight, 5 s for
         /// every choice and 25 s between two runs. -1: not within `hours`.</summary>
         public static double[] FirstMet(Hand hand, int seed, float hours, float pace)
@@ -132,9 +132,7 @@ namespace Drakepg.EditorTools
             void See(MaskClimb c) { foreach (var o in c.Offer) if (o.IsRow) Meet((int)o.Row); }
             for (int run = 0; clock < hours * 3600; run++)
             {
-                int depth = p.Open >= 3 && p.Deep[2] > 0 ? p.MaxDepth(1) : 1;
-                var setup = p.Setup(1, new[] { 0, 1, 2 }, depth);
-                setup.Run = true;
+                var setup = Next(p, new[] { 0, 1, 2 }, null, rng);
                 for (int act = 0; act < 40 && clock < hours * 3600; act++)
                 {
                     var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
@@ -153,8 +151,7 @@ namespace Drakepg.EditorTools
                     c.DealSpoils();
                     See(c);
                     while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
-                    setup = c.After();
-                    setup.Locked = p.LockedCards;
+                    setup = Next(p, setup.Worn, c.After(), rng);
                 }
                 clock += 25;
             }
@@ -162,7 +159,7 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>When each mask's way to lead is earned (2026-12-22): a new progress file played run after run, always
-        /// with the masks whose way is still open (the cheapest mask bought as soon as the ink is there) and the way earned
+        /// with the masks whose way is still open and the way earned
         /// last leading. The minute each was earned by mask id (-1: not within `hours`); play time as in FirstMet. `deeds`,
         /// when given, sums each mask's deeds a climb it was worn in: [k, 0] the deeds, [k, 1] the climbs.</summary>
         public static double[] Earned(Hand hand, int seed, float hours, float pace, double[,] deeds = null)
@@ -174,17 +171,13 @@ namespace Drakepg.EditorTools
             double clock = 0;
             for (int run = 0; clock < hours * 3600 && p.Leads.Count < MaskClimb.Kinds; run++)
             {
-                // The hourglass first: it brings the masks' houses out of the dark.
-                if (p.Hero[ClimbGrowth.Slow] == 0) p.HeroStep(ClimbGrowth.Slow);
-                foreach (int k in ClimbGrowth.Buyable) if (!p.Owns(k) && p.BuyMask(k)) break;
                 var worn = new List<int>();
                 int lead = p.Leads.Count > 0 ? p.Leads[p.Leads.Count - 1] : -1;
                 foreach (int k in p.Owned) if (worn.Count < 3 && !p.CanLead(k)) worn.Add(k);
                 if (worn.Count > 2 && lead >= 0) worn.RemoveAt(2);
                 if (lead >= 0) worn.Add(lead);
                 foreach (int k in p.Owned) if (worn.Count < 3 && !worn.Contains(k)) worn.Add(k);
-                var setup = p.Setup(1, worn.ToArray(), p.Deep[2] > 0 ? p.MaxDepth(1) : 1, lead);
-                setup.Run = true;
+                var setup = p.FightFor(-1, worn.ToArray(), p.Setup(1, worn.ToArray(), p.NightDepth, lead));
                 for (int act = 0; act < 40 && clock < hours * 3600; act++)
                 {
                     var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
@@ -196,65 +189,78 @@ namespace Drakepg.EditorTools
                     if (c.State != MaskClimb.Phase.Won) break;
                     c.DealSpoils();
                     while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
-                    setup = c.After();
-                    setup.Locked = p.LockedCards;
+                    setup = Next(p, setup.Worn, c.After(), rng, lead);
                 }
                 clock += 25;
             }
             return at;
         }
 
-        /// <summary>The town run after run (2026-12-22): a new progress file, a run from the first climb each time until it is
-        /// lost, `ink` over 0 pays that much a run instead (a player who never wins). After each run he lights the cheapest
-        /// dark place he can pay, else takes the cheapest step (`lights` off: always the cheapest thing). `after[r]` = places
-        /// lit, `bought` = the run the first mask was bought after, `full` = the minute every place was lit (-1: never).</summary>
-        public static (int[] After, int[] New, int Bought, double Full, int Ink) Town(Hand hand, int seed, int runs, float pace, int ink = 0, bool lights = true)
+        /// <summary>The fight after this one as the city gives it: one of the open places at random, everything won and paid for
+        /// since counting; `after`: the run so far (null: a new one).</summary>
+        public static ClimbSetup Next(ClimbProgress p, int[] worn, ClimbSetup after, Random rng, int lead = -1)
         {
-            var after = new int[runs];
-            var fresh = new int[runs];
-            int bought = -1;
-            double full = -1, clock = 0;
+            var open = p.OpenPlaces();
+            int place = open[rng.Next(open.Count)];
+            if (after == null) return p.FightFor(place, worn);
+            var s = p.Setup(after.Tier, after.Worn, after.Depth, lead);
+            s.Kept = after.Kept;
+            return p.FightFor(place, worn, s);
+        }
+
+        /// <summary>One evening's city, run after run (2026-12-23): how many of its places are free, the dots his ink has bought
+        /// (the cheapest first, his three masks before the rest), the fights won, and how long he has played.</summary>
+        public struct Evening { public int Free, Dots, Won, Ink, Nights; public double Minutes; }
+
+        /// <summary>`runs` runs of a new progress file, each until it is lost or the tower falls. He clicks every `from` seconds
+        /// at first and every `to` from his tenth run on. Play time: the fight, 40 s for its choices and the city, 25 s a run.</summary>
+        public static Evening[] City(Hand hand, int seed, int runs, float from, float to)
+        {
+            var days = new Evening[runs];
             var rng = new Random(seed * 7919 + 17);
             var p = new ClimbProgress();
+            var mine = new[] { 0, 1, 2 };
+            double clock = 0;
             for (int run = 0; run < runs; run++)
             {
-                if (ink > 0) p.Ink += ink;
-                else
+                float beat = from + (to - from) * Math.Min(1, run / 10f);
+                int was = p.Earned, won = 0, dots = 0;
+                var setup = Next(p, mine, null, rng);
+                for (int act = 0; act < 20; act++)
                 {
-                    var worn = new List<int> { 0, 1, 2 };
-                    var setup = p.Setup(1, worn.ToArray(), p.Deep[2] > 0 ? p.MaxDepth(1) : 1);
-                    setup.Run = true;
-                    for (int act = 0; act < 40; act++)
-                    {
-                        var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
-                        Climb(c, hand, rng, pace, .33);
-                        clock += c.ClimbTime + 5 * 8;
-                        p.Finish(c);
-                        if (c.State != MaskClimb.Phase.Won) break;
-                        c.DealSpoils();
-                        while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
-                        setup = c.After();
-                        setup.Locked = p.LockedCards;
-                    }
-                    clock += 25;
+                    var c = new MaskClimb(seed * 1009 + run * 41 + act, setup);
+                    Climb(c, hand, rng, beat, .33);
+                    clock += c.ClimbTime + 40;
+                    var reward = p.Finish(c);
+                    if (!reward.Won) break;
+                    won++;
+                    if (reward.Place == ClimbTown.Tower) break;
+                    c.DealSpoils();
+                    while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
+                    setup = Next(p, setup.Worn, c.After(), rng);
                 }
-                int was = p.LitCount;
-                for (int i = 0; i < 60; i++)
-                {
-                    var buy = lights ? p.Goal(true) : p.Cheapest();
-                    if (buy.Price <= 0) break;
-                    if (buy.Mastery) p.Master(buy.Mask);
-                    else if (buy.Mask >= 0) { p.BuyMask(buy.Mask); if (bought < 0) bought = run + 1; }
-                    else if (buy.Thing >= 0) p.HeroStep(buy.Thing);
-                    else p.LightPlace(buy.Place);
-                    // One look at the town a run: what is dark is lit first, a step only when nothing dark can be paid.
-                    if (lights && !p.Lights(p.Goal(true))) break;
-                }
-                after[run] = p.LitCount;
-                fresh[run] = p.LitCount - was;
-                if (full < 0 && p.LitCount == ClimbTown.Places) full = clock / 60;
+                clock += 25;
+                for (int at = Cheapest(p, mine); at >= 0; at = Cheapest(p, mine)) if (!p.AddDot(at)) break;
+                for (int i = 0; i < ClimbTown.Places; i++) dots += Math.Max(0, p.Dots(i).Lit - 1);
+                int free = 0;
+                foreach (int place in ClimbTown.Order) if (p.Free(place)) free++;
+                days[run] = new Evening { Free = free, Dots = dots, Won = won, Ink = p.Earned - was, Nights = p.Nights, Minutes = clock / 60 };
             }
-            return (after, fresh, bought, full, p.Ink);
+            return days;
+        }
+
+        // The place whose next dot he can pay for (-1: none).
+        static int Cheapest(ClimbProgress p, int[] mine)
+        {
+            int best = -1, least = int.MaxValue;
+            for (int i = 0; i < ClimbTown.Places; i++)
+            {
+                int price = p.DotPrice(i);
+                // Dearer dots of his own three come before cheaper ones of masks he does not wear.
+                int rank = price + (Array.IndexOf(mine, i) >= 0 ? 0 : 1000);
+                if (price > 0 && price <= p.Ink && rank < least) { least = rank; best = i; }
+            }
+            return best;
         }
 
         /// <summary>What a curse from the bell costs and pays: climbs won, minutes and ink of runs from the first climb.</summary>

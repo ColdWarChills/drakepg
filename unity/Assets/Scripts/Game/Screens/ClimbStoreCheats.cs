@@ -71,7 +71,8 @@ namespace Drakepg
 
         public static bool CheatInk(int ink) => Cheat(() => { Progress.Ink += ink; Progress.Earned += ink; Save(); });
         public static bool CheatOpenAll() => Cheat(UnlockAll);
-        public static bool CheatOpenDepths() => Cheat(() => { for (int t = 1; t <= 3; t++) OpenDepths(t, ClimbGrowth.MaxDepth); });
+        /// <summary>The first open place is won, as if by a fight.</summary>
+        public static bool CheatFree() => Cheat(() => { if (!Progress.TowerOpen) Progress.Win(Progress.OpenPlaces()[0]); Save(); });
 
         /// <summary>No progress file at all, as on a first start.</summary>
         public static bool CheatNewPlayer() => Cheat(() =>

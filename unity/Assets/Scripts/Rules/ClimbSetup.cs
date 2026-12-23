@@ -105,7 +105,6 @@ namespace Drakepg.Rules
             "Long winter", "Mason", "Hard shell", "Running start", "Third bite"
         };
 
-        public static string JobName(MaskClimb.Job j) => j == MaskClimb.Job.Tank ? "Tank" : j == MaskClimb.Job.Physical ? "Physical" : "Magic";
         /// <summary>One plain line on the group size a mask is best cast in.</summary>
         public static string BestWords(int kind) => kind == MaskClimb.Thorn && MaskClimb.Jumping ? "Grows into threes" : MaskClimb.BestOf[kind] switch
         {
@@ -174,9 +173,7 @@ namespace Drakepg.Rules
             return i >= 0 && i <= (int)ClimbCurse.ShortRow ? (ClimbCurse?)i : null;
         }
 
-        /// <summary>What a round this deep brings that the one before had not: a name of a word or two ("" for the first).</summary>
-        public static string DepthName(int depth) => depth < 2 ? "" : depth == 2 ? "More shields" : CurseOf(depth) is ClimbCurse c ? CurseNames[(int)c] : "Tougher";
-        /// <summary>The same in one line.</summary>
+        /// <summary>What a round this deep brings that the one before had not: one line ("" for the first).</summary>
         public static string DepthWords(int depth) => depth < 2 ? "" : depth == 2 ? "One more shield in every wave" : CurseOf(depth) is ClimbCurse c ? CurseWords(c) : "Tougher monsters";
 
         /// <summary>What each mask does when the big block is cast, on every monster in sight (MaskClimb.Big.cs).</summary>

@@ -120,7 +120,7 @@ namespace Drakepg
             Ui.Size(pin.Glow, r * 4.4f, r * 4.4f);
             pin.Glow.generateVisualContent += ctx => ClimbRack.Glow(ctx, new Vector2(r * 2.2f, r * 2.2f), r * 2.1f, r * 2.1f, new Color(1, .48f, .12f, .5f));
             pinLayer.Add(pin.Glow);
-            var disc = pin.Disc = new VisualElement { pickingMode = PickingMode.Ignore, name = "room-pin-" + place };
+            var disc = pin.Disc = new VisualElement { pickingMode = PickingMode.Ignore, name = "room-pin-disc-" + place };
             Ui.Place(disc, pin.Tip.x - tip.x, pin.Tip.y - tip.y);
             Ui.Size(disc, w, h);
             disc.style.transformOrigin = new TransformOrigin(tip.x, tip.y);
@@ -158,6 +158,7 @@ namespace Drakepg
             pinLayer.Add(disc);
             MakeStrip(pin);
             pin.Hit = Ui.Rect(pinLayer, pin.Tip.x - r - 4, pin.Tip.y - PinPoint - 2 * r - 4, 2 * r + 8, 2 * r + PinPoint + 4, Color.clear);
+            pin.Hit.name = "room-pin-" + place;
             pin.Hit.RegisterCallback<PointerEnterEvent>(_ => { pin.Over = true; Sfx.Once("tick", 1.1f, .08f); });
             pin.Hit.RegisterCallback<PointerLeaveEvent>(_ => pin.Over = false);
             Click(pin.Hit, () => Fight(place));
