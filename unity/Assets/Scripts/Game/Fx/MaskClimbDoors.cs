@@ -435,9 +435,9 @@ namespace Drakepg
             if (found)
             {
                 // What it does stands right there, not only on hover (2026-12-23: a name and a cup told a stranger nothing).
-                Fonts.Heavy(Ui.Text(box, 84, 20, RowCards.Names[(int)card], 21, ink, true, 0, .5f));
-                Fonts.Heavy(Ui.Text(box, 444, 20, "NEW CARD", 14, ClimbSkin.CardLine, true, 1, .5f));
-                Ui.Text(box, 84, 34, RowCards.Words(card, 1), 15.5f, ink, false, 0, 0, 362);
+                Fonts.Heavy(Ui.Text(box, 84, 18, RowCards.Names[(int)card], 20, ink, true, 0, .5f));
+                Fonts.Heavy(Ui.Text(box, 444, 18, "NEW CARD", 14, ClimbSkin.CardLine, true, 1, .5f));
+                Ui.Text(box, 84, 48, RowCards.Words(card, 1), 15, ink, false, 0, .5f, 362);
             }
             else
             {

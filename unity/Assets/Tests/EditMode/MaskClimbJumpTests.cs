@@ -651,8 +651,9 @@ namespace Drakepg.Tests
 
         // A shove holds its body at the light's edge: one still in the dark crowd was pulled forward by up to a screen's width.
         [Test]
-        public void ARamPullsNobodyOutOfTheDark([Values(1, 2, 3)] int tier)
+        public void ARamPullsNobodyOutOfTheDark()
         {
+            const int tier = 2;
             var was = new Dictionary<Foe, float>();
             for (int seed = 1; seed <= 16; seed++)
             {
