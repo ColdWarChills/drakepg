@@ -44,7 +44,7 @@ namespace Drakepg.Rules
         bool Alone(int start, int size)
         {
             if (size != 1) return false;
-            for (int i = 0; i < row.Count; i++) if (i != start && !row[i].Big && Same(row[i].Kind, row[start].Kind)) return false;
+            for (int i = 0; i < row.Count; i++) if (i != start && !row[i].Big && row[i].Kind == row[start].Kind) return false;
             return true;
         }
 

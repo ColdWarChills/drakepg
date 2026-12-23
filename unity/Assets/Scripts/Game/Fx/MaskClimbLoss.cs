@@ -167,7 +167,7 @@ namespace Drakepg
             foreach (int k in Run.Worn) { alone += Run.Lone[k]; if (Run.Lone[k] > Run.Lone[kind]) kind = k; }
             InLine(row, (Say($"{alone} of {clicks} clicks were lone blocks"), 34),
                 (Joined(row, kind, 1, false), 10), (Say($"{Run.HitsAlone(kind)} hits", true), 34),
-                (Joined(row, kind, BestOf[kind], false), 10), (Say($"{Run.HitsAtBest(kind, Run.Levels[kind])} hits", true), 0));
+                (Joined(row, kind, Run.BestFor(kind), false), 10), (Say($"{Run.HitsAtBest(kind, Run.Levels[kind])} hits", true), 0));
         }
 
         /// <summary>That many joined blocks of a mask, small, as they stand in the row; `stops`: in the charge's edge.</summary>

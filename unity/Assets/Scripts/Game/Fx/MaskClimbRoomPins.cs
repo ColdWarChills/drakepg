@@ -64,7 +64,7 @@ namespace Drakepg
             foreach (int place in P.OpenPlaces())
             {
                 var pin = AddPin(place, place == ClimbTown.Tower ? 3 : tier, nth++, false);
-                pin.Due = before.Contains(place) ? .55f + .13f * pins.Count : float.PositiveInfinity;
+                pin.Due = before.Contains(place) && !ClimbStore.FusionOwed ? .55f + .13f * pins.Count : float.PositiveInfinity;
             }
             MakeEyes();
             MakeCue();
@@ -88,9 +88,10 @@ namespace Drakepg
             return open;
         }
 
-        /// <summary>The pins that waited drop in now.</summary>
+        /// <summary>The pins that waited drop in now; where two masks are to be put together first, after that.</summary>
         void DropPins()
         {
+            if (ClimbStore.FusionOwed) return;
             float due = clock;
             foreach (var p in pins) if (!p.Taken && float.IsPositiveInfinity(p.Due)) { p.Due = due; due += .13f; }
             MakeEyes();

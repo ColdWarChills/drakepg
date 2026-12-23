@@ -55,29 +55,31 @@ namespace Drakepg
             if (panel != null && panelPlace == slot) { ClosePanel(); return; }
             Sfx.Play("page");
             var p = MakePanel(slot, PanelAt);
-            Fonts.Title(Ui.Text(p, 18, 25, "Masks", 23, ClimbSkin.Words, false, 0, .5f));
+            Fonts.Title(Ui.Text(p, 18, 25, fusing == Fusion.Third ? "Pick the third" : "Masks", 23, ClimbSkin.Words, false, 0, .5f));
             Ui.Rect(p, 18, 411, 404, 1, Edge);
             var name = Ui.Text(p, 18, 432, "", 19, ClimbSkin.Words, false, 0, .5f);
             Fonts.Title(name);
             var line = Ui.Text(p, 18, 446, "", 15, ClimbSkin.Words, false, 0, 0, 404);
-            void About(int k) { name.text = Names[k]; line.text = ClimbBook.LevelWords[k, 0]; }
+            void About(int k) { name.text = k < 0 ? "" : Names[k]; line.text = k < 0 ? "" : ClimbBook.LevelWords[k, 0]; }
             About(slots[slot]);
             for (int i = 0; i < Kinds; i++)
             {
                 int k = i, at = SlotOf(k);
-                bool his = P.Owns(k) && !held[k];
+                // The two in one stay together for the run: neither can be put on another stand.
+                bool two = pair.B >= 0 && (k == pair.A || k == pair.B), can = P.Owns(k) && !held[k], his = can && !two && (fusing != Fusion.Third || at < 0);
                 var cell = Ui.Rect(p, 14 + i % 2 * 209, 48 + i / 2 * 71, 203, 66, Color.clear);
                 cell.name = "room-mask-" + k;
                 var box = new ClimbBox(cell, 0, 0, 203, 66, 4) { Plain = true };
                 void Paint(bool hot) => box.Set(new Color(.05f, .035f, .07f, his ? .62f : .34f), hot && his ? EdgeHot : at >= 0 ? EdgeOn : Edge, at >= 0 || hot && his ? 1.6f : 1);
                 Paint(false);
-                Face(cell, 34, 33, 52, k, his);
-                Fonts.Heavy(Ui.Text(cell, 68, 23, Names[k], 16.5f, his ? ClimbSkin.Words : ClimbSkin.Quiet, true, 0, .5f));
-                Ui.Text(cell, 68, 44, his ? ClimbBook.BestWords(k) : "Still dark", 13, ClimbSkin.Quiet, true, 0, .5f);
-                if (at >= 0) Ui.Text(cell, 195, 13, "worn", 12, ClimbSkin.Quiet, true, 1, .5f);
+                Face(cell, 34, 33, 52, k, can);
+                if (can && !his) cell.style.opacity = .62f;
+                Fonts.Heavy(Ui.Text(cell, 68, 23, Names[k], 16.5f, can ? ClimbSkin.Words : ClimbSkin.Quiet, true, 0, .5f));
+                Ui.Text(cell, 68, 44, can ? ClimbBook.BestWords(k) : "Still dark", 13, ClimbSkin.Quiet, true, 0, .5f);
+                if (at >= 0 || two) Ui.Text(cell, 195, 13, two ? "fused" : "worn", 12, ClimbSkin.Quiet, true, 1, .5f);
                 cell.RegisterCallback<PointerEnterEvent>(_ => { Paint(true); About(k); });
                 cell.RegisterCallback<PointerLeaveEvent>(_ => { Paint(false); About(slots[slot]); });
-                Click(cell, () => { if (his) Wear(k, slot); else { Sfx.Play("denied"); Nudge(cell); } }, true);
+                Click(cell, () => { if (his && fusing == Fusion.Third) Fill(k); else if (his) Wear(k, slot); else { Sfx.Play("denied"); Nudge(cell); } }, true);
             }
         }
 

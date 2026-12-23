@@ -27,7 +27,7 @@ namespace Drakepg.Tests
 
         public static void Off()
         {
-            Jumping = Merged = Fusing2 = BossMarks = false;
+            Jumping = Merged = Fuses = BossMarks = false;
             PacksPerWave = new[] { 6, 6, 7, 7 };
             PackSize = new[] { 5, 6, 6, 6 };
             PackMore = new[] { 0, 0, 0 };
@@ -52,7 +52,7 @@ namespace Drakepg.Tests
 
         public static void On()
         {
-            Jumping = Merged = Fusing2 = BossMarks = true;
+            Jumping = Merged = Fuses = BossMarks = true;
             PacksPerWave = packs;
             PackSize = size;
             PackMore = more;

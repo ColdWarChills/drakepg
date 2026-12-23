@@ -32,6 +32,7 @@ namespace Drakepg
         public override void Enter()
         {
             Saves.SelectMage(false);
+            FusedFace.Show((-1, -1));
             // The music starts loading here, in the background; the room loop plays once it has.
             ClimbMusic.Prepare();
             // The small marks and the town's pictures get ready behind the title, so what opens next does not stall.

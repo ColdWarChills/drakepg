@@ -115,10 +115,10 @@ namespace Drakepg.Rules
             passed.Clear();
             foreach (var c in offer) if (!c.Taken) passed.Add(Code(c));
             Taken.Add(card.IsFuse ? $"fuse {ClimbBook.MaskNames[card.Kind]} and {ClimbBook.MaskNames[card.Other]}" : card.IsRow ? "row " + card.Row : (card.Line ? "line " : "level ") + ClimbBook.MaskNames[card.Kind]);
-            if (card.IsFuse) Fuse(card.Kind, card.Other);
+            if (card.IsFuse) FuseAny(card.Kind, card.Other);
             else if (card.IsRow) TakeRowCard(card.Row);
             else if (card.Line) lineTaken[card.Kind] = true;
-            else if (Levels[card.Kind] < MaxLevel) Levels[card.Kind]++;
+            else Raise(card.Kind);
         }
 
         // "Two upgrades": the cards stay up for a second pick while one left does something.
@@ -173,10 +173,8 @@ namespace Drakepg.Rules
 
         void DealOne()
         {
-            if (FusionLate) { DealFusions(); return; }
-            var on = Onward;
             var masks = new List<Card>();
-            foreach (int k in on) if (Levels[k] < MaxLevel) masks.Add(new Card { Kind = k });
+            foreach (int k in worn) if (Levels[k] < MaxLevel) masks.Add(new Card { Kind = k });
             Shuffle(masks);
             var finds = RowCardDue ? FreeCards(1) : new List<RowCard>();
             Shuffle(finds);
@@ -190,7 +188,7 @@ namespace Drakepg.Rules
             steps = Math.Max(steps, Math.Min(masks.Count, show - finds.Count));
             for (int i = 0; i < steps; i++) offer.Add(masks[i]);
             foreach (var c in oldMasks) if (offer.Count + finds.Count + oldFinds.Count < show) offer.Add(c);
-            offer.Sort((a, b) => Array.IndexOf(on, a.Kind).CompareTo(Array.IndexOf(on, b.Kind)));
+            offer.Sort((a, b) => Array.IndexOf(worn, a.Kind).CompareTo(Array.IndexOf(worn, b.Kind)));
             finds.AddRange(oldFinds);
             for (int i = 0; i < finds.Count && offer.Count < show; i++) offer.Add(new Card { Kind = -1, Row = finds[i], IsRow = true });
             // Fewer than three when the pot runs low, none when it is empty: never a card that does nothing (2026-12-23, the
@@ -215,7 +213,7 @@ namespace Drakepg.Rules
         public int Depth => Math.Max(1, Setup?.Depth ?? 1);
 
         /// <summary>This climb's full health of a mask: FullOf, and more from the hero's "Tougher masks".</summary>
-        public int Full(int kind) => FullOf(kind) + ClimbGrowth.SturdyOf(HeroOf(ClimbGrowth.Sturdy));
+        public int Full(int kind) => Math.Max(FullOf(kind), IsFused(kind) ? FullOf(fuseB) : 0) + ClimbGrowth.SturdyOf(HeroOf(ClimbGrowth.Sturdy));
         /// <summary>The three worn masks' full health together.</summary>
         public int FullHealth => Full(worn[0]) + Full(worn[1]) + Full(worn[2]);
 

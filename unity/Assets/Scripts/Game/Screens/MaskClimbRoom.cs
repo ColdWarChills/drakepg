@@ -15,7 +15,7 @@ namespace Drakepg
     /// (worn[2], worn[1], worn[0] left to right); a click on one opens the masks to pick another, any time.
     /// The city and a place lighting up: Fx/MaskClimbRoomTown.cs (places and streets: MaskClimbTownHouse.cs); the pins, their
     /// monsters, the eyes in the dark and the dots: MaskClimbRoomPins.cs; the masks on the square and on their houses:
-    /// MaskClimbRoomMasks.cs; the two panels: MaskClimbRoomPanel.cs; the ink: MaskClimbRoomInk.cs. Without the city's art it
+    /// MaskClimbRoomMasks.cs; two of them put together after a run's second fight: MaskClimbRoomFuse.cs; the two panels: MaskClimbRoomPanel.cs; the ink: MaskClimbRoomInk.cs. Without the city's art it
     /// works on a dark ground.
     /// </summary>
     public sealed partial class MaskClimbRoom : GameScreen
@@ -34,6 +34,7 @@ namespace Drakepg
 
         public override void Enter()
         {
+            FusedFace.Show((-1, -1));
             // The cream look (F5) is the fight's alone.
             paperWas = MaskClimbScreen.PaperLook;
             MaskClimbScreen.PaperLook = false;
@@ -70,6 +71,7 @@ namespace Drakepg
             using (LoadLog.Time("town: ground")) MakeStage();
             using (LoadLog.Time("town: houses")) MakeHouses();
             using (LoadLog.Time("town: masks")) MakeMasks();
+            MakeFuse();
             using (LoadLog.Time("town: pins")) MakePins();
             MakeInk();
             Corners();
@@ -135,6 +137,7 @@ namespace Drakepg
             if (!InputEnabled || leaving) return;
             if (Freeing) Skip();
             if (!P.OpenPlaces().Contains(place)) return;
+            if (FusionUp) { Sfx.Play("denied"); Nudge(fuseStrip); return; }
             ClosePanel();
             ClimbStore.Learn(ClimbLesson.Pin);
             var setup = ClimbStore.FightFor(place);
@@ -195,6 +198,7 @@ namespace Drakepg
             if (asking <= 0) { asking = 3; dropWord.text = DropAsks; Sfx.Play("click"); return; }
             asking = 0;
             ClimbStore.DropRun();
+            ForgetFuse();
             Array.Copy(ClimbStore.Worn, slots, 3);
             Sfx.Play("page");
             Retarget();
@@ -242,6 +246,7 @@ namespace Drakepg
             Array.Clear(held, 0, held.Length);
             fresh.Clear();
             freeing = -1;
+            ForgetFuse();
             Array.Copy(ClimbStore.Worn, slots, 3);
             Retarget();
             ClosePanel();
@@ -257,6 +262,7 @@ namespace Drakepg
             clock += dt;
             StepTown(dt);
             StepMasks(dt);
+            StepFuse(dt);
             StepPins(dt);
             StepInk(dt);
             if (asking > 0 && (asking -= dt) <= 0) dropWord.text = DropWords;

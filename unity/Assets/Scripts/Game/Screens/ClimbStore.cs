@@ -140,6 +140,7 @@ namespace Drakepg
                 run.Kept.Levels = Fit(run.Kept.Levels, MaskClimb.Kinds, 0, MaskClimb.MaxLevel);
                 run.Kept.Cards = Fit(run.Kept.Cards, RowCards.Count, 0, 9);
                 Array.Resize(ref run.Kept.Lines, MaskClimb.Kinds);
+                run.Kept.Unfuse(run.Worn);
             }
             learnedDirty = false;
             if (!data.LearnedKept)
@@ -282,8 +283,24 @@ namespace Drakepg
         {
             var worn = Worn;
             if (slot < 0 || slot > 2 || !Progress.Owns(kind) || worn[slot] == kind) return false;
-            if (RunGoesOn) { Data.Run.Kept.Trade(Data.Run.Worn, slot, kind); Data.Worn = (int[])Data.Run.Worn.Clone(); }
+            if (RunGoesOn) { if (!Data.Run.Kept.Trade(Data.Run.Worn, slot, kind)) return false; Data.Worn = (int[])Data.Run.Worn.Clone(); }
             else { new ClimbKept().Trade(worn, slot, kind); Data.Worn = worn; }
+            Save();
+            return true;
+        }
+
+        // --- Two masks as one (MaskClimb.Fuse.cs, on the city's square) ---
+
+        /// <summary>The two the run that goes on wears as one: the one that has the place, the one that rides along ((-1, -1): none).</summary>
+        public static (int A, int B) Fused => RunGoesOn && Data.Run.Kept.FuseA >= 0 ? (Data.Run.Kept.FuseA, Data.Run.Kept.FuseB) : (-1, -1);
+
+        /// <summary>The run is past its second fight and two of its masks are still to be put together.</summary>
+        public static bool FusionOwed => RunGoesOn && Data.Run.Kept.FusionOwed && Progress.Owned.Exists(k => Array.IndexOf(Data.Run.Worn, k) < 0);
+
+        /// <summary>`guest` rides along on `host` for the rest of the run, `fill` takes the place it leaves. Saved at once.</summary>
+        public static bool Fuse(int host, int guest, int fill)
+        {
+            if (!FusionOwed || !Progress.Owns(fill) || !Data.Run.Kept.Fuse(Data.Run.Worn, host, guest, fill)) return false;
             Save();
             return true;
         }

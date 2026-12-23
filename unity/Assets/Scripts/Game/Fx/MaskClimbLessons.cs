@@ -162,7 +162,7 @@ namespace Drakepg
                 cueRow.Point((left + right) * .5f, top - (Run.Leaps ? 40 : 16));
                 if (said == null && want == ClimbLesson.Grows) said = "Thorn: grows by itself";
                 if (said == null && (want == ClimbLesson.Threes || want == ClimbLesson.Alone))
-                    said = $"{ClimbBook.MaskNames[Run.Row[first].Kind]}: {ClimbBook.BestWords(Run.Row[first].Kind).ToLowerInvariant()}";
+                    said = $"{FusedFace.NameOf(Run.Row[first].Kind)}: {ClimbBook.BestWords(Run.Row[first].Kind, Run.PartnerOf(Run.Row[first].Kind)).ToLowerInvariant()}";
                 var words = said ?? (want == ClimbLesson.Big ? "All three, on everyone" : want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold: the most hits");
                 cueRow.Q<Label>().text = words;
                 float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);

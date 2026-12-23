@@ -77,8 +77,19 @@ namespace Drakepg.Rules
             Events.Add((Effect.Big, null, 0));
             if (Has(RowCard.Afterglow)) foreach (int k in worn) Drop(k, RowCard.Afterglow, true);
             int n = 0;
-            foreach (int k in worn) if (!Broken(k)) blows.Add(new Blow { Kind = k, Left = BigFirst + BigGap * n++, At = seen });
+            foreach (int k in Strikers()) blows.Add(new Blow { Kind = k, Left = BigFirst + BigGap * n++, At = seen });
             return true;
+        }
+
+        // Who strikes with it: the masks that stand, and the one that rides along on one of them (MaskClimb.Fuse.cs).
+        IEnumerable<int> Strikers()
+        {
+            foreach (int k in worn)
+            {
+                if (Broken(k)) continue;
+                yield return k;
+                if (IsFused(k)) yield return fuseB;
+            }
         }
 
         int BigDamage(int kind) => (int)Math.Round(BigScale * BigHits[kind] * (1 + .25f * (Levels[kind] - 1)));
@@ -134,11 +145,7 @@ namespace Drakepg.Rules
             into.Size = 1;
             into.Kind = row[slot].Kind;
             int all = 0, bites = 0;
-            foreach (int k in worn)
-            {
-                if (Broken(k)) continue;
-                if (k == Fang) bites = BigBites * BigDamage(k); else all += BigDamage(k);
-            }
+            foreach (int k in Strikers()) if (k == Fang) bites = BigBites * BigDamage(k); else all += BigDamage(k);
             foreach (var e in Pack)
             {
                 if (!InSight(e) || into.Count >= CastPreview.Cap) continue;

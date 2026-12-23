@@ -730,10 +730,10 @@ public static class Bots
                         n[25] = low;
                         lock (sum) for (int k = 0; k < 30; k++) sum[act, k] += n[k];
                         if (c.State != Phase.Won) break;
-                        if (act == 0 && flags.TryGetValue("wear", out var puton)) c.TradeIn(int.Parse(puton), 2);
                         c.DealSpoils();
                         while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
                         setup = c.After();
+                        if (act == 0 && flags.TryGetValue("wear", out var puton)) setup.Kept.Trade(setup.Worn, 2, int.Parse(puton));
                     }
                 });
                 for (int t = 0; t < 3; t++)

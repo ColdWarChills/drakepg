@@ -27,7 +27,7 @@ namespace Drakepg.Rules
         // grows its oldest piece short of a three by one block every so many seconds. The other masks get only what falls.
         internal static float SproutEvery = 2.2f;
         /// <summary>Thorn is worn and stands: its blocks grow in the row by themselves.</summary>
-        public bool Sprouts => Jumps && plans != null && SproutEvery > 0 && !LessonFloor && Wears(Thorn) && !Broken(Thorn);
+        public bool Sprouts => Jumps && plans != null && SproutEvery > 0 && !LessonFloor && CarrierOf(Thorn) is int k && k >= 0 && !Broken(k);
         public const int MovesMax = 3, OwedMax = 6;
         internal static float KeptPair = 1.4f, KeptThree = 1.9f;
         public static float ColdStep = .16f;
@@ -57,7 +57,7 @@ namespace Drakepg.Rules
         public int KeptSize(int start)
         {
             int n = Span(start);
-            if (row[start].Kept) while (n < PieceCap && start + n < row.Count && row[start + n].Kept && Same(row[start + n].Kind, row[start].Kind) && Math.Abs(row[start + n].Ice - row[start].Ice) < .001f) n++;
+            if (row[start].Kept) while (n < PieceCap && start + n < row.Count && row[start + n].Kept && row[start + n].Kind == row[start].Kind && Math.Abs(row[start + n].Ice - row[start].Ice) < .001f) n++;
             return n;
         }
         public bool Fusing { get { for (int i = 0; i < row.Count; i++) if (row[i].Lit) return true; return false; } }
@@ -133,7 +133,7 @@ namespace Drakepg.Rules
             int start = StartOf(index), size = Span(start);
             for (int i = start; i < start + size; i++) into.Add(i);
             if (Lead != Fang || row[start].Ice > 0 || row[start].Big) return into.Count;
-            bool Joins(int i) => i >= 0 && i < row.Count && Same(row[i].Kind, row[start].Kind) && row[i].Ice <= 0 && !row[i].Big;
+            bool Joins(int i) => i >= 0 && i < row.Count && row[i].Kind == row[start].Kind && row[i].Ice <= 0 && !row[i].Big;
             for (bool more = true; more && into.Count < PieceCap;)
             {
                 more = false;
@@ -176,7 +176,7 @@ namespace Drakepg.Rules
             if (to == from) return false;
             // Only past blocks of its own kind: the row would stand as it stood.
             bool same = true;
-            for (int i = Math.Min(from, to); i <= Math.Max(from, to) && same; i++) same = Same(row[i].Kind, row[from].Kind) && row[i].Ice <= 0 && !row[i].Big;
+            for (int i = Math.Min(from, to); i <= Math.Max(from, to) && same; i++) same = row[i].Kind == row[from].Kind && row[i].Ice <= 0 && !row[i].Big;
             if (same && !row[from].Big) return false;
             var t = row[from];
             row.RemoveAt(from);
@@ -222,7 +222,7 @@ namespace Drakepg.Rules
             for (int step = -1; step <= 1; step += 2)
             {
                 int i = start + step, kind = i >= 0 && i < row.Count ? row[i].Kind : -1;
-                for (int n = 0; n < PieceCap && i >= 0 && i < row.Count && row[i].Kept && row[i].Ice > 0 && Same(row[i].Kind, kind); i += step, n++)
+                for (int n = 0; n < PieceCap && i >= 0 && i < row.Count && row[i].Kept && row[i].Ice > 0 && row[i].Kind == kind; i += step, n++)
                 {
                     var t = row[i];
                     t.Ice = 0;
@@ -382,16 +382,12 @@ namespace Drakepg.Rules
             growing = at;
             if ((growLeft += dt) < every) return;
             growLeft = 0;
-            row.Insert(at + 1, new Tile(all ? row[at].Kind : Thorn));
+            row.Insert(at + 1, new Tile(row[at].Kind));
             growing = at + 1;
             Events.Add((Effect.Grown, null, at + 1));
         }
 
-        // A piece with a Thorn block in it (a fused one may hold two masks' blocks).
-        bool HasThorn(int start)
-        {
-            for (int i = start, end = Math.Min(row.Count, start + Span(start)); i < end; i++) if (row[i].Kind == Thorn) return true;
-            return false;
-        }
+        // Thorn's own blocks, or those of the mask that carries it.
+        bool HasThorn(int start) => row[start].Kind == CarrierOf(Thorn);
     }
 }

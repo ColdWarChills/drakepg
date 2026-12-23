@@ -195,7 +195,7 @@ namespace Drakepg.Rules
         void PreviewNow(int start, int size, CastPreview into)
         {
             into.Clear();
-            int kind = KindOf(start, size), gifts = 0;
+            int kind = row[start].Kind, gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
             if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
             Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out int count);

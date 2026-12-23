@@ -343,13 +343,15 @@ namespace Drakepg.Rules
                 Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
                 StartTier = StartTier, StartDepth = StartDepth, Built = built, Big = BigSlot >= 0 };
             for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }
-            kept.FuseA = Passes(fuseA); kept.FuseB = Passes(fuseB);
+            kept.FuseA = fuseA; kept.FuseB = fuseB;
+            var on = (int[])worn.Clone();
+            PutTogether(kept, on);
             kept.Passed = passed.ToArray();
             kept.Bigs = bigsBefore + bigsMade;
             bool lap = Tier >= 3;
             return new ClimbSetup
             {
-                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = Onward,
+                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = on,
                 Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked, Lead = Setup.Lead,
                 Redeals = Setup.Redeals, Toll = Setup.Toll, Bell = Setup.Bell, Cheat = Cheated
             };
@@ -372,7 +374,11 @@ namespace Drakepg.Rules
             if (kept.Passed != null) passed.AddRange(kept.Passed);
             built = kept.Built;
             bigsBefore = kept.Bigs;
-            if (kept.FuseA >= 0 && Wears(kept.FuseA) && Wears(kept.FuseB)) Fuse(kept.FuseA, kept.FuseB);
+            if (kept.FuseA < 0 || !Wears(kept.FuseA) || Wears(kept.FuseB)) return;
+            fuseA = kept.FuseA;
+            fuseB = kept.FuseB;
+            Levels[fuseB] = Levels[fuseA];
+            lineTaken[fuseB] = kept.Lines[fuseB];
         }
 
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.

@@ -71,7 +71,10 @@ namespace Drakepg.Tests
             Assert.AreEqual((ClimbTown.Clock, 3, 1), (s.Place, s.Tier, s.Depth));
             var c = new MaskClimb(4, s);
             Assert.AreEqual((2, 3, 1), (c.ActsDone, c.Levels[Fire], c.Levels[Bow]));
-            Assert.AreEqual(Bow, c.PartnerOf(Fire));
+            Assert.AreEqual((-1, -1), c.Fused, "fused the old way, both still worn: no pair of today's");
+            Assert.IsFalse(waiting.Kept.FusionOwed);
+            waiting.Kept.Unfuse(waiting.Worn);
+            Assert.IsTrue(waiting.Kept.FusionOwed, "so the city asks again");
             var r = p.Finish(Win(c));
             Assert.AreEqual((ClimbTown.Clock, -1, false), (r.Place, r.Mask, r.Ending), "a run's third boss is no ending and gives no mask");
             Assert.AreEqual(1, p.Hero[ClimbGrowth.Slow]);
@@ -134,32 +137,61 @@ namespace Drakepg.Tests
             Assert.AreEqual(0, p.DotPrice(ClimbTown.Bell));
         }
 
+        // A run past its first fight, Fire at level 3.
+        static ClimbKept Begun() => new ClimbKept { Acts = 1, Levels = new[] { 1, 3, 1, 1, 1, 1, 1, 1, 1, 1 } };
+
         [Test]
-        public void AMaskChangedBetweenTwoFightsTakesTheRunsLevelAndPair()
+        public void AMaskChangedBetweenTwoFightsTakesTheRunsLevel()
         {
-            var kept = HisRun();
+            var kept = Begun();
             var worn = (int[])Three.Clone();
-            kept.Trade(worn, 1, Thorn);
+            Assert.IsTrue(kept.Trade(worn, 1, Thorn));
             CollectionAssert.AreEqual(new[] { Bow, Thorn, Dead }, worn);
-            Assert.AreEqual((3, 1, Thorn), (kept.Levels[Thorn], kept.Levels[Fire], kept.FuseB));
+            Assert.AreEqual((3, 1), (kept.Levels[Thorn], kept.Levels[Fire]));
             // Another in the same place, and back: nothing lost, nothing gained.
-            kept.Trade(worn, 1, Storm);
+            Assert.IsTrue(kept.Trade(worn, 1, Storm));
             Assert.AreEqual((1, 3), (kept.Levels[Thorn], kept.Levels[Storm]));
-            kept.Trade(worn, 1, Fire);
+            Assert.IsTrue(kept.Trade(worn, 1, Fire));
             CollectionAssert.AreEqual(Three, worn);
-            CollectionAssert.AreEqual(HisRun().Levels, kept.Levels);
-            Assert.AreEqual((0, 1), (kept.FuseA, kept.FuseB));
+            CollectionAssert.AreEqual(Begun().Levels, kept.Levels);
             // Two worn ones trade places only.
-            kept.Trade(worn, 0, Dead);
+            Assert.IsTrue(kept.Trade(worn, 0, Dead));
             CollectionAssert.AreEqual(new[] { Dead, Fire, Bow }, worn);
-            CollectionAssert.AreEqual(HisRun().Levels, kept.Levels);
+            CollectionAssert.AreEqual(Begun().Levels, kept.Levels);
             // A house further than the run is what counts.
             var p = His();
             p.Mastery[Stone] = 3;
-            kept.Trade(worn, 0, Stone);
+            Assert.IsTrue(kept.Trade(worn, 0, Stone));
             var s = p.Setup(3, worn);
             s.Kept = kept;
             Assert.AreEqual(4, new MaskClimb(1, p.FightFor(Frost, worn, s)).Levels[Stone]);
+        }
+
+        [Test]
+        public void TwoMasksPutTogetherLeaveAPlaceForAThird([Values(true, false)] bool fireFirst)
+        {
+            var kept = Begun();
+            kept.Acts = 2;
+            var worn = (int[])Three.Clone();
+            int host = fireFirst ? Fire : Bow, guest = fireFirst ? Bow : Fire;
+            Assert.IsTrue(kept.FusionOwed);
+            Assert.IsFalse(kept.Fuse(worn, host, host, Thorn), "not with itself");
+            Assert.IsFalse(kept.Fuse(worn, host, guest, Dead), "the third is one not worn");
+            Assert.IsFalse(kept.Fuse(worn, host, Storm, Thorn), "two he wears");
+            CollectionAssert.AreEqual(Three, worn);
+            Assert.IsTrue(kept.Fuse(worn, host, guest, Thorn));
+            Assert.IsFalse(kept.FusionOwed || kept.Fuse(worn, Dead, Thorn, Storm), "once a run");
+            CollectionAssert.AreEqual(fireFirst ? new[] { Thorn, Fire, Dead } : new[] { Bow, Thorn, Dead }, worn);
+            Assert.AreEqual((host, guest), (kept.FuseA, kept.FuseB));
+            // The better level for the two and the other one for the new mask, whichever was pressed first.
+            Assert.AreEqual((3, 3, 1), (kept.Levels[Fire], kept.Levels[Bow], kept.Levels[Thorn]));
+            // The two stay together: neither can be changed, the others can.
+            Assert.IsTrue(kept.Tied(host) && kept.Tied(guest) && !kept.Tied(Thorn));
+            Assert.IsFalse(kept.Trade(worn, System.Array.IndexOf(worn, host), Storm));
+            Assert.IsFalse(kept.Trade(worn, System.Array.IndexOf(worn, Dead), guest));
+            Assert.IsTrue(kept.Trade(worn, System.Array.IndexOf(worn, Dead), Storm));
+            Assert.IsTrue(kept.Trade(worn, System.Array.IndexOf(worn, host), Storm), "places on the square may be changed");
+            Assert.AreEqual((host, guest), (kept.FuseA, kept.FuseB));
         }
 
         [Test]
@@ -203,11 +235,24 @@ namespace Drakepg.Tests
                 Assert.IsFalse(ClimbStore.IsNew(ClimbTown.Mender));
                 Assert.AreEqual((3, ClimbTown.Clock), (ClimbStore.RunSetup.Tier, ClimbStore.RunSetup.Place));
                 Assert.AreEqual(Fang, ClimbStore.FightFor(Fang).Place);
-                Assert.IsTrue(ClimbStore.Wear(1, Thorn));
+                // Ranger and Fire were fused the old way, both still worn: the city asks for it once more, the new way.
+                Assert.IsTrue(ClimbStore.FusionOwed);
+                Assert.AreEqual((-1, -1), ClimbStore.Fused);
+                CollectionAssert.AreEqual(Three, ClimbStore.Worn);
+                Assert.IsFalse(ClimbStore.Fuse(Fire, Dead, Frost), "a mask he does not have");
+                Assert.IsTrue(ClimbStore.Fuse(Fire, Dead, Thorn));
+                Assert.IsFalse(ClimbStore.Wear(1, Storm), "the fused one stays");
+                Assert.IsTrue(ClimbStore.Wear(0, Storm));
                 ClimbStore.Use(path);
                 Assert.AreEqual(Fang, ClimbStore.RunSetup.Place, "kept in the file");
-                CollectionAssert.AreEqual(new[] { 0, 3, 2 }, ClimbStore.Worn);
-                Assert.AreEqual((3, 3), (ClimbStore.RunSetup.Kept.Levels[Thorn], ClimbStore.RunSetup.Kept.FuseB));
+                CollectionAssert.AreEqual(new[] { Storm, Fire, Thorn }, ClimbStore.Worn);
+                Assert.AreEqual((Fire, Dead), ClimbStore.Fused);
+                Assert.IsFalse(ClimbStore.FusionOwed);
+                Assert.AreEqual((3, 3, 1), (ClimbStore.RunSetup.Kept.Levels[Fire], ClimbStore.RunSetup.Kept.Levels[Dead], ClimbStore.RunSetup.Kept.Levels[Thorn]));
+                // The run given up: the masks are his own three again, none lost.
+                ClimbStore.DropRun();
+                Assert.AreEqual((-1, -1), ClimbStore.Fused);
+                Assert.AreEqual((190, 6), (ClimbStore.Progress.Ink, ClimbStore.Progress.Owned.Count));
             }
             finally
             {

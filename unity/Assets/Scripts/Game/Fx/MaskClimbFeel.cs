@@ -335,7 +335,7 @@ namespace Drakepg
             {
                 int up = Run.Raised[0];
                 Run.Raised.Clear();
-                Stamp($"{Names[up].ToUpperInvariant()}  LEVEL {Run.Levels[up]}",Design.Hex(0xffd35a),72,ClimbBook.LevelWords[up,Run.Levels[up]-1],2.6f,true);
+                Stamp($"{FusedFace.NameOf(up).ToUpperInvariant()}  LEVEL {Run.Levels[up]}",Design.Hex(0xffd35a),72,ClimbBook.LevelWords[up,Run.Levels[up]-1],2.6f,true);
                 stampRule = true;
                 Sfx.Play("victory");
                 // The floor's own name waits behind it (until 2026-12-23 "Slow hands" was never said after a level).

@@ -443,15 +443,43 @@ namespace Drakepg
         /// <summary>Each mask's block picture (scripts/climb_paperblocks.py).</summary>
         public static string Key(int k) => "ui_" + MaskClimbScreen.MaskArtKeys[Mathf.Clamp(k, 0, Fills.Length - 1)].Replace("climb_mask_", "block_");
         public static bool Painted(int k) => !ClimbSkin.Paper && Art.Has(Key(k));
-        /// <summary>The picture of a block that is closed on these sides.</summary>
-        public static string Key(int k, bool left, bool right)
+        /// <summary>The picture of a block that is closed on these sides; that of two masks in one is the box of the one whose
+        /// blocks they are, bare, and their face is laid into it (Two).</summary>
+        public static string Key(int k, bool left, bool right, bool bare = false)
         {
-            string key = Key(k), run = key + (left ? right ? "" : "_l" : right ? "_r" : "_m");
-            return Art.Has(run) ? run : key;
+            string key = Key(k) + (bare ? "_bare" : ""), end = left ? right ? "" : "_l" : right ? "_r" : "_m";
+            return Art.Has(key + end) ? key + end : key;
         }
+        // The mask that rides along on this one: the fight's own pair, or the one it was told (the city's square).
+        int guest = -1;
+        public int Guest { set { guest = value; MarkDirtyRepaint(); } }
+        Sprite Pair => FusedFace.Of(kind, guest >= 0 ? guest : FusedFace.Is(kind) ? FusedFace.Guest : -1);
         // One closed, and the three it takes to run on into the next one: open to the right, to both sides, to the left.
         static readonly string[] Ends = { "", "_l", "_m", "_r" };
-        public static IEnumerable<string> Keys(int k) { foreach (var e in Ends) if (Art.Has(Key(k) + e)) yield return Key(k) + e; }
+        public static IEnumerable<string> Keys(int k)
+        {
+            foreach (var e in Ends) if (Art.Has(Key(k) + e)) yield return Key(k) + e;
+            if (FusedFace.Is(k)) foreach (var key in BareKeys(k)) yield return key;
+        }
+        /// <summary>The same boxes without the face, for two masks in one.</summary>
+        public static IEnumerable<string> BareKeys(int k) { foreach (var e in Ends) if (Art.Has(Key(k) + "_bare" + e)) yield return Key(k) + "_bare" + e; }
+
+        // The face of two masks in one in the middle of its box, with a soft dark copy under it as the painted ones have.
+        static void Two(MeshGenerationContext ctx, Sprite face, float w, float h, float u, float shade)
+        {
+            float k = Mathf.Min(72 * u / face.rect.width, 84 * u / face.rect.height), x = face.rect.width * k * .5f, y = face.rect.height * k * .5f;
+            for (int i = 0; i < 2; i++)
+            {
+                var mid = new Vector2(w * .5f, h * .5f + (i == 0 ? 3.6f : 1) * u);
+                var ink = i == 0 ? new Color(0, 0, 0, .34f) : new Color(shade, shade, shade, 1);
+                var mesh = ctx.Allocate(4, 6, face.texture);
+                var region = mesh.uvRegion;
+                void Put(float sx, float sy) => mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x + sx * x, mid.y + sy * y, Vertex.nearZ),
+                    uv = region.min + Vector2.Scale(new Vector2(.5f + sx * .5f, .5f - sy * .5f), region.size), tint = ink });
+                Put(-1, -1); Put(1, -1); Put(1, 1); Put(-1, 1);
+                foreach (int v in new[] { 0, 1, 2, 0, 2, 3 }) mesh.SetNextIndex((ushort)v);
+            }
+        }
 
         static readonly Vector2[] cut = new Vector2[8];
 
@@ -505,7 +533,9 @@ namespace Drakepg
             for (int i = 0; i < n; i++) { var v = cut[i] + new Vector2(0, 3.2f * u); if (i == 0) p.MoveTo(v); else p.LineTo(v); }
             p.ClosePath();
             p.Fill();
-            var art = Art.Get(Key(kind, capL, capR));
+            var two = Pair;
+            if (two != null && !Art.Has(Key(kind) + "_bare")) two = null;
+            var art = Art.Get(Key(kind, capL, capR, two != null));
             if (art != null)
             {
                 var tex = art.texture;
@@ -524,6 +554,7 @@ namespace Drakepg
                 Put(new Vector2(w * .5f, h * .5f));
                 for (int i = 0; i < n; i++) Put(cut[i]);
                 for (int i = 0; i < n; i++) { mesh.SetNextIndex(0); mesh.SetNextIndex((ushort)(1 + i)); mesh.SetNextIndex((ushort)(1 + (i + 1) % n)); }
+                if (two != null) Two(ctx, two, w, h, u, shade);
             }
             else ClimbSkin.Shade(ctx, cut, n, Color.Lerp(Fill(kind), Color.white, lit ? .25f : .12f), Color.Lerp(Fill(kind), Color.black, .55f), 0, h);
             // The cut edge of its top sheet: the mask's own pale one, white under the pointer, gold when it is worth most.

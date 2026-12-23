@@ -56,6 +56,7 @@ namespace Drakepg
         public override void Enter()
         {
             priorRate=Application.targetFrameRate;
+            FusedFace.Show(Run.Fused);
             if (Run.ActsDone == 0) runBest = ClimbStore.Progress.Farthest();
             ClimbMusic.Prepare();
             FrameCap();
@@ -631,7 +632,7 @@ namespace Drakepg
             bool two = Run.PicksLeft > 1;
             const bool paper = true;
             Title(choice,640,121,Run.InRun ? two ? "Take two" : OfferTitle() : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
-            Ui.Text(choice,640,164,Run.InRun ? OffersFusion ? ClimbBook.FusedJoin+" Every mask mends." : "Every mask mends. A broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
+            Ui.Text(choice,640,164,Run.InRun ? "Every mask mends. A broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
                 : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
             var fan = CardFan(choice,204,Run.Offer.Count,out float x0);
             for (int i=0;i<Run.Offer.Count;i++)

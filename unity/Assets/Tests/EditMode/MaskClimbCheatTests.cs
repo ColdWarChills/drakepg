@@ -79,7 +79,7 @@ namespace Drakepg.Tests
         {
             var c = At(3, 4);
             Assert.GreaterOrEqual(c.CardsTaken + c.Worn.Sum(k => c.Levels[k] - 1 + (c.HasLine(k) ? 1 : 0)), 6, "seven choices came before it, one of them the fusion");
-            Assert.IsTrue(c.Fused.A >= 0);
+            Assert.IsTrue(c.Worn.Contains(c.Fused.A) && c.Fused.B >= 0 && !c.Worn.Contains(c.Fused.B), "one of his three carries another");
         }
 
         [Test]

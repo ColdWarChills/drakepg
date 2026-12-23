@@ -122,6 +122,10 @@ namespace Drakepg.Rules
             _ => "Best in threes"
         };
 
+        /// <summary>The same for two masks in one: what the longer piece of the two is for.</summary>
+        public static string BestWords(int kind, int partner) => partner >= 0 && (MaskClimb.BestOf[partner] > MaskClimb.BestOf[kind]
+            || MaskClimb.BestOf[partner] == MaskClimb.BestOf[kind] && MaskClimb.LeavesAt(kind) == 0) ? BestWords(partner) : BestWords(kind);
+
         /// <summary>What a mask does when another casts a gold piece (MaskClimb.Team.cs).</summary>
         public static string AnswerWords(int kind) => kind switch
         {
@@ -144,23 +148,17 @@ namespace Drakepg.Rules
         /// <summary>The name of two masks fused into one ("Burning arrows").</summary>
         public static string FusedName(int a, int b) => FusedRank[a] >= FusedRank[b] ? FusedAs[b] + " " + FusedInto[a] : FusedAs[a] + " " + FusedInto[b];
 
-        // What each mask brings into a pair, as one sees it. The Ranger brings only its number of arrows, so a pair with it says
-        // what the other one brings. Lightning and shields come from joined blocks only.
-        static readonly string[] FusedDoes = { "", "burns", "frees souls", "plants thorns", "calls lightning",
+        // What each mask brings into a pair, as one sees it. Clouds and shields come from joined blocks only.
+        static readonly string[] FusedDoes = { "shoots arrows", "burns", "frees souls", "plants thorns", "calls a cloud",
             "chills", "mends a mask", "shields a mask", "shoves back", "bites" };
         static bool FromPairs(int kind) => kind == MaskClimb.Storm || kind == MaskClimb.Shell;
-        /// <summary>What every fusion does: said once, under the title of the choice.</summary>
-        public const string FusedJoin = "Their blocks join each other.";
-        /// <summary>What fusing these two does, in two short sentences.</summary>
-        public static string FusedWords(int a, int b) => FusedJoin + "\n" + FusedAdds(a, b);
-        /// <summary>What this pair alone adds, in one, no two pairs alike (2026-12-23: "Cursed arrows" and "Cursed flames"
-        /// said the same).</summary>
-        public static string FusedAdds(int a, int b)
+        /// <summary>What these two do as one mask, in one short sentence, no two pairs alike (2026-12-23: "Cursed arrows" and
+        /// "Cursed flames" said the same).</summary>
+        public static string FusedWords(int a, int b)
         {
             int one = FusedRank[a] >= FusedRank[b] ? a : b, two = one == a ? b : a;
-            string who = FromPairs(two) && (FromPairs(one) || FusedDoes[one].Length == 0) ? "Every pair" : "Every cast";
-            string does = FusedDoes[one].Length == 0 ? FusedDoes[two]
-                : FromPairs(one) == FromPairs(two) ? $"{FusedDoes[one]} and {FusedDoes[two]}"
+            string who = FromPairs(two) && FromPairs(one) ? "Every pair" : "Every cast";
+            string does = FromPairs(one) == FromPairs(two) ? $"{FusedDoes[one]} and {FusedDoes[two]}"
                 : FromPairs(one) ? $"{FusedDoes[two]}, a pair {FusedDoes[one]}" : $"{FusedDoes[one]}, a pair {FusedDoes[two]}";
             return $"{who} {does}.";
         }

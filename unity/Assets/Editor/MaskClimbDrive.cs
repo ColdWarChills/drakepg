@@ -613,6 +613,37 @@ namespace Drakepg.EditorTools
             return Status;
         }
 
+        /// <summary>Two masks put together on the city's square with real presses: the stands `one` and `two`, then one of the
+        /// masks he may take for the free stand. A picture of every step.</summary>
+        static IEnumerator FuseInCity(MaskClimbRoom city, int one, int two, System.Random rng, Action<string> save, System.Text.StringBuilder log)
+        {
+            VisualElement Stand(int slot) => city.Root.Q("room-worn-"+slot);
+            void Over(int slot) => Move(city.Root,city.Root.WorldToLocal(Stand(slot).worldBound.center));
+            Move(city.Root,new Vector2(640,6));
+            yield return Frames(30);
+            save("fuse_1_ask");
+            log.Append("fuse: "+Press(Stand(one))+", ");
+            yield return Frames(30);
+            save("fuse_2_first");
+            Over(two);
+            yield return Frames(20);
+            save("fuse_3_over");
+            log.Append(Press(Stand(two))+", ");
+            Move(city.Root,new Vector2(640,6));
+            foreach (string at in new[] { "fuse_4_flies","fuse_5_meets","fuse_6_one" }) { yield return Frames(14); save(at); }
+            for (int i=0;i<400 && city.Root.Q("room-masks")==null;i++) yield return new WaitForEndOfFrame();
+            yield return Frames(25);
+            save("fuse_7_third");
+            var may=new System.Collections.Generic.List<int>();
+            for (int k=0;k<MaskClimb.Kinds;k++) if (city.CanFill(k)) may.Add(k);
+            if (may.Count==0) { log.Append("nobody for the free stand; "); yield break; }
+            log.Append(Press(city.Root.Q("room-mask-"+may[rng.Next(may.Count)]))+"; ");
+            yield return Frames(18);
+            save("fuse_8_in");
+            yield return Frames(70);
+            save("fuse_9_done");
+        }
+
         static IEnumerator Frames(int n)
         {
             for (int i = 0; i < n; i++) yield return new WaitForEndOfFrame();
@@ -1398,7 +1429,7 @@ namespace Drakepg.EditorTools
                     }
                     bool joined=ClimbStore.Learned(ClimbLesson.Together), best=ClimbStore.Learned(ClimbLesson.BestSize);
                     Bot(screen,c,ref next,(k,n) =>
-                        (n==1 || joined) && (best || c.Floor<2 || n<2 || n!=MaskClimb.BestOf[c.Row[k].Kind]));
+                        (n==1 || joined) && (best || c.Floor<2 || n<2 || n!=c.BestFor(c.Row[k].Kind)));
                 }
                 MaskClimbScreen.DriveSlow=false;
                 log.Append($"floor {c.Floor} wave {c.Wave} health {c.Health}; cues: {string.Join(" | ",screen.CueLog)}; ");
@@ -1727,6 +1758,14 @@ namespace Drakepg.EditorTools
                         yield return Frames(45);
                         Save("freed_"+won);
                         for (int i=0;i<900 && !city.Settled;i++) yield return new WaitForEndOfFrame();
+                        if (city.FusionUp)
+                        {
+                            // Two of his masks are to be put together first.
+                            for (int i=0;i<600 && !city.Asks;i++) yield return new WaitForEndOfFrame();
+                            int one=rng.Next(3), two=(one+1+rng.Next(2))%3;
+                            yield return FuseInCity(city,one,two,rng,Save,log);
+                            for (int i=0;i<900 && !city.Settled;i++) yield return new WaitForEndOfFrame();
+                        }
                         Save("city_"+won);
                         log.Append("city: "+Told(city));
                         city.Fight(city.Open[rng.Next(city.Open.Count)]);

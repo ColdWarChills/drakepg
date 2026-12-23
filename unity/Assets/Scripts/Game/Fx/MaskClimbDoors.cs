@@ -211,7 +211,8 @@ namespace Drakepg
             Anim.TimeScale = 1;
             // Paused between the boss's fall and its panel: the climb was won, so it is paid (once: a second time would end the run).
             if (paused && Run.State == Phase.Won && !Run.Counted) ClimbStore.Finish(Run);
-            if (Run.State == Phase.Won && Run.InRun && !spoilsUp && Run.DealSpoils() && Run.Offer.Count > 0) { leaveTo = to; SpoilsPanel(); return; }
+            // Where two masks are to become one the city asks for it, on the square they stand on (MaskClimbRoomFuse.cs).
+            if (Run.State == Phase.Won && Run.InRun && !Run.FusionDue && !spoilsUp && Run.DealSpoils() && Run.Offer.Count > 0) { leaveTo = to; SpoilsPanel(); return; }
             GameRoot.I.Go(to());
         }
 
@@ -253,7 +254,6 @@ namespace Drakepg
             overlay.name = "climb-spoils";
             Ui.Text(overlay, 640, 76, (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier) : "The boss").ToUpperInvariant() + " LEFT THESE", 20, Word(Brass), true, .5f, .5f);
             Title(overlay, 640, 127, Run.SpoilPicks > 1 ? "Take two" : OfferTitle(), 50, Word(Cream));
-            if (OffersFusion) Ui.Text(overlay, 640, 170, ClimbBook.FusedJoin, 21, Word(Muted), false, .5f, .5f);
             bool any = false;
             var fan = CardFan(overlay, 196, Run.Offer.Count, out float x0);
             for (int i = 0; i < Run.Offer.Count; i++)

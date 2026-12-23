@@ -480,7 +480,7 @@ namespace Drakepg.EditorTools
             {
                 if (c.Row[k].Ice > 0 || k == saved || c.Row[k].Big) continue;
                 int n = c.SizeAt(k), kind = c.Row[k].Kind;
-                float v = n >= MaskClimb.BestOf[kind] ? 3 + n : c.Bridges(k, n) ? 4 : Pressed(c) ? n * .5f : 0;
+                float v = n >= c.BestFor(kind) ? 3 + n : c.Bridges(k, n) ? 4 : Pressed(c) ? n * .5f : 0;
                 v = Led(c, k, n, v);
                 if (c.LinksOf(k, n) > 0) v += 2;
                 if (v > best) { best = v; p = k; }
@@ -554,7 +554,7 @@ namespace Drakepg.EditorTools
                     float v = Line(kinds, k, n, mark, c.Chain, cap, 3, out float now);
                     // A weak cast now is worth it only when the row must move or when it opens a line.
                     // Otherwise it waits for the piece's best size, as the holder does.
-                    if (!Pressed(c) && n < MaskClimb.BestOf[kinds[k]] && !c.Bridges(k, n) && c.LinksOf(k, n) == 0) v = 0;
+                    if (!Pressed(c) && n < c.BestFor(kinds[k]) && !c.Bridges(k, n) && c.LinksOf(k, n) == 0) v = 0;
                     v = Led(c, k, n, v);
                     if (v > bestValue) { bestValue = v; bestAt = k; }
                 }

@@ -434,7 +434,7 @@ namespace Drakepg.Rules
             if (i >= 0) return Pick(i);
             if (doors.Count > 0) return PickDoor(0);
             // A mask at its last level takes the pick and stays as it is.
-            if (Levels[kind] < MaxLevel) Levels[kind]++;
+            Raise(kind);
             AfterPick();
             return true;
         }
@@ -456,12 +456,12 @@ namespace Drakepg.Rules
             int n = 1;
             // A frozen block stands alone: nothing joins across it.
             if (row[start].Ice > 0 || row[start].Big) return 1;
-            while (n < PieceCap && start + n < row.Count && Same(row[start+n].Kind, row[start].Kind) && row[start+n].Ice <= 0 && !row[start+n].Big) n++;
+            while (n < PieceCap && start + n < row.Count && row[start+n].Kind == row[start].Kind && row[start+n].Ice <= 0 && !row[start+n].Big) n++;
             return n;
         }
 
         public bool Bridges(int start, int count) => start > 0 && start + count < row.Count &&
-            Same(row[start-1].Kind, row[start+count].Kind) && !Same(row[start].Kind, row[start-1].Kind) &&
+            row[start-1].Kind == row[start+count].Kind && row[start].Kind != row[start-1].Kind &&
             row[start-1].Ice <= 0 && row[start+count].Ice <= 0 && !row[start-1].Big && !row[start].Big && !row[start+count].Big;
 
         // The old climb wants a leader on screen; a setup climb takes a block at every moment of a floor. (For half a day on
@@ -479,7 +479,7 @@ namespace Drakepg.Rules
             State = Phase.Fighting;
             int size = Span(start);
             if (Lead == Fang) { start = Gather(index); size = reached.Count; }
-            int kind = KindOf(start, size);
+            int kind = row[start].Kind;
             bool freed = MeltBeside(start, size);
             ThawKept(start, size);
             // The helpers go where the click was shown to send them.
@@ -561,7 +561,7 @@ namespace Drakepg.Rules
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
             Casts[size]++;
-            if (size == 1 && BestOf[kind] > 1) Lone[kind]++;
+            if (size == 1 && BestOf[kind] > 1 && (!IsFused(kind) || BestOf[fuseB] > 1)) Lone[kind]++;
             if (calls) CallTeam();
             CastCards(kind, size, joined, links, golds, effects, power, pierce, count, skip, road);
             CastFinds(kind, size, joins);
@@ -1034,7 +1034,8 @@ namespace Drakepg.Rules
         public int Aim(Foe e)
         {
             // Stone draws the swings while it stands.
-            if (plans != null && Wears(Stone) && !Broken(Stone)) return Stone;
+            int stone = plans != null ? CarrierOf(Stone) : -1;
+            if (stone >= 0 && !Broken(stone)) return stone;
             var from = RowFrom[Group(e)];
             for (int n = 0; n < 3; n++)
             {
