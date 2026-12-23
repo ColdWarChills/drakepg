@@ -19,7 +19,7 @@ namespace Drakepg.Rules
         // What grows between climbs (ClimbProgress.Setup fills them). At their defaults the climb is today's.
         // Depth 1 is the climb as it is; each depth more is tougher, and from 2 floor 1 has a twist too.
         public int Depth = 1;
-        // Per mask id, mastery steps taken (0 to 3): 1 starts it at level 2, 2 opens every floor with a pair of it, 3 its own line.
+        // Per mask id, the levels its house in the city adds (0 to 3): the mask begins at level 1 and as many more.
         public int[] Mastery;
         // The hero's steps (0 to 3 each), by ClimbGrowth.Slow, Sturdy, Mending, Picks.
         public int[] Hero;
@@ -41,6 +41,10 @@ namespace Drakepg.Rules
         public int Print = -1, Redeals, Toll = -1;
         // Started or changed by a cheat (MaskClimb.Cheats.cs): this climb and those after it count for nothing.
         public bool Cheat;
+        // The dark place of the city this fight is for (ClimbTown; Tower for the last one): won, it is his. -1: none.
+        public int Place = -1;
+        // The bell is his: the fight pays more.
+        public bool Bell;
     }
 
     public static class ClimbBook

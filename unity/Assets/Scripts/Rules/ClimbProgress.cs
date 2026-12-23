@@ -17,7 +17,7 @@ namespace Drakepg.Rules
         public float[] Best = new float[3];
         // Ink to spend, and all ever earned (the room shows the pot once there is any).
         public int Ink, Earned;
-        // Per mask id, mastery steps taken (0 to 3).
+        // Per mask id, the levels its house adds (0 to 3): the dots after the first.
         public int[] Mastery = new int[MaskClimb.Kinds];
         // The hero's things, steps taken (0 to 3), by ClimbGrowth.Slow .. Picks.
         public int[] Hero = new int[ClimbGrowth.Things];
@@ -34,11 +34,15 @@ namespace Drakepg.Rules
         public List<int> Town = new List<int>();
         public int Plates, Print, Toll;
         public int[] Far = new int[3];
+        // The tower's falls. Each brings the night back, a depth deeper (NightDepth), and it takes every place it held (Dark)
+        // until he frees it again; what he won there stays his.
+        public int Nights;
+        public List<int> Dark = new List<int>();
         // The ending was seen: set when its panel is pressed through (SawEnding), for good (false in a file from before it).
         public bool Ended;
 
-        /// <summary>Climb 3 is won and the ending was never pressed through: it is still to be shown.</summary>
-        public bool EndingOwed => Wins != null && Wins.Length >= 3 && Wins[2] > 0 && !Ended;
+        /// <summary>The tower has fallen and the ending was never pressed through: it is still to be shown.</summary>
+        public bool EndingOwed => Nights > 0 && !Ended;
         public void SawEnding() { Ended = true; }
 
         public bool Owns(int kind) => Owned.Contains(kind);
@@ -104,7 +108,7 @@ namespace Drakepg.Rules
             Tier = tier, Worn = worn != null ? (int[])worn.Clone() : null, Depth = Math.Max(1, depth),
             Mastery = Mastery != null ? (int[])Mastery.Clone() : null, Hero = Hero != null ? (int[])Hero.Clone() : null,
             Locked = LockedCards, Lead = CanLead(lead) && worn != null && Array.IndexOf(worn, lead) >= 0 ? lead : -1,
-            Print = PrintNow, Redeals = Lit(ClimbTown.Fortune) ? 1 : 0, Toll = TollNow
+            Print = PrintNow, Redeals = Lit(ClimbTown.Fortune) ? 1 : 0, Toll = TollNow, Bell = Lit(ClimbTown.Bell)
         };
 
         // --- The town ---
@@ -112,6 +116,96 @@ namespace Drakepg.Rules
         /// <summary>The place is lit: its mask is owned, its upgrade has a step, or it was lit with ink.</summary>
         public bool Lit(int place) => ClimbTown.IsMask(place) ? Owns(place)
             : ClimbTown.ThingOf(place) is int t && t >= 0 ? Hero != null && t < Hero.Length && Hero[t] > 0 : Town != null && Town.Contains(place);
+
+        // --- The city won back (2026-12-23) ---
+
+        /// <summary>The night has taken this place back since he won it.</summary>
+        bool Taken(int place) => Dark != null && Dark.Contains(place);
+        /// <summary>The place stands in its light: won, and not taken back.</summary>
+        public bool Free(int place) => place != ClimbTown.Tower && Lit(place) && !Taken(place);
+
+        /// <summary>The places that can be fought for now: the first three still dark, the tower alone when none is.</summary>
+        public List<int> OpenPlaces()
+        {
+            var open = new List<int>();
+            foreach (int p in ClimbTown.Order) if (open.Count < ClimbTown.OpenAtOnce && !Free(p)) open.Add(p);
+            if (open.Count == 0) open.Add(ClimbTown.Tower);
+            return open;
+        }
+        public bool TowerOpen => OpenPlaces()[0] == ClimbTown.Tower;
+
+        /// <summary>How deep this night's runs begin.</summary>
+        public int NightDepth => Math.Min(ClimbGrowth.MaxDepth, Math.Max(0, Nights) + 1);
+
+        /// <summary>The fight for a place: the next of the run that waits (its setup, `waiting`), or a new run's first. A place
+        /// that is not open gives way to the first that is. The tower is the third stage a depth deeper than the night, never
+        /// easier than a run's third fight.</summary>
+        public ClimbSetup FightFor(int place, int[] worn, ClimbSetup waiting = null)
+        {
+            var open = OpenPlaces();
+            var s = waiting ?? Setup(1, worn, NightDepth);
+            s.Run = true;
+            s.Place = open.Contains(place) ? place : open[0];
+            if (s.Place != ClimbTown.Tower) return s;
+            s.Tier = 3;
+            s.Depth = Math.Min(ClimbGrowth.MaxDepth, Math.Max(s.Depth, NightDepth + 1));
+            // A run may begin at the tower: it is no first fight then.
+            s.Kept = s.Kept?.Copy() ?? new ClimbKept { StartTier = 3, StartDepth = s.Depth };
+            s.Kept.Acts = Math.Max(TowerActs, s.Kept.Acts);
+            return s;
+        }
+        const int TowerActs = 2;
+
+        /// <summary>A fight for this place was won: its light comes on and what was locked in it is his. False: nothing to win.</summary>
+        public bool Win(int place)
+        {
+            if (place == ClimbTown.Tower)
+            {
+                if (!TowerOpen) return false;
+                Nights++;
+                Dark = new List<int>(ClimbTown.Order);
+                return true;
+            }
+            if (place < 0 || place >= ClimbTown.Places || Free(place)) return false;
+            Dark?.Remove(place);
+            if (Lit(place)) return true;
+            if (ClimbTown.IsMask(place)) Owned.Add(place);
+            else if (ClimbTown.ThingOf(place) is int t && t >= 0) Hero[t] = Math.Max(1, Hero[t]);
+            else SetLit(place);
+            return true;
+        }
+
+        /// <summary>What he wins there, in one line.</summary>
+        public string WinWords(int place) => place == ClimbTown.Tower ? "" : Lit(place) ? "Its light again, and its house."
+            : ClimbTown.IsMask(place) ? ClimbBook.LevelWords[place, 0]
+            : ClimbTown.ThingOf(place) is int t && t >= 0 ? ClimbGrowth.HeroWords(t, 1) : ClimbTown.Words(place);
+
+        // --- The houses: a mask begins every run at its house's dots, a thing works as well as its dots say ---
+
+        /// <summary>The dots of a place: how many are lit, of how many (0 of 0: it has none).</summary>
+        public (int Lit, int All) Dots(int place) => ClimbTown.IsMask(place) ? (Owns(place) ? 1 + Mastery[place] : 0, MaskClimb.MaxLevel)
+            : ClimbTown.ThingOf(place) is int t && t >= 0 ? (Hero[t], ClimbGrowth.Steps) : (0, 0);
+
+        /// <summary>The ink its next dot costs (0: dark, or it has them all).</summary>
+        public int DotPrice(int place)
+        {
+            var (lit, all) = Dots(place);
+            return lit <= 0 || lit >= all || !Free(place) ? 0 : ClimbGrowth.DotPrice[lit - 1];
+        }
+        /// <summary>What its next dot does, in one line ("": it has them all).</summary>
+        public string DotWords(int place)
+        {
+            var (lit, all) = Dots(place);
+            return lit >= all ? "" : ClimbTown.IsMask(place) ? ClimbBook.LevelWords[place, lit] : ClimbGrowth.HeroWords(ClimbTown.ThingOf(place), lit + 1);
+        }
+
+        /// <summary>Pays for a place's next dot, for good.</summary>
+        public bool AddDot(int place)
+        {
+            if (!Spend(DotPrice(place))) return false;
+            if (ClimbTown.IsMask(place)) Mastery[place]++; else Hero[ClimbTown.ThingOf(place)]++;
+            return true;
+        }
 
         /// <summary>It has come out of the dark: lit, or beside a lit one.</summary>
         public bool Seen(int place)
@@ -395,8 +489,10 @@ namespace Drakepg.Rules
                 Best[t] = climb.ClimbTime;
                 reward.NewBest = true;
             }
+            // A fight of a run frees the place it was for; only a climb on its own gives its boss's mask.
             int prize = ClimbBook.Prize[t];
-            if (!Owns(prize))
+            if (climb.InRun) { if (Win(climb.Place)) reward.Place = climb.Place; }
+            else if (!Owns(prize))
             {
                 Owned.Add(prize);
                 reward.Mask = prize;
@@ -407,7 +503,7 @@ namespace Drakepg.Rules
                 reward.Opened = Open;
             }
             // Only owed here: Ended waits until the ending is pressed through, so closing the game before that never loses it.
-            reward.Ending = climb.Tier == 3 && !Ended;
+            reward.Ending = reward.Place == ClimbTown.Tower && !Ended;
             return reward;
         }
 
@@ -463,10 +559,12 @@ namespace Drakepg.Rules
         public bool Won, FirstWin, NewBest;
         // A new deepest win: the next depth of this climb is open.
         public bool Deeper;
-        // A win of climb 3 with the ending not seen yet: it is shown after this climb's own panel.
+        // The tower fell and the ending is not seen yet: it is shown after this climb's own panel.
         public bool Ending;
         public float Time;
         public int Mask = -1, Opened, Ink;
+        // The place of the city this fight freed (ClimbTown.Tower: the tower fell); -1: none.
+        public int Place = -1;
         // Row cards found by this climb (null: none), dealt from the next run on.
         public List<RowCard> Cards;
         // Masks whose way to lead this climb earned (null: none), and each worn mask's deed share before it.

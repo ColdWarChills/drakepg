@@ -169,7 +169,7 @@ namespace Drakepg
             if (from == slot) { Sfx.Play("click"); return; }
             if (from >= 0) slots[from] = slots[slot];
             slots[slot] = kind;
-            ClimbStore.Remember(ClimbStore.NewRun(slots, depth));
+            ClimbStore.Remember(ClimbStore.NewRun(slots, -1));
             Sfx.Play("swish", 1.1f);
             Retarget();
             if (!lighting) next = P.NextLight(slots);
@@ -180,7 +180,7 @@ namespace Drakepg
         {
             if (to < 1 || to > P.RunDepth) { Sfx.Play("denied"); return; }
             depth = to;
-            ClimbStore.Remember(ClimbStore.NewRun(slots, depth));
+            ClimbStore.Remember(ClimbStore.NewRun(slots, -1));
             Sfx.Play("click");
             Refresh();
             Tooltip.Again(stepper);

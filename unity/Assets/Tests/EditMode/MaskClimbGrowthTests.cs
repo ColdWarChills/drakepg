@@ -149,8 +149,7 @@ namespace Drakepg.Tests
             p.Mastery[Dead] = 3;
             for (int i = 0; i < ClimbGrowth.Things; i++) p.Hero[i] = 3;
             var c = new MaskClimb(2, p.Setup(1, Starters));
-            Assert.AreEqual(2, c.Levels[Bow]);
-            Assert.AreEqual(2, c.Levels[Fire]);
+            Assert.AreEqual((2, 3, 4), (c.Levels[Bow], c.Levels[Fire], c.Levels[Dead]), "each begins at its house's level");
             Assert.AreEqual(MaskFull + 3 * ClimbGrowth.SturdyStep, c.Full(Fire));
             Assert.AreEqual(c.Full(Fire), c.Masks[Fire]);
             Assert.AreEqual(MaskFull + 3 * ClimbGrowth.SturdyStep, c.Full(Bow));
@@ -173,22 +172,6 @@ namespace Drakepg.Tests
             ClearFloor(c);
             Assert.IsTrue(c.Choose(Bow));
             Assert.AreEqual(4, c.Levels[Bow]);
-
-            // One mask's own line: Thorn's triple leaves 6 thorns, not 4.
-            int Thorns(int steps)
-            {
-                var q = new ClimbProgress();
-                q.UnlockAll();
-                q.Mastery[Thorn] = steps;
-                var t = new MaskClimb(4, q.Setup(1, new[] { Thorn, Fire, Dead }));
-                t.StartNow();
-                var lead = t.Attacker;
-                Assert.IsTrue(t.CastNow(Thorn, 3));
-                for (int i = 0; i < 400 && lead.Thorns == 0; i++) t.Advance(.005f, false);
-                return lead.Thorns;
-            }
-            Assert.AreEqual(4, Thorns(2));
-            Assert.AreEqual(6, Thorns(3));
         }
 
         [Test]
@@ -346,15 +329,6 @@ namespace Drakepg.Tests
                 Assert.IsFalse(a.Pick(0));
             }
             Assert.IsTrue(lines, "a mask's own line comes up");
-            // A mask with its line from mastery is never offered it.
-            var q = new ClimbProgress();
-            foreach (int k in Starters) q.Mastery[k] = 3;
-            for (int seed = 0; seed < 10; seed++)
-            {
-                var c = new MaskClimb(seed, q.Setup(1, Starters));
-                ClearFloor(c);
-                Assert.IsFalse(c.Offer.Any(k => k.Line));
-            }
             // The old fixed climb: the three levels, in the order worn.
             var old = new MaskClimb(1);
             ClearFloor(old);

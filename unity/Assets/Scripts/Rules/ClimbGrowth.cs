@@ -27,6 +27,12 @@ namespace Drakepg.Rules
         public static readonly int[] MaskPrice = { 60, 150, 280, 440 };
         public static bool ForSale(int kind) => Array.IndexOf(Buyable, kind) >= 0;
 
+        // --- The houses: what a mask's second, third and fourth dot cost; a thing's second and third cost the first two.
+        // Everything together is 7920 ink. ---
+        public static readonly int[] DotPrice = { 80, 200, 400 };
+        // What the bell does to a fight's ink.
+        public const float BellPay = 1.25f;
+
         // --- Mastery: three steps per owned mask ---
         public const int Steps = 3;
         // Behind the road of lights (ClimbTown), where a run pays 800 ink and more.
