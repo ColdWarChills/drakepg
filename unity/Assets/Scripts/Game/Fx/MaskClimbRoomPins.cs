@@ -106,9 +106,8 @@ namespace Drakepg
                 var spot = TownHouse.Spots[place];
                 pin.Court = spot.Court;
                 pin.Round = spot.Round;
-                pin.R = Mathf.Clamp(spot.Round * .36f, 34, 46);
-                // On the house, and with room for the disc under the upper edge of the screen.
-                pin.Tip = new Vector2(spot.Feet.x, Mathf.Max(pin.R * 2 + PinPoint + 14, spot.Feet.y - TownHouse.High(place) * .66f));
+                pin.R = PinR(spot);
+                pin.Tip = TipOf(place);
             }
             else { pin.Court = new Vector2(340 + nth * 300, 250); pin.Round = 100; pin.Tip = new Vector2(340 + nth * 300, 200); pin.R = 40; }
             MakeBeasts(pin, tier, nth);
@@ -171,10 +170,32 @@ namespace Drakepg
             return pin;
         }
 
+        static float PinR(TownHouse.Spot spot) => Mathf.Clamp(spot.Round * .3f, 32, 38);
+        /// <summary>The upper edge of a place's name, under the feet of its small monsters.</summary>
+        static float NameTop(Vector2 court, float round) => court.y + Mathf.Max(round, 80) * .27f + 7;
+        const float NameHigh = 26;
+
+        /// <summary>Where a pin's point is: on its house, with room for the disc under the upper edge of the screen; a little
+        /// lower where the name of an open place above it would lie on the disc.</summary>
+        static Vector2 TipOf(int place)
+        {
+            var spot = TownHouse.Spots[place];
+            float r = PinR(spot), high = 2 * r + PinPoint;
+            float y = Mathf.Max(high + 30, spot.Feet.y - TownHouse.High(place) * .62f), low = 0;
+            foreach (int other in P.OpenPlaces())
+            {
+                if (other == place || other == ClimbTown.Tower) continue;
+                var o = TownHouse.Spots[other];
+                float wide = ClimbTown.NameOf(other).Length * 4.8f + 16, top = NameTop(o.Court, o.Round);
+                if (Mathf.Abs(o.Court.x - spot.Feet.x) < wide + r && top < y && top + NameHigh > y - high) low = Mathf.Max(low, top + NameHigh + 2 - (y - high));
+            }
+            return new Vector2(spot.Feet.x, y + low);
+        }
+
         /// <summary>Its name under its monsters, and what he wins there while he points at it.</summary>
         void MakeStrip(Pin pin)
         {
-            float top = pin.Court.y + pin.Round * .22f + 20;
+            float top = NameTop(pin.Court, pin.Round);
             var s = pin.Strip = new VisualElement { pickingMode = PickingMode.Ignore, name = "room-pin-name-" + pin.Place };
             Ui.Place(s, 0, top);
             s.style.alignItems = Align.Center;
@@ -199,17 +220,17 @@ namespace Drakepg
 
         // Where they stand on the court, in shares of its width: the big ones, then the small ones in front.
         static readonly Vector2[] BigAt = { new Vector2(.50f, .04f), new Vector2(-.52f, .08f) },
-            SmallAt = { new Vector2(-.40f, .17f), new Vector2(-.13f, .25f), new Vector2(.17f, .29f), new Vector2(.42f, .20f) };
+            SmallAt = { new Vector2(-.40f, .15f), new Vector2(-.13f, .23f), new Vector2(.17f, .27f), new Vector2(.42f, .18f) };
 
         void MakeBeasts(Pin pin, int tier, int nth)
         {
-            float wide = Mathf.Max(96, pin.Round), small = Mathf.Clamp(pin.Round * .36f, 33, 43), big = Mathf.Clamp(pin.Round * .62f, 58, 78);
+            float wide = Mathf.Max(96, pin.Round), deep = Mathf.Max(80, pin.Round), small = Mathf.Clamp(pin.Round * .36f, 33, 43), big = Mathf.Clamp(pin.Round * .62f, 58, 78);
             var walkers = MaskClimb.WalkersOf(tier, 1 + nth % 3);
             // One big one, two where the court has the room for them.
             for (int i = 0; i < (pin.Round > 115 ? 2 : 1); i++)
-                AddBeast(pin, MonsterPicture(walkers[(nth + i) % walkers.Count], tier), pin.Court + BigAt[i] * wide, big, false);
+                AddBeast(pin, MonsterPicture(walkers[(nth + i) % walkers.Count], tier), pin.Court + new Vector2(BigAt[i].x * wide, BigAt[i].y * deep), big, false);
             var kind = SmallOnes[tier - 1][nth % 2];
-            for (int i = 0; i < (pin.Round > 115 ? 3 : 4); i++) AddBeast(pin, kind, pin.Court + SmallAt[i] * wide, small * (i % 2 == 0 ? 1 : 1.1f), true);
+            for (int i = 0; i < (pin.Round > 115 ? 3 : 4); i++) AddBeast(pin, kind, pin.Court + new Vector2(SmallAt[i].x * wide, SmallAt[i].y * deep), small * (i % 2 == 0 ? 1 : 1.1f), true);
         }
 
         static string MonsterPicture(int source, int tier)
