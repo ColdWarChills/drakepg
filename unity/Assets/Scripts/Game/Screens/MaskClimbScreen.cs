@@ -240,6 +240,7 @@ namespace Drakepg
             bool ripe = false;
             for (int i = start; i < start+Run.Span(start); i++) ripe |= Run.Ripe(i);
             if (!Run.Play(slot)) return;
+            bool golden = start == goldAt;
             // Read after the cast: ice it broke may have joined the row up.
             bool linked = Run.LastLinks > 0, joined = Run.LastJoined;
             if (ClimbFrameLog.Running) ClimbFrameLog.Saw(size == 1 ? "cast1" : size == 2 ? "cast2" : "cast3");
@@ -247,7 +248,7 @@ namespace Drakepg
             // Four or five blocks (a row card) sound, look and teach as a triple does.
             size = Math.Min(3,size);
             if (linked) Learn(ClimbLesson.Chain);
-            LessonCast(kind,size);
+            LessonCast(size,golden);
             // Frost leading keeps a joined piece: it freezes where it lies.
             bool kept = Run.Lead == Frost && start < Run.Row.Count && Run.Row[start].Kept && blocks > 1;
             if (kept) joined = false; else CloseRow(start,blocks,stayed,joined,kind,hunts ? reach : null);
@@ -403,7 +404,9 @@ namespace Drakepg
             var rush = Run.Charger;
             int shown = ChargeShown(rush);
             bool crest = foe?.AtCrest == true;
-            int charge = shown >= 2 || (shown == 1 && !crest) ? shown : 0;
+            // Only while a click on it would turn the charge (2026-12-23, the third critic: orange came a moment before NOW!, he
+            // clicked at once and was hit). Until then the ones too small step back a little (StepRow), nothing more.
+            int charge = shown >= 2 ? shown : 0;
             // The Thornheart's charge (and its backing off to charge) turns only for a triple.
             int need = Run.StopsAt(rush);
             // No charge, but a shield on its way in: the pieces that break it carry its colour (2026-12-23).
@@ -471,6 +474,7 @@ namespace Drakepg
             // A group that grew (a draw joined it, or a gap closed) bounces once.
             Span<int> best = stackalloc int[Kinds];
             bool grew = false;
+            goldAt = GoldNow();
             for (int i=0;i<Run.Row.Count;i+=Run.Span(i)) best[Run.Row[i].Kind]=Math.Max(best[Run.Row[i].Kind],Run.Span(i));
             for (int i=0; i<Slots; i++)
             {
@@ -490,7 +494,8 @@ namespace Drakepg
                 bool hot = hover >= first && hover < first+n;
                 cards[i].Kind=t.Kind;
                 // The lesson's pick: tile 2 in the dark bar; on paper the whole piece holding it, so a pair never steps.
-                bool lesson = opening && first <= OpeningPiece && OpeningPiece < first+n;
+                // In the first climb of all only: later its gold rim lay on a plain block of 6 (2026-12-23).
+                bool lesson = opening && Run.Lesson && first <= OpeningPiece && OpeningPiece < first+n;
                 liftY[i]=smash ? -8 : hot || lesson ? -5 : 0;
                 tile.style.translate=new Translate(offsetX[i]+lean[i],liftY[i]);
                 bool accent = smash || lesson;
@@ -1073,7 +1078,7 @@ namespace Drakepg
             }
             else TownHouse.Picture(end,26,26,58,next.At,p.Lit(next.At));
             // What it is, under the bar's left end: a picture alone says nothing.
-            Fonts.Heavy(Ui.Text(overlay,left,Y+H+11,name,15,Word(Cream),true,0,.5f));
+            Fonts.Heavy(Ui.Text(overlay,left,Y+H+11,"Next light: "+name,15,Word(Cream),true,0,.5f));
             Tooltip.Attach(end,name,now >= next.Price ? $"{what}  ({next.Price} ink: yours to buy in the town)" : $"{what}  ({now} of {next.Price} ink)");
             return Fill;
         }

@@ -76,6 +76,9 @@ namespace Drakepg.Rules
         // can answer, not in one late blow (as many climbs won, the health goes in more and smaller steps).
         internal static float[] PlainWind = { .8f, 1.2f, 1 }, BossWind = { .7f, .9f, .8f },
             PlainHit = { .5f, .16f, .13f }, BossScale = { .5f, .22f, .19f };
+        // How much harder than its plain swing a monster's charge hits, climb by climb. So one that nobody stops costs 12 to 16
+        // of a mask's 44 in climb 1 and 3 to 6 in climbs 2 and 3; HardCharges (the cheats' sheet) makes it the same everywhere.
+        internal static float[] RushHit = { 1.5f, 1.5f, 1.5f };
         /// <summary>The boss's wind-up rate in this climb.</summary>
         float BossRate => BossWind[Setup.Tier - 1];
 
@@ -316,8 +319,11 @@ namespace Drakepg.Rules
         {
             if (plans == null || e.Hp <= 0 || e.Small || e.Target < 0 || WardedFrom(e) || GuardAt >= 0) return 0;
             int damage = SwingDamage(e);
-            return e.Rushing && !(e.Boss && Move == BossMove.Charge) ? damage * 3 / 2 : damage;
+            return e.Rushing && !(e.Boss && Move == BossMove.Charge) ? Charged(damage) : damage;
         }
+
+        // (Cut off, not rounded: 1.5 is what "half again" always was.)
+        int Charged(int damage) => plans == null ? damage * 3 / 2 : (int)(damage * RushHit[Setup.Tier - 1]);
 
         int SwingDamage(Foe e)
         {

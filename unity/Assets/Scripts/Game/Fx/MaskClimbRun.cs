@@ -148,7 +148,9 @@ namespace Drakepg
         void RefreshSigns()
         {
             // Two masks fused at a floor's stop come in while the screen stands, and the pair is no row card (2026-12-23).
-            int now = Run.CardsTaken * 2 + (Run.Fused.Item1 >= 0 ? 1 : 0);
+            int steps = 0;
+            foreach (int k in Run.Worn) steps += Run.Levels[k];
+            int now = (Run.CardsTaken * 16 + steps) * 2 + (Run.Fused.Item1 >= 0 ? 1 : 0);
             if (signsFor == now) return;
             bool first = signsFor < 0;
             signsFor = now;
@@ -159,6 +161,7 @@ namespace Drakepg
             for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++) if (Run.Under((ClimbCurse)i)) all++;
             var (one, other) = Run.Fused;
             if (one >= 0) all++;
+            foreach (int k in Run.Worn) if (Run.Levels[k] > 1) all++;
             Show(cardsWord, all > 0);
             if (all == 0) return;
             int per = all <= 5 ? 5 : Mathf.Max(5, (all + 1) / 2);
@@ -186,9 +189,18 @@ namespace Drakepg
             {
                 string pair = ClimbBook.FusedName(one, other);
                 var (row, _, _, _) = Row(pair, RowCardArt.Shine);
-                new ClimbMask(row, side * .3f, (step - 1) * .5f, side * .84f, one);
-                new ClimbMask(row, side * .86f, (step - 1) * .5f, side * .84f, other);
-                Tooltip.Attach(row, pair, $"{ClimbBook.MaskNames[one]} and {ClimbBook.MaskNames[other]} blocks join. Every hit does both.");
+                new ClimbMask(row, side * .24f, (step - 1) * .5f, side * .76f, one);
+                new ClimbMask(row, side * .78f, (step - 1) * .5f, side * .76f, other);
+                Tooltip.Attach(row, pair, $"{ClimbBook.MaskNames[one]} and {ClimbBook.MaskNames[other]}. {ClimbBook.FusedWords(one, other)}");
+            }
+            // The step each mask is at (two critics took "Double shot" and looked for it here in vain).
+            foreach (int k in Run.Worn)
+            {
+                int open = Run.Levels[k] - 1;
+                if (open < 1) continue;
+                var (row, _, _, _) = Row(ClimbBook.LevelNames[k, open], ClimbSkin.Words);
+                new ClimbMask(row, side * .5f, (step - 1) * .5f, side, k);
+                Tooltip.Attach(row, $"{ClimbBook.MaskNames[k]}  \u00b7  {ClimbBook.LevelNames[k, open]}", ClimbBook.LevelWords[k, open]);
             }
             foreach (int i in signOrder)
             {

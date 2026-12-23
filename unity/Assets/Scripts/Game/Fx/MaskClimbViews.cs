@@ -66,6 +66,7 @@ namespace Drakepg
         void GiveSpots()
         {
             bool batch = false;
+            stood.Clear();
             for (int i = 0; i < Run.Pack.Count; i++)
             {
                 var e = Run.Pack[i];
@@ -76,13 +77,24 @@ namespace Drakepg
                 else inGroup++;
                 var s = MakeSpot(e,groups-1,inGroup);
                 float prefer = RingSlots[RingStarts[(ringWaves-(batch ? 1 : 0))%RingStarts.Length]];
-                if (!batch) { batch = true; ringWaves++; }
+                if (!batch)
+                {
+                    batch = true;
+                    ringWaves++;
+                    foreach (var o in Run.Pack)
+                        if (o.Hp > 0 && spots.TryGetValue(o,out var os) && !stood.Contains(os.Angle)) stood.Add(os.Angle);
+                }
                 // Its side comes from the rules (Foe.Side, balanced at line-up), which aim its swing from there.
                 s.Angle = FreeAngle(prefer,e.Side < 0 ? -1 : 1);
                 Abreast(e,ref s);
                 spots[e] = s;
+                if (e.Hp > 0 && !stood.Contains(s.Angle)) stood.Add(s.Angle);
             }
         }
+
+        // The angles somebody stands at, each once, while places are given: a wave is 130 at once, and looking through all of
+        // them for each new one cost a frame of 20 ms (2026-12-23).
+        readonly List<float> stood = new List<float>();
 
         // Where the last few on each road walk, so the next one takes the free side of it.
         readonly int[] walked = new int[MostRoads];
@@ -104,8 +116,7 @@ namespace Drakepg
             {
                 if (side != 0 && (Mathf.Cos(slot*Mathf.Deg2Rad) >= 0 ? 1 : -1) != side) continue;
                 float near = 360;
-                foreach (var o in Run.Pack)
-                    if (o.Hp > 0 && spots.TryGetValue(o,out var os)) near = Mathf.Min(near,Mathf.Abs(Mathf.DeltaAngle(slot,os.Angle)));
+                foreach (float at in stood) near = Mathf.Min(near,Mathf.Abs(Mathf.DeltaAngle(slot,at)));
                 // Farthest from the others first; between equals, nearest the wave's start side.
                 float s = near-.01f*Mathf.Abs(Mathf.DeltaAngle(slot,prefer));
                 if (s > score) { score = s; best = slot; }

@@ -132,6 +132,12 @@ namespace Drakepg.Rules
         /// <summary>The name of two masks fused into one ("Burning arrows").</summary>
         public static string FusedName(int a, int b) => FusedRank[a] >= FusedRank[b] ? FusedAs[b] + " " + FusedInto[a] : FusedAs[a] + " " + FusedInto[b];
 
+        // What the one that does not throw adds to every cast of the pair, as one sees it.
+        static readonly string[] FusedAlso = { "flies on to the next", "sets them on fire", "frees souls", "plants thorns", "calls lightning",
+            "chills them", "mends a mask", "shields a mask", "shoves them back", "bites them" };
+        /// <summary>What fusing these two does, in two short sentences (three pairs once shared one text).</summary>
+        public static string FusedWords(int a, int b) => $"Their blocks join. Every cast also {FusedAlso[FusedRank[a] >= FusedRank[b] ? b : a]}.";
+
         /// <summary>A curse in two words, beside the row.</summary>
         public static readonly string[] CurseNames = { "Frozen blocks", "Hidden next", "Hard floors", "Short row" };
         /// <summary>What a curse does to the row, in one line (MaskClimb.Finds.cs).</summary>

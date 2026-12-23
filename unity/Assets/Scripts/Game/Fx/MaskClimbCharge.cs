@@ -275,7 +275,7 @@ namespace Drakepg
         }
 
         /// <summary>The charge's inks in the look: the path's, the reach's, the perfect end dim and bright. All orange to white
-        /// hot (2026-12-22): on a block a gold edge says "best size", and the tan and gold of before looked the same.</summary>
+        /// hot (2026-12-22): on a block gold marks the most hits, and the tan and gold of before looked the same.</summary>
         static void ChargeInks(bool paper,out Color ink,out Color lit,out Color goldDim,out Color goldHot)
         {
             ink = paper ? new Color(.23f,.14f,.07f,.42f) : new Color(.78f,.33f,.13f,.62f);

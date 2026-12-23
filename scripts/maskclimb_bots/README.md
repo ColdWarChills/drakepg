@@ -17,7 +17,7 @@ Headless bots on the climb's rules (`unity/Assets/Scripts/Rules/MaskClimb*.cs` a
 
 Whole runs, with the crowd (a cast a second, a person's pace):
 
-    dotnet bots.dll runs 30 3 pace=1.0 hand=Any     # 30 runs of 3 climbs with one hand: Any (careless), Masher, Lights, Holder, Planner (careful); says on which floor each climb is lost
+    dotnet bots.dll runs 30 3 pace=1.0 hand=Any     # 30 runs of 3 climbs with one hand: Any (careless), Masher, Lights, Holder, Planner (careful), Gold (only ever the gold piece); says on which floor each climb is lost
     dotnet bots.dll leads 16 0 10                   # each leader (from, up to but not with) against the same masks without one
     dotnet bots.dll cards 16 0 21                   # each row card against none, the same kind of range
     dotnet bots.dll road 2 4 pace=1.0               # climb 2, seed 4, second by second: wave:small+bigger in the light|behind it/still to set off
@@ -28,6 +28,7 @@ The fight and the town of 2026-12-23 (hits, bosses, the road of lights):
     dotnet bots.dll punch 40 pace=1.1               # what one click does, floor by floor: hits, monsters felled, hits a second, shots in the air
     dotnet bots.dll boss 24                         # how long each boss stands in the light and what it costs
     dotnet bots.dll loss 60 pace=1.3 hand=Any worn=4,2,0  # climbs 1 to 3 won, how low the health went, how the lost ones went down
+    dotnet bots.dll loss 60 pace=1.1 hand=Holder turns=.8 RushHit:1.5,4.5,5.5  # the same by a hand that stops that share of the charges: how many land, is a pair in the row at NOW!; here at the price of "Hard charges"
     dotnet bots.dll far 40 8 lit=6 pace=1.3         # how far a run goes with so many lights of the road lit
     dotnet bots.dll lights 8 16 who=steady          # the road of lights run after run: learner, steady, good
     dotnet bots.dll honest 24                       # how true the hover is: who it said falls and did not

@@ -131,7 +131,7 @@ namespace Drakepg
             // State is the rim: its own dark hue at rest, near-black ink under the pointer, thick ink when it would smash or the lesson points at it.
             // A group that turns a charge on its way: a band in the charge's colour round the piece, under an ink edge.
             bool banded = band.a > 0;
-            pieces[i].Set(kind, first == i, i == first + n - 1, GoldPiece(kind, n),
+            pieces[i].Set(kind, first == i, i == first + n - 1, Golden(first, n),
                 accent ? 5.5f : banded ? 2.5f : hot ? 3.5f : 2, accent || hot || banded, band);
             faces[i].Kind = kind;
         }

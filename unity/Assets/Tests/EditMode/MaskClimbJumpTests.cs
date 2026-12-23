@@ -446,6 +446,35 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TheOneGoldPieceIsAlwaysTheMostHitsInTheRow()
+        {
+            int golds = 0;
+            for (int seed = 1; seed <= 6; seed++)
+            {
+                var c = Climb(seed, 2, worn: new[] { Bow, Fire, Dead });
+                for (int i = 0; i < 900 && c.State != Phase.Lost; i++)
+                {
+                    Whole(c);
+                    c.Advance(.05f, false);
+                    int most = 0, first = -1, ties = 0;
+                    for (int k = 0; k < c.Row.Count; k += c.Span(k))
+                    {
+                        if (c.Row[k].Big) continue;
+                        int hits = c.HitsAt(k);
+                        if (hits == most) ties++;
+                        if (hits > most) { most = hits; first = k; ties = 0; }
+                    }
+                    int gold = c.BestPiece;
+                    if (gold < 0) { Assert.IsTrue(first < 0 || c.Span(first) == 1 && ties > 0, "no gold only among even singles"); continue; }
+                    golds++;
+                    Assert.AreEqual(most, c.HitsAt(gold), "gold is the most hits");
+                    if (i % 14 == 0) c.Play(gold);
+                }
+            }
+            Assert.Greater(golds, 500);
+        }
+
+        [Test]
         public void AShieldFadesAndFromThenOnTheBlowIsAnnounced()
         {
             var c = Climb(4, 2, worn: new[] { Shell, Fire, Dead });

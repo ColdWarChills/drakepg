@@ -291,6 +291,29 @@ namespace Drakepg.Rules
             return hits + LeadReach(LitAt(start)) + TeamHits(kind, size);
         }
 
+        /// <summary>The piece (its first block) whose click makes the most hits now, the one gold thing in the row; -1 while that
+        /// is a plain single like another beside it. Until 2026-12-23 gold said "its mask's best size": two critics took it for
+        /// "the best click" and were wrong (a gold 36 beside a plain 47).</summary>
+        public int BestPiece
+        {
+            get
+            {
+                int at = -1, most = 0;
+                bool even = false;
+                for (int i = 0; i < row.Count; i += Span(i))
+                {
+                    if (row[i].Big || row[i].Ice > 0 || Broken(row[i].Kind)) continue;
+                    int hits = HitsAt(i);
+                    if (hits == most) even = true;
+                    if (hits <= most) continue;
+                    most = hits;
+                    at = i;
+                    even = false;
+                }
+                return at >= 0 && (Span(at) > 1 || !even) ? at : -1;
+            }
+        }
+
         // What the helpers of a piece of its best size strike on top: they are part of the click, so of its number.
         int TeamHits(int kind, int size)
         {
@@ -303,7 +326,8 @@ namespace Drakepg.Rules
         static bool Leapers(int kind) => kind != Stone && kind != Shell && kind != Storm;
         int HelpHits(int kind) => HelperHits + Levels[kind] - 1;
 
-        /// <summary>A mask's hits at its best size, on its own, at that level (the upgrade card's "26 to 34").</summary>
+        /// <summary>A mask's hits at its best size, on its own, at that level (the bots; the cards said "26 to 34" until two
+        /// critics let that number choose for them).</summary>
         public int HitsAtBest(int kind, int level)
         {
             int was = Levels[kind];

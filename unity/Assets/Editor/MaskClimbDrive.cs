@@ -1686,7 +1686,8 @@ namespace Drakepg.EditorTools
                 else GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(seed,begin)),0);
                 yield return Frames(20);
                 float next=0, bearerFor=0;
-                int won=0, wait=0, chainFrames=0, hadCards=0, flown=0, fused=-1;
+                int won=0, wait=0, chainFrames=0, hadCards=0, flown=0, fused=-1, cueFrames=0;
+                string cue="";
                 var strongFrames=new int[RowCards.Count];
                 MaskClimb.Foe turned=null, boss=null;
                 int fell=0;
@@ -1699,6 +1700,8 @@ namespace Drakepg.EditorTools
                     var c=s.Run;
                     if (c!=known) { known=c; boss=null; fell=0; next=0; wait=0; hadCards=c.CardsTaken; flown=0; log.Append($"climb {c.Tier} depth {c.Depth}, cards {c.CardsTaken}; "); }
                     if (tick%600==0) Status=$"Full run: climb {c.Tier} floor {c.Floor} wave {c.Wave} {c.State} health {c.Health}; "+log;
+                    // A floor or a climb is clear: its word.
+                    if ((c.State==MaskClimb.Phase.Won || c.State==MaskClimb.Phase.Choosing) && s.StampAge>.4f && s.StampAge<.5f) Save("clear_"+c.Tier+"_"+c.Floor);
                     if (s.SpoilsShown)
                     {
                         if (++wait<40) continue;
@@ -1757,6 +1760,10 @@ namespace Drakepg.EditorTools
                         continue;
                     }
                     if (fused>=0 && ++fused is int since && (since==20 || since==90 || since==400)) Save($"fused_{c.Tier}_{since}");
+                    // Every hint once, a few frames after it came up; the charge's again as its words change.
+                    if (s.CueNow!=cue) { cue=s.CueNow; cueFrames=0; }
+                    if (cue!="" && ++cueFrames==14) Save("cue_"+cue);
+                    if (cue=="Charge" && c.Charger?.InReach==true) Save("cue_Charge_now");
                     bearerFor=c.Bearer!=null ? bearerFor+Time.deltaTime : 0;
                     if (bearerFor>1) Save("bearer_"+c.Tier);
                     if (help>1) foreach (var e in c.Pack) if (helped.Add(e)) e.Hp=e.Full=Mathf.Max(1,Mathf.RoundToInt(e.Full/help));

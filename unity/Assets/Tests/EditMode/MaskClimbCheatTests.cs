@@ -97,6 +97,33 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void AHardChargeCostsAThirdOfAMaskInEveryClimbAndTheClimbStillCounts([Values(2, 3)] int tier)
+        {
+            var c = new MaskClimb(11, new ClimbSetup { Tier = tier, Worn = new[] { Bow, Fire, Dead }, Run = true });
+            Foe rush = null;
+            for (int i = 0; i < 4000 && rush == null; i++)
+            {
+                c.StartNow();
+                foreach (int k in c.Worn) c.Masks[k] = c.Full(k);
+                c.Advance(.02f, false);
+                c.Events.Clear();
+                rush = c.Pack.Find(e => e.Hp > 0 && e.Rushing && e.Winding > 0 && e.Target >= 0 && !e.Boss);
+            }
+            Assert.IsNotNull(rush, "a charge comes");
+            int soft = c.BlowOf(rush);
+            try
+            {
+                HardCharges = true;
+                int hard = c.BlowOf(rush);
+                Assert.LessOrEqual(soft, 8);
+                Assert.That(hard, Is.InRange(MaskFull / 5, MaskFull * 2 / 3), "the red on the bar, before it lands");
+                Assert.IsFalse(c.Cheated);
+            }
+            finally { HardCharges = false; }
+            Assert.AreEqual(soft, c.BlowOf(rush), "off again: as it ships");
+        }
+
+        [Test]
         public void ClearingAFloorWinsItTheNormalWay()
         {
             var c = At(2, 3);
