@@ -28,7 +28,7 @@ namespace Drakepg
             public float Ready;
             public int Health = -1;
             public Vector2 Home, At;
-            public VisualElement Bar, Life, Trail;
+            public VisualElement Bar, Life, Trail, Threat;
             public readonly List<SpriteRenderer> Cracks = new List<SpriteRenderer>();
             // The last number over it, what it says and since when: the next one soon after adds to it.
             public Label Said;
@@ -70,6 +70,9 @@ namespace Drakepg
                 m.Trail = Ui.Rect(m.Bar,2,2,BarWidth-6,PaperLook ? 6 : 4,Design.Hex(0xfff3dc),PaperLook ? 3 : 1);
                 // Green: the masks' own health, never confused with the monsters' red bars.
                 m.Life = Ui.Rect(m.Bar,2,2,BarWidth-6,PaperLook ? 6 : 4,Design.Hex(0x86e07c),PaperLook ? 3 : 1);
+                // What the blow on its way will take of it, blinking until it lands or is stopped (2026-12-23, the first
+                // critic: "danger comes late, then without warning").
+                m.Threat = Ui.Rect(m.Bar,2,2,0,PaperLook ? 6 : 4,Design.Hex(0xff5a3c),PaperLook ? 3 : 1);
                 // A torn line down the face, shown only while the mask is broken: a pale tear with a dark crack inside.
                 var zig = new[] { new Vector2(-4,-50), new Vector2(7,-17), new Vector2(-9,11), new Vector2(5,46) };
                 for (int pass = 0; pass < 2; pass++)
@@ -245,6 +248,7 @@ namespace Drakepg
         void StepMasks(float dt)
         {
             maskClock += dt;
+            CountThreats();
             var sprites = ghostSprites;
             for (int slot = 0; slot < 3; slot++)
             {
@@ -314,6 +318,11 @@ namespace Drakepg
                 m.Bar.style.translate = new Translate(HudX(m.Home.x)-BarWidth*.5f,HudY(m.Home.y+MaskSide*.5f+4));
                 m.Life.style.width = (BarWidth-6)*life;
                 m.Trail.style.width = (BarWidth-6)*m.Trailing;
+                float gone = Mathf.Min(life,threat[k]/(float)Run.Full(k));
+                m.Threat.style.left = 2+(BarWidth-6)*(life-gone);
+                m.Threat.style.width = (BarWidth-6)*gone;
+                // Quicker and stronger as it comes.
+                m.Threat.style.opacity = gone <= 0 ? 0 : threatIn[k] < .5f ? .55f+.45f*Mathf.Sin(maskClock*26) : .4f+.4f*Mathf.Sin(maskClock*11);
                 m.Bar.style.opacity = m.Shown*(1-.45f*m.Crack);
             }
             StepFour(dt);
@@ -333,6 +342,23 @@ namespace Drakepg
                 pip.color = place != null ? Color.white : Design.Hex(0xe2d6ff,.75f+.25f*Mathf.Sin(maskClock*6+i));
                 // Little paper souls go round behind the skull and in front of it.
                 if (place != null) pip.sortingOrder = view.MaskOrder(Mathf.Max(0,SlotOf(Dead)))+(Mathf.Sin(a) > 0 ? -1 : 4);
+            }
+        }
+
+        // What the blows wound up at each mask will take of it, and how soon the first lands.
+        readonly float[] threat = new float[ClimbBook.MaskNames.Length], threatIn = new float[ClimbBook.MaskNames.Length];
+        const float ThreatSoon = 1.6f;
+        void CountThreats()
+        {
+            for (int k = 0; k < threat.Length; k++) { threat[k] = 0; threatIn[k] = 9; }
+            if (Run.State != MaskClimb.Phase.Fighting) return;
+            foreach (var e in Run.Pack)
+            {
+                if (e.Hp <= 0 || e.Winding <= 0 || e.Target < 0) continue;
+                float at = Run.LandsIn(e);
+                if (at > ThreatSoon) continue;
+                threat[e.Target] += Run.BlowOf(e);
+                threatIn[e.Target] = Mathf.Min(threatIn[e.Target],at);
             }
         }
 

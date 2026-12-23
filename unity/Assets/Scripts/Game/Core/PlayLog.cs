@@ -1097,7 +1097,7 @@ namespace Drakepg
         public static string ClimbStartLine(MaskClimb run, double t, bool driven = false) => new PlayLogText.Line(t, "climb_start")
             .Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
             .Add("tier", run.Tier).Add("depth", run.Depth).Add("view", run.TwoSided ? "all-around" : "one-sided").Add("roads", run.Roads)
-            .Add("worn", run.Worn.Select(MaskName)).Add("seed", run.Seed).Add("lessons", run.Lesson).Add("driven", driven).ToString();
+            .Add("worn", run.Worn.Select(MaskName)).Add("seed", run.Seed).Add("lessons", run.Lesson).Add("driven", driven).Add("cheat", run.Cheated).ToString();
 
         /// <summary>The `climb_break` and `climb_floor` lines not written yet (`breaks` and `floors` count those written).</summary>
         public static List<string> ClimbLinesSince(MaskClimb run, ref int breaks, ref int floors, double t)
@@ -1127,6 +1127,6 @@ namespace Drakepg
             // What the row did (2026-12-22): gaps closed, chained casts, the longest chain, masks answering a three; the
             // cards and doors taken.
             .Add("joins", run.Joined).Add("links", run.LinksCast).Add("best_chain", run.BestChain).Add("answers", run.Answered).Add("big", run.BigCasts)
-            .Add("taken", run.Taken).Add("ink", ink).ToString();
+            .Add("taken", run.Taken).Add("ink", ink).Add("cheat", run.Cheated).ToString();
     }
 }

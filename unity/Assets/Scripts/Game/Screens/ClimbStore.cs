@@ -12,9 +12,9 @@ namespace Drakepg
     /// </summary>
     /// <summary>The first minutes' things, each taught once by a cue on the thing itself. New values only at the end.</summary>
     // Kept as numbers in the progress file: Defend (2026-12-21: gone from the climb) keeps its place, never taught.
-    public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor, Chain, Big }
+    public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor, Chain, Big, Shield, Charge }
 
-    public static class ClimbStore
+    public static partial class ClimbStore
     {
         [Serializable]
         sealed class Kept
@@ -154,10 +154,13 @@ namespace Drakepg
         /// <summary>The room has not shown this owned mask on its stand yet (a first win since the last visit).</summary>
         public static bool IsNew(int kind) => Progress.Owns(kind) && !Data.Seen.Contains(kind);
 
+        /// <summary>A whole run was won and the room has not lit the bell for it yet (kept among the masks shown, by its place).</summary>
+        public static bool BellIsNew => Progress.RunDepth > 1 && !Data.Seen.Contains(ClimbTown.Bell);
+
         /// <summary>The room showed it: saved only when it was new, so opening the room never makes a file.</summary>
         public static void MarkSeen(int kind)
         {
-            if (!IsNew(kind)) return;
+            if (!(kind == ClimbTown.Bell ? BellIsNew : IsNew(kind))) return;
             Data.Seen.Add(kind);
             Save();
         }
@@ -165,12 +168,13 @@ namespace Drakepg
         // --- The first minutes: one mark per thing done, kept so its cue never comes back ---
 
         /// <summary>He has done this once (its cue is gone for good).</summary>
-        public static bool Learned(ClimbLesson lesson) => Data.Learned.Contains((int)lesson);
+        public static bool Learned(ClimbLesson lesson) => Data.Learned.Contains((int)lesson) || Cheating && cheatLearned.Contains((int)lesson);
 
         /// <summary>Marked in memory only (a fight never writes the file); SaveLearned, or any other save, keeps it.</summary>
         public static void Learn(ClimbLesson lesson)
         {
             if (Learned(lesson)) return;
+            if (Cheating) { cheatLearned.Add((int)lesson); return; }
             Data.Learned.Add((int)lesson);
             learnedDirty = true;
         }
@@ -178,7 +182,7 @@ namespace Drakepg
         /// <summary>Writes the marks taken since the last save (a floor's end, the result, giving up, leaving the fight).</summary>
         public static void SaveLearned()
         {
-            if (learnedDirty) Save();
+            if (learnedDirty && !Cheating) Save();
         }
 
         /// <summary>The test link: every lesson mark cleared and saved, so the first minutes play again.</summary>
@@ -235,7 +239,7 @@ namespace Drakepg
         /// <summary>Keeps a run at the start of its next climb (after a boss, and again once its spoils are taken).</summary>
         public static void KeepRun(ClimbSetup next)
         {
-            if (next?.Kept == null) return;
+            if (next?.Kept == null || next.Cheat) return;
             Data.Run = new Going { On = true, Tier = next.Tier, Depth = next.Depth, Worn = (int[])next.Worn.Clone(), Crown = next.Lead + 1, Kept = next.Kept };
             Save();
         }
@@ -275,15 +279,32 @@ namespace Drakepg
         public static ClimbSetup Again(ClimbSetup last) =>
             last == null ? null : Begun(last.Kept?.StartTier ?? last.Tier, last.Worn, last.Kept?.StartDepth ?? last.Depth, last.Lead);
 
-        // A run begins again where it began, not where it was lost.
-        static ClimbSetup Begun(int tier, int[] worn, int depth, int lead) =>
-            Lessoned(Progress.Setup(tier, worn, Mathf.Min(depth, Progress.MaxDepth(tier)), lead));
+        // A run begins again at its beginning, not where it was lost: the first climb (2026-12-23: a run begun at the third had
+        // nothing of what makes it strong).
+        static ClimbSetup Begun(int tier, int[] worn, int depth, int lead) => ClimbTown.OneRoad ? NewRun(worn, depth)
+            : Lessoned(Progress.Setup(tier, worn, Mathf.Min(depth, Progress.MaxDepth(tier)), lead));
+
+        /// <summary>A new run with these masks: from the first climb, as deep as asked and as he may.</summary>
+        public static ClimbSetup NewRun(int[] worn, int depth) => Lessoned(Progress.Setup(1, worn, Mathf.Clamp(depth, 1, Progress.RunDepth)));
+
+        /// <summary>No climb of this file has ended yet: its first "Play" is the fight itself, the city comes after it.</summary>
+        public static bool NeverClimbed => !RunGoesOn && Progress.Earned == 0 && Progress.Farthest() == 0;
+
+        /// <summary>The run that goes on is given up in the town: gone for good.</summary>
+        public static void DropRun()
+        {
+            if (!RunGoesOn) return;
+            Data.Run = new Going();
+            Save();
+        }
 
         // Spending ink, saved at once. False (and nothing saved) without the ink.
         public static bool BuyMask(int kind) => Saved(Progress.BuyMask(kind));
         public static bool Master(int kind) => Saved(Progress.Master(kind));
         public static bool HeroStep(int thing) => Saved(Progress.HeroStep(thing));
         public static bool LightPlace(int place) => Saved(Progress.LightPlace(place));
+        /// <summary>The one thing the town sells now, bought.</summary>
+        public static bool TakeLight(ClimbBuy buy) => Saved(Progress.TakeLight(buy));
 
         /// <summary>The printer's card and the bell's curse for the next run (-1: none), kept like the masks worn.</summary>
         public static bool PickPrint(int card) { bool done = Progress.PickPrint(card); if (done) Save(); return done; }
@@ -300,6 +321,7 @@ namespace Drakepg
         /// <summary>Call once when a climb ends: pays a won climb and saves.</summary>
         public static ClimbReward Finish(MaskClimb run)
         {
+            if (run.Cheated) return Uncounted(run, run.State == MaskClimb.Phase.Won ? "won" : "lost");
             var reward = Progress.Finish(run);
             Save();
             if (reward.Won) KeepRun(run.After()); else EndRun(run);
@@ -310,7 +332,7 @@ namespace Drakepg
         /// <summary>What the climb did toward its masks' ways so far, kept at once (nothing written when nothing is new).</summary>
         public static void KeepDeeds(MaskClimb run)
         {
-            if (run?.Setup == null) return;
+            if (run?.Setup == null || run.Cheated) return;
             bool fresh = false;
             foreach (int k in run.Worn) fresh |= !Progress.CanLead(k) && Progress.DeedsNow(run, k) != Progress.Deeds[k];
             Progress.KeepDeeds(run);
@@ -321,7 +343,7 @@ namespace Drakepg
         /// What giving up now pays: the same as a loss at this point (the waves and twisted floors cleared so far; nothing
         /// for the old climb with no setup).
         /// </summary>
-        public static int LossInk(MaskClimb run) => run?.Setup == null ? 0
+        public static int LossInk(MaskClimb run) => run?.Setup == null || run.Cheated ? 0
             : run.Pays(false, false);
 
         /// <summary>
@@ -332,6 +354,7 @@ namespace Drakepg
         {
             if (run == null) return new ClimbReward();
             if (run.State == MaskClimb.Phase.Won || run.State == MaskClimb.Phase.Lost) return Finish(run);
+            if (run.Cheated) return Uncounted(run, "gave_up");
             var reward = new ClimbReward { Tier = run.Tier, Depth = run.Setup?.Depth ?? 1 };
             reward.Ink = LossInk(run);
             Progress.CountDeeds(run, reward);

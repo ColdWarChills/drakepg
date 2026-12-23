@@ -29,7 +29,7 @@ namespace Drakepg.Rules
         /// <summary>What lighting one of the three gives, in one line.</summary>
         public static string Words(int place) => place switch
         {
-            Printer => "Start a run with a row card of your choice.",
+            Printer => OneRoad ? "Every run starts with a card." : "Start a run with a row card of your choice.",
             Fortune => "Once a climb, deal the cards again.",
             Bell => "Take a curse along: every climb pays more ink.",
             _ => ""
@@ -44,6 +44,25 @@ namespace Drakepg.Rules
             null, new[] { Clock }, new[] { Clock }, new[] { Mender, Well }
         };
         public static int[] NearOf(int place) => Near[place];
+
+        // One road of lights (2026-12-23, his "City also is just confusing"): the city sells one thing at a time, the first on
+        // this road he does not have yet. Each is a place and the step it takes there (a mask or a shop has one). New masks
+        // carry the road, and one is the very first light, so the second run already plays differently; the small steps fill
+        // the gaps; one or two lights a run. Behind it: the worn masks' mastery.
+        static readonly (int Place, int Step)[] Road =
+        {
+            (MaskClimb.Stone, 1), (Mender, 1), (Fortune, 1), (Clock, 1), (MaskClimb.Shell, 1), (School, 1), (Well, 1), (Printer, 1), (MaskClimb.Ram, 1),
+            (Clock, 2), (Mender, 2), (Well, 2), (MaskClimb.Fang, 1), (School, 2), (Clock, 3), (Mender, 3), (Well, 3), (School, 3)
+        };
+        // Each light a little dearer than the one before, whatever it is (2026-12-23: with the old prices a good player had
+        // eight of them after his first run and all after five). Even a first run lost early pays for the first; the whole road
+        // takes about two hours. Counted with the bots' `lights`.
+        internal static int[] RoadPrice = { 20, 80, 130, 170, 215, 260, 300, 345, 390, 435, 480, 525, 570, 620, 670, 720, 780, 900 };
+        public static int PriceOn(int i) => RoadPrice[Math.Min(i, RoadPrice.Length - 1)];
+        public static int RoadLong => Road.Length;
+        public static (int Place, int Step) OnRoad(int i) => Road[i];
+        /// <summary>The city sells one thing at a time, along its road.</summary>
+        public static bool OneRoad => MaskClimb.Merged;
 
         // What a climb pays with each curse taken along, by what it costs a run (`dotnet bots.dll tolls`): frozen blocks lose
         // a tenth of the climbs, a short row a little less, a hidden block nothing to a bot, and hard doors even help.

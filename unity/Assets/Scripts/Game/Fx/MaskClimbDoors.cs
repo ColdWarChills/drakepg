@@ -50,8 +50,8 @@ namespace Drakepg
             cap.Set(Color.clear, ink, 1.5f);
             Fonts.Heavy(Ui.Text(cap, 17, 16, key.ToString(), 17, ink, true, .5f, .5f));
             var art = new RowCardArt(box, 176, 82, 124, card);
-            // Its ranks as two pips, the ones it would have filled.
-            for (int i = 0; i < RowCards.RanksOf(card); i++)
+            // Its ranks as two pips, the ones it would have filled (none while every card is taken once).
+            for (int i = 0; i < RowCards.RanksOf(card) && !Run.Leaps; i++)
             {
                 var pip = new ClimbBox(box, 352 - 26 - 20 * i, 22, 14, 14, 3);
                 pip.style.rotate = new Rotate(45);
@@ -208,6 +208,73 @@ namespace Drakepg
             NextClimb();
         }
 
+        // The town or the title from a won climb: what the boss left is chosen first (2026-12-23: "Town" dropped it without a
+        // word, the fusion of the whole run too).
+        Func<GameScreen> leaveTo;
+        void LeaveTo(Func<GameScreen> to)
+        {
+            Anim.TimeScale = 1;
+            if (Run.State == Phase.Won && Run.InRun && !spoilsUp && Run.DealSpoils() && Run.Offer.Count > 0) { leaveTo = to; SpoilsPanel(); return; }
+            GameRoot.I.Go(to());
+        }
+
+        /// <summary>The boss's new mask can be put on there and then: the three he wears, and a click on one gives its place
+        /// to the new one; the same click again takes it back.</summary>
+        void WearRow(int kind, float y)
+        {
+            var row = Ui.Rect(overlay, 0, y - 32, 1280, 64, Color.clear);
+            row.name = "climb-wear";
+            row.pickingMode = PickingMode.Ignore;
+            var words = Ui.Text(row, 612, 32, "", 20, Word(Brass), true, 1, .5f);
+            var plates = new ClimbBox[3];
+            var faces = new ClimbMask[3];
+            void Paint(int over)
+            {
+                words.text = Run.TradedAt >= 0 ? "Worn from now on" : "Wear it instead of";
+                for (int i = 0; i < 3; i++)
+                {
+                    bool on = Run.TradedAt == i;
+                    faces[i].Kind = on ? kind : Run.Worn[i];
+                    plates[i].Set(new Color(.07f, .05f, .09f, .9f), on || over == i ? ClimbSkin.Edge(kind) : ClimbSkin.Quiet, on ? 3.5f : over == i ? 2.5f : 1.5f);
+                }
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                int slot = i, was = Run.Worn[i];
+                var spot = Ui.Rect(row, 628 + i * 68, 2, 60, 60, Color.clear);
+                spot.name = "climb-wear-" + i;
+                plates[i] = new ClimbBox(spot, 0, 0, 60, 60, 30);
+                faces[i] = new ClimbMask(spot, 30, 31, 50, was);
+                Click(spot, () =>
+                {
+                    if (!InputEnabled || !Run.TradeIn(kind, slot)) return;
+                    Sfx.Play("swish", 1.1f);
+                    // Kept with the run at once, should he leave here.
+                    ClimbStore.KeepRun(Run.After());
+                    Paint(slot);
+                });
+                spot.RegisterCallback<PointerEnterEvent>(_ => Paint(slot));
+                spot.RegisterCallback<PointerLeaveEvent>(_ => Paint(-1));
+                Tooltip.Attach(spot, $"{Names[was]}  ·  Lv {Run.Levels[was]}", $"{Names[kind]} takes its place and its level.");
+            }
+            Paint(-1);
+        }
+
+        // Where the cards of a choice lie: a row round the middle of the screen, a little smaller when there are four.
+        VisualElement CardFan(VisualElement parent, float top, int n, out float x0)
+        {
+            float wide = n * 375 - 23, size = Mathf.Min(1, 1228 / wide);
+            var fan = new VisualElement { pickingMode = PickingMode.Ignore };
+            fan.style.position = Position.Absolute;
+            fan.style.left = 640;
+            fan.style.top = top + 341 * (1 - size) * .5f;
+            fan.style.transformOrigin = new TransformOrigin(0, 0);
+            fan.style.scale = new Scale(new Vector3(size, size, 1));
+            parent.Add(fan);
+            x0 = -wide * .5f;
+            return fan;
+        }
+
         void SpoilsPanel()
         {
             spoilsUp = true;
@@ -216,19 +283,21 @@ namespace Drakepg
             overlay = Veil(Design.Hex(0x0c1820, .94f));
             overlay.name = "climb-spoils";
             Ui.Text(overlay, 640, 76, (Run.Tier > 0 ? ClimbStore.BossName(Run.Tier) : "The boss").ToUpperInvariant() + " LEFT THESE", 20, Word(Brass), true, .5f, .5f);
-            Title(overlay, 640, 127, Run.SpoilPicks > 1 ? "Take two" : "Take one", 50, Word(Cream));
-            bool rows = false;
-            float x0 = 640 - (Run.Offer.Count * 375 - 23) * .5f;
+            bool fuse = Run.Offer.Count > 0 && Run.Offer[0].IsFuse;
+            Title(overlay, 640, 127, fuse ? "Fuse two masks" : Run.SpoilPicks > 1 ? "Take two" : "Take one", 50, Word(Cream));
+            bool any = false;
+            var fan = CardFan(overlay, 196, Run.Offer.Count, out float x0);
             for (int i = 0; i < Run.Offer.Count; i++)
             {
                 int index = i;
                 var card = Run.Offer[i];
-                if (!card.IsRow || card.Taken) continue;
-                rows = true;
-                RowCardPanel(overlay, x0 + i * 375, 196, card.Row, i + 1, () => Pick(index));
+                if (card.Taken || !card.IsRow && !Run.Leaps) continue;
+                any = true;
+                if (card.IsRow) RowCardPanel(fan, x0 + i * 375, 0, card.Row, i + 1, () => Pick(index));
+                else MaskCardPanel(fan, x0 + i * 375, 0, card, i + 1, () => Pick(index));
             }
             // Every row card at its best: nothing left to choose here.
-            if (!rows) { NextClimb(); return; }
+            if (!any) { NextClimb(); return; }
             Ui.Text(overlay, 640, 604, "Every mask is whole again. Your cards come along.", 21, Word(Muted), false, .5f, .5f);
             AgainButton(overlay, 656);
             Sfx.Once("deal");
@@ -269,6 +338,7 @@ namespace Drakepg
             Anim.TimeScale = 1;
             // The spoils go along too, should he leave before the next boss.
             ClimbStore.KeepRun(setup);
+            if (leaveTo != null) { GameRoot.I.Go(leaveTo()); return; }
             GameRoot.I.Go(new MaskClimbScreen(new MaskClimb(Environment.TickCount, setup)));
         }
 
@@ -333,7 +403,7 @@ namespace Drakepg
         /// <summary>The run in four small numbers.</summary>
         void RunNumbers(float y)
         {
-            var all = new[] { ("FLOORS", Run.RunFloors.ToString()), ("BEST CHAIN", Run.RunChain.ToString()), ("MONSTERS", Run.RunFelled.ToString()), ("TIME", ClimbStore.Clock(Run.RunTime)) };
+            var all = new[] { ("FLOORS", Run.RunFloors.ToString()), ("HITS IN A ROW", Run.RunRush.ToString()), ("MONSTERS", Run.RunFelled.ToString()), ("TIME", ClimbStore.Clock(Run.RunTime)) };
             for (int i = 0; i < all.Length; i++)
             {
                 float x = 640 + (i - 1.5f) * 190;
@@ -350,7 +420,7 @@ namespace Drakepg
             if (found) card = reward.Cards[0];
             else
             {
-                int at = Array.FindIndex(RowCards.ToFind, c => !ClimbStore.Progress.Found(c));
+                int at = Array.FindIndex(RowCards.ToFind, c => Deals(c) && !ClimbStore.Progress.Found(c));
                 if (at < 0) return;
                 card = RowCards.ToFind[at];
             }
@@ -374,35 +444,17 @@ namespace Drakepg
             var b = Button(overlay, x, y, "Climb on", ClimbOn, 320, 68, 30);
             Ui.Place(b.Q<Label>(), 160, 26, .5f, .5f);
             var ink = ClimbSkin.On(Tone.Accent);
-            Ui.Text(b, 160, 52, Run.Tier < 3 ? $"Climb {Run.Tier + 1}  ·  {ClimbBook.RoadWords(ClimbBook.RoadsOf(Run.Tier + 1))}" : $"Depth {Run.Depth + 1}",
+            Ui.Text(b, 160, 52, Run.Tier < 3 ? $"Climb {Run.Tier + 1}  ·  {ClimbBook.RoadWords(ClimbBook.RoadsOf(Run.Tier + 1))}" : $"Depth {Run.Depth + 1}  ·  {ClimbBook.DepthName(Run.Depth + 1)}",
                 15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
         }
 
-        /// <summary>A mask he has and never wore, else the cheapest his ink buys now: a button that puts it on (bought first)
-        /// and climbs again, so the next run is a new one.</summary>
-        void BuyAndClimb(float x, float y)
+        /// <summary>A lost run whose ink pays for the city's next light: that is the way on, and what it lights stands under it.</summary>
+        void LightButton(float x, float y, ClimbBuy next)
         {
-            int mask = -1, price = 0;
-            var p = ClimbStore.Progress;
-            for (int k = 0; k < Kinds && mask < 0; k++) if (p.Untried(k)) mask = k;
-            for (int k = 0; k < Kinds && (mask < 0 || price > 0); k++)
-            {
-                int cost = p.MaskPrice(k);
-                if (cost > 0 && cost <= p.Ink && (mask < 0 || cost < price)) { mask = k; price = cost; }
-            }
-            if (mask < 0 || Run.Setup == null) return;
-            int kind = mask;
-            var b = PaperUi.Button(overlay, x, y, price > 0 ? $"      Try {Names[kind]}, {price} ink" : $"      Try {Names[kind]}", () =>
-            {
-                if (price > 0) { if (!ClimbStore.BuyMask(kind)) return; Sfx.Play("coin"); }
-                // It takes the place of the first mask that broke, else of the last one worn.
-                int at = 2;
-                for (int i = 0; i < 3; i++) if (Run.Broken(Run.Worn[i])) { at = i; break; }
-                Run.Setup.Worn[at] = kind;
-                Restart();
-            }, 220, 48, 17, PaperPiece.Fill(kind), ClimbSkin.Edge(kind));
-            new ClimbMask(b, 32, 24, 46, kind);
-            Tooltip.Attach(b, "New mask: " + Names[kind], $"{ClimbBook.LevelNames[kind, 0]}: {ClimbBook.LevelWords[kind, 0]}");
+            var b = Button(overlay, x, y, "Town", MasksScreen, 320, 68, 30);
+            Ui.Place(b.Q<Label>(), 160, 26, .5f, .5f);
+            var ink = ClimbSkin.On(Tone.Accent);
+            Ui.Text(b, 160, 52, $"Light it: {ClimbStore.Progress.Told(next).Name}", 15, new Color(ink.r, ink.g, ink.b, .82f), true, .5f, .5f);
         }
     }
 }

@@ -47,7 +47,14 @@ namespace Drakepg.Rules
 
         // Stone: what a cast mends (L2 more), the health a broken mask comes back with (L3), what a swing at Stone costs
         // the monster that swung (L4).
-        public const int StoneMend = 6, StoneMendMore = 10, StoneRebuild = 12, StoneSpikes = 24;
+        public const int StoneRebuild = 12, StoneSpikes = 24;
+        // With the leaping hits a row is cast twice as often as it used to be, so a cast mends less.
+        internal static int MendOne = 3, MendMore = 5;
+        // A fused piece is cast far more often, so what it mends and how long its wards last is this share.
+        internal static float FusedCare = .35f;
+        float Care(int kind) => Jumps && IsFused(kind) ? FusedCare : 1;
+        public static int StoneMend => Jumping ? MendOne : 6;
+        public static int StoneMendMore => Jumping ? MendMore : 10;
         // Shell: what a breaking ward does to the monsters near it (L4).
         public const int SplinterHit = 30;
         // Ram: a streak holds while the next Ram single comes within StreakTime; each step adds ShoveHit to the crash.
@@ -56,6 +63,21 @@ namespace Drakepg.Rules
 
         // Shell's wards: per mask id, the swings each ward still stops.
         public readonly int[] Wards = new int[Kinds];
+        // A ward fades (2026-12-23: with the leaping hits every mask always had one and nothing ever hurt, 80 of 80 climbs), so it
+        // is cast when a blow is coming. Seconds a fresh one lasts, and what is left of each.
+        internal static float WardTime = 2.2f;
+        public readonly float[] WardLeft = new float[Kinds];
+        readonly float[] wardSpan = new float[Kinds];
+        /// <summary>The share of its time a mask's ward has left (1 where wards do not fade).</summary>
+        public float WardFade(int kind) => !Jumps || wardSpan[kind] <= 0 ? 1 : Math.Max(0, Math.Min(1, WardLeft[kind] / wardSpan[kind]));
+        /// <summary>The mask has a ward now that still stands when this monster's blow lands.</summary>
+        bool WardedFrom(Foe e) => Wards[e.Target] > 0 && (!Jumps || WardLeft[e.Target] >= (e.Rushing ? e.ChargeLeft : e.SwingIn));
+        void StepWards(float dt)
+        {
+            if (!Jumps) return;
+            foreach (int k in worn)
+                if (Wards[k] > 0 && (WardLeft[k] -= dt) <= 0) { Wards[k] = 0; WardLeft[k] = 0; }
+        }
         // Ram's streak and its seconds left.
         public int Streak { get; private set; }
         public float StreakLeft { get; private set; }
@@ -101,9 +123,31 @@ namespace Drakepg.Rules
             int weakest = Weakest(false);
             if (weakest < 0) return;
             int was = Masks[weakest];
-            Masks[weakest] = Math.Min(Full(weakest), was + (Levels[Stone] >= 2 ? StoneMendMore : StoneMend) + (Sig(Stone) ? 4 : 0));
+            Masks[weakest] = MendedTo(weakest);
             Deed(Stone, Masks[weakest] - was);
             Events.Add((Effect.Mend, null, weakest + 16 * (Masks[weakest] - was)));
+        }
+
+        // The health of a mask after a Stone cast on it.
+        int MendedTo(int k) => Math.Min(Full(k), Masks[k] + (int)Math.Ceiling((Levels[Stone] >= 2 ? StoneMendMore : StoneMend) * Care(Stone)) + (Sig(Stone) ? 4 : 0));
+
+        /// <summary>What a cast of this mask does for his own (CastRule), for the preview: whom Stone mends, whom Shell shields.</summary>
+        void ShowCare(CastPreview into, int kind, int size)
+        {
+            if (plans == null) return;
+            if (kind == Stone)
+            {
+                int at = -1;
+                if (Levels[Stone] >= 3) foreach (int k in worn) if (at < 0 && Broken(k)) at = k;
+                into.MendBy = at >= 0 ? StoneRebuild : (at = Weakest(false)) >= 0 ? MendedTo(at) - Masks[at] : 0;
+                into.Mends = into.MendBy > 0 ? at : -1;
+            }
+            else if (kind == Shell && size >= 2)
+            {
+                int one = size == 3 ? -1 : Weakest(true);
+                if (size < 3 && one < 0) one = Weakest(false);
+                foreach (int k in worn) if (!Broken(k) && (size == 3 || k == one)) into.Shields |= 1 << k;
+            }
         }
 
         /// <summary>The worn mask with the smallest share of its health (not broken); a tie goes to the leader's aim.
@@ -124,6 +168,7 @@ namespace Drakepg.Rules
 
         void WardCast(int size)
         {
+            lent = -1;
             int charges = Levels[Shell] >= 3 ? 2 : 1;
             if (size == 3)
             {
@@ -139,8 +184,13 @@ namespace Drakepg.Rules
 
         void Ward(int kind, int charges)
         {
-            if (Broken(kind) || Wards[kind] >= charges) return;
+            if (Broken(kind)) return;
+            // One cast while the last still stands begins its time again.
+            float lasts = WardTime * Care(Shell);
+            if (Jumps && Wards[kind] > 0) WardLeft[kind] = wardSpan[kind] = Math.Max(WardLeft[kind], lasts);
+            if (Wards[kind] >= charges) return;
             Wards[kind] = charges;
+            WardLeft[kind] = wardSpan[kind] = lasts;
             Events.Add((Effect.Ward, null, kind));
         }
 
@@ -199,7 +249,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>A Fang hit; from L2 a killing bite carries what is left into the next monster.</summary>
-        void FangHit(Foe e, int damage)
+        void FangHit(Foe e, int damage, Effect effect = Effect.Hit)
         {
             if (e.Hp <= 0)
             {
@@ -207,11 +257,11 @@ namespace Drakepg.Rules
                 if (e == null) return;
             }
             int over = damage - e.Hp;
-            Hit(e, damage, Effect.Hit);
+            Hit(e, damage, effect);
             if (e.Hp <= 0) Deed(Fang);
             if (over <= 0 || Levels[Fang] < 2) return;
             var next = NextOpen(e);
-            if (next != null) Hit(next, over, Effect.Hit);
+            if (next != null) Hit(next, over, effect);
         }
 
         Foe NextOpen(Foe e)
@@ -224,7 +274,9 @@ namespace Drakepg.Rules
         /// <summary>A swing landed on Stone: from L4 its spikes hurt the monster that swung.</summary>
         void StoneSpiked(Foe e, int kind)
         {
-            if (plans != null && kind == Stone && Levels[Stone] >= 4 && e.Hp > 0) Hit(e, StoneSpikes, Effect.Hit);
+            if (plans == null || kind != Stone || Levels[Stone] < 4 || e.Hp <= 0) return;
+            e.By = null;
+            Hit(e, StoneSpikes, Effect.Hit);
         }
 
         /// <summary>Tests: play one group of `size` blocks of `kind` now, alone in the row (no gifts). A broken mask has no blocks.</summary>

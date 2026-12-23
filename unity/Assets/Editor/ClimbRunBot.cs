@@ -301,15 +301,21 @@ namespace Drakepg.EditorTools
             t.Blocks += c.Casts[1] + 2 * c.Casts[2] + 3 * c.Casts[3];
         }
 
+        /// <summary>Called after every tick of Climb on this thread, with the tick's events still in the climb (the `punch` count).</summary>
+        [ThreadStatic] public static Action<MaskClimb> Ticked;
+
         public static void Climb(MaskClimb c, Hand hand, Random rng, float pace, double turns, Action<MaskClimb> look = null)
         {
             float next = 0, turnAt = -1;
             MaskClimb.Foe charge = null;
             bool tryTurn = false;
             float Gap() => pace + (float)(rng.NextDouble() - .5) * .3f;
+            int floor = c.Floor;
             for (int steps = 0; steps < 150 * 60 * 14; steps++)
             {
                 if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) return;
+                // Its clock starts again with every floor.
+                if (c.Floor != floor) { floor = c.Floor; next = 0; turnAt = -1; charge = null; }
                 if (look != null && (steps % 150 == 0 || c.State == MaskClimb.Phase.Choosing)) look(c);
                 if (c.State == MaskClimb.Phase.Choosing) { if (c.InRun) ChooseAny(c, rng); else c.Choose(c.Worn[c.Floor % 3]); next = 0; turnAt = -1; charge = null; continue; }
                 bool keep = false;
@@ -344,6 +350,7 @@ namespace Drakepg.EditorTools
                 }
                 CountIdle(c);
                 c.Advance(1f / 150, false);
+                Ticked?.Invoke(c);
                 c.Events.Clear();
             }
         }
@@ -439,18 +446,21 @@ namespace Drakepg.EditorTools
         // How much of a fight there is nothing to click (no block, or every block frozen), over all runs since the last reset;
         // and how full the roads are: the monsters in the light and in the dark behind it, summed over the ticks, and the ticks
         // with fewer than ten in sight.
-        public static long IdleTicks, FightTicks, CrowdSum, DarkSum, SparseTicks;
+        public static long IdleTicks, FightTicks, CrowdSum, DarkSum, SparseTicks, MiddleSum, FrontSum;
         static void CountIdle(MaskClimb c)
         {
             if (!c.CanPlay || c.Break > 0) return;
             System.Threading.Interlocked.Increment(ref FightTicks);
-            int crowd = 0, dark = 0;
+            int crowd = 0, dark = 0, middle = 0;
+            float front = MaskClimb.Edge;
             foreach (var e in c.Pack)
                 if (e.Hp <= 0 || e.Aimed || e.Delay > 0) continue;
-                else if (e.Visible) crowd++;
+                else if (e.Visible) { crowd++; if (e.X < 1000) middle++; front = Math.Min(front, e.X); }
                 else dark++;
             System.Threading.Interlocked.Add(ref CrowdSum, crowd);
             System.Threading.Interlocked.Add(ref DarkSum, dark);
+            System.Threading.Interlocked.Add(ref MiddleSum, middle);
+            System.Threading.Interlocked.Add(ref FrontSum, (long)front);
             if (crowd + dark < 10) System.Threading.Interlocked.Increment(ref SparseTicks);
             for (int i = 0; i < c.Row.Count; i++) if (c.Row[i].Ice <= 0) return;
             System.Threading.Interlocked.Increment(ref IdleTicks);

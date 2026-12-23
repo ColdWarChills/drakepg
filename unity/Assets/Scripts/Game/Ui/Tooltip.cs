@@ -27,10 +27,26 @@ namespace Drakepg
         public static void Attach(VisualElement e, Func<(string title, string body)> text, VisualElement page)
         {
             e.pickingMode = PickingMode.Position;
-            e.RegisterCallback<PointerEnterEvent>(_ => Show(e, text(), page));
-            e.RegisterCallback<PointerDownEvent>(_ => Show(e, text(), page));
+            e.RegisterCallback<PointerEnterEvent>(_ => Open(e, text, page));
+            e.RegisterCallback<PointerDownEvent>(_ => Open(e, text, page));
             e.RegisterCallback<PointerLeaveEvent>(_ => Hide(e));
             e.RegisterCallback<DetachFromPanelEvent>(_ => Hide(e));
+        }
+
+        static Func<(string title, string body)> words;
+        static VisualElement edge;
+
+        static void Open(VisualElement anchor, Func<(string title, string body)> text, VisualElement page)
+        {
+            Show(anchor, text(), page);
+            words = text;
+            edge = page;
+        }
+
+        /// <summary>What `of` says has changed under the pointer: its open note is written again.</summary>
+        public static void Again(VisualElement of)
+        {
+            if (box != null && of != null && owner == of && words != null) Open(of, words, edge);
         }
 
         static void Show(VisualElement anchor, (string title, string body) text, VisualElement page = null)

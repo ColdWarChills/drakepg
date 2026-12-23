@@ -84,6 +84,10 @@ namespace Drakepg.Rules
         public sealed class Foe
         {
             public int Id, Source, Hp, Full;
+            // Its place in Pack while a preview counts (MaskClimb.Preview.cs).
+            internal int Slot;
+            // The shot that struck it last (MaskClimb.Jumps.cs), for the screen.
+            public Shot By;
             // The mask this monster goes for (the leader's, set every tick: the nearest standing mask). LastHit is the mask
             // its last swing met.
             public int Target = -1, LastHit = -1;
@@ -99,13 +103,21 @@ namespace Drakepg.Rules
             // Armoured (depth 2 and deeper): a single bounces off it, and nothing of the single sticks; any bigger hit
             // (a pair or a triple, a smash, a crash, a bolt, a burst, a block's throw) breaks the armour and lands.
             public bool Armored;
+            // Joined blocks that break it (MaskClimb.Shield.cs).
+            public int Needs = 2;
             // Boss moves (MaskClimb.Boss.cs). Pulling: the Thornheart backs off to its mark before a charge. Called: the
             // Stormcoil's heavy. Open: seconds a turned Thornheart takes half again. Haste: the wind-up's rate (the Stormcoil
             // while its heavy stands).
             public bool Pulling, Called;
             public float Open, Haste = 1;
+            // A boss at a mark of its bar (MaskClimb.Boss.cs): marks it is past, seconds its plates stay shut, its move still due.
+            public int Past;
+            public float Guard;
+            public bool Due;
             // Thorn: thorns stuck in it. Frost: seconds of chill left. Storm L3 and Frost L3: seconds it stands still.
             public int Thorns;
+            /// <summary>Seconds until its full coat of thorns may burst again.</summary>
+            public float CoatRest;
             // Necromancer in a setup climb: curses laid on it, one a cast (its soul shoots three times a curse). Fire: a tick's burn.
             public int Curses, Heat;
             public float Chill, Stun;
@@ -191,6 +203,18 @@ namespace Drakepg.Rules
             public Ally Caster;
             public float Precision;
             public readonly HashSet<int> Struck = new HashSet<int>();
+            // Jumps (MaskClimb.Jumps.cs): the way chosen at the click and how far along it, the monster it left and the one
+            // it goes for, how far (0 to 1) and how long that jump is, the hits it has made, how long it has hung with nobody there.
+            public List<Foe> Way;
+            public int Step, Landed;
+            // Hits in a row on the one it is at (MaskClimb.Stays).
+            public int Held;
+            public Foe At, To;
+            public float U, Took, Idle;
+            public bool Jumping => Landed > 0;
+            // The way of the half that splits off (the card "Split"); Part: this is that half.
+            public List<Foe> Fork;
+            public bool Part;
         }
         // New values only at the end. Burst: thorns burst (amount = damage; also on the monster behind).
         // Bolt: Storm's bolt from the sky (amount = damage). Arc: a bolt jumping on, right after its Bolt.
@@ -222,7 +246,13 @@ namespace Drakepg.Rules
             // Guard the row's three took foe's blow (the slot it lost), Grown a piece grew (the new slot).
             Moved, Fuse, Earned, Guard, Fell, Grown,
             // A small one leapt at a mask (foe.LastHit; amount = the health it cost, 0 when a ward threw it off).
-            Bumped }
+            Bumped,
+            // Jumps (MaskClimb.Jumps.cs), foe = where, amount = the shot's mask: a shot split in two; its last hit bursts.
+            Split, LastWord,
+            // Every hit of a shot after its first (amount = damage; foe.By = the shot).
+            Jump,
+            // A boss is at a mark of its bar: its plates close (amount = the mark, 1 or 2) and its big move comes.
+            Shut }
         public readonly List<(Effect effect, Foe foe, int amount)> Events = new List<(Effect, Foe, int)>();
         public readonly List<Foe> Pack = new List<Foe>();
         public readonly List<Shot> Shots = new List<Shot>();
@@ -230,7 +260,11 @@ namespace Drakepg.Rules
         public IReadOnlyList<Tile> Row => row;
         public int Next { get; private set; }
         public float DrawProgress => draw / DrawPeriod;
-        public float DrawPeriod => plans == null ? .8f - .02f * (Floor-1) : (.8f - .02f * (Floor-1)) * DrawScale(CurrentTwist) * (Lead < 0 ? 1 : LeadPace[Lead]);
+        // Seconds from one block to the next on floor 1 (2026-12-23: .8 before. At a cast every 0.9 to 1.1 s, his own pace, the
+        // row then held four of its nine blocks and two or three pieces to choose from: nothing to plan with). A first climb's
+        // lesson floor keeps the slow beat.
+        internal static float DrawBeat = .5f;
+        public float DrawPeriod => plans == null ? .8f - .02f * (Floor-1) : ((Jumps && !LessonFloor ? DrawBeat : .8f) - .02f * (Floor-1)) * DrawScale(CurrentTwist) * (Lead < 0 ? 1 : LeadPace[Lead]);
         public Foe Attacker => Break > 0 || Pack.Count == 0 ? null : Pack[0];
         public bool Lifting
         {
@@ -302,7 +336,21 @@ namespace Drakepg.Rules
 
         void BeginFloor()
         {
+            // A floor that ran straight on from the one before (StopsAfter): the row, its chain and the focus stay as they are.
+            bool straight = State == Phase.Fighting && plans != null && Floor > 0;
             Floor++;
+            if (straight)
+            {
+                before += elapsed;
+                elapsed = 0;
+                PicksLeft = PicksFor(Floor);
+                Kills = spawned = left = 0;
+                ClearSeats();
+                answers.Clear();
+                Wave = 1;
+                LineUp(Wave);
+                return;
+            }
             State = Phase.Waiting;
             Focus = FocusMax;
             PicksLeft = PicksFor(Floor);
@@ -313,6 +361,8 @@ namespace Drakepg.Rules
             Array.Clear(Wards, 0, Wards.Length);
             Streak = 0;
             StreakLeft = 0;
+            Rush = 0;
+            rushLeft = 0;
             Kills = spawned = left = 0;
             Pack.Clear();
             ClearSeats();
@@ -393,12 +443,12 @@ namespace Drakepg.Rules
             int n = 1;
             // A frozen block stands alone: nothing joins across it.
             if (row[start].Ice > 0 || row[start].Big) return 1;
-            while (n < PieceCap && start + n < row.Count && row[start+n].Kind == row[start].Kind && row[start+n].Ice <= 0 && !row[start+n].Big) n++;
+            while (n < PieceCap && start + n < row.Count && Same(row[start+n].Kind, row[start].Kind) && row[start+n].Ice <= 0 && !row[start+n].Big) n++;
             return n;
         }
 
         public bool Bridges(int start, int count) => start > 0 && start + count < row.Count &&
-            row[start-1].Kind == row[start+count].Kind && row[start].Kind != row[start-1].Kind &&
+            Same(row[start-1].Kind, row[start+count].Kind) && !Same(row[start].Kind, row[start-1].Kind) &&
             row[start-1].Ice <= 0 && row[start+count].Ice <= 0 && !row[start-1].Big && !row[start].Big && !row[start+count].Big;
 
         // A setup climb takes a block at every moment of a floor: a shot fired before the next wave is in sight flies on
@@ -415,15 +465,17 @@ namespace Drakepg.Rules
             State = Phase.Fighting;
             int size = Span(start);
             if (Lead == Fang) { start = Gather(index); size = reached.Count; }
-            int kind = row[start].Kind;
+            int kind = KindOf(start, size);
             bool freed = MeltBeside(start, size);
             ThawKept(start, size);
             // The helpers go where the click was shown to send them.
             bool calls = CallsTeam(kind, size);
-            if (calls) PreviewNow(start, size, asked);
+            if (calls || Jumps) PreviewNow(start, size, asked);
+            LastPlan = Jumps ? asked : null;
             if (freed) ThawedBeside();
             int gifts = 0, golds = 0;
             for (int i = start; i < start+size; i++) { gifts |= row[i].Gift; if (row[i].Gold) golds++; }
+            if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
             bool lit = LitAt(start);
             int links = LinksOf(start, size);
             float boost = Boost(start, size);
@@ -455,8 +507,10 @@ namespace Drakepg.Rules
             var lead = Leader;
             var skip = SkipFor(lead);
             int road = RoadNow(skip);
-            var first = Launch(kind, effects, power, pierce, size, 0, road: road);
+            int share = Jumps ? ShareOf(pierce, count, 0) : pierce;
+            var first = Launch(kind, effects, power, share, size, 0, road: road);
             first.Links = links;
+            if (Jumps && asked.Ways > 0) SetWay(first, 0);
             // A single lifts the leader (the nearest; a Ram single shoves it instead); a group smashes a charger in reach of
             // its gate (any charger in the stream, first), else the leader at its crest.
             Foe mark = MarkFor(size, lead);
@@ -474,14 +528,17 @@ namespace Drakepg.Rules
             if (first.Aim == null) first.Skip = skip;
             for (int i = 1; i < count; i++)
             {
-                var more = Launch(kind, effects, power/2, pierce, size, i * .105f, road: road);
+                var more = Launch(kind, effects, Jumps ? power : power/2, Jumps ? ShareOf(pierce, count, i) : share, size, i * .105f, road: road);
                 more.Skip = skip;
                 more.Links = links;
+                if (Jumps && i < Math.Min(asked.Ways, count) && asked.Way[i].Count > 0) { SetWay(more, i); more.Only = more.Way[0]; }
             }
             CastRule(kind, size, first);
+            // Two masks fused: what the other one does beside its shot happens too.
+            if (IsFused(kind)) CastRule(PartnerOf(kind), size, first);
             if (first.Aim != null) first.Shove = 0;
             // Any other cast ends a Ram streak.
-            if (kind != Ram) { Streak = 0; StreakLeft = 0; }
+            if (kind != Ram && PartnerOf(kind) != Ram) { Streak = 0; StreakLeft = 0; }
             if (Has(effects, Storm)) CallBolts(size, road);
             // Frost is best in pairs in a setup climb: from L3 a pair or a triple stops the leader's swing.
             if (FrostStuns(kind, size, lead)) StunFoe(lead, FrostStun);
@@ -531,15 +588,19 @@ namespace Drakepg.Rules
         {
             elapsed += dt;
             StepStreak(dt);
+            StepRush(dt);
             AgeRow(dt);
             StepAnswers(dt);
             StepBig(dt);
             StepFinds(dt);
             StepLead(dt);
+            StepWards(dt);
             if ((draw += plans != null && Refill && row.Count <= 2 ? 2*dt : dt) >= DrawPeriod)
             {
                 draw -= DrawPeriod;
-                // A broken mask's block is drawn and dropped, so the draw order never changes.
+                // A broken mask's block is drawn and dropped, so the draw order never changes. While shots leap no beat is lost
+                // on it: the masks that stand fill the row (2026-12-23, the second critic had nothing to click for 2 s).
+                for (int i = 0; Jumps && i < 40 && Health > 0 && Broken(Next); i++) DrawNext();
                 if (row.Count < Room)
                 {
                     bool lands = !Broken(Next);
@@ -567,6 +628,12 @@ namespace Drakepg.Rules
                 var s = Shots[i];
                 if ((s.Wait -= dt) > 0) continue;
                 if (s.Road == LateRoad) s.Road = s.Only != null ? Group(s.Only) : RoadNow(s.Skip);
+                if (s.Jumping)
+                {
+                    StepJump(s, dt);
+                    if (s.Left <= 0) Shots.RemoveAt(i);
+                    continue;
+                }
                 float prev = s.X;
                 s.X += s.Speed*dt;
                 if (s.Aim != null)
@@ -581,8 +648,14 @@ namespace Drakepg.Rules
                 {
                     if (s.Only != null ? e != s.Only || !e.Visible : !OnRoad(s.Road, e) || !Strikable(e, s.Skip, e.X, e.Airborne)) continue;
                     if (e.X > s.X || e.X < prev-12 || !s.Struck.Add(e.Id)) continue;
+                    if (Jumps)
+                    {
+                        s.X = e.X;
+                        Landed(s, e);
+                        break;
+                    }
                     // A single (a soul's shot too) bounces off armour: no damage, nothing sticks. It still lifts and shoves.
-                    bool bounce = e.Armored && s.Size == 1;
+                    bool bounce = Shrugs(e, s.Size);
                     if (bounce) Events.Add((Effect.Bounce, e, s.Kind + (s.Caster != null ? 16 : 0)));
                     else
                     {
@@ -665,7 +738,8 @@ namespace Drakepg.Rules
             if (e.Armored) Crack(e);
             Apply(e, s.Effects, s.Size);
             e.Winding = 0;
-            e.Impact = (int)(s.Power * (2.5f + s.Precision));
+            // All its hits in one blow.
+            e.Impact = Jumps ? (int)(s.Power * s.Left * (1.2f + .5f * s.Precision)) : (int)(s.Power * (2.5f + s.Precision));
             if (e.Chill > 0 && Levels[Frost] >= 2) e.Impact = (int)(e.Impact * Brittle);
             e.Chain = s.Effects;
             if (e.Rushing)
@@ -693,11 +767,23 @@ namespace Drakepg.Rules
         {
             if (e.Hp <= 0) return;
             // Every hit that is not a single's shot (those bounce before this) breaks armour, then lands in full.
-            if (e.Armored && damage > 0) Crack(e);
+            if (e.Armored && damage > 0)
+            {
+                // A shield holds against a blast, a burn or a body thrown at it: only the piece itself breaks it.
+                if (e.Needs > 2) return;
+                Crack(e);
+            }
+            // Its plates are shut: nothing gets through.
+            if (e.Guard > 0) return;
             // A turned Thornheart stands open: it takes half again.
             if (e.Open > 0) damage = damage * 3 / 2;
+            // No blow takes a boss past the next mark of its bar.
+            int stop = MarkOf(e);
+            bool shuts = stop > 0 && e.Hp - damage <= stop;
+            if (shuts) damage = e.Hp - stop;
             e.Hp -= damage;
             Events.Add((effect, e, damage));
+            if (shuts) ShutBoss(e);
         }
 
         void Crack(Foe e)
@@ -846,17 +932,20 @@ namespace Drakepg.Rules
                 {
                     int damage = (int)(e.Velocity*(e.Chain != 0 ? .178f : .065f));
                     // A body thrown into armour breaks it as it strikes.
-                    if (other.Armored && damage > 0) Crack(other);
+                    if (other.Armored && damage > 0 && other.Needs <= 2) Crack(other);
                     Apply(other, e.Chain);
-                    if (e.Chain != 0)
-                    {
-                        if (other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
-                        // No hit stop: the struck body is thrown on the same tick (2026-12-21).
-                        other.Impact = damage;
-                    }
+                    if (e.Chain != 0 && other.Chill > 0 && Levels[Frost] >= 2) damage = (int)(damage * Brittle);
+                    // One that runs in is hurt and runs on. (Thrown while it ran, it never came down: until its blow landed no
+                    // hit could reach it, 2026-12-23.)
+                    bool runs = Jumps && other.Rushing;
+                    // No hit stop: the struck body is thrown on the same tick (2026-12-21).
+                    if (e.Chain != 0 && !runs) other.Impact = damage;
                     else Hit(other, damage, Effect.Bump);
-                    Toss(other, e.Velocity*(e.Chain != 0 ? .92f : .87f));
-                    other.Chain = e.Chain;
+                    if (!runs)
+                    {
+                        Toss(other, e.Velocity*(e.Chain != 0 ? .92f : .87f));
+                        other.Chain = e.Chain;
+                    }
                     e.Chain = 0;
                     e.Velocity = 0;
                     bumped = true;

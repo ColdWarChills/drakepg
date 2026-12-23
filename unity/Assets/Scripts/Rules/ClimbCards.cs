@@ -6,18 +6,18 @@ namespace Drakepg.Rules
     // The row cards (2026-12-22): finds that change the block row itself, for the rest of the run. Dealt beside the mask
     // cards in a run (ClimbSetup.Run). Each has two ranks; every number is here, by rank, and its words are built from it.
     public enum RowCard { Sandwich, LongPieces, Ripen, Refill, Echo, Gold, SecondLife, BothBarrels, FullSet, Stitches, Knot, Domino, SetTable,
-        Twins, Loner, Packed, Afterglow, Boomerang, Grudge, Trophies, Ladder }
+        Twins, Loner, Packed, Afterglow, Boomerang, Grudge, Trophies, Ladder, Split, Hungry, Finish }
 
     public static class RowCards
     {
-        public const int Count = 21, MaxRank = 2;
+        public const int Count = 24, MaxRank = 2;
         public static readonly string[] Names = { "Sandwich", "Long pieces", "Ripe fruit", "Refill", "Echo", "Gold leaf",
             "Second life", "Both barrels", "Full set", "Stitches", "Safety knot", "Domino", "Set table",
-            "Twins", "Odd one out", "Packed house", "Afterglow", "Boomerang", "Grudge", "Trophies", "One, two, three" };
+            "Twins", "Odd one out", "Packed house", "Afterglow", "Boomerang", "Grudge", "Trophies", "One, two, three", "Split", "Hungry", "Last word" };
         /// <summary>The card's number at rank 1 and 2.</summary>
         static readonly float[][] Numbers = {
             new[] { 4f, 3 },        // Sandwich: every nth block drawn is the same as the second from the row's end
-            new[] { 4f, 5 },        // Long pieces: the most blocks a piece joins
+            new[] { 6f, 7 },        // Long pieces: the most blocks a piece joins (five without it; 4 and 5 before the leaping shots, three without)
             new[] { 5f, 3.5f },     // Ripen: seconds in the row until a block is ripe
             new[] { 1f, 1 },        // Refill: blocks a joined piece's cast draws at once
             new[] { 3f, 2 },        // Echo: pieces of this many blocks or more fire twice
@@ -36,8 +36,15 @@ namespace Drakepg.Rules
             new[] { 2f, 1 },        // Boomerang: every nth piece that closes a gap leaves a block of itself
             new[] { 4f, 2.5f },     // Grudge: seconds between two blocks from struck masks
             new[] { 50f, 36 },      // Trophies: every nth monster felled drops a gold block (7 and 5 before the packs)
-            new[] { 2.5f, 3.5f }    // One, two, three: how much harder the triple at its end hits
+            new[] { 2.5f, 3.5f },   // One, two, three: how much harder the triple at its end hits
+            new[] { 5f, 5 },        // Split: at this hit a shot splits in two
+            new[] { 1f, 1 },        // Hungry: hits a monster felled gives back
+            new[] { 150f, 150 }     // Last word: how far round the last hit its burst reaches
         };
+        /// <summary>The cards a run deals (2026-12-23: only what is seen on the next click; the others stay for old runs).</summary>
+        static readonly RowCard[] Deck = { RowCard.LongPieces, RowCard.Echo, RowCard.Refill, RowCard.BothBarrels, RowCard.FullSet, RowCard.Domino,
+            RowCard.Twins, RowCard.Trophies, RowCard.Split, RowCard.Hungry, RowCard.Finish };
+        public static bool InDeck(RowCard card) => Array.IndexOf(Deck, card) >= 0;
         public static float Number(RowCard card, int rank) => Numbers[(int)card][Math.Max(1, Math.Min(MaxRank, rank)) - 1];
         /// <summary>Some do all they can at rank 1. Sandwich, Refill and Echo feed each other, so they stay there too.</summary>
         public static int RanksOf(RowCard card) => card == RowCard.SetTable || card == RowCard.Refill || card == RowCard.Sandwich || card == RowCard.Echo || card == RowCard.Afterglow ? 1 : MaxRank;
@@ -48,11 +55,12 @@ namespace Drakepg.Rules
         // The most Stitches mends on one floor, in links.
         public const int StitchLinks = 8;
 
-        // Nine cards wait to be found, each for one thing done in a run; found once, they are dealt from then on.
+        // These cards wait to be found, each for one thing done in a run; found once, they are dealt from then on. Only the
+        // ones in the deck are given and shown as the next to find (MaskClimb.Deals).
         public static readonly RowCard[] ToFind = { RowCard.Knot, RowCard.Gold, RowCard.Domino, RowCard.FullSet, RowCard.SetTable,
-            RowCard.Afterglow, RowCard.Trophies, RowCard.Grudge, RowCard.Ladder };
+            RowCard.Afterglow, RowCard.Trophies, RowCard.Grudge, RowCard.Ladder, RowCard.Split, RowCard.Hungry, RowCard.Finish };
 
-        const int KnotAt = 5, DominoAt = 8, BigsAt = 3, FelledAt = 1000;
+        const int KnotAt = 5, DominoAt = 8, BigsAt = 3, FelledAt = 1000, RushAt = 300;
 
         public static string FeatWords(RowCard card)
         {
@@ -67,6 +75,9 @@ namespace Drakepg.Rules
                 case RowCard.Trophies: return $"Fell {FelledAt} monsters in one run";
                 case RowCard.Grudge: return "Beat a boss with a broken mask";
                 case RowCard.Ladder: return "Beat a boss at depth 2";
+                case RowCard.Split: return "Beat the first boss";
+                case RowCard.Hungry: return $"Strike {RushAt} hits in a row";
+                case RowCard.Finish: return "Beat the third boss";
                 default: return "";
             }
         }
@@ -85,6 +96,9 @@ namespace Drakepg.Rules
                 case RowCard.Trophies: return climb.RunFelled >= FelledAt;
                 case RowCard.Grudge: return won && climb.AnyBroken;
                 case RowCard.Ladder: return won && climb.Depth >= 2;
+                case RowCard.Split: return won && climb.Tier == 1;
+                case RowCard.Hungry: return climb.BestRush >= RushAt;
+                case RowCard.Finish: return won && climb.Tier == 3;
                 default: return true;
             }
         }
@@ -116,6 +130,9 @@ namespace Drakepg.Rules
                 case RowCard.Boomerang: return n <= 1 ? "Every piece that closes a gap leaves a block of itself." : $"Every {Nth(n)} piece that closes a gap leaves a block of itself.";
                 case RowCard.Grudge: return $"A mask that is struck drops a block of its own, once every {n:0.#} s.";
                 case RowCard.Trophies: return $"Every {Nth(n)} monster felled drops a gold block.";
+                case RowCard.Split: return $"At its {Nth(n)} hit a shot splits in two.";
+                case RowCard.Hungry: return "A monster felled costs the shot no hit.";
+                case RowCard.Finish: return "A shot's last hit strikes everyone near.";
                 case RowCard.Ladder: return $"Cast a single, then a pair, then a triple: the triple hits x{n:0.#}.";
                 default: return "Every floor opens with three pieces of three.";
             }
@@ -135,9 +152,15 @@ namespace Drakepg.Rules
         public int[] Cards = new int[RowCards.Count];
         // The whole run's seconds, longest chain, monsters felled and ink so far.
         public float Time;
-        public int BestChain, Felled, Ink;
+        public int BestChain, BestRush, Felled, Ink;
         // Where the run began: "Climb again" goes back there.
         public int StartTier = 1, StartDepth = 1;
+        // The two masks fused after the first boss (-1: none).
+        public int FuseA = -1, FuseB = -1;
+        // The cards he passed over at the last stop (MaskClimb.Growth.cs, Code): not dealt at the next.
+        public int[] Passed = new int[0];
+        // Big blocks the run has dropped: the next takes more hits.
+        public int Bigs;
         // The big block's gauge, and one still held in the row.
         public float Built;
         public bool Big;

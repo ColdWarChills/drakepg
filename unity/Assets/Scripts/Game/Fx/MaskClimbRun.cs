@@ -147,14 +147,18 @@ namespace Drakepg
         /// <summary>The run's cards by name, laid out again when one was taken: one column while they are few, then two.</summary>
         void RefreshSigns()
         {
-            if (signsFor == Run.CardsTaken) return;
+            // Two masks fused at a floor's stop come in while the screen stands, and the pair is no row card (2026-12-23).
+            int now = Run.CardsTaken * 2 + (Run.Fused.Item1 >= 0 ? 1 : 0);
+            if (signsFor == now) return;
             bool first = signsFor < 0;
-            signsFor = Run.CardsTaken;
+            signsFor = now;
             cardRow.Clear();
             signs.Clear();
             for (int i = 0; i < RowCards.Count; i++) if (Run.RankOf((RowCard)i) > 0 && !signOrder.Contains(i)) signOrder.Add(i);
             int all = signOrder.Count, at = 0;
             for (int i = 0; i <= (int)ClimbCurse.ShortRow; i++) if (Run.Under((ClimbCurse)i)) all++;
+            var (one, other) = Run.Fused;
+            if (one >= 0) all++;
             Show(cardsWord, all > 0);
             if (all == 0) return;
             int per = all <= 5 ? 5 : Mathf.Max(5, (all + 1) / 2);
@@ -176,6 +180,15 @@ namespace Drakepg
                 var (row, _, _, _) = Row(ClimbBook.CurseNames[i], ClimbSkin.Bad);
                 new RowCardArt(row, side * .5f, (step - 1) * .5f, side, (ClimbCurse)i);
                 Tooltip.Attach(row, Run.Toll == i ? "The bell" : "Depth " + CurseDepth((ClimbCurse)i), ClimbBook.CurseWords((ClimbCurse)i) + ".");
+            }
+            // The two masks fused into one, by the pair's name.
+            if (one >= 0)
+            {
+                string pair = ClimbBook.FusedName(one, other);
+                var (row, _, _, _) = Row(pair, RowCardArt.Shine);
+                new ClimbMask(row, side * .3f, (step - 1) * .5f, side * .84f, one);
+                new ClimbMask(row, side * .86f, (step - 1) * .5f, side * .84f, other);
+                Tooltip.Attach(row, pair, $"{ClimbBook.MaskNames[one]} and {ClimbBook.MaskNames[other]} blocks join. Every hit does both.");
             }
             foreach (int i in signOrder)
             {
@@ -285,7 +298,8 @@ namespace Drakepg
             {
                 k = i < Run.Row.Count ? Mathf.Max(1, Run.Span(i)) : 1;
                 int says = 100, links = 0;
-                if (live && i < Run.Row.Count && !Run.Row[i].Big && Run.Row[i].Ice <= 0 && !leadTagged[i])
+                // Its hits already say it all (2026-12-23, the first critic: "marks everywhere").
+                if (live && !Run.Leaps && i < Run.Row.Count && !Run.Row[i].Big && Run.Row[i].Ice <= 0 && !leadTagged[i])
                 {
                     links = Run.LinksOf(i, k);
                     says = Mathf.RoundToInt(100 * ChainTimes(links) * Run.Boost(i, k));
@@ -359,7 +373,7 @@ namespace Drakepg
                 wouldWord.text = Times(ChainTimes(Run.LinksOf(from, n) + 1));
                 Mark(wouldRing, l, r, 25, .5f, 0);
                 // What the two will be worth together stands over them; what each is worth now stays at its foot.
-                Show(wouldTag, true);
+                Show(wouldTag, !Run.Leaps);
                 wouldTag.style.opacity = .9f;
                 wouldTag.style.translate = new Translate((l + r) * .5f - 31, -9);
             }
@@ -527,12 +541,14 @@ namespace Drakepg
                 float x0 = side ? 16 : 0, y0 = side ? 34 : 24;
                 new ClimbBox(bossBar, x0, y0, bossWide + 8, 22, PaperLook ? 8 : 3).Set(PaperLook ? new Color(PaperCream.r, PaperCream.g, PaperCream.b, .92f) : Design.Hex(0x261d2f, .95f), PaperLook ? Tone.Ink : new Color(1, .90f, .74f, .62f), PaperLook ? 2.5f : 1.2f);
                 bossFill = Ui.Rect(bossBar, x0 + 4, y0 + 4, bossWide, 14, Design.Hex(0xc8322a), PaperLook ? 5 : 1);
-                // The Stormcoil calls at two thirds and one third.
-                if (Run.Move == BossMove.Call)
+                // The marks no blow takes it past: there its plates shut and it makes its move (MaskClimb.Boss.cs).
+                if (Run.Move == BossMove.Call || Run.Leaps)
                     foreach (float x in new[] { 1 / 3f, 2 / 3f }) Ui.Rect(bossBar, x0 + 4 + bossWide * x - 1, y0 + 2, 3, 18, Tone.Ink);
             }
             // It fills as the boss walks in, then follows its health.
             bossSeen = Mathf.MoveTowards(bossSeen, 1, dt * 1.8f);
+            // While its plates are shut its bar is theirs.
+            bossFill.style.backgroundColor = Design.Hex(boss.Guard > 0 ? 0x43bf99 : 0xc8322a);
             bossFill.style.width = bossWide * Mathf.Clamp01(boss.Hp / (float)Mathf.Max(1, boss.Full)) * Mathf.SmoothStep(0, 1, bossSeen);
         }
     }

@@ -16,6 +16,8 @@ namespace Drakepg
             public float Offset, Speed;
             public float Step(float dt,float target,float frequency,float damping)
             {
+                // Only forward: a step back would blow it up for good.
+                if (!(dt > 0)) return Offset;
                 float delta = Offset-target;
                 float decay = frequency*damping;
                 float omega = frequency*Mathf.Sqrt(1-damping*damping);
@@ -33,8 +35,11 @@ namespace Drakepg
             public Figure Fig;
             public VisualElement Meter, Life;
             public Label Status;
-            /// <summary>The strip of dark card under NOW! and SMASH (the paper places).</summary>
+            /// <summary>The strip of dark card under NOW! and the sign (the paper places).</summary>
             public ClimbStrip StatusCard;
+            /// <summary>The joined blocks that stop it (a shield bearer, a charge on its way), and whether the sign is up.</summary>
+            public ClimbNeed Need;
+            public bool Marked;
             public Transform Shadow;
             // Its own shape laid on the floor (MaskClimbPlace.cs).
             public SpriteRenderer Shade;
@@ -69,6 +74,10 @@ namespace Drakepg
             public ChargeMark Charge;
             public float MarkGrow;
             public bool Flashing, Burned;
+            // When a leaping shot last whitened it (MaskClimbJumps.cs).
+            public float HopFlash = -1;
+            /// <summary>The way the last blow went on the screen (a small one flies off that way, MaskClimbFling.cs).</summary>
+            public Vector2 Blow;
             // Thorn, Storm and Frost marks (MaskClimbNew.cs), and what the status words last said.
             public Marks Mark;
             public int StatusKey = -1;
@@ -188,7 +197,8 @@ namespace Drakepg
             foreach (var ev in Run.Events)
                 if (logging) ClimbFrameLog.Saw(ev.effect);
             foreach (var ev in Run.Events)
-                if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount,ev.foe);
+                if (ev.effect >= Effect.Split) ReactJump(ev.effect,ev.foe,ev.amount);
+                else if (ev.effect >= Effect.Link) ReactRow(ev.effect,ev.amount,ev.foe);
                 else if (ev.effect >= Effect.Cue) ReactBoss(ev.effect,ev.foe,ev.amount);
                 else if (ev.foe == null) ReactMask(ev.effect,ev.amount);
                 else
@@ -255,6 +265,12 @@ namespace Drakepg
                     else bolt.Muzzle=MuzzleOf(s.Kind);
                     bolts[s]=bolt;
                 }
+                // From its first hit on it leaps from one to the next, in every view (MaskClimbJumps.cs).
+                if (s.Jumping)
+                {
+                    Placed(bolt,FlyJump(s,bolt));
+                    continue;
+                }
                 if (!SideView)
                 {
                     float floor=FlyThreaded(s,ref bolt);
@@ -302,8 +318,9 @@ namespace Drakepg
                 Placed(bolt,Ground);
             }
             foreach (var p in bolts) if (!fighting || !Run.Shots.Contains(p.Key)) expired.Add(p.Key);
-            foreach (var s in expired) { Retire(s,bolts[s]); bolts.Remove(s); }
+            foreach (var s in expired) { RetireHop(s); Retire(s,bolts[s]); bolts.Remove(s); }
             expired.Clear();
+            StepHops(dt);
         }
 
         static void FlySoulShot(Shot s,Bolt bolt)
@@ -778,6 +795,7 @@ namespace Drakepg
             // NOW! ends the frame the charge is turned (its group's shot on the way: Aimed) or it dies, with its mark and the row.
             bool charge = e.Rushing && !e.Aimed && Run.Break<=0 && e.Hp>0;
             StatusWords(e,a,charge);
+            StepNeed(e,a);
             // Only the timing calls are words (NOW!, SMASH): on paper ink with a cream edge, on the dark stage gold.
             bool ink = PaperLook;
             a.Status.style.color = ink ? Design.Hex(0x9a4f0c) : Brass;
@@ -792,6 +810,7 @@ namespace Drakepg
         readonly List<Actor> barOrder = new List<Actor>();
         // A bar and the swing meter under it, with a little air.
         const float BarStep = 28, FoeBarSpan = 98;
+        static float Tall(Actor a) => a.Marked || a.Status.text.Length > 0 ? 30 : 0;
 
         /// <summary>
         /// No two bars cross (2026-12-21): a bar that would overlap one already placed rises just above it; eased, so a bar
@@ -806,7 +825,7 @@ namespace Drakepg
                 var e = p.Key;
                 var a = p.Value;
                 if (e.Small) continue;
-                a.First = e == strikerShown ? 2 : e.Boss || e.Elite || e.Rushing || e.Airborne || e.Place >= 0 ? 1 : 0;
+                a.First = e == strikerShown || a.Marked ? 2 : e.Boss || e.Elite || e.Rushing || e.Airborne || e.Place >= 0 ? 1 : 0;
                 // Room is only for what there is to read.
                 if (e.Hp > 0 && e.Visible && (a.BarOn > 0 || a.First > 0 || a.Chip.Shown > 0)) { barOrder.Add(a); continue; }
                 // Still past the edge: its bar goes with it, off the screen (never left at the corner).
@@ -821,9 +840,10 @@ namespace Drakepg
                 for (bool moved = true; moved;)
                 {
                     moved = false;
+                    // (A sign or a word stands on top of its bar and keeps its own room.)
                     foreach (var o in stacked)
-                        if (Mathf.Abs(o.MeterX-a.MeterX) < FoeBarSpan && y > o.Slot-BarStep && y < o.Slot+BarStep)
-                        { y = o.Slot-BarStep; moved = true; }
+                        if (Mathf.Abs(o.MeterX-a.MeterX) < FoeBarSpan && y > o.Slot-Tall(o)-BarStep && y < o.Slot+BarStep+Tall(a))
+                        { y = o.Slot-Tall(o)-BarStep; moved = true; }
                 }
                 bool room = a.First > 0 || a.BarY-y < BarStep*1.2f;
                 if (room) { a.Slot = y; stacked.Add(a); }
@@ -876,7 +896,9 @@ namespace Drakepg
                     Sfx.Play("thud",.85f);
                     Sfx.Play(perfect ? "crit" : "hit",perfect ? 1.12f : 1);
                     collisions = 0;
-                    smashCall = perfect ? "PERFECT!" : effect==Effect.Reverse ? "REVERSED" : "SMASH";
+                    // Where shots leap it has one word (2026-12-23, the second critic could not read three): how far it is thrown says the rest.
+                    smashCall = perfect && !Run.Leaps ? "PERFECT!" : effect==Effect.Reverse ? "REVERSED" : "SMASH";
+                    if (effect==Effect.Reverse) Learn(ClimbLesson.Charge);
                     Stamp(smashCall,perfect ? Design.Hex(0xffd35a) : Brass,perfect ? 84 : 68,null,.55f);
                     if (shot!=null) Payoff(shot,x,y);
                     break;
@@ -892,6 +914,7 @@ namespace Drakepg
                     BreakFx(amount);
                     break;
                 case Effect.Blast:
+                    if (!RoomFor(Fire,2)) { Pop(x,y,Fire,2); break; }
                     BoomAt(x,y,new long[] {0xff7538,0xffb345,0xffef99});
                     RingAt(x,y,0xffb152,1.3f,.95f);
                     Shed(x,y,8,260,620,Embers);
@@ -913,7 +936,8 @@ namespace Drakepg
                     // A cursed kill gives its soul to the Necromancer mask, which shoots it.
                     if (e.Raised!=null) SoulToMask(x,hitFloor-a.Fig.TopY*.5f);
                     var fell=FeetOf(e);
-                    if (place!=null && cuts!=null) PaperEnd(a,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100,a.Struck);
+                    if (place!=null && cuts!=null && e.Small) Fling(a,e.Id,a.Blow==Vector2.zero ? hitOut : a.Blow,fell.y,a.Struck);
+                    else if (place!=null && cuts!=null) PaperEnd(a,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100,a.Struck);
                     else Knockout(a,e.Id,hitOut,fell.y,view.FigureOrder(fell.y,e.Id)-100);
                     break;
                 default:
@@ -959,7 +983,8 @@ namespace Drakepg
                         if (first && size==3) Sfx.Play("crit",.95f);
                     }
                     if (shot!=null && !ally && effect==Effect.Hit) Payoff(shot,x,y);
-                    Damage(HudX(x),HudY(y),amount,bump,burn,size,ally,kind);
+                    // The count says a leaping shot's hits; a number over each would be a cloud of them.
+                    if (!Run.Leaps || bump || burn || shot==null) Damage(HudX(x),HudY(y),amount,bump,burn,size,ally,kind);
                     break;
                 }
             }
@@ -1002,8 +1027,8 @@ namespace Drakepg
 
         void Damage(float x,float y,int amount,bool bump,bool burn,int size,bool ally,int kind)
         {
-            // Any block fells a small one: its fall says it.
-            if (hitSmall) return;
+            // Any block fells a small one: its fall says it. Where shots leap a fight has one number, its hits (2026-12-23).
+            if (hitSmall || Run.Leaps) return;
             x-=bump ? 53 : 34;
             y=Mathf.Max(view.NumberTop,y-(bump ? 32 : 16));
             DamageNumber free=null;

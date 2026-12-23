@@ -19,7 +19,7 @@ namespace Drakepg
         SpriteRenderer heroShadow;
 
         // The Spire flight whose painting a climb floor stands in.
-        static int SpireOf(int tier, int floor) => tier == 2 ? 11 : tier == 3 ? 21 : floor == 3 ? 11 : 1;
+        static int SpireOf(int tier, int floor) => tier == 2 ? 11 : tier == 3 ? 21 : floor == 2 || floor == 3 ? 11 : 1;
 
         Transform stageRoom;
 

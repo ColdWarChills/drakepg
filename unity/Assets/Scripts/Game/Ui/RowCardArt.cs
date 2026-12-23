@@ -142,11 +142,8 @@ namespace Drakepg
                     foreach (var (x, y, u, v) in new[] { (22f, 52f, 12f, 66f), (40f, 62f, 35f, 80f), (60f, 62f, 65f, 80f), (78f, 52f, 88f, 66f) }) Line(p, Ink, 6, x, y, u, v);
                     break;
                 case ClimbCurse.HardDoors:
-                    foreach (float x in new[] { 27f, 73f })
-                    {
-                        Shape(p, Design.Hex(0xb3261e), 4, x - 19, 90, x - 19, 30, x - 10, 15, x + 10, 15, x + 19, 30, x + 19, 90);
-                        Disc(p, x + 10, 56, 4.5f, Gold, 2.5f);
-                    }
+                    // Three red floors, one on the other.
+                    for (int i = 0; i < 3; i++) Shape(p, Design.Hex(0xb3261e), 4, 8 + 13 * i, 90 - 26 * i, 8 + 13 * i, 68 - 26 * i, 92 - 13 * i, 68 - 26 * i, 92 - 13 * i, 90 - 26 * i);
                     break;
                 default:
                     // A row with its end cut off.
@@ -304,6 +301,42 @@ namespace Drakepg
                     }
                     break;
                 }
+                case RowCard.Split:
+                    // One shot that parts in two.
+                    foreach (var (w, c) in new[] { (15f, Ink), (8f, Blue) })
+                    {
+                        Line(p, c, w, 8, 50, 42, 50);
+                        Line(p, c, w, 42, 50, 78, 22);
+                        Line(p, c, w, 42, 50, 78, 78);
+                    }
+                    Star(p, 42, 50, 17, Gold);
+                    Disc(p, 82, 19, 12, Red);
+                    Disc(p, 82, 81, 12, Red);
+                    break;
+                case RowCard.Hungry:
+                {
+                    // A mouth after the next bite.
+                    var xy = new List<float> { 46, 50 };
+                    for (int i = 0; i <= 14; i++)
+                    {
+                        float a = (38 + i * (360 - 76) / 14f) * Mathf.Deg2Rad;
+                        xy.Add(46 + Mathf.Cos(a) * 36);
+                        xy.Add(50 + Mathf.Sin(a) * 36);
+                    }
+                    Shape(p, Red, 4, xy.ToArray());
+                    Disc(p, 44, 30, 5, Cream, 3);
+                    Disc(p, 72, 50, 8, Gold, 3);
+                    Disc(p, 91, 50, 6, Gold, 3);
+                    break;
+                }
+                case RowCard.Finish:
+                    // The last of its leaps bursts.
+                    foreach (var (w, c) in new[] { (12f, Ink), (6f, Violet) }) Line(p, c, w, 6, 78, 20, 58, 32, 76, 46, 54);
+                    Disc(p, 20, 58, 6, Cream, 3);
+                    Disc(p, 32, 76, 6, Cream, 3);
+                    Star(p, 66, 38, 34, Gold, 4);
+                    Disc(p, 66, 38, 8, Cream, 3);
+                    break;
                 default: // Set table: three pieces of three.
                 {
                     int row = 0;

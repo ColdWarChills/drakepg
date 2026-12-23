@@ -116,7 +116,7 @@ namespace Drakepg.Tests
             for (int i = 0; i < 3; i++) Assert.IsTrue(p.HeroStep(ClimbGrowth.Picks));
             Assert.IsFalse(p.HeroStep(ClimbGrowth.Picks));
             // "Two upgrades" costs what mastery costs.
-            Assert.AreEqual(9999 - ClimbGrowth.MasteryPrice.Sum() - ClimbGrowth.MasteryPrice.Sum(), p.Ink);
+            Assert.AreEqual(9999 - ClimbGrowth.PicksPrice.Sum() - ClimbGrowth.MasteryPrice.Sum(), p.Ink);
         }
 
         [Test]

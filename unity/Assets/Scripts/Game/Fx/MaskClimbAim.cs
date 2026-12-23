@@ -20,6 +20,8 @@ namespace Drakepg
     //    chips are; the L3 group's stop the ice chip; a single's lift a small arrow up; a single off armour a grey ring.
     //  - a gold piece's helpers (2026-12-22): each one's small face over the monster it will strike with a thin ring in its
     //    colour at the feet, or its sign (a plus, a shield) on the mask it will mend or ward.
+    //  - a leaping shot (2026-12-23): its first leaps, fading, and a mark at the feet of everybody it will strike: a thin
+    //    ring for one it hurts, a full disc for one it fells.
     // Quieter than the charge mark (thin, dashed, under it). Drawing only; the query allocates nothing.
     public sealed partial class MaskClimbScreen
     {
@@ -34,7 +36,7 @@ namespace Drakepg
                 public float Rx, Ry, Width;
                 public Color Color;
                 public int Dots;
-                public bool Broken, Lift;
+                public bool Broken, Lift, Small, Falls;
             }
             public readonly List<Vector2> Path = new List<Vector2>();
             // From this point of the path on, the shot flies on out: the dashes fade.
@@ -61,6 +63,45 @@ namespace Drakepg
             }
 
             static Color A(Color c,float a) => new Color(c.r,c.g,c.b,c.a*a);
+            const int Steps = 40;
+
+            // One of many: a thin ring for one that is hurt, a strong one for one that falls. Only outlines (2026-12-23, the second
+            // critic: "target discs cover monsters"). Drawn light, for there may be forty.
+            void Foot(Painter2D p,Ring r)
+            {
+                const int Few = 16;
+                void Oval(float grow,Vector2 off)
+                {
+                    p.BeginPath();
+                    for (int s = 0; s < Few; s++)
+                    {
+                        float ang = s/(float)Few*Mathf.PI*2;
+                        var q = r.At+off+new Vector2(Mathf.Cos(ang)*(r.Rx+grow),Mathf.Sin(ang)*(r.Ry+grow*.6f));
+                        if (s == 0) p.MoveTo(q); else p.LineTo(q);
+                    }
+                    p.ClosePath();
+                }
+                if (r.Falls)
+                {
+                    p.lineWidth = r.Width+2.6f;
+                    p.strokeColor = A(Under,Alpha);
+                    Oval(0,Vector2.zero);
+                    p.Stroke();
+                    p.lineWidth = r.Width;
+                    p.strokeColor = A(r.Color,Alpha);
+                    Oval(0,Vector2.zero);
+                    p.Stroke();
+                    return;
+                }
+                p.lineWidth = r.Width+2.6f;
+                p.strokeColor = A(Shade,Alpha);
+                Oval(0,Fall*.5f);
+                p.Stroke();
+                p.lineWidth = r.Width;
+                p.strokeColor = A(r.Color,Alpha);
+                Oval(0,Vector2.zero);
+                p.Stroke();
+            }
 
             void Draw(MeshGenerationContext ctx)
             {
@@ -101,8 +142,13 @@ namespace Drakepg
                 }
                 foreach (var r in Rings)
                 {
+                    if (r.Small)
+                    {
+                        Foot(p,r);
+                        if (!r.Lift) continue;
+                    }
+                    else
                     // An ellipse round the feet (a ground ring), broken into dashes for the one the shot passes under.
-                    const int Steps = 40;
                     for (int pass = 0; pass < Passes; pass++)
                     {
                         p.lineWidth = pass < Passes-1 ? r.Width+(Card ? 3 : 3.5f) : r.Width;
@@ -194,6 +240,9 @@ namespace Drakepg
         sealed class HelperMark { public VisualElement At; public ClimbMask Face; public VisualElement Shield; public Label Plus; public int Key = -1; }
         readonly HelperMark[] helperMarks = new HelperMark[2];
         const float HelperSide = 38;
+        // Under a worn mask's bar while a block is under the pointer: what the cast does for it ("+5", "Shield").
+        sealed class CareTag { public ClimbPlate At; public Label Word; public string Said; }
+        readonly CareTag[] careTags = new CareTag[3];
         float aimShown;
         int aimHash;
         // The hover the preview set itself from the pointer's place (after a cast), and on which slot.
@@ -231,6 +280,35 @@ namespace Drakepg
                 m.Plus.style.unityTextOutlineWidth = .32f;
                 m.Plus.style.unityTextOutlineColor = PaperCream;
                 Show(m.At,false);
+            }
+            for (int i = 0; i < careTags.Length; i++)
+            {
+                var t = careTags[i] = new CareTag { At = new ClimbPlate(ghostLayer,0,0,29) };
+                t.At.usageHints = UsageHints.DynamicTransform;
+                t.Word = t.At.Word("",19,Color.white);
+                Show(t.At,false);
+            }
+        }
+
+        // What the cast does for his own masks, said under each one it helps.
+        void MarkCare(CastPreview pv)
+        {
+            for (int i = 0; i < careTags.Length; i++)
+            {
+                int k = Run.Worn[i];
+                bool mends = pv.Mends == k, shields = (pv.Shields & 1 << k) != 0;
+                var t = careTags[i];
+                Show(t.At,mends || shields);
+                if (!mends && !shields) continue;
+                string says = mends && shields ? "+"+pv.MendBy+"  Shield" : mends ? "+"+pv.MendBy : "Shield";
+                if (t.Said != says)
+                {
+                    t.Word.text = t.Said = says;
+                    t.Word.style.color = Design.Hex(mends ? 0x9cf08e : 0x8fe8d2);
+                }
+                t.At.style.left = HudX(masks[k].Home.x);
+                t.At.style.top = HudY(masks[k].Home.y+MaskSide*.5f+4)+16;
+                t.At.style.opacity = aimShown;
             }
         }
 
@@ -284,6 +362,7 @@ namespace Drakepg
         void HideHelpers()
         {
             foreach (var m in helperMarks) if (m != null) Show(m.At,false);
+            foreach (var t in careTags) if (t != null) Show(t.At,false);
         }
 
         /// <summary>The row slot the pointer is on now (-1 none), from where it is, so a still mouse after a cast still counts.</summary>
@@ -292,10 +371,21 @@ namespace Drakepg
             var pointer = Pointer.current;
             if (pointer == null || Root.panel == null) return -1;
             var at = pointer.position.ReadValue();
-            var p = RuntimePanelUtils.ScreenToPanel(Root.panel,new Vector2(at.x,Screen.height-at.y));
-            for (int i = 0; i < Run.Row.Count && i < Slots; i++)
-                if (tiles[i].resolvedStyle.display != DisplayStyle.None && tiles[i].worldBound.Contains(p)) return i;
-            return -1;
+            return PlaceAt(RuntimePanelUtils.ScreenToPanel(Root.panel,new Vector2(at.x,Screen.height-at.y)),hover);
+        }
+
+        /// <summary>The block at a point of the panel (-1: none). The row's places stand still, whatever its blocks do (lift under
+        /// the pointer, slide shut), and at a seam the block he was on stays the one (2026-12-23, the second critic: "between two
+        /// blocks the preview flips back and forth").</summary>
+        int PlaceAt(Vector2 world,int held)
+        {
+            var p = tray.WorldToLocal(world);
+            if (p.y < 18 || p.y > 142 || p.x < 130 || p.x > 142+Pitch*Slots) return -1;
+            float from = p.x-136;
+            int k = Mathf.Clamp(Mathf.FloorToInt(from/Pitch),0,Slots-1);
+            float into = from-Pitch*k;
+            if (held == k-1 && into < 9 || held == k+1 && into > Pitch-9) k = held;
+            return k < Run.Row.Count ? k : -1;
         }
 
         void StepAim(float dt)
@@ -359,7 +449,8 @@ namespace Drakepg
             if (pv.Smash == null && !pv.Big)
             {
                 Foe last = pv.Count > 0 ? pv.Hits[pv.Count-1] : null;
-                if (SideView) SidePath(pv,last);
+                if (pv.Ways > 0) LeapPath(pv);
+                else if (SideView) SidePath(pv,last);
                 else ThreadPath(pv);
             }
             int ghosts = 0;
@@ -368,6 +459,19 @@ namespace Drakepg
             {
                 var e = pv.Hits[i];
                 var m = pv.Marks[i];
+                if (pv.Ways > 0)
+                {
+                    // One still far out in the dark has no figure yet, and so no mark.
+                    if (!actors.ContainsKey(e)) continue;
+                    var foot = RingAt(e);
+                    foot.Color = (m & CastPreview.Mark.Bounce) != 0 ? new Color(.50f,.52f,.55f) : tint;
+                    foot.Width = e.Small ? 2.6f : 3.4f;
+                    foot.Small = true;
+                    foot.Falls = (m & CastPreview.Mark.Kill) != 0;
+                    foot.Lift = (m & CastPreview.Mark.Lift) != 0;
+                    aim.Rings.Add(foot);
+                    continue;
+                }
                 if (e.Small) { AimPack(e); continue; }
                 bool chill = (m & CastPreview.Mark.Chill) != 0, bounce = (m & CastPreview.Mark.Bounce) != 0;
                 var ring = RingAt(e);
@@ -414,6 +518,7 @@ namespace Drakepg
             }
             HideGhosts(ghosts);
             MarkHelpers(pv,paper);
+            MarkCare(pv);
         }
 
         // One more of a pack: its box grows round it.
@@ -508,6 +613,32 @@ namespace Drakepg
             aim.FadeFrom = pv.Count > 0 ? aim.Path.Count-1 : 1;
             var outTo = at+view.Out(Mathf.Max(Front,fromX),way)*500*.75f;
             Bend(at,outTo,pv.Kind);
+        }
+
+        // A leaping shot's way: to the first one as it flies there, then its first leaps from body to body, fading: how it
+        // goes on is seen, not a net over the whole crowd.
+        const int LeapsShown = 7;
+        void LeapPath(CastPreview pv)
+        {
+            var way = pv.Way[0];
+            if (way.Count == 0) return;
+            var first = way[0];
+            var at = SideView ? MuzzleOf(pv.Kind) : MuzzleOf(pv.Kind,first);
+            aim.Path.Add(Hud(at));
+            for (int i = 0; i < way.Count && i <= LeapsShown; i++)
+            {
+                if (!actors.ContainsKey(way[i])) break;
+                if (i == 1) aim.FadeFrom = aim.Path.Count-1;
+                var to = BodyOf(way[i],out _);
+                if (i == 0) Bend(at,to,pv.Kind);
+                else
+                {
+                    float high = Mathf.Clamp(Vector2.Distance(at,to)*.24f,14,90);
+                    var leg = new Leg { From = at, To = to, High = high };
+                    for (int s = 1; s <= 8; s++) aim.Path.Add(Hud(OnLeg(leg,s/8f)));
+                }
+                at = to;
+            }
         }
 
         void Bend(Vector2 from,Vector2 to,int kind)

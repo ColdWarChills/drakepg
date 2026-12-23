@@ -122,13 +122,14 @@ namespace Drakepg
             }
             if (effect == Effect.Crack)
             {
+                if (e.Needs > 2) Learn(ClimbLesson.Shield);
                 // The plates burst off: shell pieces, a sea-green ring, a crunch.
                 if (a != null) DropArmour(a);
                 RingAt(x,y,0x4fd8b4,1.9f,.9f);
                 Shed(x,y,12,460,520,ShellBits);
                 Bloom(x,y,Fx.Tex.Soft,0x8fe3c8,.55f,220,220,.25f,1.3f,Fx.OrderFx-2);
                 KickAlong(4,-1);
-                StampLine("ARMOUR BROKEN");
+                if (e.Needs <= 2) StampLine("ARMOUR BROKEN");
                 Sfx.Play("shatter",.85f);
                 Sfx.Play("block",.75f);
                 return true;
@@ -241,7 +242,8 @@ namespace Drakepg
             }
         }
 
-        /// <summary>A mask's wards as card: a pleated collar open behind it, a second one round the first.</summary>
+        /// <summary>A mask's wards as card: a pleated collar open behind it, a second one round the first. It folds shut as the
+        /// ward's time runs out.</summary>
         void PaperWards(int k,FrontMask m,int slot,int wards)
         {
             for (int i = 0; i < 2; i++)
@@ -259,7 +261,7 @@ namespace Drakepg
                 }
                 p.At = m.At+new Vector2(0,MaskSide*.05f);
                 p.Size = MaskSide*(i == 0 ? .80f : .97f)*(1+.02f*Mathf.Sin(maskClock*3+m.Phase+i))*Mathf.Max(.01f,m.Shown);
-                p.More.x = 1.95f+.05f*Mathf.Sin(maskClock*2.2f+m.Phase);
+                p.More.x = Mathf.Lerp(.35f,1.95f,Mathf.Sqrt(Run.WardFade(k)))+.05f*Mathf.Sin(maskClock*2.2f+m.Phase);
                 p.Order = view.MaskOrder(slot)-2-i;
             }
         }
@@ -267,8 +269,10 @@ namespace Drakepg
         /// <summary>The plates follow the body: one each side, as tall as it, breathing a little; a bounce swells them.</summary>
         void StepArmour(Foe e,Actor a,float x,float feet,float dt)
         {
+            // A boss at a mark of its bar shuts its plates for a moment.
+            if (a.Armour == null && e.Guard > 0) { MakeArmour(a); a.ArmourPulse = 1; }
             if (a.Armour == null) return;
-            if (!e.Armored) { DropArmour(a); return; }
+            if (!e.Armored && e.Guard <= 0) { DropArmour(a); return; }
             var f = a.Fig;
             a.ArmourPulse = Mathf.Max(0,a.ArmourPulse-dt*3);
             if (place != null && cuts != null) { PaperArmour(e,a,x,feet); return; }

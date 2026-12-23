@@ -364,6 +364,8 @@ namespace Drakepg
             /// the screen's places (bars, words, numbers) follow it; the paint keeps the view's own zoom.</summary>
             public float Cam = 1;
             public float Live => Zoom*Cam;
+            /// <summary>The stage point under a point of the HUD.</summary>
+            public virtual Vector2 FromHud(float x,float y) => new Vector2(Centre.x+(x-640)/Live,Centre.y+(y-360)/Live);
             public virtual float HudX(float x) => 640+Live*(x-Centre.x);
             public virtual float HudY(float y) => 360+Live*(y-Centre.y);
             public float Top => Centre.y-360/Zoom;
@@ -407,6 +409,7 @@ namespace Drakepg
             public override bool Side => true;
             public override float Zoom => MaskClimbScreen.Zoom;
             public override Vector2 Centre => new Vector2(Edge*.5f,Ground-(Ground-360)/MaskClimbScreen.Zoom);
+            public override Vector2 FromHud(float x,float y) => new Vector2(x/MaskClimbScreen.Zoom,Ground+(y-Ground)/MaskClimbScreen.Zoom);
             public override float HudX(float x) => MaskClimbScreen.Zoom*x;
             public override float HudY(float y) => Ground+MaskClimbScreen.Zoom*(y-Ground);
             // The floor under a monster is where its feet stand (a fighter's place is a step deeper: its hits land on it).

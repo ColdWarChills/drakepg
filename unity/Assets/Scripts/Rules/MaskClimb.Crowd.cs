@@ -22,14 +22,16 @@ namespace Drakepg.Rules
         /// <summary>A pack walks this many abreast.</summary>
         public const int Abreast = 3;
         // Packs a wave and small ones a pack, by floor.
-        internal static int[] PacksPerWave = { 6, 6, 7, 7 }, PackSize = { 5, 6, 6, 6 };
+        internal static int[] PacksPerWave = { 14, 14, 14, 14 }, PackSize = { 6, 7, 7, 7 };
+        /// <summary>So many times as many packs (for the bots' trials).</summary>
+        internal static float PackTimes = 1;
         // More in a pack, by climb.
-        internal static int[] PackMore = { 0, 0, 0 };
+        internal static int[] PackMore = { 0, 2, 4 };
         // Seconds between two packs of a wave setting off: a march of its own beside the bigger ones' (WaveGap).
-        internal static float PackGap = 1.1f;
+        internal static float PackGap = .45f;
         double lastPack = -9;
         // The march closes up while fewer small ones than this are on the roads, so whoever clears them fast meets as many.
-        internal static int RoadFull = 34;
+        internal static int RoadFull = 70;
         internal static float PackHurry = 3;
         // The beat of the wave now setting off. A floor's last wave spreads its packs over as long as its bigger ones take
         // and one beat more: a floor ends on a pack, not on one last walker.
@@ -37,23 +39,77 @@ namespace Drakepg.Rules
         void BeatOf(FloorPlan p, int wave)
         {
             packBeat = PackGap;
-            if (wave < Waves || p.File == null) return;
+            if (Steady || wave < Waves || p.File == null) return;
             int packs = 0, others = 0;
             for (int i = p.Start[wave - 1]; i < p.Start[wave]; i++)
                 if (p.File[i] == 0) packs++;
                 else if (p.File[i] < 0) others++;
             if (packs > 0) packBeat = Math.Max(PackGap, WaveGap * others / packs);
         }
+        // In climb 1 the packs wait where the light ends while so many small ones are in it: a slow hand is never buried, and
+        // whoever clears the light has the next ones there at once.
+        internal static int EaseCrowd = 22;
+        bool Holds(int lit) => Steady && Eased && lit >= EaseCrowd;
+        // Where this small one waits: they stand scattered over the first stretch of the dark.
+        static float HoldAt(Foe e) => Edge + e.Id * 37 % 330;
+        int LitSmall()
+        {
+            int n = 0;
+            foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Delay <= 0 && e.Visible) n++;
+            return n;
+        }
+        // A steady crowd (2026-12-23, the second critic's "shots into nothing"): before, each floor's packs came in one lump and
+        // then one by one, and for a careful hand nobody was in the light for a third of climb 1's floors 2 and 3. Now the packs
+        // pour whenever fewer small ones than this are out on the road, by climb, up to the floor's last pack.
+        internal static bool SteadyCrowd = true;
+        bool Steady => SteadyCrowd && Jumps && !LessonFloor;
+        internal static int[] RoadKeep = { 60, 60, 70 };
+        internal static float PourHurry = 8;
+        internal static int LastPacks = 2, LastBig = 4;
+        /// <summary>No pack of the waves lined up so far still waits to set off.</summary>
+        bool AllOut()
+        {
+            foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Delay > 0) return false;
+            return true;
+        }
         /// <summary>How fast the packs still to come run down their wait.</summary>
         float Hurry()
         {
+            if (Steady)
+            {
+                int there = 0, packs = 0, big = 0;
+                foreach (var e in Pack)
+                    if (e.Hp <= 0) continue;
+                    else if (e.Delay > 0) { if (!e.Small) big++; else if (e.File == 0) packs++; }
+                    else if (e.Small) there++;
+                // The floor's last packs come with its last bigger one: a floor ends on a crowd, not on one last walker.
+                if (lined == Waves && packs <= Math.Min(big, LastPacks)) return 0;
+                return there < RoadKeep[Setup.Tier - 1] ? PourHurry : Eased ? 0 : 1;
+            }
+            if (Jumps && Eased)
+            {
+                int lit = 0;
+                foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Visible) lit++;
+                if (lit >= EaseCrowd) return 0;
+            }
             if (lined == Waves) return 1;
             int n = 0;
             foreach (var e in Pack) if (e.Small && e.Hp > 0 && e.Delay <= 0) n++;
             return n < RoadFull ? PackHurry : 1;
         }
-        // A small one's health (less than the weakest single does), and what its bump costs a mask, by climb.
-        internal static int SmallHp = 10;
+        // The bigger ones close up too: while fewer of them than this are out, by climb, the next one's wait runs down so much
+        // faster. Not the boss's escort, which leaves the boss alone for a while.
+        internal static int[] BigKeep = { 2, 4, 5 };
+        internal static float BigHurry = 5;
+        float HurryBig()
+        {
+            if (!Steady || Floor == Last && lined == Waves) return 1;
+            int there = 0;
+            foreach (var e in Pack) if (!e.Small && e.Hp > 0 && e.Delay <= 0) there++;
+            return there < BigKeep[Setup.Tier - 1] + (lined == Waves ? LastBig : 0) ? BigHurry : 1;
+        }
+        // A small one's health (any one hit fells it: a leaping shot is a string of falls), and what its bump costs a mask, by climb.
+        internal static int SmallHp = 12;
         internal static float[] SmallHit = { 1, 1, 1 };
         // How many small ones a shot goes through for one of its strikes: a whole pack.
         internal static int SmallPerHit = 6;
@@ -62,7 +118,7 @@ namespace Drakepg.Rules
         /// <summary>One more struck: false when the shot is spent. `nicks`: small ones since its last whole strike.</summary>
         static bool GoesOn(Foe e, ref int left, ref int nicks)
         {
-            if (!e.Small) left--;
+            if (!e.Small || Jumping) left--;
             else if (++nicks >= SmallPerHit) { nicks = 0; left--; }
             return left > 0;
         }
@@ -77,7 +133,40 @@ namespace Drakepg.Rules
         public static float March { get; internal set; } = 900;
         const float LessonMarch = 200;
         // Where the first of a climb's opening wave is met; on every later floor the first is about to step into the light.
-        internal static float OpenAt = 800;
+        internal static float OpenAt = 800, OpenLater = 1050;
+
+        // They pour out of the gate and press on slowly once they are in the light (2026-12-23): so the crowd masses in the
+        // middle of the stage, where it is seen and struck, and not in a string at the gate.
+        internal static float PourPace = 5, PressPace = .5f, PourFrom = 1350, PressFrom = 950;
+        float Stride(float x) => !Jumps || LessonFloor ? 1 : x >= PourFrom ? PourPace : x <= PressFrom ? PressPace * wind :
+            PressPace * wind + (PourPace - PressPace * wind) * (x - PressFrom) / (PourFrom - PressFrom);
+        // The headwind (2026-12-23): while nobody is near the masks the crowd presses on quicker and quicker, up to so many times
+        // its pace, and it eases off once somebody is there. So a quick hand has as much at the masks as a slow one, and the
+        // front stands where it is seen.
+        internal static float[] WindMost = { 1.5f, 2.5f, 2.5f };
+        internal static float WindRise = .15f, WindFall = .6f, WindNear = 640;
+        float wind = 1;
+        void StepWind(float dt)
+        {
+            if (!Steady) { wind = 1; return; }
+            bool near = false;
+            foreach (var e in Pack) if (e.Hp > 0 && e.Delay <= 0 && e.X < WindNear) { near = true; break; }
+            wind = near ? Math.Max(1, wind - WindFall * dt) : Math.Min(WindMost[Setup.Tier - 1], wind + WindRise * dt);
+        }
+        /// <summary>Seconds from lane x `from` down to `to` at that walking speed.</summary>
+        float Travel(float from, float to, float speed)
+        {
+            if (from <= to) return 0;
+            if (!Jumps || LessonFloor) return (from - to) / speed;
+            float time = 0;
+            for (float x = from; x > to;)
+            {
+                float step = Math.Min(20, x - to);
+                time += step / (speed * Stride(x - step * .5f));
+                x -= step;
+            }
+            return time;
+        }
 
         /// <summary>A floor opens on a crowd that is already on its way: its first wave, spawned from Pack[from] on, has walked
         /// as if it had set off a while ago.</summary>
@@ -85,12 +174,12 @@ namespace Drakepg.Rules
         {
             float quick = 1;
             for (int i = from; i < Pack.Count; i++) quick = Math.Max(quick, Pack[i].Speed);
-            float ago = (EnterFrom - (Floor == 1 ? OpenAt : Edge + 130)) / quick;
+            float ago = Travel(EnterFrom, Floor == 1 ? OpenAt : OpenLater, quick);
             for (int i = from; i < Pack.Count; i++)
             {
                 var e = Pack[i];
                 float ran = ago - e.Delay;
-                if (ran > 0) { e.X -= ran * e.Speed; e.Delay = 0; }
+                if (ran > 0) { for (float t = 0; t < ran; t += .02f) e.X -= Math.Min(.02f, ran - t) * e.Speed * Stride(e.X); e.Delay = 0; }
                 else e.Delay = -ran;
             }
             lastSetOff -= ago;
@@ -122,7 +211,7 @@ namespace Drakepg.Rules
         // The draws are done by now, so every other monster is the one it was.
         void AddPacks(FloorPlan p, int floor, ClimbTwist twist)
         {
-            int packs = PacksPerWave[floor - 1] + (twist == ClimbTwist.Swarm ? 1 : 0), size = PackSize[floor - 1] + PackMore[Setup.Tier - 1];
+            int packs = (int)Math.Round(PacksPerWave[floor - 1] * PackTimes) + (twist == ClimbTwist.Swarm ? 1 : 0), size = PackSize[floor - 1] + PackMore[Setup.Tier - 1];
             if (packs <= 0 || size <= 0) return;
             var source = new List<int>();
             var role = new List<byte>();
@@ -164,7 +253,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>What one small one's bump costs a mask.</summary>
-        int BumpDamage => Math.Max(1, (int)Math.Round(SmallHit[Setup.Tier - 1] * ClimbGrowth.DepthHit(Depth) * RunHard));
+        int BumpDamage => unhurt ? 0 : Math.Max(1, (int)Math.Round(SmallHit[Setup.Tier - 1] * ClimbGrowth.DepthHit(Depth) * RunHard));
 
         // A small one is at the masks: it leaps at the one it goes for and is gone.
         void Bump(Foe e)

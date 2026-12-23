@@ -72,8 +72,10 @@ namespace Drakepg.Rules
         // 2026-12-22, climbs 2 and 3 were a wall for the learner: PlainHit there .35 and .33 to .2 and .16, the Stormcoil's
         // health 1150 to 1000. Boss health alone (620 and 720) reached the same wins but left a skilled player a 3 to 5 s
         // boss fight, half of the Frostbinder's without one freeze.
-        internal static float[] PlainWind = { .8f, .75f, .6f }, BossWind = { .7f, .6f, .5f },
-            PlainHit = { .6f, .2f, .16f }, BossScale = { .5f, .3f, .28f };
+        // 2026-12-23: in climbs 2 and 3 they swing half again as often and each blow takes less: danger comes in small bites one
+        // can answer, not in one late blow (as many climbs won, the health goes in more and smaller steps).
+        internal static float[] PlainWind = { .8f, 1.2f, 1 }, BossWind = { .7f, .9f, .8f },
+            PlainHit = { .5f, .16f, .13f }, BossScale = { .5f, .22f, .19f };
         /// <summary>The boss's wind-up rate in this climb.</summary>
         float BossRate => BossWind[Setup.Tier - 1];
 
@@ -107,6 +109,12 @@ namespace Drakepg.Rules
                 var drawn = deck[extra.Next(deck.Count)];
                 var forced = Setup.Twists;
                 twists[1] = forced != null && forced.Length > 3 ? forced[3] : drawn;
+            }
+            // "Hard floors" (a deep round's rule, "hard doors" while there were doors): floors 2 to 4 have the three hard ones.
+            if (Merged && Setup.Run && Setup.Twists == null && Depth >= CurseDepth(ClimbCurse.HardDoors))
+            {
+                var hard = new List<ClimbTwist>(HardTwists);
+                for (int f = 2; f <= Last; f++) { int at = extra.Next(hard.Count); twists[f] = hard[at]; hard.RemoveAt(at); }
             }
             // A first climb's floor 2 keeps one new thing (a piece at its mask's best size), so no twist there.
             if (Lesson) twists[2] = ClimbTwist.None;
@@ -166,7 +174,7 @@ namespace Drakepg.Rules
             twists[f] = twist;
             var draw = new Random(unchecked(Seed * 31337 + f * 977 + (int)twist));
             plans[f - 1] = PlanFloor(f, twist, draw);
-            ArmourFloor(plans[f - 1], draw, ArmouredPerWave(Depth));
+            ArmourFloor(plans[f - 1], draw, ShieldsPerWave(f));
             AddPacks(plans[f - 1], f, twist);
         }
 
@@ -209,10 +217,15 @@ namespace Drakepg.Rules
         {
             var p = plans[Floor - 1];
             // A first climb's floor 1: the next wave sets off only when the one in front is all down.
-            if (lined < Waves && (LessonFloor ? Ahead(p.Start[lined]) == 0 : Weight(p.Start[lined]) <= NextWaveAt)) LineUpPlanned(lined + 1);
+            if (lined < Waves && (LessonFloor ? Ahead(p.Start[lined]) == 0 : Weight(p.Start[lined]) <= NextWaveAt || Steady && AllOut())) LineUpPlanned(lined + 1);
             while (Wave < lined && Ahead(p.Start[Wave]) == 0) Wave++;
             if (Pack.Count > 0) return;
-            Shots.Clear();
+            // A floor that runs straight on into the next keeps the shots in the air: they go on into its crowd.
+            if (!Jumps || Floor == Last || StopsAfter(Floor))
+            {
+                foreach (var s in Shots) if (Jumps && (s.Way != null || s.Landed > 0)) ComeBack(s);
+                Shots.Clear();
+            }
             FloorCleared();
             if (Floor == Last) State = Phase.Won;
             else OpenCards();
@@ -244,7 +257,7 @@ namespace Drakepg.Rules
             float speed = small ? WalkSpeed(1, false, 17) * SmallPace : WalkSpeed(mass, runner, extra.Next(35));
             Pack.Add(new Foe { Id = spawned, Source = p.Source[spawned], Boss = boss, Elite = elite, X = x, Full = hp, Hp = hp,
                 Speed = speed, Mass = mass, Haste = boss ? BossRate : WindOf(),
-                Armored = p.Armor != null && p.Armor[spawned], Side = NextSide(), Small = small, File = small ? p.File[spawned] : 0 });
+                Armored = p.Armor != null && p.Armor[spawned], Needs = Jumps ? ShieldNeeds : 2, Side = NextSide(), Small = small, File = small ? p.File[spawned] : 0 });
             spawned++;
         }
 
@@ -255,9 +268,7 @@ namespace Drakepg.Rules
         /// were). Never the boss or the mid boss; the wave's leader only when the rest are too few.</summary>
         void PlanArmour(Random pick)
         {
-            int n = ArmouredPerWave(Depth);
-            if (n == 0) return;
-            foreach (var p in plans) ArmourFloor(p, pick, n);
+            for (int f = 1; f <= plans.Length; f++) ArmourFloor(plans[f - 1], pick, ShieldsPerWave(f));
         }
 
         void ArmourFloor(FloorPlan p, Random pick, int n)
@@ -299,8 +310,18 @@ namespace Drakepg.Rules
             return false;
         }
 
+        /// <summary>What this monster's coming blow takes off the mask it goes for, as things stand (0: a ward or the row's
+        /// own guard takes it).</summary>
+        public int BlowOf(Foe e)
+        {
+            if (plans == null || e.Hp <= 0 || e.Small || e.Target < 0 || WardedFrom(e) || GuardAt >= 0) return 0;
+            int damage = SwingDamage(e);
+            return e.Rushing && !(e.Boss && Move == BossMove.Charge) ? damage * 3 / 2 : damage;
+        }
+
         int SwingDamage(Foe e)
         {
+            if (unhurt) return 0;
             int t = Setup.Tier - 1;
             float deeper = ClimbGrowth.DepthHit(Depth) * RunHard;
             if (e.Boss) return (int)Math.Round(BossHit[t] * BossScale[t] * deeper * (Eased ? EaseBossHit : 1));

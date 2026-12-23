@@ -37,6 +37,12 @@ namespace Drakepg
             // The small marks and the town's pictures get ready behind the title, so what opens next does not stall.
             ClimbGlyphs.Prepare();
             if (!ClimbSkin.Paper) TownHouse.Preload();
+            // Where Play or "Climb on" goes straight into a fight, that fight's pictures too.
+            if (ClimbStore.NeverClimbed || ClimbStore.RunGoesOn)
+            {
+                MaskClimbScreen.PreloadPlaces(ClimbStore.RunGoesOn ? ClimbStore.RunTier : 1);
+                MaskClimbScreen.PreparePictures();
+            }
             ink = MaskClimbScreen.InksOf(1);
             MakeSheet();
             if (Painted) { MakePainted(); return; }
@@ -92,6 +98,7 @@ namespace Drakepg
                     Sfx.Play("click");
                     again.text = "First minutes cleared (test)";
                 });
+                ClimbCheats.Word(this, 1262, 50, 1);
             }
         }
 
@@ -99,6 +106,14 @@ namespace Drakepg
         {
             if (leaving || !InputEnabled) return;
             leaving = true;
+            // The first press ever is the fight: the city means something once there is ink to spend in it.
+            if (ClimbStore.NeverClimbed)
+            {
+                var setup = ClimbStore.NewRun(ClimbStore.LastSetup.Worn, 1);
+                ClimbStore.Remember(setup);
+                GameRoot.I.Go(new MaskClimbScreen(new Drakepg.Rules.MaskClimb(System.Environment.TickCount, setup)));
+                return;
+            }
             GameRoot.I.Go(new MaskClimbRoom());
         }
 
@@ -135,7 +150,7 @@ namespace Drakepg
             float shown = Mathf.Clamp01((clock - .45f) / .6f);
             if (Painted) StepPainted(shown);
             else StepPaper(shown);
-            if (!InputEnabled) return;
+            if (!InputEnabled || ClimbCheats.Step(this)) return;
             Keys();
         }
 
@@ -203,7 +218,7 @@ namespace Drakepg
             place.sortingOrder = -32000;
             place.transform.position = Design.World(640, 360, 5);
             if (Painted) { MakeGate(stage); return; }
-            MaskClimbRoom.StartPlace();
+            ClimbFootPlace.Start();
             if (paperMat == null)
             {
                 var b = Resources.Load<Shader>("Fx/ClimbBrush");
@@ -302,10 +317,10 @@ namespace Drakepg
             if (paperMat == null || paint == null) return;
             if (place.sprite == null)
             {
-                var s = MaskClimbRoom.Place();
+                var s = ClimbFootPlace.Picture();
                 if (s != null) place.sprite = s;
             }
-            if (!brushed && clock > .15f && (place.sprite != null || MaskClimbRoom.placeJob == null)) { brushed = true; BrushIn(); }
+            if (!brushed && clock > .15f && (place.sprite != null || !ClimbFootPlace.Busy)) { brushed = true; BrushIn(); }
             paperMat.SetFloat("_Boil", Mathf.Floor(Time.unscaledTime * 8));
             for (int i = strokes.Count - 1; i >= 0; i--)
             {

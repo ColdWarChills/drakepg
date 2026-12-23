@@ -16,6 +16,10 @@ namespace Drakepg.Rules
         public const int BoltHit = 35;
         // Frost: chill seconds (L3 longer); chilled monsters wind up and walk at ChillRate and WalkChill.
         public const float ChillRate = .62f, WalkChill = .6f, Brittle = 1.4f, FrostStun = 1.1f;
+        /// <summary>The leaping fight, where nobody is thrown up to be smashed (2026-12-23): Frost's second step makes every hit on
+        /// a chilled one this much harder; Thorn's third lets a full coat burst on one that still stands, no sooner than this
+        /// after the last time.</summary>
+        public static float BrittleHit = 1.25f, CoatRest = .6f;
         public const int ShardHit = 26;
         // Frost's own line: 2 seconds longer.
         float ChillTime => (Levels[Frost] >= 3 ? 5f : 3f) + (Sig(Frost) ? 2 : 0);
@@ -32,7 +36,7 @@ namespace Drakepg.Rules
         }
 
         // How fast a slowed monster walks: chilled, and thorned from Thorn L2.
-        float Pace(Foe e) => (e.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1);
+        float Pace(Foe e) => (e.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1) * Stride(e.X);
 
         // New damage skips what shots and blasts skip, so it never breaks a throw in flight.
         static bool Open(Foe e) => e.Hp > 0 && e.Visible && !e.Aimed && e.Impact == 0 && !e.Airborne;
@@ -46,6 +50,20 @@ namespace Drakepg.Rules
             Hit(e, damage, Effect.Burst);
             if (Levels[Thorn] >= 3) BurstBehind(e, i + 1, damage);
         }
+
+        // Thorn's third step in the leaping fight: a full coat bursts, on the one that wears it and into those behind.
+        void Coat(Foe e)
+        {
+            if (Levels[Thorn] < 3 || e.Thorns < ThornCap || e.Hp <= 0 || e.CoatRest > 0) return;
+            int i = Pack.IndexOf(e);
+            if (i < 0) return;
+            e.CoatRest = CoatRest;
+            Burst(e, i);
+        }
+
+        // What one leaping hit does to this one: harder if it is chilled (by this very cast, too), half again while a boss lies open.
+        int HitOn(Foe e, int damage, bool chills) =>
+            Opened(e, (chills || e.Chill > 0) && Levels[Frost] >= 2 ? (int)(damage * BrittleHit) : damage);
 
         bool BurstBehind(Foe e, int from, int damage)
         {

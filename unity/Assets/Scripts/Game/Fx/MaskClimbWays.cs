@@ -13,6 +13,7 @@ namespace Drakepg
         /// <summary>The three worn masks, each with its way's bar (a crown where the way is already earned).</summary>
         void DeedStrip(ClimbReward reward, float y)
         {
+            if (ClimbLeads.Resting) return;
             var p = ClimbStore.Progress;
             const float CellW = 262, BarW = 186;
             for (int i = 0; i < 3; i++)
@@ -53,6 +54,7 @@ namespace Drakepg
         /// <summary>The moment a worn mask's deed is done, in the fight: a line over the row says it can lead now.</summary>
         void StepDeeds()
         {
+            if (ClimbLeads.Resting) return;
             if (Run.Setup == null) return;
             var p = ClimbStore.Progress;
             foreach (int k in Run.Worn)

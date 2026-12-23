@@ -75,6 +75,7 @@ namespace Drakepg
             MakeLessons();
             ApplyHud();
             Sync(0);
+            ClimbCheats.Enter(this);
             // The climb's own play record (PlayLog.Climb*): written at a floor's end and the climb's end only.
             PlayLog.ClimbStart(Run);
         }
@@ -171,6 +172,20 @@ namespace Drakepg
                 Show(halos[i],false);
                 Show(fuses[i],false);
             }
+            // The seams between the blocks take a click too (2026-12-23, the first critic: clicks on the line between two joined
+            // blocks did nothing).
+            var seams = Ui.Rect(tray,133,25,Pitch*Slots+6,114,Color.clear);
+            Click(seams, () => { if (seamAt >= 0) Press(seamAt); });
+            // One rule for the whole row, its blocks and its seams: the pointer is on the place it is over (PlaceAt), and a click
+            // takes the block that was shown.
+            void Points(VisualElement on)
+            {
+                on.RegisterCallback<PointerDownEvent>(e => seamAt = hover = PlaceAt(e.position,hover), TrickleDown.TrickleDown);
+                on.RegisterCallback<PointerEnterEvent>(e => hover = PlaceAt(e.position,hover));
+                on.RegisterCallback<PointerMoveEvent>(e => hover = PlaceAt(e.position,hover));
+                on.RegisterCallback<PointerLeaveEvent>(e => hover = PlaceAt(e.position,hover));
+            }
+            Points(seams);
             for (int i = 0; i < Slots; i++)
             {
                 int slot = i;
@@ -183,9 +198,8 @@ namespace Drakepg
                 extra[i] = new ClimbMask(tile,19,90,32,0);
                 lengths[i] = Ui.Text(tile,68,14,"",19,Cream,true,.5f,.5f,stroke:true);
                 Fonts.Heavy(lengths[i]);
-                tile.RegisterCallback<PointerEnterEvent>(_ => hover = slot);
-                tile.RegisterCallback<PointerLeaveEvent>(_ => { if (hover == slot) hover = -1; });
-                Click(tile, () => Press(slot));
+                Points(tile);
+                Click(tile, () => Press(seamAt >= 0 ? seamAt : slot));
             }
             sparkles = Ui.Rect(tray,0,0,1280,180,Color.clear);
             for (int i=0;i<stars.Length;i++) stars[i]=new ClimbStar(sparkles);
@@ -195,6 +209,8 @@ namespace Drakepg
             draw.pickingMode = PickingMode.Ignore;
             // Slow motion is taught on the swing itself until he has used it (MaskClimbLessons.cs).
         }
+
+        int seamAt = -1;
 
         bool Rising => Run.Lifting || (Run.Aloft is MaskClimb.Foe up && up.Flight < up.CrestStart);
 
@@ -214,13 +230,7 @@ namespace Drakepg
             bool hunts = Run.Lead == Fang && Run.Reached(slot,reach) > 1;
             if (hunts) start = reach[0];
             int size = hunts ? reach.Count : Run.Span(start), blocks = size;
-            bool early = size>1 && Rising;
-            // A triple spent while the Thornheart still backs off to charge is early too.
-            // Early only when the charger is the nearest: with others in front, the shot goes to them (the rules' aim).
             var rush = Run.Charger;
-            bool nearest = rush != null && rush == Run.Attacker;
-            bool tooFar = nearest && ((size>=Run.SmashSize && rush.Rushing && !rush.InReach && !rush.Aimed && rush.Enter<=0) ||
-                (size>=3 && rush.Pulling && Run.Move==MaskClimb.BossMove.Charge));
             float flareX = 139+Pitch*(start+.5f*(size-1))+43+.5f*(offsetX[start]+offsetX[start+size-1]);
             // Who the shot goes for, read before the rules resolve it (a kill moves the lead on to the next monster).
             castAt = size>=Run.SmashSize && rush?.InReach==true ? rush : Run.Attacker;
@@ -248,7 +258,6 @@ namespace Drakepg
             castKind = kind;
             Cast(kind,size);
             Flare(flareX,82,size);
-            if (early || tooFar) Stamp("EARLY",Cream,46,tooFar ? "OUT OF REACH" : "LOW SHOT",.42f);
             Sync(0);
         }
 
@@ -396,7 +405,9 @@ namespace Drakepg
             bool crest = foe?.AtCrest == true;
             int charge = shown >= 2 || (shown == 1 && !crest) ? shown : 0;
             // The Thornheart's charge (and its backing off to charge) turns only for a triple.
-            int need = rush != null && rush.Boss && Run.Move == MaskClimb.BossMove.Charge ? 3 : 2;
+            int need = Run.StopsAt(rush);
+            // No charge, but a shield on its way in: the pieces that break it carry its colour (2026-12-23).
+            if (charge == 0 && Run.Bearer is MaskClimb.Foe bearer) { charge = ShieldMark; need = bearer.Needs; }
             bool gold = crest && charge < 2;
             // A swing meter under each winding monster's health bar: where the eyes already are. The one whose swing lands
             // next is full strength, the others fainter.
@@ -487,7 +498,8 @@ namespace Drakepg
                 PaperTile(i,first,n,t.Kind,hot,accent,band);
                 PaintBig(i,t.Big,hot);
                 // How many are joined, on the old paper row only: here one sees them, and "×" is how much harder a piece hits.
-                lengths[i].text = PaperLook && first == i && n > 1 ? "×"+n : "";
+                // With leaping shots it is the one number a block has: the hits it makes.
+                lengths[i].text = Run.Leaps ? (i == first+n-1 && !t.Big ? HitsLabel(i,first,n) : "") : PaperLook && first == i && n > 1 ? "×"+n : "";
                 // An empty count shows nothing (on paper its plate would still show).
                 Show(lengths[i],lengths[i].text.Length > 0);
                 int marks = 0;
@@ -502,7 +514,7 @@ namespace Drakepg
 
         public override void Tick(float dt)
         {
-            if (!InputEnabled) return;
+            if (!InputEnabled || ClimbCheats.Step(this)) return;
             var keys = Keyboard.current;
             if (keys != null && keys.escapeKey.wasPressedThisFrame)
             {
@@ -521,6 +533,7 @@ namespace Drakepg
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) Pick(0);
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) Pick(1);
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) Pick(2);
+                else if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) Pick(3);
                 else if (keys.rKey.wasPressedThisFrame) DealAgain();
             }
             // Behind the cards the next floor's sheet paints in.
@@ -542,18 +555,22 @@ namespace Drakepg
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.BeginTick();
 #endif
-            float before = Run.Time;
+            // The climb's own clock: the floor's starts again at 0 where one floor runs straight into the next.
+            float before = Run.ClimbTime;
             // Time never slows by itself (not on a hit, a kill, a charge or a lesson; he reads any of it as lag): only his
             // own hold on the right mouse button slows it.
             const float rate = 1;
             Run.Advance(Mathf.Min(dt,.12f),Mouse.current?.rightButton.isPressed == true || DriveSlow);
-            float step = Run.Time - before;
+            float step = Run.ClimbTime - before;
             bool ended = Run.State != Phase.Fighting && Run.State != Phase.Waiting;
             Anim.TimeScale = ended ? 1 : rate*(Run.Slowing ? .25f : 1);
             Paint(Run.State == Phase.Fighting ? step : dt);
             PaperStep(dt);
             Feel(dt,ended ? 1 : rate*(Run.Slowing ? .25f : 1));
+            RanOn();
             Sync(dt);
+            StepHits();
+            StepRushCount(dt);
             StepRun(dt);
             StepLead(dt);
             StepPlace(dt*(ended ? 1 : rate*(Run.Slowing ? .25f : 1)));
@@ -563,7 +580,8 @@ namespace Drakepg
             StepStamp(dt);
             if (ended && !cleared) { cleared = true; EndStamp(); }
             // Quick to the cards and the result: the stage clear is heard and seen, then the next choice is up.
-            if (ended && (linger += dt) >= (Run.State == Phase.Choosing ? .45f : .75f)) Result();
+            // The last shots come home to the gauge before the cards cover it.
+            if (ended && (linger += dt) >= (Run.State == Phase.Choosing ? .45f : .75f) && (homes.Count == 0 && gotAge > .4f || linger > 1.2f)) Result();
 #if UNITY_EDITOR || DRAKEPG_SELFTEST
             ClimbBenchmark.EndTick();
 #endif
@@ -605,15 +623,19 @@ namespace Drakepg
             choice.Clear();
             bool two = Run.PicksLeft > 1;
             const bool paper = true;
-            Title(choice,640,121,Run.InRun ? two ? "Take two" : "Take one" : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
-            Ui.Text(choice,640,164,Run.InRun ? $"Every mask then mends {Run.MendAmount}; a broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
+            // (A run left before its boss's choice was made asks for the fusion here.)
+            bool fuse = Run.Offer.Count > 0 && Run.Offer[0].IsFuse;
+            Title(choice,640,121,fuse ? "Fuse two masks" : Run.InRun ? two ? "Take two" : "Take one" : two ? "Strengthen two masks" : "Strengthen a mask",49,Word(Cream));
+            Ui.Text(choice,640,164,Run.InRun ? "Every mask mends. A broken one comes back." : two ? $"Choose two upgrades for this climb. Every mask then mends {Run.MendAmount}; a broken one comes back."
                 : $"Choose one upgrade for this climb. Every mask mends {Run.MendAmount}; a broken one comes back.",21,Word(Muted),false,.5f,.5f);
+            var fan = CardFan(choice,204,Run.Offer.Count,out float x0);
             for (int i=0;i<Run.Offer.Count;i++)
             {
                 var offered = Run.Offer[i];
                 // A card taken for the first of two picks leaves its place empty; the keys stay where they were.
                 if (offered.Taken) continue;
-                if (offered.IsRow) { int at = i; RowCardPanel(choice,89+i*375,204,offered.Row,i+1,()=>Pick(at)); continue; }
+                if (offered.IsRow) { int at = i; RowCardPanel(fan,x0+i*375,0,offered.Row,i+1,()=>Pick(at)); continue; }
+                if (Run.Leaps) { int at = i; MaskCardPanel(fan,x0+i*375,0,offered,i+1,()=>Pick(at)); continue; }
                 int kind = offered.Kind, lv = Run.Levels[kind], index = i;
                 bool line = offered.Line, full = !line && lv >= MaxLevel;
                 // Above the row, so a click meant for a block never picks a card.
@@ -728,6 +750,23 @@ namespace Drakepg
             Button(overlay,640,383,"Settings",OpenSettings,310,main:false).name = "pause-settings";
             Button(overlay,640,457,"Give up",AskGiveUp,310,main:false).name = "pause-give-up";
             Button(overlay,640,531,"Title",TitleScreen,310,main:false).name = "pause-title";
+            if (ClimbDev.On) Button(overlay,640,605,"Cheats",() => ClimbCheats.Open(this),310,main:false).name = "pause-cheats";
+        }
+
+        // The cheats' sheet is up over a running fight: it stands still, with no pause sheet under the other one.
+        bool held;
+        internal void HoldForCheats()
+        {
+            if (paused) return;
+            held = paused = true;
+            Anim.TimeScale = 0;
+        }
+
+        /// <summary>The cheats' sheet went: on with the fight, or back to the pause sheet it came from (`play`: on from there too).</summary>
+        internal void AfterCheats(bool play)
+        {
+            if (held) { held = paused = false; Anim.TimeScale = 1; }
+            else if (play && paused) Resume();
         }
 
         public void OpenSettings()
@@ -767,10 +806,11 @@ namespace Drakepg
         void Restart()
         {
             Anim.TimeScale = 1;
+            if (ClimbCheats.Again(Run)) return;
             GameRoot.I.Go(new MaskClimbScreen(Run.Setup != null ? new MaskClimb(Environment.TickCount,ClimbStore.Again(Run.Setup)) : null));
         }
-        void MasksScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbRoom()); }
-        void TitleScreen() { Anim.TimeScale = 1; GameRoot.I.Go(new MaskClimbTitle()); }
+        void MasksScreen() => LeaveTo(() => new MaskClimbRoom());
+        void TitleScreen() => LeaveTo(() => new MaskClimbTitle());
 
         void Result()
         {
@@ -801,9 +841,10 @@ namespace Drakepg
                 long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
                 UpgradeCards();
                 if (ClimbFrameLog.Running) ClimbFrameLog.Saw($"result:cards{(System.Diagnostics.Stopwatch.GetTimestamp()-t3)*1000.0/System.Diagnostics.Stopwatch.Frequency:0.0}ms");
-                // Where the next floor is, and its twist with what it does.
-                // In a run the doors say what comes, after the card.
-                var twist = Run.InRun ? ClimbTwist.None : Run.NextTwist;
+                // Where the next floor is, and its twist with what it does. Not in a run: no choice there hangs on it, and the
+                // framed line under the cards was taken for a button (the second critic, 2026-12-23).
+                if (Run.InRun) return;
+                var twist = Run.NextTwist;
                 string next = "Next   ·   "+Place(Run.Floor+1);
                 if (twist != ClimbTwist.None) next += "   ·   "+ClimbBook.TwistName(twist);
                 // A plain paper backing, so the lines never sit straight on the faded row (2026-12-21).
@@ -828,14 +869,24 @@ namespace Drakepg
                     // A first win: the new mask big, its name and its best size in words; what it does at level 1 only on hover.
                     int k = reward.Mask;
                     main = null;
-                    Ui.Text(overlay,640,232,"NEW MASK",18,Word(Brass),true,.5f,.5f);
-                    var glow = new ClimbBox(overlay,640-92,254,184,184,92);
+                    // In a run it can be put on at once, so it says what it does, and under it stand the three it could take the
+                    // place of (2026-12-23).
+                    bool wear = Run.InRun && !Run.Wears(k);
+                    float ring = wear ? 66 : 92, mid = wear ? 304 : 346;
+                    Ui.Text(overlay,640,wear ? 216 : 232,"NEW MASK",18,Word(Brass),true,.5f,.5f);
+                    var glow = new ClimbBox(overlay,640-ring,mid-ring,2*ring,2*ring,ring);
                     glow.Set(new Color(PaperPiece.Fill(k).r,PaperPiece.Fill(k).g,PaperPiece.Fill(k).b,.22f),ClimbSkin.Edge(k),2.5f);
-                    new ClimbMask(overlay,640,346,160,k);
-                    Title(overlay,640,462,Names[k],40,ClimbSkin.Edge(k));
-                    Ui.Text(overlay,640,508,ClimbBook.BestWords(k),20,Word(Cream),false,.5f,.5f);
+                    new ClimbMask(overlay,640,mid,wear ? 116 : 160,k);
+                    Title(overlay,640,wear ? 398 : 462,Names[k],wear ? 36 : 40,ClimbSkin.Edge(k));
+                    if (wear)
+                    {
+                        Ui.Text(overlay,640,432,ClimbBook.LevelWords[k,0],20,Word(Cream),false,.5f,.5f);
+                        Ui.Text(overlay,640,458,ClimbBook.BestWords(k),17,Word(Muted),true,.5f,.5f);
+                        WearRow(k,502);
+                    }
+                    else Ui.Text(overlay,640,508,ClimbBook.BestWords(k),20,Word(Cream),false,.5f,.5f);
                     // Its level 1 in words, on hover over the mask, its name or its best size.
-                    var hit = Ui.Rect(overlay,640-150,254,300,276,Color.clear);
+                    var hit = Ui.Rect(overlay,640-150,wear ? 238 : 254,300,wear ? 180 : 276,Color.clear);
                     Tooltip.Attach(hit,$"{Names[k]}  ·  {ClimbBook.JobName(JobOf[k])}",
                         $"Lv 1  {ClimbBook.LevelNames[k,0]}: {ClimbBook.LevelWords[k,0]}");
                     // Climb N open joins the ink line below.
@@ -872,14 +923,16 @@ namespace Drakepg
                 if (reward.Ending) { Button(overlay,640,656,"Next",Ending,230,60,24); MainAction(Ending); return; }
                 if (Run.InRun)
                 {
-                    // One big way on; the others small beside it.
-                    if (won) OnwardButton(640,656); else Button(overlay,640,656,"Climb again",Restart,320,68,30);
-                    MainAction(won ? ClimbOn : Restart);
-                    var small = Button(overlay,352,656,"Town",MasksScreen,150,48,19,false);
+                    // One big way on; the others small beside it. A lost run goes by the town when its ink lights something.
+                    var next = won ? default : ClimbStore.Progress.Goal(true,Run.Setup?.Worn);
+                    bool lights = next.Price > 0;
+                    if (won) OnwardButton(640,656);
+                    else if (lights) LightButton(640,656,next);
+                    else Button(overlay,640,656,"Climb again",Restart,320,68,30);
+                    MainAction(won ? ClimbOn : lights ? MasksScreen : Restart);
+                    if (lights) Button(overlay,352,656,"Climb again",Restart,150,48,19,false);
+                    else Button(overlay,352,656,"Town",MasksScreen,150,48,19,false);
                     Button(overlay,928,656,"Title",TitleScreen,150,48,19,false);
-                    if (won) return;
-                    if (ClimbStore.Progress.Cheapest().Price > 0) BuyMark(small,150);
-                    BuyAndClimb(1130,656);
                     return;
                 }
                 // Three buttons of one size, the way on in colour; a mark on Masks when the ink buys something now.
@@ -974,10 +1027,9 @@ namespace Drakepg
         /// which fills it from the ink before this climb to the ink now.</summary>
         Action<float> InkBar(int won)
         {
-            // The next place of the town still dark (2026-12-22): one he can light now first, else the next to save for.
+            // The city's next light (2026-12-23), whether his ink reaches it or not yet.
             var p = ClimbStore.Progress;
-            var next = p.Goal(true);
-            if (!p.Lights(next)) next = p.Goal(false) is var later && later.Price > 0 ? later : next;
+            var next = p.NextLight(Run.Setup?.Worn);
             if (next.Price <= 0) return null;
             int now = ClimbStore.Progress.Ink, before = Mathf.Max(0,now-won);
             const float W = 340, H = 12, Y = 584;
@@ -1008,12 +1060,10 @@ namespace Drakepg
             // The thing itself at the bar's end: a mask's face (a mastery step with its diamond), or its place in the town.
             float cx = left+W+42, cy = Y+H*.5f;
             var end = Ui.Rect(overlay,cx-26,cy-26,52,52,Color.clear);
-            string name, what;
+            var (name, what) = p.Told(next);
             if (next.Mask >= 0)
             {
                 new ClimbMask(end,26,26,46,next.Mask);
-                name = next.Mastery ? $"{Names[next.Mask]}: mastery {ClimbStore.Progress.Mastery[next.Mask]+1}" : Names[next.Mask];
-                what = next.Mastery ? ClimbGrowth.MasteryWords(next.Mask,ClimbStore.Progress.Mastery[next.Mask]) : "A new mask.";
                 if (next.Mastery)
                 {
                     var pip = new ClimbBox(end,38,36,13,13,2);
@@ -1021,12 +1071,7 @@ namespace Drakepg
                     pip.Set(Design.Hex(Darks[next.Mask]),PaperCream,1.5f);
                 }
             }
-            else
-            {
-                TownHouse.Picture(end,26,26,58,next.At,p.Lit(next.At));
-                name = ClimbTown.NameOf(next.At);
-                what = next.Thing >= 0 ? ClimbGrowth.HeroWords(next.Thing,p.Hero[next.Thing]+1) : ClimbTown.Words(next.At);
-            }
+            else TownHouse.Picture(end,26,26,58,next.At,p.Lit(next.At));
             // What it is, under the bar's left end: a picture alone says nothing.
             Fonts.Heavy(Ui.Text(overlay,left,Y+H+11,name,15,Word(Cream),true,0,.5f));
             Tooltip.Attach(end,name,now >= next.Price ? $"{what}  ({next.Price} ink: yours to buy in the town)" : $"{what}  ({now} of {next.Price} ink)");
@@ -1048,6 +1093,7 @@ namespace Drakepg
             PlayLog.ClimbEnd(Run, "left", 0);
             SaveLessons();
             ClimbStore.KeepDeeds(Run);
+            ClimbStore.Fight = null;
             DropPaper();
             PaperMonster.CardBorder = 0;
             ClimbSettings.Changed -= FrameCap;

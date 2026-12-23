@@ -474,7 +474,7 @@ namespace Drakepg
             root.localScale = new Vector3(k, k, 1);
             look = new ShotLook
             {
-                Paper = true, Kind = kind, Born = Run.Time, Bits = ally ? Souls : BitsOf(s.Kind), ShedEvery = ally ? 0 : s.Size == 3 ? 64 : s.Size == 2 ? 115 : 0,
+                Paper = true, Kind = kind, Born = Run.ClimbTime, Bits = ally ? Souls : BitsOf(s.Kind), ShedEvery = ally ? 0 : s.Size == 3 ? 64 : s.Size == 2 ? 115 : 0,
                 TrackKind = ally ? -1 : kind == Bow || kind == Thorn || kind == Fang ? 0 : kind == Dead || kind == Frost ? 1 : kind == Storm ? 2 : kind == Fire ? 3 : -1,
                 TrackWide = (kind == Dead || kind == Frost ? 2.6f : 2.2f) + 1.3f * s.Size
             };
@@ -486,7 +486,7 @@ namespace Drakepg
                 parts.Add(new ShotPart { P = p, Off = off * k, Up = up });
             }
             // A chained cast trails the chain's own pink ribbons, one more with every second link.
-            if (links > 0) Part(PaperShape.Streamers, 92 + 7 * Mathf.Min(8, links), PaperOf(0xff4f97), new Vector2(-10, 0), -2, Mathf.Min(4, 1 + (links + 1) / 2), glow: 0);
+            if (links > 0) Part(PaperShape.Streamers, 64 + 4 * Mathf.Min(8, links), PaperOf(0xff4f97), new Vector2(-8, 0), -2, Mathf.Min(2, 1 + (links + 1) / 2), glow: 0);
             if (ally) Part(PaperShape.Ghost, 48, Card(GhostCard), up: true, thick: 2);
             else if (ShotArt(kind) != null) look.Dart = DartOf(root, kind, o);
             else if (kind == Fire) Part(PaperShape.Comet, 19, Ream(Fire));
@@ -520,7 +520,7 @@ namespace Drakepg
             if (look.Dart != null)
             {
                 // A stone and a shell tumble on their way.
-                if (look.Kind == Stone || look.Kind == Shell) look.Dart.transform.localRotation = Quaternion.Euler(0, 0, -(Run.Time - look.Born) * 640);
+                if (look.Kind == Stone || look.Kind == Shell) look.Dart.transform.localRotation = Quaternion.Euler(0, 0, -(Run.ClimbTime - look.Born) * 640);
                 CardOn(look.Dart, at.x, floor, 2.5f, 4);
             }
             look.Lamp.At = ground;

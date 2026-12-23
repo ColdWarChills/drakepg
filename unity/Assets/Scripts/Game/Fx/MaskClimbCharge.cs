@@ -288,9 +288,13 @@ namespace Drakepg
         /// outline the same ink is drawn solid): what the row's answering groups carry.</summary>
         static Color ChargeColor(int shown,bool paper)
         {
+            if (shown == ShieldMark) return ShieldInk;
             ChargeInks(paper,out var ink,out var lit,out _,out var goldHot);
             return shown >= 3 ? goldHot : shown == 2 ? lit : new Color(ink.r,ink.g,ink.b,1);
         }
+
+        /// <summary>The row's state while no charge is on but a shield bearer walks in: the pieces that break it carry the shield's colour.</summary>
+        const int ShieldMark = 4;
 
         void StepCharge(Foe e,Actor a,float dt)
         {
@@ -338,13 +342,14 @@ namespace Drakepg
             lanes.Add(end);
             // The perfect catch starts where the charge's precision reaches Perfect.
             float best = Gate-(Gate-Front)*MaskClimb.Perfect;
-            foreach (float cut in new[] { Gate, best })
-                if (from > cut && end < cut)
-                {
-                    int at = 0;
-                    while (at < lanes.Count && lanes[at] > cut) at++;
-                    lanes.Insert(at,cut);
-                }
+            for (int c = 0; c < 2; c++)
+            {
+                float cut = c == 0 ? Gate : best;
+                if (from <= cut || end >= cut) continue;
+                int at = 0;
+                while (at < lanes.Count && lanes[at] > cut) at++;
+                lanes.Insert(at,cut);
+            }
             m.Path.Clear();
             m.Lane.Clear();
             m.GateAt = m.PerfectAt = -1;

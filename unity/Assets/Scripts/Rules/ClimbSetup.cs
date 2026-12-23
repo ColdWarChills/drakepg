@@ -39,6 +39,8 @@ namespace Drakepg.Rules
         // From the town (ClimbTown): the row card a run begins with (-1 none), how often its cards may be dealt again in this
         // climb, and a curse taken along for more ink (-1 none). None of them in a first climb's lessons.
         public int Print = -1, Redeals, Toll = -1;
+        // Started or changed by a cheat (MaskClimb.Cheats.cs): this climb and those after it count for nothing.
+        public bool Cheat;
     }
 
     public static class ClimbBook
@@ -46,7 +48,7 @@ namespace Drakepg.Rules
         public static readonly string[] MaskNames = { "Ranger", "Fire", "Necromancer", "Thorn", "Storm", "Frost", "Stone", "Shell", "Ram", "Fang" };
         // [mask, level-1]: the name and words of each level, 1 to 4. The offer after a floor shows [k, Levels[k]].
         public static readonly string[,] LevelNames = {
-            { "Pierce the line", "Double shot", "Triple shot", "Through the pack" },
+            { "Leaping arrow", "Double shot", "Triple shot", "Five arrows" },
             { "Set foes alight", "Death burst", "Wildfire", "Inferno" },
             { "Reap souls", "Piercing souls", "Burning souls", "Drain life" },
             { "Thorns", "Snag", "Splinter", "Bramble" },
@@ -55,43 +57,43 @@ namespace Drakepg.Rules
             { "Bulwark", "Mortar", "Rebuild", "Spikes" },
             { "Ward", "Snap back", "Thick shell", "Splinter shell" },
             { "Ram", "Head of steam", "Battering ram", "Trample" },
-            { "Twin bite", "Carry through", "Savage", "Pack hunt" }
+            { "Never lets go", "Carry through", "Hungry", "Pack hunt" }
         };
+        // One short line each (2026-12-23, for the leaping hits; he reads no more): what one sees happen, never a sum.
         public static readonly string[,] LevelWords = {
-            { "Arrows pass through enemies; a triple's through five.", "Fire a second arrow with every bow attack.",
-              "Add a third arrow to each volley.", "Every arrow flies through the entire pack." },
-            { "Fire burns enemies over time; a triple's burns hottest.", "Burning enemies explode when they die.",
-              "Explosions set nearby enemies on fire.", "Explosions deal more than twice the damage." },
-            { "Each cast curses its foe again, up to 3: its soul shoots 3, 7 or 12 times. Two souls at most.", "Soul shots pass through three enemies.",
-              "Soul shots set enemies on fire.", "Each soul you take mends your weakest mask by 7." },
-            { "Hits leave thorns. Smash or throw back the monster and they burst; kill it and they hit the one behind.", "Monsters with thorns walk slower.",
-              "A burst also hits the monster behind.", "A burst leaves two thorns in the monster behind." },
-            { "A pair calls a bolt on the farthest monster. It arcs to the leader. A triple is a pair, a little stronger.", "The arc also strikes every monster on the way for half.",
-              "Bolts hit half again as hard.", "A pair calls two bolts." },
-            { "Hits chill: the monster walks and swings slower.", "Chilled monsters take more from smashes and crashes.",
-              "Chill lasts longer, and a pair stops the leader's swing.", "A chilled monster that dies hits everything behind it." },
-            { "Half again the health; monsters swing at it first. Every cast mends your weakest mask by 6.", "Every cast mends 10.",
-              "A cast brings a broken mask back first, with 12.", "A monster that swings at Stone takes 24." },
-            { "A pair wards your weakest mask against its next swing; a triple wards all three.", "A warded swing is thrown back.",
-              "Wards hold two swings.", "A ward that breaks hits the monsters near it for 30." },
-            { "A single shoves the leader into the one behind. Singles in a row hit harder; a pair or triple ends the streak.", "The streak climbs to 5.",
-              "Shoves throw and hit half again as hard.", "A shove's crash also hits the monster behind." },
-            { "A pair bites the leader twice; the second bite hits double. A triple is a pair, a little stronger.", "A killing bite carries what is left into the next monster.",
-              "The second bite hits triple.", "A pair also bites the monster behind the leader." }
+            { "Its arrow leaps from one to the next.", "Two arrows, each its own way.", "Three arrows at once.", "Five arrows at once." },
+            { "Whoever it hits keeps burning.", "Burning ones explode when they fall.", "Explosions set everyone near on fire.",
+              "Explosions hit twice as hard." },
+            { "Who falls to it leaves a soul that shoots for you.", "Each soul shot strikes three times.", "Souls set what they hit on fire.",
+              "Each soul also mends your weakest mask." },
+            { "Who falls to it bursts into thorns.", "Thorns slow whoever wears them.", "Six thorns in one burst at once.",
+              "Bursting thorns stick in the next one." },
+            { "A pair also calls lightning on the farthest one.", "The lightning strikes everyone on its way.", "Lightning hits half again as hard.",
+              "A pair calls two bolts of lightning." },
+            { "Whoever it hits walks and swings slower.", "Chilled ones take harder hits.", "Chill lasts longer; a pair stops a swing.",
+              "Chilled ones shatter over all behind them." },
+            { "Monsters go for it first. Each cast mends a mask.", "Each cast mends more.", "A cast brings back a broken mask.",
+              "Whoever hits Stone is hurt." },
+            { "A pair shields one mask for a moment, a triple all three.", "A shield throws the attacker back.", "Shields hold two blows.",
+              "A breaking shield hits everyone near." },
+            { "Shoves a big one back into the others.", "Shoves in a row grow harder for longer.", "Shoves throw farther and hit harder.",
+              "A shove also hits the one behind." },
+            { "Bites one until it falls, then the next.", "A killing bite carries on into the next.", "One it fells costs it no bite.",
+              "A second wolf hunts along." }
         };
 
         // Each mask's third mastery step: one line of its own, making it more of what it already is.
         public static readonly string[] Signature = {
             "A triple fires one more arrow.",
-            "A triple's fire burns hotter: 15 a tick, not 10.",
-            "Three souls at once, not two.",
-            "A triple leaves 6 thorns, not 4.",
-            "A pair calls one more bolt.",
+            "A triple burns hotter.",
+            "Three souls shoot at once, not two.",
+            "A triple leaves half again the thorns.",
+            "A pair calls one more bolt of lightning.",
             "Chill lasts 2 seconds longer.",
-            "Every cast mends 4 more.",
-            "A triple's wards hold one more swing.",
-            "A new streak starts at 2.",
-            "A pair bites a third time."
+            "Each cast mends even more.",
+            "A triple's shields hold one more blow.",
+            "Its first shove is as hard as the second.",
+            "One more wolf hunts along."
         };
         // The same lines as an upgrade card between floors (for the rest of that climb): a short name for each.
         public static readonly string[] LineNames = {
@@ -103,9 +105,9 @@ namespace Drakepg.Rules
         /// <summary>One plain line on the group size a mask is best cast in.</summary>
         public static string BestWords(int kind) => MaskClimb.BestOf[kind] switch
         {
-            1 => "Best cast as single blocks",
-            2 => "Best cast as pairs",
-            _ => "Best cast as threes"
+            1 => "Strong alone",
+            2 => "Best in pairs",
+            _ => "Best in threes"
         };
 
         /// <summary>What a mask does when another casts a gold piece (MaskClimb.Team.cs).</summary>
@@ -118,19 +120,26 @@ namespace Drakepg.Rules
             MaskClimb.Storm => "calls a bolt",
             MaskClimb.Frost => "chills one",
             MaskClimb.Stone => $"mends the weakest mask by {MaskClimb.AnswerMend}",
-            MaskClimb.Shell => "wards the weakest mask",
+            MaskClimb.Shell => "shields the weakest mask",
             MaskClimb.Ram => "shoves the nearest back",
             _ => "bites the nearest"
         };
 
+        // Two masks fused have a name of their own: how the one is, what the other throws. The higher rank throws.
+        static readonly string[] FusedAs = { "Swift", "Burning", "Cursed", "Thorny", "Lightning", "Freezing", "Mending", "Shielding", "Ramming", "Biting" };
+        static readonly string[] FusedInto = { "arrows", "flames", "souls", "thorns", "lightning", "frost", "stones", "shells", "rams", "fangs" };
+        static readonly int[] FusedRank = { 10, 5, 4, 6, 7, 3, 0, 1, 2, 9 };
+        /// <summary>The name of two masks fused into one ("Burning arrows").</summary>
+        public static string FusedName(int a, int b) => FusedRank[a] >= FusedRank[b] ? FusedAs[b] + " " + FusedInto[a] : FusedAs[a] + " " + FusedInto[b];
+
         /// <summary>A curse in two words, beside the row.</summary>
-        public static readonly string[] CurseNames = { "Frozen blocks", "Hidden next", "Hard doors", "Short row" };
+        public static readonly string[] CurseNames = { "Frozen blocks", "Hidden next", "Hard floors", "Short row" };
         /// <summary>What a curse does to the row, in one line (MaskClimb.Finds.cs).</summary>
         public static string CurseWords(ClimbCurse c) => c switch
         {
             ClimbCurse.Frozen => "Every sixth block falls frozen",
             ClimbCurse.Blind => "The next block is hidden",
-            ClimbCurse.HardDoors => "Only hard doors",
+            ClimbCurse.HardDoors => "Only the hardest floors",
             _ => $"The row holds {MaskClimb.ShortSlots} blocks"
         };
         /// <summary>The curse a depth brings (null: none of its own).</summary>
@@ -140,10 +149,15 @@ namespace Drakepg.Rules
             return i >= 0 && i <= (int)ClimbCurse.ShortRow ? (ClimbCurse?)i : null;
         }
 
+        /// <summary>What a round this deep brings that the one before had not: a name of a word or two ("" for the first).</summary>
+        public static string DepthName(int depth) => depth < 2 ? "" : depth == 2 ? "More shields" : CurseOf(depth) is ClimbCurse c ? CurseNames[(int)c] : "Tougher";
+        /// <summary>The same in one line.</summary>
+        public static string DepthWords(int depth) => depth < 2 ? "" : depth == 2 ? "One more shield in every wave" : CurseOf(depth) is ClimbCurse c ? CurseWords(c) : "Tougher monsters";
+
         /// <summary>What each mask does when the big block is cast, on every monster in sight (MaskClimb.Big.cs).</summary>
         public static readonly string[] BigWords = { "an arrow into everyone", "sets everyone on fire", "three curses on everyone",
             "six thorns in everyone", "a bolt on everyone", "chills and stops everyone", "mends every mask by half, a broken one stands up",
-            "two wards on every mask", "throws everyone back", "three bites at the nearest" };
+            "two shields on every mask", "throws everyone back", "three bites at the nearest" };
 
         public static string TwistName(ClimbTwist t) => t switch
         {

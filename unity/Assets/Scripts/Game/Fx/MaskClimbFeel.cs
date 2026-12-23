@@ -333,9 +333,9 @@ namespace Drakepg
             if (boss != null) Stamp("BOSS",Design.Hex(0xff8a5c),88,Run.Tier > 0 ? Monster(boss.Source).Name.ToUpperInvariant() : $"WAVE {Run.Wave} / {Waves}",.8f,true);
             else if (elite != null) Stamp("MID BOSS",Design.Hex(0xff8a5c),80,Monster(elite.Source).Name.ToUpperInvariant(),.8f,true);
             // A deeper round opens on the rule it brings to the row.
-            else if (Run.Wave == 1 && Run.Floor == 1 && Run.InRun && ClimbBook.CurseOf(Run.Depth) is ClimbCurse curse)
+            else if (Run.Wave == 1 && Run.Floor == 1 && Run.InRun && Run.Depth > 1)
             {
-                Stamp("DEPTH "+Run.Depth,Brass,68,ClimbBook.CurseWords(curse)+(Run.Toll < 0 ? "" : "   ·   "+ClimbBook.CurseWords((ClimbCurse)Run.Toll)),2.4f,true);
+                Stamp("DEPTH "+Run.Depth,Brass,68,ClimbBook.DepthWords(Run.Depth)+(Run.Toll < 0 ? "" : "   ·   "+ClimbBook.CurseWords((ClimbCurse)Run.Toll)),2.4f,true);
                 stampRule = true;
             }
             // So do the bell's curse and the printer's card, taken along from the town.
@@ -344,7 +344,7 @@ namespace Drakepg
                 Stamp("THE BELL",Design.Hex(0xff8a5c),68,ClimbBook.CurseWords((ClimbCurse)Run.Toll),2.4f,true);
                 stampRule = true;
             }
-            else if (Run.Floor == 1 && Run.Printed >= 0 && Run.Wave == (Run.Toll >= 0 || ClimbBook.CurseOf(Run.Depth) != null ? 2 : 1))
+            else if (Run.Floor == 1 && Run.Printed >= 0 && Run.Wave == (Run.Toll >= 0 || Run.Depth > 1 ? 2 : 1))
             {
                 Stamp(RowCards.Names[Run.Printed].ToUpperInvariant(),Brass,68,RowCards.Words((RowCard)Run.Printed,1),1.9f,true);
                 stampRule = true;

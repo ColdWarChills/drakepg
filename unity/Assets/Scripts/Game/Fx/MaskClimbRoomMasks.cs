@@ -1,114 +1,60 @@
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.UIElements;
 using static Drakepg.ClimbMask;
-using static Drakepg.Rules.MaskClimb;
 
 namespace Drakepg
 {
-    // The masks in the room: each on its stone stand at its own spot and depth, or floating over its drum in the row when
-    // worn. A mask not won yet is a pencil drawing on its stand; a worn mask's stand keeps a faint drawing of it. Wearing
-    // sends the mask flying from its stand to its place in the row with a trail of its colour; taking it off sends it back;
-    // a drag carries it by hand. The rules' state
-    // changes at the click; the flight only follows it (a second click mid-flight turns it round from where it is).
+    // The masks in the city. The three he wears stand on plinths on the square, each with its name, exactly where the fight's
+    // row starts; under the pointer one lifts, a gold ring round it and "Change" on its strip, and a click opens the masks panel
+    // for that place. Every other mask he owns hangs on the sign of its own house, and the next light's mask hangs grey on its
+    // model. A mask that changes places flies there with a trail of its colour; the rules' state changes at the click, the
+    // flight only follows it.
     public sealed partial class MaskClimbRoom
     {
-        sealed class Stand
-        {
-            public int Kind;
-            public Vector2 Feet;
-            public float Scale;
-            public SpriteRenderer Shade, Line;
-            public float Hover, Shown;
-            // Where its mask rests: over the stand, or on the sign of its house in the town.
-            public Vector2 Top;
-            public float Side;
-        }
-
         sealed class Mask
         {
             public int Kind;
             public Transform Root;
             public SpriteRenderer Rim, Face;
-            public Vector2 At, From, target;
-            public float Size, SizeFrom, Fly = 1, FlyTime = .5f, Shown, Pop, PopSpeed, Phase, Ink = 1, TrailLeft;
-            public bool Arriving;
+            public Vector2 At, From;
+            public float Size, SizeFrom, Fly = 1, FlyTime = .5f, Shown, Pop, PopSpeed, Phase, Lift, TrailLeft;
         }
 
-        // Each mask's stand (feet in design px). The three starters stand in a loose group left of the row, the three won
-        // from the climbs near the tower. Kept free for later: more stands front left (about 120,690 and 470,690), front
-        // right (1200,690) and back middle (480,460); the open front middle (560-800, 560-720) for two things not designed yet.
-        static readonly Vector2[] PaperFeet =
-        {
-            new Vector2(332, 452), new Vector2(150, 522), new Vector2(286, 642),
-            new Vector2(940, 480), new Vector2(1112, 562), new Vector2(962, 662),
-            // Stone and Shell, the two that guard, stand together back and front of middle; Ram front right; Fang front left.
-            new Vector2(420, 470), new Vector2(470, 690), new Vector2(1200, 690), new Vector2(120, 690),
-        };
-
-        readonly Stand[] stands = new Stand[Kinds];
+        // A mask on its house's sign, in design px.
+        const float HungSide = 33;
+        // When the row comes into the picture.
+        const float RowDue = .12f;
         readonly Mask[] figs = new Mask[Kinds];
-        static Sprite[] lineSprites;
-        static Task<Color32[][]> lineJob;
-        const int LineSide = 256;
-        // The row: the floor under its middle, its three places and the masks' size, as the all-around fight draws them.
+        // The row, as the fight draws it: the floor under its middle, its three places and the masks' size.
         Vector2 rowFeet;
         float wornSide;
         Vector2[] wornAt;
-        float maskClock;
+        readonly ClimbPlate[] rowNames = new ClimbPlate[3];
+        readonly Label[] rowWords = new Label[3];
+        readonly VisualElement[] rowRings = new VisualElement[3];
+        readonly float[] ringShown = new float[3];
+        // The place of the row under the pointer (-1 none).
+        int rowAt = -1;
+        static Sprite dot;
         readonly List<(SpriteRenderer r, float age)> trail = new List<(SpriteRenderer, float)>();
+        readonly System.Random chance = new System.Random(20261221);
 
-        static float ScaleAt(float feetY) => .9f + (feetY - WallFoot) / 375f * .45f;
+        float Rand(float a, float b) => a + (float)chance.NextDouble() * (b - a);
 
-        void MakeStands()
+        void MakeMasks()
         {
-            // The pencil drawings are the cream room's: on a house's sign they read as scratches.
-            if (!Town) StartLines();
+            for (int i = 0; i < 3; i++) MakePlace(i);
             for (int k = 0; k < Kinds; k++)
             {
-                var s = stands[k] = new Stand { Kind = k, Feet = StandFeet(k), Scale = ScaleAt(StandFeet(k).y) };
-                int depth = Design.Depth(s.Feet.y);
-                s.Top = Town ? TownHouse.SignAt(k) : s.Feet + new Vector2(0, -(PlinthH + 34) * s.Scale);
-                s.Side = Town ? HungSide : 60 * s.Scale;
-                if (!Town) MakePlinth(s, depth);
-                // The pencil drawing of the mask on its stand (a mask not won yet, or one being worn).
-                var lg = new GameObject("stand drawing " + Names[k]);
-                lg.transform.SetParent(World, false);
-                var l = lg.AddComponent<SpriteRenderer>();
-                l.sharedMaterial = Fx.AlphaMaterial;
-                l.sortingOrder = depth + 8;
-                l.color = Color.clear;
-                l.enabled = !Town;
-                lg.transform.position = Design.World(s.Top.x, s.Top.y);
-                s.Line = l;
                 var m = figs[k] = new Mask { Kind = k, Phase = k * 1.37f };
                 m.Root = new GameObject("room mask " + Names[k]).transform;
                 m.Root.SetParent(World, false);
                 m.Rim = Part(m.Root, Fx.FillMaterial);
                 m.Face = Part(m.Root, Fx.AlphaMaterial);
-                m.At = m.target = Home(k);
+                m.At = Home(k);
                 m.Size = SideOf(k);
             }
-        }
-
-        // A mask on its house's sign, in design px.
-        const float HungSide = 33;
-
-        /// <summary>The plinth and its shadow are part of the paper place: painted in with it, in the climb's ink.</summary>
-        void MakePlinth(Stand s, int depth)
-        {
-            var shade = Fx.Image(stage, Fx.Tex.Soft, s.Feet.x, s.Feet.y - 2, 0x000000, .55f, 1, false, -31500 + depth / 8);
-            shade.sortingLayerID = PlaceLayer;
-            Stretch(shade, 110 * s.Scale, 26 * s.Scale);
-            s.Shade = shade;
-            var go = new GameObject("stand " + Names[s.Kind]);
-            go.transform.SetParent(stage, false);
-            var p = go.AddComponent<SpriteRenderer>();
-            p.sprite = Plinth();
-            p.sortingLayerID = PlaceLayer;
-            p.sortingOrder = -31000 + depth / 8;
-            go.transform.position = Design.World(s.Feet.x, s.Feet.y);
-            go.transform.localScale = new Vector3(s.Scale, s.Scale, 1);
         }
 
         static SpriteRenderer Part(Transform parent, Material material)
@@ -121,192 +67,161 @@ namespace Drakepg
             return r;
         }
 
-        static void Stretch(SpriteRenderer r, float w, float h)
+        /// <summary>One place of the row: its plinth in the light of the square, the mask's name, the ring, the click.</summary>
+        void MakePlace(int slot)
         {
-            if (r == null || r.sprite == null) return;
-            var size = r.sprite.bounds.size * Design.PixelsPerUnit;
-            r.transform.localScale = new Vector3(w / Mathf.Max(1, size.x), h / Mathf.Max(1, size.y), 1);
+            float side = wornSide;
+            var at = wornAt[slot];
+            var feet = new Vector2(at.x, rowFeet.y + 29);
+            Stretch(Fx.Image(stage, Fx.Tex.Soft, feet.x, feet.y - 2, 0x000000, .5f, 1, false, -31700), 104, 26);
+            var art = Art.Get("ui_town_plinth");
+            if (art != null)
+            {
+                var plinth = Fx.Image(stage, Fx.Tex.Soft, feet.x, feet.y, 0xffffff, 1, 1, false, TownOrder(feet.y));
+                plinth.sprite = art;
+                Fx.BindTexture(plinth);
+                float wide = Art.Size(art).x, high = Art.Size(art).y;
+                Stretch(plinth, 80, 80 * high / wide);
+                plinth.transform.position = Design.World(feet.x, feet.y - 40 * high / wide);
+                plinth.color = new Color(.86f, .72f, .55f);
+                Stretch(Fx.Image(stage, Fx.Tex.Soft, feet.x, feet.y - 30, 0x2a1408, .3f, 1, false, TownOrder(feet.y) + 1), 66, 17);
+            }
+            // Gold with a dark edge, so it reads on the light square.
+            float r = side * .70f;
+            var ring = rowRings[slot] = Ui.Rect(Root, at.x - r - 6, at.y - r - 6, 2 * r + 12, 2 * r + 12, Color.clear);
+            ring.style.opacity = 0;
+            ring.generateVisualContent += ctx =>
+            {
+                foreach (var (line, wide) in new[] { (new Color(.20f, .09f, .02f, .55f), 8f), (Design.Hex(0xffc94d), 4f) })
+                {
+                    ctx.painter2D.strokeColor = line;
+                    ctx.painter2D.lineWidth = wide;
+                    ctx.painter2D.BeginPath();
+                    ctx.painter2D.Arc(new Vector2(r + 6, r + 6), r, 0, 360);
+                    ctx.painter2D.ClosePath();
+                    ctx.painter2D.Stroke();
+                }
+            };
+            rowNames[slot] = new ClimbPlate(Root, at.x, feet.y + 4, 21);
+            Centre(rowNames[slot], () => at.x);
+            rowWords[slot] = rowNames[slot].Word("", 13.5f, ClimbSkin.Words);
+            var hit = Ui.Rect(Root, at.x - side * .62f, at.y - side * .62f, side * 1.24f, feet.y + 24 - (at.y - side * .62f), Color.clear);
+            hit.name = "room-worn-" + slot;
+            hit.RegisterCallback<PointerEnterEvent>(_ => { rowAt = slot; RefreshRow(); });
+            hit.RegisterCallback<PointerLeaveEvent>(_ => { if (rowAt == slot) rowAt = -1; RefreshRow(); });
+            Click(hit, () => OpenMasks(slot), true);
         }
 
-        Vector2 Home(int kind) => SlotOf(kind) is int s && s >= 0 ? wornAt[s] : stands[kind].Top;
-        float SideOf(int kind) => SlotOf(kind) >= 0 ? wornSide : stands[kind].Side;
-
-        /// <summary>Send every mask whose home moved on its way from where it is now (`also`: that one as well, a mask let go
-        /// from a drag).</summary>
-        void Retarget(int also = -1)
+        void RefreshRow()
         {
-            for (int k = 0; k < Kinds; k++)
+            for (int i = 0; i < 3; i++) rowWords[i].text = rowAt == i && !ClimbStore.RunGoesOn ? "Change" : Names[slots[i]];
+        }
+
+        Vector2 Home(int kind) => SlotOf(kind) is int s && s >= 0 ? wornAt[s] : town ? OnScreen(TownHouse.SignAt(kind)) - new Vector2(0, 2 * houses[kind].Hover) : new Vector2(640, 260);
+        float SideOf(int kind) => SlotOf(kind) >= 0 ? wornSide : HungSide;
+
+        /// <summary>Send every mask whose home moved on its way from where it is now.</summary>
+        void Retarget()
+        {
+            foreach (var m in figs)
             {
-                var m = figs[k];
-                if (m == null) continue;
-                var home = Home(k);
-                if (k != also && (home - Target(m)).sqrMagnitude < 1) continue;
+                var way = Home(m.Kind) - m.At;
+                if (way.sqrMagnitude < 400) continue;
                 m.From = m.At;
                 m.SizeFrom = m.Size;
-                m.Fly = 0;
-                float d = (home - m.At).magnitude;
-                m.FlyTime = Mathf.Lerp(.32f, .55f, Mathf.InverseLerp(40, 700, d));
-                m.TrailLeft = 0;
-                m.target = home;
+                m.Fly = m.TrailLeft = 0;
+                m.FlyTime = Mathf.Lerp(.32f, .55f, Mathf.InverseLerp(40, 700, way.magnitude));
             }
         }
-
-        static Vector2 Target(Mask m) => m.target;
 
         void StepMasks(float dt)
         {
-            maskClock += dt;
-            FinishLines();
-            for (int k = 0; k < Kinds; k++)
+            for (int i = 0; i < 3; i++)
             {
-                var m = figs[k];
-                var s = stands[k];
-                if (m == null) continue;
-                // The city turns a little as he looks round, and the signs with it.
-                if (Town) m.target = Home(k);
-                var pic = MaskClimbScreen.MaskPicture(k);
-                if (pic != null && m.Face.sprite != pic)
-                {
-                    m.Rim.sprite = m.Face.sprite = pic;
-                    Fx.BindTexture(m.Rim);
-                    Fx.BindTexture(m.Face);
-                }
-                if (lineSprites != null && lineSprites[k] != null && s.Line.sprite != lineSprites[k])
-                {
-                    s.Line.sprite = lineSprites[k];
-                    Fx.BindTexture(s.Line);
-                }
-                bool owned = P.Owns(k), on = SlotOf(k) >= 0;
-                // Seen once its patch of paint is down.
-                float due = on ? RowDue : StandDue(k);
-                s.Shown = Mathf.MoveTowards(s.Shown, brushed && clock >= due ? 1 : 0, dt * 3);
-                if (!on && owned && ClimbStore.IsNew(k) && !m.Arriving && brushed && clock >= due + .35f) Arrive(m);
-                // Bought at the end of a climb and worn at once: its house still wakes.
-                else if (Town && on && ClimbStore.IsNew(k) && brushed && clock >= due + .35f) ClimbStore.MarkSeen(k);
-                if (m.Arriving)
-                {
-                    m.Ink = Mathf.MoveTowards(m.Ink, 1, dt / 1.1f);
-                    if (m.Ink >= 1) m.Arriving = false;
-                }
-                // The stand: hover lifts its mask and darkens the ground under it.
-                bool hot = hover == k || shown == k;
-                s.Hover = Mathf.MoveTowards(s.Hover, hot ? 1 : 0, dt * 7);
-                if (s.Shade != null) s.Shade.color = new Color(0, 0, 0, .55f + .3f * s.Hover);
-                float drawing = !owned ? .78f : on ? .42f : m.Arriving ? .78f * (1 - m.Ink) : 0;
-                Color lineInk = !owned || m.Arriving ? Color.Lerp(inkNow.Ink, new Color(.27f, .25f, .24f), .4f) : ClimbSkin.Of(k);
-                // In the town it hangs on the ruin once that is out of the dark.
-                s.Line.color = new Color(lineInk.r, lineInk.g, lineInk.b, drawing * s.Shown * (!Town ? 1 : on ? houses[k].Seen : 0));
-                float ls = s.Side * (1 + .06f * s.Hover) / Design.PixelsPerUnit;
-                s.Line.transform.localScale = new Vector3(ls, ls, 1);
-                s.Line.transform.position = Design.World(s.Top.x, s.Top.y - 5 * s.Hover);
-                // The mask itself.
-                if (dragKind == k)
-                {
-                    // Carried by hand: it follows the pointer, a little bigger.
-                    m.At = Vector2.Lerp(m.At, dragAt, 1 - Mathf.Exp(-dt * 30));
-                    m.Size = Mathf.MoveTowards(m.Size, wornSide * 1.12f, dt * 200);
-                }
-                else if (m.Fly < 1)
-                {
-                    m.Fly = Mathf.Min(1, m.Fly + dt / m.FlyTime);
-                    float u = m.Fly, e = u < .5f ? 2 * u * u : 1 - Mathf.Pow(-2 * u + 2, 2) * .5f;
-                    var to = m.target;
-                    var mid = (m.From + to) * .5f + new Vector2(0, -Mathf.Min(170, 60 + .25f * (to - m.From).magnitude));
-                    var prev = m.At;
-                    m.At = Vector2.Lerp(Vector2.Lerp(m.From, mid, e), Vector2.Lerp(mid, to, e), e);
-                    m.Size = Mathf.Lerp(m.SizeFrom, SideOf(k), e) * (1 + .18f * Mathf.Sin(u * Mathf.PI));
-                    Trail(m, prev, m.At);
-                    if (m.Fly >= 1) Land(m);
-                }
-                else
-                {
-                    m.At = Home(k);
-                    m.Size = SideOf(k);
-                }
-                m.PopSpeed += (-m.Pop * 260 - m.PopSpeed * 14) * dt;
-                m.Pop += m.PopSpeed * dt;
-                bool flying = m.Fly < 1 || dragKind == k;
-                float bob = flying || Town && !on ? 0 : Mathf.Sin(maskClock * (on ? 2.3f : 1.4f) + m.Phase) * (on ? 5 : 2.5f);
-                float lift = on || flying ? 0 : -7 * s.Hover;
-                var at = m.At + new Vector2(0, bob + lift);
-                m.Root.position = Design.World(at.x, at.y);
-                m.Root.localRotation = Quaternion.Euler(0, 0, flying ? Mathf.Sin(m.Fly * Mathf.PI) * 14 * Mathf.Sign(m.target.x - m.From.x) * -1
-                    : Mathf.Sin(maskClock * 1.7f + m.Phase) * (on ? 3 : 1.2f));
-                float size = m.Size * (1 + m.Pop + (on || flying ? 0 : .07f * s.Hover));
-                float k0 = size / Design.PixelsPerUnit;
-                m.Face.transform.localScale = new Vector3(k0, k0, 1);
-                float rim = MaskClimbScreen.MaskPainted(k) ? MaskClimbScreen.RimPainted : 1.13f;
-                m.Rim.transform.localScale = new Vector3(k0 * rim, k0 * rim, 1);
-                // Shown with its patch of paint; a mask not won yet is only the drawing.
-                float target = owned ? (on ? RowShown : s.Shown) * m.Ink : 0;
-                m.Shown = Mathf.MoveTowards(m.Shown, target, dt * 4);
-                m.Face.color = new Color(1, 1, 1, m.Shown);
-                // On a ruin its mask hangs grey: what the place will give.
-                if (Town && !owned)
-                {
-                    float grey = houses[k].Seen * s.Shown;
-                    m.Face.color = new Color(.36f, .41f, .52f, .92f * grey);
-                }
-                var rimColour = MaskClimbScreen.MaskRim;
-                m.Rim.color = new Color(rimColour.r, rimColour.g, rimColour.b, m.Shown);
-                if (Town)
-                {
-                    // In the light of the square its card is thick: a dark edge under it, no line all round.
-                    m.Rim.transform.localScale = new Vector3(k0, k0, 1);
-                    m.Rim.transform.localPosition = new Vector3(0, -.024f * k0, 0);
-                    m.Rim.color = new Color(.36f, .26f, .22f, m.Shown);
-                }
-                int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(rowFeet.y + 6) + 60 + (2 - SlotOf(k)) * 3 : Design.Depth(s.Feet.y) + 10;
-                m.Rim.sortingOrder = order;
-                m.Face.sortingOrder = order + 1;
+                // Gold round the place he points at, and round the one the open panel is about.
+                ringShown[i] = Mathf.MoveTowards(ringShown[i], rowAt == i && (panel == null || panelPlace >= 0) || panel != null && panelPlace == i ? 1 : 0, dt * 7);
+                rowRings[i].style.opacity = ringShown[i] * (panelPlace == i ? .85f + .15f * Mathf.Sin(clock * 4) : 1);
+                rowNames[i].style.opacity = Mathf.Clamp01((clock - RowDue - .3f) / .3f);
             }
+            foreach (var m in figs) StepMask(m, dt);
             StepTrail(dt);
         }
 
-        float RowShown => Mathf.Clamp01((clock - RowDue) / .3f) * (brushed ? 1 : 0);
-
-        /// <summary>A won mask's first time in the room: the ink fills its drawing on the stand.</summary>
-        void Arrive(Mask m)
+        void StepMask(Mask m, float dt)
         {
-            m.Arriving = true;
-            m.Ink = 0;
-            ClimbStore.MarkSeen(m.Kind);
-            var s = stands[m.Kind];
-            if (!Town) Bloom(s.Top + new Vector2(0, 20), 90 * s.Scale, .55f, 9, 0);
-            Splash(s.Top, m.Kind, 6);
-            m.Pop = -.12f;
-            m.PopSpeed = 4;
-            Sfx.Play("glint");
-        }
-
-        void Land(Mask m)
-        {
-            m.Pop = 0;
-            m.PopSpeed = SlotOf(m.Kind) >= 0 ? 3.2f : 2.2f;
-            Splash(m.At, m.Kind, 4);
-            Sfx.Play(SlotOf(m.Kind) >= 0 ? "equip" : "paper_land", .9f);
+            int k = m.Kind, slot = SlotOf(k);
+            var pic = MaskClimbScreen.MaskPicture(k);
+            if (pic != null && m.Face.sprite != pic)
+            {
+                m.Rim.sprite = m.Face.sprite = pic;
+                Fx.BindTexture(m.Rim);
+                Fx.BindTexture(m.Face);
+            }
+            bool on = slot >= 0, flying = m.Fly < 1;
+            if (flying)
+            {
+                m.Fly = Mathf.Min(1, m.Fly + dt / m.FlyTime);
+                float u = m.Fly, e = u < .5f ? 2 * u * u : 1 - Mathf.Pow(-2 * u + 2, 2) * .5f;
+                var to = Home(k);
+                var mid = (m.From + to) * .5f + new Vector2(0, -Mathf.Min(170, 60 + .25f * (to - m.From).magnitude));
+                var prev = m.At;
+                m.At = Vector2.Lerp(Vector2.Lerp(m.From, mid, e), Vector2.Lerp(mid, to, e), e);
+                m.Size = Mathf.Lerp(m.SizeFrom, SideOf(k), e) * (1 + .18f * Mathf.Sin(u * Mathf.PI));
+                Trail(m, prev, m.At);
+                if (m.Fly >= 1)
+                {
+                    m.Pop = 0;
+                    m.PopSpeed = on ? 3.2f : 2.2f;
+                    Sparks(m.At, 7, 30, 110, Tints[k]);
+                    Sfx.Play(on ? "equip" : "paper_land", .9f);
+                }
+            }
+            else
+            {
+                m.At = Home(k);
+                m.Size = SideOf(k);
+            }
+            m.PopSpeed += (-m.Pop * 260 - m.PopSpeed * 14) * dt;
+            m.Pop += m.PopSpeed * dt;
+            m.Lift = Mathf.MoveTowards(m.Lift, on && rowAt == slot ? 1 : 0, dt * 7);
+            var at = m.At + new Vector2(0, on && !flying ? Mathf.Sin(clock * 2.3f + m.Phase) * 5 - 7 * m.Lift : 0);
+            m.Root.position = Design.World(at.x, at.y);
+            m.Root.localRotation = Quaternion.Euler(0, 0, flying ? Mathf.Sin(m.Fly * Mathf.PI) * -14 * Mathf.Sign(Home(k).x - m.From.x)
+                : Mathf.Sin(clock * 1.7f + m.Phase) * (on ? 3 : 1.2f));
+            float size = m.Size * (1 + m.Pop + .05f * m.Lift) / Design.PixelsPerUnit;
+            m.Face.transform.localScale = m.Rim.transform.localScale = new Vector3(size, size, 1);
+            // In the light of the square its card is thick: a dark edge under it.
+            m.Rim.transform.localPosition = new Vector3(0, -.024f * size, 0);
+            bool his = P.Owns(k) && !held[k], up = on ? clock >= RowDue : town && clock >= HouseDue(k) + .34f;
+            m.Shown = Mathf.MoveTowards(m.Shown, his && up ? 1 : 0, dt * 4);
+            m.Rim.color = new Color(.36f, .26f, .22f, m.Shown);
+            // What the next light will give hangs grey on its model.
+            m.Face.color = his ? new Color(1, 1, 1, m.Shown) : new Color(.42f, .47f, .60f, town && IsNext(k) ? .92f * houses[k].Next : 0);
+            int order = flying ? Design.Depth(720) + 200 : on ? Design.Depth(rowFeet.y + 6) + 60 + (2 - slot) * 3 : town ? Design.Depth(TownHouse.Spots[k].Feet.y) + 10 : 0;
+            m.Rim.sortingOrder = order;
+            m.Face.sortingOrder = order + 1;
         }
 
         // --- The trail a flying mask leaves: dabs of its colour that dry away ---
 
         void Trail(Mask m, Vector2 from, Vector2 to)
         {
-            m.TrailLeft -= (to - from).magnitude;
+            var d = to - from;
+            m.TrailLeft -= d.magnitude;
             if (m.TrailLeft > 0) return;
             m.TrailLeft = 14;
-            SpriteRenderer r = null;
-            for (int i = 0; i < trail.Count; i++) if (!trail[i].r.enabled) { r = trail[i].r; trail.RemoveAt(i); break; }
-            if (r == null)
+            int free = trail.FindIndex(t => !t.r.enabled);
+            if (free < 0 && trail.Count >= 48) return;
+            SpriteRenderer r;
+            if (free >= 0) { r = trail[free].r; trail.RemoveAt(free); }
+            else
             {
-                if (trail.Count >= 48) return;
-                var go = new GameObject("mask trail");
-                go.transform.SetParent(World, false);
-                r = go.AddComponent<SpriteRenderer>();
+                r = new GameObject("mask trail").AddComponent<SpriteRenderer>();
+                r.transform.SetParent(World, false);
                 r.sprite = dot;
                 r.sortingOrder = Design.Depth(720) + 150;
             }
             r.enabled = true;
-            var d = to - from;
             float w = Rand(13, 19);
             r.transform.position = Design.World(to.x + Rand(-4, 4), to.y + Rand(-4, 4));
             r.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg);
@@ -322,95 +237,13 @@ namespace Drakepg
                 var (r, age) = trail[i];
                 if (!r.enabled) continue;
                 age += dt;
-                if (age > .7f) { r.enabled = false; trail[i] = (r, age); continue; }
+                trail[i] = (r, age);
+                if (age > .7f) { r.enabled = false; continue; }
                 var c = r.color;
                 c.a = .8f * (1 - age / .7f);
                 r.color = c;
-                float shrink = 1 - .4f * age / .7f;
-                var sc = r.transform.localScale;
-                r.transform.localScale = new Vector3(sc.x, sc.y, 1) * (1 - .6f * dt * shrink);
-                trail[i] = (r, age);
+                r.transform.localScale *= 1 - .45f * dt;
             }
-        }
-
-        // --- The pencil drawings: every cut piece of the mask outlined, the outer edge heavier ---
-
-        static void StartLines()
-        {
-            if (lineSprites != null || lineJob != null) return;
-            lineJob = Task.Run(() =>
-            {
-                var all = new Color32[Kinds][];
-                for (int k = 0; k < Kinds; k++) all[k] = DrawLines(k, LineSide);
-                return all;
-            });
-        }
-
-        static void FinishLines()
-        {
-            if (lineJob == null || !lineJob.IsCompleted) return;
-            var job = lineJob;
-            lineJob = null;
-            if (job.IsFaulted) { Debug.LogWarning("Masks room: the mask drawings failed: " + job.Exception?.GetBaseException().Message); return; }
-            lineSprites = new Sprite[Kinds];
-            for (int k = 0; k < Kinds; k++)
-            {
-                var tex = new Texture2D(LineSide, LineSide, TextureFormat.RGBA32, true)
-                { name = "mask drawing " + k, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave };
-                tex.SetPixels32(job.Result[k]);
-                tex.Apply(true, true);
-                lineSprites[k] = Sprite.Create(tex, new Rect(0, 0, LineSide, LineSide), new Vector2(.5f, .5f), LineSide);
-                lineSprites[k].hideFlags = HideFlags.DontSave;
-            }
-        }
-
-        static Color32[] DrawLines(int kind, int n)
-        {
-            var a = new float[n * n];
-            float k = n / 100f;
-            int lastSide = 0, piece = 0;
-            Shapes(kind, (ink, side, xy) =>
-            {
-                if (side != lastSide) { lastSide = side; piece = 0; }
-                // The outer piece is the mask's edge: a heavier line; the rest light pencil.
-                float width = (piece++ == 0 ? 2.6f : 1.4f) * n / 256f;
-                int count = xy.Length / 2;
-                for (int i = 0; i < count; i++)
-                {
-                    int j = (i + 1) % count;
-                    var p0 = new Vector2((50 + xy[2 * i] * side) * k, xy[2 * i + 1] * k);
-                    var p1 = new Vector2((50 + xy[2 * j] * side) * k, xy[2 * j + 1] * k);
-                    // The crease is one line, drawn by the left half only.
-                    if (Mathf.Abs(xy[2 * i]) < .01f && Mathf.Abs(xy[2 * j]) < .01f && side > 0) continue;
-                    Segment(a, n, p0, p1, width);
-                }
-            });
-            var px = new Color32[n * n];
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                    px[(n - 1 - y) * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(a[y * n + x]) * 255));
-            return px;
-        }
-
-        static void Segment(float[] a, int n, Vector2 p0, Vector2 p1, float width)
-        {
-            float pad = width + 2;
-            int x0 = Mathf.Max(0, (int)(Mathf.Min(p0.x, p1.x) - pad)), x1 = Mathf.Min(n - 1, (int)(Mathf.Max(p0.x, p1.x) + pad));
-            int y0 = Mathf.Max(0, (int)(Mathf.Min(p0.y, p1.y) - pad)), y1 = Mathf.Min(n - 1, (int)(Mathf.Max(p0.y, p1.y) + pad));
-            var d = p1 - p0;
-            float len2 = Mathf.Max(1e-4f, d.sqrMagnitude);
-            for (int y = y0; y <= y1; y++)
-                for (int x = x0; x <= x1; x++)
-                {
-                    var p = new Vector2(x + .5f, y + .5f);
-                    float t = Mathf.Clamp01(Vector2.Dot(p - p0, d) / len2);
-                    float dist = (p - (p0 + d * t)).magnitude;
-                    // A pencil line: soft edged, a little lighter in places along its length.
-                    float grain = .8f + .2f * Mathf.Sin((p0.x + p0.y) * .37f + t * 9.1f);
-                    float v = Mathf.Clamp01((width * .5f + .7f - dist) / 1.4f) * grain;
-                    int i = y * n + x;
-                    if (v > a[i]) a[i] = v;
-                }
         }
     }
 }

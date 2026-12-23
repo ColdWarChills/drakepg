@@ -21,6 +21,8 @@ namespace Drakepg.Rules
         public int RunFloors => ActsDone * Last + (State == Phase.Won ? Last : Floor - (State == Phase.Choosing ? 0 : 1));
         public float RunTime => (Setup?.Kept?.Time ?? 0) + ClimbTime;
         public int RunChain => Math.Max(Setup?.Kept?.BestChain ?? 0, BestChain);
+        /// <summary>The most hits in a row of the whole run (MaskClimb.Jumps.cs).</summary>
+        public int RunRush => Math.Max(Setup?.Kept?.BestRush ?? 0, BestRush);
         public int RunFelled => (Setup?.Kept?.Felled ?? 0) + Felled;
         public int RunInk => (Setup?.Kept?.Ink ?? 0) + PaidInk;
 
@@ -32,7 +34,12 @@ namespace Drakepg.Rules
         float Num(RowCard card) => RowCards.Number(card, cards[(int)card]);
         public int CardsTaken { get { int n = 0; foreach (int r in cards) n += r; return n; } }
         /// <summary>The most blocks one piece joins.</summary>
-        public int PieceCap => (Has(RowCard.LongPieces) ? (int)Num(RowCard.LongPieces) : 3) + (Lead == Bow ? LongCap - 3 : 0);
+        public int PieceCap => !Jumps ? (Has(RowCard.LongPieces) ? (int)Num(RowCard.LongPieces) - 2 : 3) + (Lead == Bow ? LongCap - 3 : 0) :
+            Math.Min(7, Has(RowCard.LongPieces) ? BaseCap - 5 + (int)Num(RowCard.LongPieces) : BaseCap);
+        // While shots leap a piece joins up to five (2026-12-23; three before, as in the old climb): with three the biggest piece
+        // was nearly always lying there already, and a hand that never planned did as well as one that did. Now popping the one
+        // block between two and three of a kind makes a five.
+        internal static int BaseCap = 5;
 
         int drawn, goldDrawn, singleCount, knots, stitched;
         readonly List<int> setCasts = new List<int>();
@@ -77,7 +84,7 @@ namespace Drakepg.Rules
             if (golds > 0) { FoundInk += golds; Events.Add((Effect.Gold, null, golds)); }
             if (Has(RowCard.Echo) && size >= (int)Num(RowCard.Echo))
             {
-                for (int i = 0; i < count; i++) Launch(kind, effects, i == 0 ? power : power / 2, pierce, size, .2f + i * .105f).Skip = skip;
+                for (int i = 0; i < count; i++) Launch(kind, effects, i == 0 || Jumps ? power : power / 2, Jumps ? ShareOf(pierce, count, i) : pierce, size, .2f + i * .105f).Skip = skip;
                 if (Has(effects, Storm)) CallBolts(size, road);
                 Events.Add((Effect.Echo, null, kind));
             }
@@ -182,7 +189,7 @@ namespace Drakepg.Rules
         {
             var free = new List<RowCard>();
             for (int i = 0; i < RowCards.Count; i++)
-                if (cards[i] < RowCards.RanksOf((RowCard)i) && (Setup.Locked & (1 << i)) == 0) free.Add((RowCard)i);
+                if (cards[i] < (Merged ? 1 : RowCards.RanksOf((RowCard)i)) && (Setup.Locked & (1 << i)) == 0 && (!Merged || RowCards.InDeck((RowCard)i))) free.Add((RowCard)i);
             return free;
         }
 
@@ -311,8 +318,9 @@ namespace Drakepg.Rules
             spoiled = true;
             SpoilPicks = Door.Prize == DoorPrize.RowCard ? 2 : 1;
             offer.Clear();
+            if (FusionDue) { DealFusions(); return true; }
             Deal();
-            DealRowCards(3);
+            if (!Merged) DealRowCards(3);
             return true;
         }
 
@@ -330,16 +338,19 @@ namespace Drakepg.Rules
         {
             if (!InRun || State != Phase.Won) return null;
             var kept = new ClimbKept { Acts = ActsDone + 1, Time = (Setup.Kept?.Time ?? 0) + ClimbTime,
-                BestChain = Math.Max(Setup.Kept?.BestChain ?? 0, BestChain), Felled = (Setup.Kept?.Felled ?? 0) + Felled,
+                BestChain = Math.Max(Setup.Kept?.BestChain ?? 0, BestChain), BestRush = RunRush, Felled = (Setup.Kept?.Felled ?? 0) + Felled,
                 Ink = (Setup.Kept?.Ink ?? 0) + PaidInk, Cards = (int[])cards.Clone(),
                 StartTier = StartTier, StartDepth = StartDepth, Built = built, Big = BigSlot >= 0 };
             for (int k = 0; k < Kinds; k++) { kept.Levels[k] = Levels[k]; kept.Lines[k] = lineTaken[k]; }
+            kept.FuseA = Passes(fuseA); kept.FuseB = Passes(fuseB);
+            kept.Passed = passed.ToArray();
+            kept.Bigs = bigsBefore + bigsMade;
             bool lap = Tier >= 3;
             return new ClimbSetup
             {
-                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = (int[])worn.Clone(),
+                Tier = lap ? 1 : Tier + 1, Depth = lap ? Math.Min(ClimbGrowth.MaxDepth, Depth + 1) : Depth, Worn = Onward,
                 Mastery = Setup.Mastery, Hero = Setup.Hero, Run = true, Kept = kept, Locked = Setup.Locked, Lead = Setup.Lead,
-                Redeals = Setup.Redeals, Toll = Setup.Toll
+                Redeals = Setup.Redeals, Toll = Setup.Toll, Cheat = Cheated
             };
         }
 
@@ -357,11 +368,16 @@ namespace Drakepg.Rules
                 lineTaken[k] = kept.Lines[k];
             }
             for (int i = 0; i < cards.Length && i < kept.Cards.Length; i++) cards[i] = kept.Cards[i];
+            if (kept.Passed != null) passed.AddRange(kept.Passed);
             built = kept.Built;
+            bigsBefore = kept.Bigs;
+            if (kept.FuseA >= 0 && Wears(kept.FuseA) && Wears(kept.FuseB)) Fuse(kept.FuseA, kept.FuseB);
         }
 
         // How much tougher and harder the monsters are for what the run has found, by climbs won in it.
-        internal static float[] RunHp = { 1, 1.45f, 2.1f, 2.35f, 2.8f, 3.4f }, RunHit = { 1, 1.4f, 1.65f, 1.65f, 1.8f, 2.1f };
+        // The fourth to sixth climb go through the first three stages again: from there it climbs on, so each is a little harder
+        // than the last (2026-12-23, the bots' `far`; before, the fourth and fifth were a rest).
+        internal static float[] RunHp = { 1, 2.3f, 4.2f, 5, 6, 7.2f }, RunHit = { 1, 1.5f, 1.9f, 2.6f, 2.9f, 3.2f };
         static float ByActs(float[] table, int acts) => acts < table.Length ? table[acts] : table[table.Length - 1] * (1 + .2f * (acts - table.Length + 1));
         float RunTough => ActsDone == 0 ? 1 : ByActs(RunHp, ActsDone);
         float RunHard => ActsDone == 0 ? 1 : ByActs(RunHit, ActsDone);

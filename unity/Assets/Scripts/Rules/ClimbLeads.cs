@@ -6,6 +6,9 @@ namespace Drakepg.Rules
     /// that earns each, and how much of it.</summary>
     public static class ClimbLeads
     {
+        /// <summary>Nobody leads and no deed is counted while shots leap (2026-12-23: a third system on top of the masks and the
+        /// cards, and nobody understood it). What was earned stays kept.</summary>
+        public static bool Resting => MaskClimb.Jumping;
         public static readonly string[] Names = { "Long draw", "Fuse", "Harvest", "Garden", "Loose row", "Deep freeze",
             "Stand fast", "Shield wall", "Drumbeat", "Pack hunt" };
 

@@ -39,6 +39,8 @@ Shader "Drakepg/TownCity"
             float4 _TownAll;
             // The look round: how far across and down, its zoom, and the depth (y) it turns about.
             float4 _TownEye;
+            // The next light's ring: 1 warm (he can pay for it), 0 pale.
+            float _TownWarm;
 
             struct v2f { float4 pos : SV_POSITION; float2 at : TEXCOORD0; };
 
@@ -80,7 +82,7 @@ Shader "Drakepg/TownCity"
                     float2 d = p - _TownPlace[k].xy;
                     float far = length(d * float2(1, 1.45) + float2(0, 14)) / max(1, _TownPlace[k].z) + grain * .42;
                     dark *= 1 - .97 * _TownPlace[k].w * smoothstep(1, .22, far);
-                    // Its own round of card: dark while nobody knows it, bright round the edge under the pointer.
+                    // Its own round of card: dark while nobody knows it, a ring of light round the next one.
                     float2 o = d / float2(_TownCourt[k].x, _TownCourt[k].x * .44);
                     float r = length(o);
                     float on = smoothstep(1.06, .98, r);
@@ -106,7 +108,7 @@ Shader "Drakepg/TownCity"
                 burn *= .9 + .1 * sin(clock * 1.7 + 40 * Patch(p * .1));
                 c += (float3(1, .74, .36) * card.g + float3(1, .52, .20) * card.b * .42) * burn;
 
-                c += float3(1, .82, .52) * (ring * .5 + court * .35);
+                c += lerp(float3(.72, .80, 1), float3(1, .80, .46), _TownWarm) * ring * .5 + float3(1, .82, .52) * court * .35;
                 // The gate, when the pointer is on it.
                 float gate = length((p - float2(637, 184)) / float2(20, 27));
                 c += float3(1, .78, .42) * smoothstep(1.9, .4, gate) * _TownAll.w * .55;

@@ -53,11 +53,16 @@ namespace Drakepg
                 // Shards in the corner, and the joined pair on a paper chip in the middle: a pair beside it breaks the ice.
                 var shards = Image(sheet,ClimbGlyphs.Of(Glyph.Ice),5,5,30);
                 shards.style.unityBackgroundImageTintColor = Design.Hex(0x4d9ad6,.85f);
-                var chip = Image(sheet,ClimbGlyphs.Disc,20.5f,33,44);
+                var chip = Image(sheet,ClimbGlyphs.Disc,20.5f,16,44);
                 chip.style.unityBackgroundImageTintColor = PaperCream;
                 Image(chip,ClimbGlyphs.Rim,0,0,44).style.unityBackgroundImageTintColor = IceInk;
                 Image(chip,ClimbGlyphs.Of(Glyph.Pair),6,6,32).style.unityBackgroundImageTintColor = Design.Hex(0x146f60);
                 iceChip[i] = chip;
+                // What frees it, on a dark strip across the foot of the block.
+                var foot = Ui.Rect(chip,-19.5f,51,83,40,Design.Hex(0x10232b,.92f));
+                var how = Ui.Text(foot,41.5f,2,"Cast two\nbeside it",15,Color.white,true,.5f,0);
+                how.style.unityTextAlign = TextAnchor.UpperCenter;
+                how.style.whiteSpace = WhiteSpace.PreWrap;
                 Show(sheet,false);
                 var aim = iceAim[i] = Image(tile,ClimbGlyphs.Of(Glyph.Snow),20.5f,-84,46);
                 aim.style.unityBackgroundImageTintColor = Design.Hex(0x2f78b8);
