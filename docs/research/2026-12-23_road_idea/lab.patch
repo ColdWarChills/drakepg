@@ -1,0 +1,1791 @@
+diff --git a/scripts/maskclimb_bots/Bots.cs b/scripts/maskclimb_bots/Bots.cs
+index b1b5f4e..bd99c6b 100644
+--- a/scripts/maskclimb_bots/Bots.cs
++++ b/scripts/maskclimb_bots/Bots.cs
+@@ -214,6 +214,7 @@ public static class Bots
+         }
+         if (flags.ContainsKey("depth")) depth = int.Parse(flags["depth"]);
+         if (flags.ContainsKey("pace")) pace = float.Parse(flags["pace"], System.Globalization.CultureInfo.InvariantCulture);
++        if (args.Length > 0 && args[0] == "lab") { foreach (var a in args.Skip(1).Where(x => x.Contains(':'))) SetRule(a); Lab.Go(args, flags, pace); return; }
+         if (args.Length > 0 && args[0] == "stream")
+         {
+             // The editor's bots (unity/Assets/Editor/ClimbStreamBot.cs, compiled in): the starting three, one-sided.
+diff --git a/scripts/maskclimb_bots/Lab.cs b/scripts/maskclimb_bots/Lab.cs
+new file mode 100644
+index 0000000..dc605e8
+--- /dev/null
++++ b/scripts/maskclimb_bots/Lab.cs
+@@ -0,0 +1,180 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using Drakepg.EditorTools;
++using Drakepg.Rules;
++using static Drakepg.Rules.MaskClimb;
++
++// lab 64 pace=1.3 hand=Holder,Picky worn=0,3,2 depth=1 from=1 climbs=3
++public static class Lab
++{
++    public static void Go(string[] args, Dictionary<string,string> flags, float pace)
++    {
++        int runs = args.Skip(1).Where(x => int.TryParse(x, out _)).Select(int.Parse).FirstOrDefault(); if (runs == 0) runs = 64;
++        var worn = flags.TryGetValue("worn", out var w) ? w.Split(',').Select(int.Parse).ToArray() : new[] { 0, 1, 2 };
++        int from = flags.TryGetValue("from", out var fr) ? int.Parse(fr) : 1;
++        int depth = flags.TryGetValue("depth", out var d) ? int.Parse(d) : 1, climbs = flags.TryGetValue("climbs", out var cl) ? int.Parse(cl) : 3;
++        double turns = flags.TryGetValue("turns", out var tn) ? double.Parse(tn, System.Globalization.CultureInfo.InvariantCulture) : .33;
++        OrderCalled = flags.TryGetValue("other", out var ol) && ol == "called"; OrderLone = OrderCalled || ol == "lone"; OrderPair = ol == "pair";
++        if (flags.TryGetValue("mode", out var mode) && mode == "order") { Order(runs, from, worn, depth, climbs, pace, (ClimbRunBot.Hand)Enum.Parse(typeof(ClimbRunBot.Hand), flags["hand"].Split(',')[0]), turns); return; }
++        foreach (var h in flags["hand"].Split(',').Select(x => (ClimbRunBot.Hand)Enum.Parse(typeof(ClimbRunBot.Hand), x)))
++        {
++            var sum = new double[climbs, 30]; var where = new Dictionary<string,int>[climbs]; for (int i = 0; i < climbs; i++) where[i] = new Dictionary<string,int>();
++            int all = 0;
++            System.Threading.Tasks.Parallel.For(from, from + runs, seed =>
++            {
++                var rng = new Random(seed * 7919 + 17);
++                var setup = new ClimbSetup { Tier = 1, Worn = (int[])worn.Clone(), Run = true, Depth = depth };
++                for (int act = 0; act < climbs; act++)
++                {
++                    var c = new MaskClimb(seed * 31 + act, setup);
++                    ClimbRunBot.LabFight = ClimbRunBot.LabWaitLit = ClimbRunBot.LabWaitDark = ClimbRunBot.LabEmpty = ClimbRunBot.LabRow = ClimbRunBot.LabThin = 0;
++                    float bossFrom = -1, bossTo = -1; double low = 1, preBoss = 1;
++                    ClimbRunBot.Ticked = m =>
++                    {
++                        double have = 0; foreach (int k in m.Worn) have += m.Masks[k];
++                        double share = have / m.FullHealth; if (share < low) low = share;
++                        var b = m.BossFoe;
++                        if (bossFrom < 0 && b != null && b.Visible && b.Delay <= 0) { bossFrom = m.ClimbTime; preBoss = share; }
++                        if (bossFrom >= 0 && b != null) bossTo = m.ClimbTime;
++                    };
++                    double up = 0, elsewhere = 0, cross = 0, off = 0, casts = 0, set = 0; int said = 0, team = 0; var seen = new CastPreview();
++                    ClimbRunBot.Picking = (m, p) =>
++                    {
++                        said = -1;
++                        if (m.Row[p].Big) return;
++                        int k = m.StartOf(p), kind = m.Row[k].Kind, road = m.RoadNow();
++                        casts++; said = m.HitsAt(k); team = m.TeamAt(k);
++                        if (m.Leaves(kind, m.Span(k)) || m.PartnerOf(kind) >= 0 && m.Leaves(m.PartnerOf(kind), m.Span(k))) set++;
++                        int here = m.StandsHere(kind, road), any = m.StandsHere(kind, -1);
++                        if (here > 0)
++                        {
++                            up++;
++                            m.Preview(p, seen);
++                            bool all = true;
++                            foreach (var t in m.Things)
++                            {
++                                if (!t.Stands || !m.HelpsKind(t, kind) || road >= 0 && t.Road >= 0 && t.Road != road) continue;
++                                bool one = false;
++                                for (int i = 0; i < seen.Own && !one; i++)
++                                {
++                                    float x = MaskClimb.HandX;
++                                    if (seen.Way[i].Count == 0) one = true;
++                                    foreach (var e in seen.Way[i]) { if (t.X > Math.Min(x, e.X) && t.X <= Math.Max(x, e.X)) one = true; x = e.X; }
++                                }
++                                if (seen.Own == 0) one = true;
++                                all &= one;
++                            }
++                            if (all) cross++;
++                        }
++                        else if (any > 0) elsewhere++;
++                    };
++                    ClimbRunBot.Picked = (m, had) =>
++                    {
++                        if (said < 0) return;
++                        int made = 0; for (int i = had; i < m.Shots.Count; i++) made += m.Shots[i].Left;
++                        if (made + team != said) off++;
++                    };
++                    ClimbRunBot.Climb(c, h, rng, pace, turns);
++                    ClimbRunBot.Ticked = null; ClimbRunBot.Picking = null; ClimbRunBot.Picked = null;
++                    bool won = c.State == Phase.Won;
++                    lock (sum)
++                    {
++                        sum[act, 0]++; if (won) sum[act, 1]++;
++                        sum[act, 2] += c.ClimbTime; for (int i = 1; i < 4; i++) sum[act, 2 + i] += c.Casts[i];
++                        sum[act, 6] += ClimbRunBot.LabFight; sum[act, 7] += ClimbRunBot.LabWaitLit; sum[act, 8] += ClimbRunBot.LabWaitDark; sum[act, 9] += ClimbRunBot.LabEmpty; sum[act, 10] += ClimbRunBot.LabRow; sum[act, 11] += ClimbRunBot.LabThin;
++                        sum[act, 12] += low; sum[act, 13] += c.ChargesTaken; sum[act, 14] += c.Reversals; sum[act, 15] += c.HitsMade;
++                        if (bossFrom >= 0) { sum[act, 16]++; sum[act, 17] += bossTo - bossFrom; sum[act, 18] += preBoss; }
++                        sum[act, 19] += casts; sum[act, 20] += up; sum[act, 21] += elsewhere; sum[act, 22] += cross; sum[act, 23] += off; sum[act, 24] += set;
++                        if (won && act == climbs - 1) all++;
++                        if (!won) { string k = $"f{c.Floor}w{c.Wave}{(c.Breaks.Any(b => b.Floor == c.Floor && b.Boss) ? " boss" : "")}"; where[act][k] = where[act].TryGetValue(k, out int o) ? o + 1 : 1; }
++                    }
++                    if (!won) break;
++                    c.DealSpoils(); while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
++                    setup = c.After();
++                }
++            });
++            Console.WriteLine($"{h}, {pace:0.0#} s, worn {string.Join("-", worn)}, depth {depth}, seeds {from}+: ALL {climbs} WON {all}/{runs}");
++            for (int a = 0; a < climbs; a++)
++            {
++                double S(int k) => sum[a, k]; double met = S(0); if (met == 0) continue;
++                double casts = S(3) + S(4) + S(5), f = Math.Max(1, S(6));
++                Console.WriteLine($"  climb {a + 1}: won {S(1):0}/{met:0} | {S(2) / met:0} s, a click every {S(2) / Math.Max(1, casts):0.00} s, sizes {100 * S(3) / casts:0}/{100 * S(4) / casts:0}/{100 * S(5) / casts:0}% | waits by choice {100 * S(7) / f:0}% of the fight with monsters there, {100 * S(8) / f:0}% with none | row {S(10) / f:0.0} of 9, 3 or fewer {100 * S(11) / f:0}% | hits {S(15) / met:0} | low {100 * S(12) / met:0}% | charges taken {S(13) / met:0.0} stopped {S(14) / met:0.0} | boss met {S(16):0}, stands {S(17) / Math.Max(1, S(16)):0} s, health as it comes {100 * S(18) / Math.Max(1, S(16)):0}% | of its casts {100 * S(24) / S(19):0}% leave a thing, {100 * S(20) / S(19):0}% go down a road where another mask's stands, {100 * S(21) / S(19):0}% while one stands on another road; {100 * S(22) / Math.Max(1, S(20)):0}% of those really cross it; said is not made {100 * S(23) / S(19):0.0}% | lost: {string.Join(", ", where[a].OrderByDescending(x => x.Value).ThenBy(x => x.Key).Select(x => x.Value + "x " + x.Key))}");
++            }
++        }
++    }
++
++    // The same moment played both ways: a piece that leaves a thing and another good piece both lie ready; the thing first, or the
++    // other first; then the same hand goes on. Hits made and monsters felled in the ten seconds from the first of the two clicks.
++    // The other piece is a lone block of another mask (the piece shape 5 helps) and not the biggest one.
++    // other=called: a lone block of the mask the thing calls (CallOf), so that the thing first is never followed by the wrong click.
++    static bool OrderLone, OrderPair, OrderCalled;
++    static void Order(int runs, int from, int[] worn, int depth, int climbs, float pace, ClimbRunBot.Hand hand, double turns)
++    {
++        const float After = 10;
++        var sum = new double[climbs, 8]; var gains = new List<double>[climbs]; for (int i = 0; i < climbs; i++) gains[i] = new List<double>();
++        System.Threading.Tasks.Parallel.For(from, from + runs, seed =>
++        {
++            var rng = new Random(seed * 7919 + 17);
++            var setup = new ClimbSetup { Tier = 1, Worn = (int[])worn.Clone(), Run = true, Depth = depth };
++            for (int act = 0; act < climbs; act++)
++            {
++                foreach (int nth in new[] { 1, 3, 6 })
++                {
++                    var a = Way(seed, act, setup, hand, true, nth, pace, turns, After);
++                    if (a.hits < 0) continue;
++                    var b = Way(seed, act, setup, hand, false, nth, pace, turns, After);
++                    if (b.hits < 0) continue;
++                    lock (sum) { sum[act, 0]++; sum[act, 1] += a.hits; sum[act, 2] += b.hits; sum[act, 3] += a.felled; sum[act, 4] += b.felled; gains[act].Add(a.hits - b.hits); }
++                }
++                var c = new MaskClimb(seed * 31 + act, setup);
++                ClimbRunBot.Climb(c, hand, rng, pace, turns);
++                if (c.State != Phase.Won) break;
++                c.DealSpoils(); while (c.SpoilsUp) c.TakeSpoil(rng.Next(c.Offer.Count));
++                setup = c.After();
++            }
++        });
++        double n = 0, x = 0, y = 0;
++        for (int a = 0; a < climbs; a++)
++        {
++            if (sum[a, 0] == 0) continue;
++            double m = gains[a].Average(), sd = Math.Sqrt(gains[a].Sum(g => (g - m) * (g - m)) / Math.Max(1, gains[a].Count - 1));
++            Console.WriteLine($"  climb {a + 1}: {sum[a, 0]:0} moments, hits in {After:0} s: thing first {sum[a, 1] / sum[a, 0]:0.0}, other first {sum[a, 2] / sum[a, 0]:0.0} ({100 * (sum[a, 1] / sum[a, 2] - 1):+0.0;-0.0}%, give or take {100 * 2 * sd / Math.Sqrt(sum[a, 0]) / (sum[a, 2] / sum[a, 0]):0.0}); felled {sum[a, 3] / sum[a, 0]:0.0} and {sum[a, 4] / sum[a, 0]:0.0}");
++            n += sum[a, 0]; x += sum[a, 1]; y += sum[a, 2];
++        }
++        Console.WriteLine($"ORDER worn {string.Join("-", worn)}, {hand} goes on: thing first makes {100 * (x / y - 1):+0.0;-0.0}% more hits, {n:0} moments");
++    }
++
++    static (double hits, double felled) Way(int seed, int act, ClimbSetup setup, ClimbRunBot.Hand hand, bool thingFirst, int nth, float pace, double turns, float after)
++    {
++        var c = new MaskClimb(seed * 31 + act, setup);
++        int stage = 0, seen = 0, thing = -1, other = -1; float t0 = 0; double h0 = 0, k0 = 0, hits = -1, felled = -1;
++        int Best(MaskClimb m, int kind) { int at = -1, n = 0; for (int k = 0; k < m.Row.Count; k += m.Span(k)) if (!m.Row[k].Big && m.Row[k].Ice <= 0 && m.Row[k].Kind == kind && m.Span(k) > n) { n = m.Span(k); at = k; } return at; }
++        int Lone(MaskClimb m, int kind) { for (int k = 0; k < m.Row.Count; k += m.Span(k)) if (!m.Row[k].Big && m.Row[k].Ice <= 0 && m.Row[k].Kind == kind && m.Span(k) == 1) return k; return -1; }
++        ClimbRunBot.Forced = (m, p) =>
++        {
++            if (stage == 1) { stage = 2; int at = thingFirst && OrderLone ? Lone(m, other) : Best(m, thingFirst ? other : thing); return at >= 0 ? at : -2; }
++            if (stage != 0) return -2;
++            int road = m.RoadNow(), a = -1, b = -1, most = 0, inSight = 0;
++            foreach (var e in m.Pack) if (e.Hp > 0 && e.Visible) inSight++;
++            if (inSight < 4) return -2;
++            for (int k = 0; k < m.Row.Count; k += m.Span(k))
++            {
++                if (m.Row[k].Big || m.Row[k].Ice > 0) continue;
++                int kind = m.Row[k].Kind, n = m.Span(k), two = m.PartnerOf(kind);
++                bool leaves = m.Leaves(kind, n) && m.ThingOf(kind, road) == null || two >= 0 && m.Leaves(two, n) && m.ThingOf(two, road) == null;
++                if (leaves && a < 0) { a = k; continue; }
++                if (OrderCalled && a >= 0 && kind != m.CallOf(m.Row[a].Kind)) continue;
++                if ((OrderPair ? n == 2 && m.BestFor(kind) == 3 : OrderLone ? n == 1 && m.LevelNow(kind) > 0 : n >= m.BestFor(kind)) && m.HitsIf(k, 0) > most && (a < 0 || m.Row[a].Kind != kind)) { most = m.HitsIf(k, 0); b = k; }
++            }
++            if (a < 0 || b < 0 || m.Row[a].Kind == m.Row[b].Kind || OrderCalled && m.Row[b].Kind != m.CallOf(m.Row[a].Kind)) return -2;
++            if (++seen < nth) return -2;
++            stage = 1; thing = m.Row[a].Kind; other = m.Row[b].Kind; t0 = m.ClimbTime; h0 = m.HitsMade; k0 = m.Felled;
++            return thingFirst ? a : b;
++        };
++        ClimbRunBot.Ticked = m => { if (stage > 0 && hits < 0 && m.ClimbTime - t0 >= after) { hits = m.HitsMade - h0; felled = m.Felled - k0; ClimbRunBot.Halt = true; } };
++        ClimbRunBot.Climb(c, hand, new Random(seed * 7919 + act * 13 + 5), pace, turns);
++        ClimbRunBot.Forced = null; ClimbRunBot.Ticked = null; ClimbRunBot.Halt = false;
++        return (hits, felled);
++    }
++}
+diff --git a/scripts/maskclimb_bots/build.sh b/scripts/maskclimb_bots/build.sh
+index 6c55720..153f051 100644
+--- a/scripts/maskclimb_bots/build.sh
++++ b/scripts/maskclimb_bots/build.sh
+@@ -9,6 +9,6 @@ rsp=build.rsp
+ { echo -nologo; echo -nostdlib; echo -optimize+; echo -langversion:9; echo "-out:$OUT"
+ for f in System.Runtime System.Console System.Linq System.Linq.Parallel System.Threading.Tasks.Parallel System.Collections System.Private.CoreLib System.Runtime.Extensions System.Collections.Concurrent; do echo "-r:\"$R\\$f.dll\""; done
+ for f in "$RULES"/MaskClimb*.cs "$RULES"/Climb*.cs "$RULES"/../../Editor/ClimbStreamBot.cs "$RULES"/../../Editor/ClimbRunBot.cs; do echo "\"$(cygpath -w "$f")\""; done
+-echo Bots.cs; } > $rsp
++echo Bots.cs; echo Lab.cs; } > $rsp
+ "$U/NetCoreRuntime/dotnet.exe" "$U/DotNetSdkRoslyn/csc.dll" @$rsp || exit 1
+ printf '{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}' > ${OUT%.dll}.runtimeconfig.json
+diff --git a/scripts/maskclimb_bots/cells.sh b/scripts/maskclimb_bots/cells.sh
+new file mode 100644
+index 0000000..a15fe65
+--- /dev/null
++++ b/scripts/maskclimb_bots/cells.sh
+@@ -0,0 +1,4 @@
++#!/bin/bash
++# cells.sh <out folder> <parallel> <threads each> [dll]: reads cells from stdin ("name|args"), one process a cell, one file a cell
++O=$1; P=$2; T=$3; D=${4:-lab.dll}; mkdir -p "$O"
++while IFS='|' read -r n a; do [ -n "$n" ] && printf '%s\0%s\0' "$n" "$a"; done | xargs -0 -n 2 -P $P bash -c 'DOTNET_PROCESSOR_COUNT='$T' dotnet '$D' lab $1 > "'$O'/$0.txt" 2>/dev/null'
+diff --git a/scripts/maskclimb_bots/readcells.py b/scripts/maskclimb_bots/readcells.py
+new file mode 100644
+index 0000000..2f17efe
+--- /dev/null
++++ b/scripts/maskclimb_bots/readcells.py
+@@ -0,0 +1,16 @@
++# python readcells.py <folder> [pattern]: hand, set, all won, by climb
++import re,glob,sys,os
++d=sys.argv[1]; pat=sys.argv[2] if len(sys.argv)>2 else ''
++for f in sorted(glob.glob(d+'/*.txt')):
++    n=os.path.basename(f)[:-4]
++    if pat and not re.search(pat,n): continue
++    t=open(f,encoding='utf-8').read()
++    for b in re.split(r'\n(?=\w+, )',t):
++        m=re.search(r'^(\w+), .*ALL 3 WON (\d+)/(\d+)',b,re.M)
++        if not m:
++            o=re.search(r'^ORDER.*',b,re.M)
++            if o: print(f'{n:28s}',o.group(0))
++            continue
++        w,r=int(m.group(2)),int(m.group(3)); c=re.findall(r'climb \d: won (\d+)/(\d+)',b)
++        up=re.findall(r'(\d+)% go down a road',b); el=re.findall(r'(\d+)% while one stands on another',b); off=re.findall(r'said is not made ([\d.]+)%',b)
++        print(f'{n:28s} {m.group(1):10s} {100*w/r:4.0f} in 100 ({w}/{r})  by climb',' '.join(f'{100*int(a)//max(1,int(z))}' for a,z in c),'| a thing helps',' '.join(str(int(a)+int(z)) for a,z in zip(up,el)),'| untrue',' '.join(off))
+diff --git a/scripts/maskclimb_bots/sets.sh b/scripts/maskclimb_bots/sets.sh
+new file mode 100644
+index 0000000..63494f5
+--- /dev/null
++++ b/scripts/maskclimb_bots/sets.sh
+@@ -0,0 +1,18 @@
++# sourced: it sets A B C N S H V W L and the functions P R Q F, so do not use those names yourself
++A="worn=1,3,2 depth=2"; B="worn=4,5,0 depth=2"; C="worn=0,3,2 depth=3"; N="worn=0,3,2 depth=1"; S="worn=0,1,2 depth=1"; H="worn=6,1,2 depth=1"
++# the frozen weights: never waiting (6), waiting (7)
++V="KeepOneOfThree:0.52 KeepTwoOfThree:0.94 KeepOneOfTwo:0.76 JoinBonus:5.0 LinkBonus:9.4 LikeWorth:0.11 HoldBest:6.0"
++W="KeepOneOfThree:0.88 KeepTwoOfThree:0.95 KeepOneOfTwo:0.65 JoinBonus:9.2 LinkBonus:8.4 LikeWorth:0.22 HoldBest:14.6"
++P() { echo "SetHits:1,$1,1,$1,$1,$1,1,1,1,1"; }
++# a shape at the prices that level it on a set (round 1): shape set -> rule arguments
++R() { case $1-$2 in
++ M-A) echo "RoadRule:1 StandFor:4 $(P .65)";; M-B) echo "RoadRule:1 StandFor:4 $(P .35)";; M-*) echo "RoadRule:1 StandFor:4 $(P .95)";;
++ W-A) echo "RoadRule:2 RoadFlat:6 StandFor:4 $(P .65)";; W-B) echo "RoadRule:2 RoadFlat:6 StandFor:4 $(P .5)";; W-*) echo "RoadRule:2 RoadFlat:6 StandFor:4 $(P 1)";;
++ S-A) echo "RoadRule:3 RoadShare:1.5 StandFor:4 $(P .7)";; S-B) echo "RoadRule:3 RoadShare:1.5 StandFor:4 $(P .7)";; S-*) echo "RoadRule:3 RoadShare:1.5 StandFor:4 $(P 1)";;
++ U-*) echo "RoadRule:4 RoadShare:2";; T-*) echo "";; esac; }
++# the planner's weights (tuned under today's rules, setting 09 of 12)
++L="POne:0.33 PTwo:0.71 PPair:0.99 PLike:0.23 PHold:8.4 PLink:11.4 PLater:0.7 PDeep:2"
++# a stronger, shorter help, levelled per set
++Q() { case $1 in A) echo "RoadRule:1 RoadMore:2 StandFor:3 $(P .4)";; B) echo "RoadRule:1 RoadMore:2 StandFor:3 $(P .15)";; *) echo "RoadRule:1 RoadMore:2 StandFor:3 $(P .5)";; esac; }
++# a lone block through the thing hits like three joined, levelled per set
++F() { case $1 in A) echo "RoadRule:5 StandFor:4 $(P .6)";; B) echo "RoadRule:5 StandFor:4 $(P .35)";; *) echo "RoadRule:5 StandFor:4 $(P 1)";; esac; }
+diff --git a/unity/Assets/Editor/ClimbRunBot.cs b/unity/Assets/Editor/ClimbRunBot.cs
+index bd85ffc..3474ba5 100644
+--- a/unity/Assets/Editor/ClimbRunBot.cs
++++ b/unity/Assets/Editor/ClimbRunBot.cs
+@@ -14,7 +14,7 @@ namespace Drakepg.EditorTools
+     /// The careless ones (Masher, Any, Lights, Gold) click on an empty road too; the careful ones only what leaves something.</summary>
+     public static class ClimbRunBot
+     {
+-        public enum Hand { Masher, Holder, Planner, Lights, Any, Gold, Setter }
++        public enum Hand { Masher, Holder, Planner, Lights, Any, Gold, Setter, Picky, PickyLit, Sharp, Small, Unset, SetPicky, Read, Blind, ReadWaits, BlindWaits, PRead, PBlind, PReadWaits, PBlindWaits, MRead, MBlind, MReadWaits, MBlindWaits, NRead, NBlind, NOld, MOldWaits, GoldPlain, HMix, HWait, HEnd }
+ 
+         public struct Tally
+         {
+@@ -317,7 +317,7 @@ namespace Drakepg.EditorTools
+ 
+         public static void Climb(MaskClimb c, Hand hand, Random rng, float pace, double turns, Action<MaskClimb> look = null)
+         {
+-            float next = 0, turnAt = -1;
++            float next = 0, turnAt = -1, ready = 0;
+             MaskClimb.Foe charge = null;
+             bool tryTurn = false;
+             float Gap() => pace + (float)(rng.NextDouble() - .5) * .3f;
+@@ -326,7 +326,7 @@ namespace Drakepg.EditorTools
+             {
+                 if (c.State == MaskClimb.Phase.Won || c.State == MaskClimb.Phase.Lost) return;
+                 // Its clock starts again with every floor.
+-                if (c.Floor != floor) { floor = c.Floor; next = 0; turnAt = -1; charge = null; }
++                if (c.Floor != floor) { floor = c.Floor; next = 0; ready = 0; turnAt = -1; charge = null; }
+                 if (look != null && (steps % 150 == 0 || c.State == MaskClimb.Phase.Choosing)) look(c);
+                 if (c.State == MaskClimb.Phase.Choosing) { if (c.InRun) ChooseAny(c, rng); else c.Choose(c.Worn[c.Floor % 3]); next = 0; turnAt = -1; charge = null; continue; }
+                 bool keep = false;
+@@ -349,29 +349,1090 @@ namespace Drakepg.EditorTools
+                 bool inSight = false;
+                 foreach (var e in c.Pack) if (e.Hp > 0 && e.Visible) { inSight = true; break; }
+                 if (c.State == MaskClimb.Phase.Waiting) { c.Play(Biggest(c, -1)); next = c.Time + Gap(); }
+-                else if (c.Time >= next && (inSight || !(hand == Hand.Holder || hand == Hand.Planner) || Sets(c, -1) >= 0) && c.Row.Count > 0)
++                else if (c.Time >= next && (inSight || !(hand == Hand.Holder || hand == Hand.Planner || hand == Hand.Unset || hand == Hand.BlindWaits || hand == Hand.PBlindWaits) || Sets(c, -1) >= 0) && c.Row.Count > 0)
+                 {
+                     int saved = keep ? Biggest(c, c.BigSlot) : -1;
+                     if (saved >= 0 && c.Span(saved) < c.SmashSize) saved = -1;
+                     if (c.MovesLeft > 0 && hand != Hand.Masher && Sort(c)) { next = c.Time + pace * .45f; c.Advance(1f / 150, false); continue; }
+                     int p = NextCast(c, hand, saved, rng);
++                    if (Forced != null) { int f = Forced(c, p); if (f != -2) p = f; }
+                     if (p >= 0) Picking?.Invoke(c, p);
+-                    if (p >= 0 && c.Play(p)) next = c.Time + Gap();
++                    int had = c.Shots.Count;
++                    if (p >= 0 && c.Play(p)) { next = c.Time + Gap(); ready = next; Picked?.Invoke(c, had); }
+                     // Nothing worth it: looks again in a moment.
+                     else if (p < 0) next = c.Time + .1f;
+                 }
++                if (c.State == MaskClimb.Phase.Fighting)
++                {
++                    LabFight++;
++                    if (c.Time >= ready && c.Row.Count > 0) { if (inSight) LabWaitLit++; else LabWaitDark++; }
++                    else if (c.Row.Count == 0) LabEmpty++;
++                    LabRow += c.Row.Count;
++                    if (c.Row.Count <= 3) LabThin++;
++                }
+                 CountIdle(c);
+                 c.Advance(1f / 150, false);
+                 Ticked?.Invoke(c);
+                 c.Events.Clear();
++                if (Halt) { Halt = false; return; }
++            }
++        }
++
++        /// <summary>LAB: another slot than the hand's (-2: the hand's own); what a click has just thrown (shots there were before it); stop now.</summary>
++        [ThreadStatic] public static Func<MaskClimb, int, int> Forced;
++        [ThreadStatic] public static Action<MaskClimb, int> Picked;
++        [ThreadStatic] public static bool Halt;
++
++        // --- LAB: one weighing for four hands (road/bar.md) ---
++        // The share of a mask's best hits its blocks are thought to reach when kept: one of three, two of three, one of two.
++        public static float KeepOneOfThree = .5f, KeepTwoOfThree = .75f, KeepOneOfTwo = .65f, JoinBonus = 5, LinkBonus = 4, LikeWorth = 0, HoldBest = 0;
++        // What a thing is worth without any rule about hits (its fire, its hold), in hits a click while it stands.
++        public static float ThingItself = 2, ClickEvery = 1.3f, Others = .7f, SeesGain = 1;
++        static float ThingWorth(MaskClimb c, int kind, int road)
++        {
++            // Of a fused pair the one that leaves the thing may be the partner.
++            float left = c.LeftOf(kind, road), more = c.StandsFor(kind) - left;
++            if (more <= 1) return 0;
++            // What one more thing brings a click, from the pieces that lie there now.
++            float gain = 0; int n = 0;
++            for (int k = 0; k < c.Row.Count; k += c.Span(k))
++            {
++                if (c.Row[k].Big || c.Row[k].Ice > 0 || c.Row[k].Kind == kind || c.PartnerOf(c.Row[k].Kind) == kind) continue;
++                gain += c.HitsIf(k, 1) - c.HitsIf(k, 0); n++;
++            }
++            gain = n > 0 ? gain / n : 6;
++            // Used up: one click has it all, the best one there.
++            if (MaskClimb.UsesUp) return left > 0 ? 0 : gain * 1.5f + ThingItself;
++            return (SeesGain * gain + ThingItself) * Others * more / ClickEvery;
++        }
++        static float SetsWorth(MaskClimb c, int kind, int n, int road)
++        {
++            float v = 0;
++            if (MaskClimb.LeavesAt(kind) > 0 && n >= MaskClimb.LeavesAt(kind)) v += ThingWorth(c, kind, road);
++            int two = c.PartnerOf(kind);
++            if (two >= 0 && MaskClimb.LeavesAt(two) > 0 && n >= MaskClimb.LeavesAt(two)) v += ThingWorth(c, two, road);
++            return v;
++        }
++        // What n joined blocks of a mask are worth lying there.
++        static float Kept(MaskClimb c, int kind, int n, bool reads, int road)
++        {
++            if (n <= 0) return 0;
++            int b = c.BestFor(kind);
++            if (n >= b) return c.HitsFor(kind, n) + (reads ? SetsWorth(c, kind, n, road) : 0);
++            float whole = c.HitsFor(kind, b) + (reads ? SetsWorth(c, kind, b, road) : 0);
++            return whole * n / b * (b == 2 ? KeepOneOfTwo : n == 1 ? KeepOneOfThree : KeepTwoOfThree);
++        }
++        static int Weigh(MaskClimb c, int saved, bool reads, bool waits)
++        {
++            if (BigNow(c, saved, out int big)) return big;
++            int at = -1, road = c.RoadNow();
++            float best = float.MinValue;
++            for (int k = 0; k < c.Row.Count; k += c.Span(k))
++            {
++                if (c.Row[k].Ice > 0 || k == saved || c.Row[k].Big) continue;
++                int n = c.Span(k), kind = c.Row[k].Kind;
++                float v = c.HitsIf(k, reads ? -1 : 0) + (reads ? SetsWorth(c, kind, n, road) : 0);
++                if (n < c.BestFor(kind))
++                {
++                    int like = 0;
++                    for (int i = 0; i < c.Row.Count; i++) if ((i < k || i >= k + n) && !c.Row[i].Big && c.Row[i].Kind == kind) like++;
++                    v -= Kept(c, kind, n, reads, road) * (1 + LikeWorth * like);
++                }
++                else v += HoldBest;
++                if (c.Bridges(k, n))
++                {
++                    int next = c.Row[k - 1].Kind, l = 1, r = c.Span(k + n);
++                    while (k - 1 - l >= 0 && c.Row[k - 1 - l].Kind == next && c.Row[k - 1 - l].Ice <= 0 && !c.Row[k - 1 - l].Big && l < 3) l++;
++                    v += Kept(c, next, Math.Min(c.PieceCap, l + r), reads, road) - Kept(c, next, l, reads, road) - Kept(c, next, r, reads, road) + JoinBonus;
++                }
++                if (c.LinksOf(k, n) > 0) v += LinkBonus;
++                if (v > best) { best = v; at = k; }
++            }
++            return waits && best < 0 && !Pressed(c) ? -1 : at;
++        }
++
++        // --- LAB: the first helper's hand, which never waits, able to see the road or not ---
++        public static int NevTries = 48, NevClicks = 9;
++        public static float NevPace = 1.35f, NSet = .5f, NUse = .4f, NPrice = 130, NOver = 1;
++        // The numbers on the blocks: hits by a mask's best size and the piece's size.
++        static readonly float[][] NevHits = { new float[] { 10, 13, 15, 17, 20, 23, 26 }, new float[] { 5, 18, 24, 32, 42, 50, 58 }, new float[] { 4, 10, 30, 40, 52, 66, 80 } };
++        // What one hit does, by mask.
++        static readonly float[] NevPower = { 15, 13, 16, 14, 15, 14, 12, 12, 16, 17 };
++
++        sealed class NevRow
++        {
++            public const int Most = 24;
++            public readonly int[] Kind = new int[Most];
++            public readonly float[] Ice = new float[Most];
++            public readonly bool[] Link = new bool[Most], Gift = new bool[Most];
++            public int Count, Chain, Next, Drawn;
++            public float Draw, Grow, CallLeft, Since; public bool Due;
++            public int Call = -1;
++            public readonly float[] Left = new float[10];
++            public void Take(NevRow o)
++            {
++                Since = o.Since; Due = o.Due; Count = o.Count; Chain = o.Chain; Next = o.Next; Draw = o.Draw; Grow = o.Grow; Drawn = o.Drawn;
++                Call = o.Call; CallLeft = o.CallLeft; Array.Copy(o.Left, Left, 10); Array.Copy(o.Kind, Kind, Count); Array.Copy(o.Ice, Ice, Count); Array.Copy(o.Link, Link, Count); Array.Copy(o.Gift, Gift, Count);
++            }
++        }
++
++        // What the player knows of the fight for a while: the numbers its masks make, how blocks fall.
++        sealed class NevEyes
++        {
++            public readonly float[,] Worth = new float[MaskClimb.Kinds, 8];
++            public readonly int[] Best = new int[MaskClimb.Kinds], Alive = new int[3];
++            public int Kinds, Cap, Room, Thorn;
++            public float Period, Domino, Barrels;
++            public bool Refill, Reads;
++            public readonly int[] Mate = new int[10], Need = new int[10], NextOf = new int[10];
++            public readonly float[] Stand = new float[10], Gain = new float[10], Flat = new float[10];
++            public readonly float[,] Cost = new float[10, 8];
++            public readonly int[] Fall = new int[64];
++        }
++        [ThreadStatic] static NevEyes nEyes;
++        [ThreadStatic] static NevRow nNow, nThen;
++
++        static int Never(MaskClimb c, int saved, bool reads, bool old = false)
++        {
++            int road = Seen(c);
++            if (road > 0 && BigNow(c, saved, out int big)) return big;
++            int only = -1, pieces = 0;
++            for (int k = 0; k < c.Row.Count; k += c.Span(k))
++                if (!c.Row[k].Big && c.Row[k].Ice <= 0 && k != saved) { pieces++; only = k; }
++            // Nothing else to click: the big block, or the piece it was keeping for a charge.
++            if (pieces == 0)
++            {
++                if (c.BigSlot >= 0 && road > 0) return c.BigSlot;
++                return saved >= 0 && saved < c.Row.Count && c.Row[saved].Ice <= 0 && !c.Row[saved].Big ? saved : -1;
++            }
++            if (pieces == 1) return only;
++
++            var y = nEyes ??= new NevEyes();
++            var now = nNow ??= new NevRow();
++            var then = nThen ??= new NevRow();
++            y.Reads = reads;
++            NevLook(c, y, now, reads, old);
++            var dice = new Random(unchecked((int)(c.ClimbTime * 150) * 7919 + c.Row.Count));
++            var sum = new float[c.Row.Count];
++            for (int t = 0; t < NevTries; t++)
++            {
++                for (int i = 0; i < y.Fall.Length; i++) y.Fall[i] = y.Alive[dice.Next(y.Kinds)];
++                for (int k = 0; k < c.Row.Count; k += c.Span(k))
++                {
++                    if (c.Row[k].Big || c.Row[k].Ice > 0 || k == saved) continue;
++                    then.Take(now);
++                    float v = NevCast(y, then, k), times = 1;
++                    for (int n = 1; n < NevClicks; n++)
++                    {
++                        NevFall(y, then, NevPace);
++                        int at = NevPick(y, then);
++                        times *= NevFade;
++                        if (at >= 0) v += times * NevCast(y, then, at);
++                    }
++                    sum[k] += v + times * NevRest(y, then);
++                }
++            }
++            int best = -1;
++            for (int k = 0; k < c.Row.Count; k += c.Span(k))
++            {
++                if (c.Row[k].Big || c.Row[k].Ice > 0 || k == saved) continue;
++                sum[k] = sum[k] / NevTries + NevFight(c, k) - NWasted(c, y, now, k) + (NumOnly && !reads ? (c.HitsIf(k, -1) - c.HitsIf(k, 0)) * NevPower[c.Row[k].Kind] : 0);
++                if (best < 0 || sum[k] > sum[best]) best = k;
++            }
++            return best;
++        }
++        // The helper: the blind hand at least believes the number on the block it clicks now.
++        public static bool NumOnly = false;
++        public static float NevFade = .95f;
++
++
++        public static float NRest = .6f, NKeep = 90, NAware = 0;
++        // What of a click now would go to nobody: shields it is too small for, a boss's marks, more than there is to strike.
++        static float NWasted(MaskClimb c, NevEyes y, NevRow now, int k)
++        {
++            if (NAware <= 0 || Seen(c) == 0) return 0;
++            int n = NevSpan(y, now, k);
++            float v = NevValue(y, now, k, n, NevJoins(now, k, n), out _), room = MindRoom(c, n);
++            return NAware * Math.Max(0, v - room);
++        }
++        // --- the never-waiting hand's own weighing, with waiting for the next block as one more choice ---
++        // WOver: what waiting must bring over the best click (share of it); WHold: in its head a pair is not broken but waited for;
++        // WMost: seconds to the next block it would wait at most; WMin: the smallest best-piece at which it still waits.
++        public static float WOver = 0, WMost = 9, WGate = 0; public static int WHold = 0, WFull = 8, WSight = 0;
++        [ThreadStatic] static MaskClimb wOf; [ThreadStatic] static long wSeen;
++        static int Waiter(MaskClimb c, int saved, Hand hand)
++        {
++            if (hand == Hand.HMix)
++            {
++                int m = Mind(c, saved, false, true);
++                return m < 0 ? -1 : Never(c, saved, false);
++            }
++            if (c.State != MaskClimb.Phase.Fighting || BigNow(c, saved, out _) || c.Row.Count >= WFull || c.Row.Count == 0) return Never(c, saved, false);
++            if (WSight == 1 && Seen(c) == 0) return Never(c, saved, false);
++            long seen = c.Row.Count * 31 + c.Next;
++            for (int i = 0; i < c.Row.Count; i++) seen = seen * 131 + c.Row[i].Kind * 8 + (c.Row[i].Link ? 1 : 0) + (c.Row[i].Ice > 0 ? 2 : 0);
++            var ch = c.Charger; seen = seen * 131 + saved; seen = seen * 3 + (ch != null && ch.InReach ? 1 : 0);
++            if (wOf == c && wSeen == seen) return -1;
++            var y = nEyes ??= new NevEyes(); var now = nNow ??= new NevRow(); var then = nThen ??= new NevRow();
++            y.Reads = false; NevLook(c, y, now, false, false);
++            float period = y.Period, rate = c.Row.Count <= MaskClimb.LowRow ? MaskClimb.LowDraw : 1, due = Math.Max(.02f, (period - now.Draw) / rate);
++            if (due > WMost) return Never(c, saved, false);
++            if (hand == Hand.HEnd)
++            {
++                // Waits only for a block that makes the row's last piece whole.
++                int st = c.StartOf(c.Row.Count - 1), k0 = c.Row[st].Kind, sz = c.Span(st);
++                bool ends = !c.Row[st].Big && c.Row[st].Ice <= 0 && k0 == c.Next && sz + 1 == c.BestFor(k0) && sz < y.Cap;
++                int p = Never(c, saved, false);
++                if (!ends || p != st) return p;
++                wOf = c; wSeen = seen; return -1;
++            }
++            var dice = new Random(unchecked((int)(c.ClimbTime * 150) * 7919 + c.Row.Count));
++            int slots = c.Row.Count; var sum = new float[slots]; float wait = 0; bool any = false;
++            for (int t = 0; t < NevTries; t++)
++            {
++                for (int i = 0; i < y.Fall.Length; i++) y.Fall[i] = y.Alive[dice.Next(y.Kinds)];
++                for (int k = 0; k < slots; k += c.Span(k))
++                {
++                    if (c.Row[k].Big || c.Row[k].Ice > 0 || k == saved) continue;
++                    any = true; then.Take(now);
++                    float v = NevCast(y, then, k);
++                    NevFall(y, then, NevPace);
++                    sum[k] += v + WPlay(y, then, NevPace);
++                }
++                then.Take(now); NevFall(y, then, due + .05f);
++                wait += WPlay(y, then, due + .05f);
++            }
++            if (!any) return Never(c, saved, false);
++            int best = -1;
++            for (int k = 0; k < slots; k += c.Span(k))
++            {
++                if (c.Row[k].Big || c.Row[k].Ice > 0 || k == saved) continue;
++                sum[k] = sum[k] / NevTries + NevFight(c, k) - NWasted(c, y, now, k);
++                if (best < 0 || sum[k] > sum[best]) best = k;
++            }
++            wait /= NevTries;
++            if (wait > sum[best] + WOver * 100) { wOf = c; wSeen = seen; return -1; }
++            return best;
++        }
++        // On from a moment in its head to the end of its look, by the clock: the last click counts for the share that still fits.
++        static float WPlay(NevEyes y, NevRow r, float t)
++        {
++            float end = NevClicks * NevPace, v = 0;
++            for (int guard = 0; guard < 40 && t < end - .01f; guard++)
++            {
++                float share = Math.Min(1, (end - t) / NevPace), times = (float)Math.Pow(NevFade, t / NevPace);
++                int at = NevPick(y, r);
++                if (WHold > 0 && at >= 0 && r.Count < WFull)
++                {
++                    int n = NevSpan(y, r, at);
++                    if (n >= WHold && n < y.Best[r.Kind[at]] && !NevJoins(r, at, n))
++                    {
++                        float due = Math.Max(.02f, (y.Period - r.Draw) / (r.Count <= MaskClimb.LowRow ? MaskClimb.LowDraw : 1)) + .01f;
++                        NevFall(y, r, due); t += due; continue;
++                    }
++                }
++                if (share < 1) { float left = NevRest(y, r), hit = at >= 0 ? NevCast(y, r, at) : 0; return v + times * (share * (hit + NevRest(y, r)) + (1 - share) * left); }
++                if (at >= 0) v += times * NevCast(y, r, at);
++                NevFall(y, r, NevPace); t += NevPace;
++            }
++            return v + (float)Math.Pow(NevFade, NevClicks) * NevRest(y, r);
++        }
++
++        // What the click does in the fight beside its hits: a charge thrown back.
++        static float NevFight(MaskClimb c, int k)
++        {
++            var r = c.Charger;
++            return r != null && r.InReach && c.Span(k) >= c.SmashSize ? 400 : 0;
++        }
++
++        static void NevLook(MaskClimb c, NevEyes y, NevRow row, bool reads, bool old)
++        {
++            y.Kinds = 0;
++            foreach (int k in c.Worn)
++            {
++                if (!c.Broken(k)) y.Alive[y.Kinds++] = k;
++                y.Best[k] = c.BestFor(k);
++                int b = MaskClimb.BestOf[k] - 1, p = c.PartnerOf(k);
++                for (int n = 1; n <= 7; n++)
++                {
++                    float h = NevHits[b][n - 1];
++                    if (p >= 0) h = Math.Max(h, NevHits[MaskClimb.BestOf[p] - 1][n - 1]);
++                    y.Worth[k, n] = h;
++                }
++                // Its level and helpers, from the number it shows at its best size.
++                float scale = c.HitsAtBest(k, c.Levels[k]) / (y.Worth[k, y.Best[k]] * c.PriceOf(k, y.Best[k]));
++                y.Mate[k] = p; y.Need[k] = MaskClimb.LeavesAt(k); y.Stand[k] = c.StandsFor(k); y.Flat[k] = MaskClimb.RoadFlat * (1 + MaskClimb.LevelHits * (c.Levels[k] - 1)) * NevPower[k];
++                if (p >= 0) { y.Need[p] = MaskClimb.LeavesAt(p); y.Stand[p] = c.StandsFor(p); y.Mate[p] = k; }
++                int echo = c.RankOf(RowCard.Echo) > 0 ? (int)RowCards.Number(RowCard.Echo, c.RankOf(RowCard.Echo)) : 99;
++                for (int n = 1; n <= 7; n++) { y.Cost[k, n] = old ? 1 : c.PriceOf(k, n); y.Worth[k, n] *= scale * NevPower[k] * (n >= echo ? 2 : 1) * y.Cost[k, n]; }
++            }
++            if (y.Kinds == 0) y.Alive[y.Kinds++] = c.Worn[0];
++            for (int t = 0; t < 10; t++)
++            {
++                y.Gain[t] = 0; int others = 0;
++                for (int i = 0; i < y.Kinds; i++)
++                {
++                    int k = y.Alive[i];
++                    if (k == t || y.Mate[k] == t) continue;
++                    others++;
++                    for (int n = 1; n <= 3; n++) y.Gain[t] += (MaskClimb.RoadRule == 6 ? n == 1 ? 0 : n == 2 ? .5f : .3f : MaskClimb.RoadRule == 5 ? n == 1 ? .8f : 0 : n == 1 ? .5f : .25f) * (NHits(y, k, n, 1) - NHits(y, k, n, 0));
++                }
++                if (others > 0) y.Gain[t] /= others;
++            }
++            int road = c.RoadNow();
++            for (int t = 0; t < 10; t++) row.Left[t] = reads ? c.LeftOf(t, road) : 0;
++            row.Call = reads && MaskClimb.RoadRule == 7 ? c.Called : -1; row.CallLeft = c.CallLeft;
++            foreach (int k in c.Worn) { y.NextOf[k] = c.CallOf(k); if (y.Mate[k] >= 0) y.NextOf[y.Mate[k]] = y.NextOf[k]; }
++            y.Cap = c.PieceCap;
++            y.Room = c.Room;
++            y.Period = c.DrawPeriod;
++            y.Thorn = c.Sprouts ? c.CarrierOf(MaskClimb.Thorn) : -1;
++            y.Refill = c.RankOf(RowCard.Refill) > 0;
++            y.Barrels = c.RankOf(RowCard.BothBarrels) > 0 ? RowCards.Number(RowCard.BothBarrels, c.RankOf(RowCard.BothBarrels)) : 0;
++            y.Domino = c.RankOf(RowCard.Domino) > 0 ? RowCards.Number(RowCard.Domino, c.RankOf(RowCard.Domino)) * Math.Min(12, Seen(c)) : 0;
++            row.Count = 0;
++            foreach (var t in c.Row)
++            {
++                int i = row.Count++;
++                row.Kind[i] = t.Big ? -1 : t.Kind;
++                row.Ice[i] = t.Big ? 999 : t.Ice;
++                row.Link[i] = t.Link;
++                row.Gift[i] = t.Gift != 0;
++            }
++            row.Chain = c.Chain;
++            row.Next = c.Broken(c.Next) ? y.Alive[0] : c.Next;
++            row.Due = c.AlikeDue; row.Since = c.SinceClick; row.Draw = c.DrawProgress * y.Period;
++            row.Grow = c.Sprouts ? c.GrowShare * 3 : 0;
++            row.Drawn = 0;
++        }
++
++        static int NevSpan(NevEyes y, NevRow r, int at)
++        {
++            if (r.Ice[at] > 0) return 1;
++            int n = 1;
++            while (n < y.Cap && at + n < r.Count && r.Kind[at + n] == r.Kind[at] && r.Ice[at + n] <= 0) n++;
++            return n;
++        }
++
++        static bool NevJoins(NevRow r, int at, int n) => at > 0 && at + n < r.Count && r.Kind[at - 1] == r.Kind[at + n] && r.Kind[at - 1] != r.Kind[at] && r.Ice[at - 1] <= 0 && r.Ice[at + n] <= 0;
++
++        static int NHelps(NevEyes y, NevRow r, int kind)
++        {
++            if (!y.Reads || MaskClimb.RoadRule == 0) return 0;
++            if (MaskClimb.RoadRule == 7) return r.Call >= 0 && r.CallLeft > .1f ? r.Call == kind ? 1 : MaskClimb.Wrong < 1 ? -1 : 0 : 0;
++            int h = 0;
++            for (int t = 0; t < 10; t++) if (r.Left[t] > .25f && t != kind && t != y.Mate[kind]) h++;
++            return h;
++        }
++        static float NHits(NevEyes y, int kind, int n, int helps)
++        {
++            float v = y.Worth[kind, n];
++            if (helps < 0) return v * MaskClimb.Wrong;
++            if (helps > 0) switch (MaskClimb.RoadRule)
++            {
++                case 7: goto case 1;
++                case 6: if (n < 2) break; goto case 1;
++                case 1: { int s = Math.Min(7, n + helps * MaskClimb.RoadMore); v = y.Worth[kind, s] / y.Cost[kind, s] * y.Cost[kind, n]; break; }
++                case 5: if (n == 1) v = y.Worth[kind, MaskClimb.LoneAs] / y.Cost[kind, MaskClimb.LoneAs] * y.Cost[kind, 1]; break;
++                case 2: v += helps * y.Flat[kind]; break;
++                case 3: case 4: v *= MaskClimb.RoadShare; break;
++            }
++            return v;
++        }
++        public static float NCall = .9f, NWaste = .8f;
++        // The most a call would bring the pieces of that mask that lie in the row.
++        static float NevAnswer(NevEyes y, NevRow r, int kind)
++        {
++            float most = 0;
++            if (kind < 0) return 0;
++            for (int k = 0, n; k < r.Count; k += n) { n = NevSpan(y, r, k); if (r.Kind[k] == kind && r.Ice[k] <= 0) most = Math.Max(most, NHits(y, kind, n, 1) - NHits(y, kind, n, 0)); }
++            return most;
++        }
++        static float NSets(NevEyes y, NevRow r, int kind, int n)
++        {
++            if (!y.Reads || MaskClimb.RoadRule == 0 || !MaskClimb.LeavesBy(kind, n)) return 0;
++            if (MaskClimb.RoadRule == 7) return NCall * NevAnswer(y, r, y.NextOf[kind]);
++            if (MaskClimb.UsesUp) return r.Left[kind] > 1 ? 0 : NSet * y.Gain[kind];
++            return NSet * y.Gain[kind] * Math.Max(0, y.Stand[kind] - Math.Max(0, r.Left[kind])) / NevPace;
++        }
++
++        static float NevValue(NevEyes y, NevRow r, int at, int n, bool joins, out int links)
++        {
++            bool marked = false, gift = false;
++            for (int i = at; i < at + n; i++) { marked |= r.Link[i]; gift |= r.Gift[i]; }
++            links = r.Chain > 0 && (joins || marked) ? r.Chain : 0;
++            float v = NHits(y, r.Kind[at], n, NHelps(y, r, r.Kind[at])) * MaskClimb.ChainTimes(links);
++            if (links > 0) v += y.Domino;
++            if (gift && y.Barrels > 0) v += 15 * (y.Barrels > 2 ? 22 : 12);
++            return v;
++        }
++
++        // The piece leaves the row: what it does.
++        static float NevCast(NevEyes y, NevRow r, int at)
++        {
++            int n = NevSpan(y, r, at);
++            bool joins = NevJoins(r, at, n), gift = false;
++            for (int i = at; i < at + n; i++) gift |= r.Gift[i];
++            float v = NevValue(y, r, at, n, joins, out int links);
++            if (y.Reads)
++            {
++                int kind = r.Kind[at], mate = y.Mate[kind];
++                r.Call = -1;
++                if (MaskClimb.RoadRule == 7 && (MaskClimb.LeavesBy(kind, n) || mate >= 0 && MaskClimb.LeavesBy(mate, n))) { r.Call = y.NextOf[kind]; r.CallLeft = MaskClimb.CallFor; }
++                if (MaskClimb.UsesUp) for (int t = 0; t < 10; t++) if (t != kind && t != mate) r.Left[t] = 0;
++                if (MaskClimb.LeavesBy(kind, n)) r.Left[kind] = Math.Max(r.Left[kind], y.Stand[kind] + MaskClimb.StandBlock * (n - y.Need[kind]));
++                if (mate >= 0 && MaskClimb.LeavesBy(mate, n)) r.Left[mate] = Math.Max(r.Left[mate], y.Stand[mate] + MaskClimb.StandBlock * (n - y.Need[mate]));
++            }
++            if (n >= 2) { if (at > 0 && r.Ice[at - 1] < 900) r.Ice[at - 1] = 0; if (at + n < r.Count && r.Ice[at + n] < 900) r.Ice[at + n] = 0; }
++            for (int i = at + n; i < r.Count; i++) { r.Kind[i - n] = r.Kind[i]; r.Ice[i - n] = r.Ice[i]; r.Link[i - n] = r.Link[i]; r.Gift[i - n] = r.Gift[i]; }
++            r.Count -= n;
++            r.Draw += MaskClimb.PullAfter(r.Since) * y.Period; r.Since = 0; if (MaskClimb.Alike > 0) r.Due = true;
++            for (int i = 0; i < r.Count; i++) r.Link[i] = false;
++            r.Chain = joins || links > 0 ? links + 1 : 0;
++            if (joins) { r.Link[at - 1] = r.Link[at] = true; r.Gift[at - 1] = r.Gift[at] = true; }
++            if (gift && y.Refill) NevDrop(y, r);
++            return v;
++        }
++
++        static void NevAlike(NevEyes y, NevRow r)
++        {
++            if (!r.Due) return;
++            r.Due = false;
++            int at = r.Count - 1;
++            while (at >= 0 && (r.Kind[at] < 0 || r.Ice[at] > 0)) at--;
++            if (at < 0) return;
++            int n = 1; while (at - n >= 0 && r.Kind[at - n] == r.Kind[at]) n++;
++            if (n < 3) r.Next = r.Kind[at];
++        }
++
++        static void NevDrop(NevEyes y, NevRow r)
++        {
++            if (r.Count >= y.Room) return;
++            int i = r.Count++;
++            r.Kind[i] = r.Next; r.Ice[i] = 0; r.Link[i] = r.Gift[i] = false;
++            r.Next = y.Fall[r.Drawn++ & 63];
++        }
++
++        // The row while the hand gets ready for the next click; an empty one goes on until a block is there.
++        static void NevFall(NevEyes y, NevRow r, float time)
++        { r.Since += time;
++            if (y.Reads) { for (int t = 0; t < 10; t++) r.Left[t] -= time; if ((r.CallLeft -= time) <= 0) r.Call = -1; }
++            for (int i = 0; i < r.Count; i++) if (r.Ice[i] > 0 && r.Ice[i] < 900) r.Ice[i] = Math.Max(0, r.Ice[i] - time);
++            if (y.Thorn >= 0)
++            {
++                int at = -1, n = 0;
++                for (int i = 0; i < r.Count; i += n) { n = NevSpan(y, r, i); if (r.Kind[i] == y.Thorn && r.Ice[i] <= 0 && n < 3) { at = i + n; break; } }
++                if (at < 0) r.Grow = 0;
++                else if (r.Count < y.Room && (r.Grow += time) >= 3)
++                {
++                    r.Grow -= 3;
++                    for (int i = r.Count; i > at; i--) { r.Kind[i] = r.Kind[i - 1]; r.Ice[i] = r.Ice[i - 1]; r.Link[i] = r.Link[i - 1]; r.Gift[i] = r.Gift[i - 1]; }
++                    r.Kind[at] = y.Thorn; r.Ice[at] = 0; r.Link[at] = r.Gift[at] = false;
++                    r.Count++;
++                }
++            }
++            for (int guard = 0; guard < 8; guard++)
++            {
++                if (r.Draw >= y.Period) { r.Draw -= y.Period; NevAlike(y, r); NevDrop(y, r); continue; }
++                float rate = r.Count <= MaskClimb.LowRow ? MaskClimb.LowDraw : 1, need = (y.Period - r.Draw) / rate;
++                if (need > time && r.Count > 0) { r.Draw += time * rate; return; }
++                time = Math.Max(0, time - need);
++                r.Draw = 0;
++                NevAlike(y, r); NevDrop(y, r);
++            }
++        }
++
++        // The clicks after this one, in its head: a piece at its best size, else one that joins two, else what it costs least to spend.
++        static int NevPick(NevEyes y, NevRow r)
++        {
++            int at = -1, spend = -1;
++            float best = 0, least = float.MaxValue, call = y.Reads && MaskClimb.RoadRule == 7 && r.Call >= 0 ? NWaste * NevAnswer(y, r, r.Call) : 0;
++            for (int k = 0, n; k < r.Count; k += n)
++            {
++                n = NevSpan(y, r, k);
++                if (r.Ice[k] > 0) continue;
++                int kind = r.Kind[k];
++                bool joins = NevJoins(r, k, n);
++                int helps = NHelps(y, r, kind);
++                float sets = NSets(y, r, kind, n) + (y.Mate[kind] >= 0 ? NSets(y, r, y.Mate[kind], n) : 0);
++                if (n >= y.Best[kind] || joins || helps > 0 && NHits(y, kind, n, helps) >= NPrice * n || sets > 0 && NHits(y, kind, n, helps) + sets >= NPrice * n)
++                {
++                    float v = NevValue(y, r, k, n, joins, out _) + sets;
++                    if (helps > 0 && MaskClimb.UsesUp) v -= NUse * y.Gain[kind];
++                    if (helps > 0) v -= NOver * NPrice * (n - 1);
++                    if (helps <= 0) v -= call;
++                    if (joins) v += 150;
++                    if (v > best) { best = v; at = k; }
++                    continue;
++                }
++                float cost = 2 * n;
++                for (int i = 0; i < r.Count; i++) if ((i < k || i >= k + n) && r.Kind[i] == kind) cost++;
++                if (cost < least) { least = cost; spend = k; }
+             }
++            return at >= 0 ? at : spend;
+         }
+ 
++        // What the row left over is still worth.
++        static float NevRest(NevEyes y, NevRow r)
++        {
++            float v = 0;
++            for (int k = 0, n; k < r.Count; k += n) { n = NevSpan(y, r, k); if (r.Kind[k] >= 0) v += NRest * Math.Max(y.Worth[r.Kind[k], n], n * NKeep); }
++            return v;
++        }
++
++        // --- LAB: the stronger helper's hand (plays the row on in its head), able to see the road or not, to wait or not ---
++        const int MindFutures = 10; public static int MindFull = 8;
++        // Seconds looked ahead and between two clicks; how fast later damage loses its worth; what a shot into the dark, a block
++        // kept, damage over what stands there, a chain kept up and a point of health mended are worth.
++        public static float MindBack = 0, MindGap = 1.35f, MindSet = .5f, MindUse = .4f;
++        public static float MindAhead = 9, MindFade = .16f, MindDark = .7f, MindPrice = .85f, MindOver = .3f, MindChain = 2, MindMend = 12;
++
++        sealed class MindRow
++        {
++            public const int Shut = 12, Most = 24;
++            public readonly byte[] Kind = new byte[Most], Flag = new byte[Most];   // flags: 1 joined by a cast, 2 the chain's mark, 4 gold
++            public int N, Chain, Next, At;
++            public float Draw, Grow, CallLeft, Since; public bool Due;
++            public int Call = -1;
++            public readonly float[] Left = new float[10];
++            public void From(MindRow o)
++            {
++                Array.Copy(o.Kind, Kind, o.N); Array.Copy(o.Flag, Flag, o.N);
++                Since = o.Since; Due = o.Due; N = o.N; Chain = o.Chain; Next = o.Next; At = o.At; Draw = o.Draw; Grow = o.Grow;
++                Array.Copy(o.Left, Left, 10); Call = o.Call; CallLeft = o.CallLeft;
++            }
++        }
++
++        sealed class MindSelf
++        {
++            public MaskClimb Of, Of0;
++            public long Seen;
++            public int Said;
++            public readonly MindRow Now = new MindRow(), Sim = new MindRow();
++            public readonly float[,] Worth = new float[10, 8];   // damage of a piece by mask and size, no chain
++            public readonly float[] Team = new float[10], Extra = new float[10], Gift = new float[10], Whole = new float[10];
++            public readonly int[] Best = new int[10], Falls = new int[3];
++            public int FallKinds, Cap, Thorn, Echo, Both;
++            public float Price, Period, Domino, Dark, Come;
++            public bool Refill, Reads, Waits;
++            public readonly int[] Mate = new int[10], Need = new int[10], NextOf = new int[10];
++            public readonly float[] Stand = new float[10], Gain = new float[10], Flat = new float[10];
++            public readonly float[,] Cost = new float[10, 8];   // what a piece that leaves a thing still hits
++            public readonly int[] Future = new int[64 * 24];
++        }
++        [ThreadStatic] static MindSelf mindNow;
++
++        static int MindSpan(MindSelf m, MindRow r, int i)
++        {
++            int k = r.Kind[i], n = 1;
++            if (k >= MindRow.Shut) return 1;
++            while (n < m.Cap && i + n < r.N && r.Kind[i + n] == k) n++;
++            return n;
++        }
++
++        // What a cast is worth in damage.
++        static int MindHelps(MindSelf m, MindRow r, int kind)
++        {
++            if (!m.Reads) return 0;
++            if (MaskClimb.RoadRule == 7) return r.Call >= 0 && r.CallLeft > .1f ? r.Call == kind ? 1 : MaskClimb.Wrong < 1 ? -1 : 0 : 0;
++            int h = 0;
++            for (int t = 0; t < 10; t++) if (r.Left[t] > .25f && t != kind && t != m.Mate[kind]) h++;
++            return h;
++        }
++        static float MindHits(MindSelf m, int kind, int n, int helps)
++        {
++            float v = m.Worth[kind, n];
++            if (helps < 0) return v * MaskClimb.Wrong;
++            if (helps > 0) switch (MaskClimb.RoadRule)
++            {
++                case 7: goto case 1;
++                case 6: if (n < 2) break; goto case 1;
++                case 1: v = m.Worth[kind, Math.Min(7, n + helps * MaskClimb.RoadMore)] / m.Cost[kind, Math.Min(7, n + helps * MaskClimb.RoadMore)] * m.Cost[kind, n]; break;
++                case 5: if (n == 1) v = m.Worth[kind, MaskClimb.LoneAs] / m.Cost[kind, MaskClimb.LoneAs] * m.Cost[kind, 1]; break;
++                case 2: v += helps * m.Flat[kind]; break;
++                case 3: case 4: v *= MaskClimb.RoadShare; break;
++            }
++            return v;
++        }
++        static float MindWorth(MindSelf m, int kind, int n, int flags, int links, int helps = 0)
++        {
++            float v = MindHits(m, kind, n, helps) + ((flags & 1) != 0 ? m.Gift[kind] : 0);
++            v *= MaskClimb.ChainTimes(links);
++            if ((flags & 4) != 0) v *= RowCards.GoldTimes;
++            if (n >= m.Echo) v *= 2;
++            if ((flags & 1) != 0) v += m.Both;
++            if (links > 0) v += m.Domino;
++            if (m.Best[kind] > 1 && n >= m.Best[kind]) v += m.Team[kind];
++            return v + m.Extra[kind];
++        }
++
++        static bool MindJoins(MindRow r, int at, int n) => at > 0 && at + n < r.N && r.Kind[at - 1] == r.Kind[at + n] && r.Kind[at - 1] < MindRow.Shut && r.Kind[at] != r.Kind[at - 1];
++
++        static int MindFlags(MindRow r, int at, int n) { int f = 0; for (int i = at; i < at + n; i++) f |= r.Flag[i]; return f; }
++
++        static void MindCast(MindSelf m, MindRow r, int at, int n, int flags, int links, bool joins)
++        {
++            if (m.Reads)
++            {
++                int kind = r.Kind[at], mate = m.Mate[kind];
++                r.Call = -1;
++                if (MaskClimb.RoadRule == 7 && (MaskClimb.LeavesBy(kind, n) || mate >= 0 && MaskClimb.LeavesBy(mate, n))) { r.Call = m.NextOf[kind]; r.CallLeft = MaskClimb.CallFor; }
++                if (MaskClimb.UsesUp) for (int t = 0; t < 10; t++) if (t != kind && t != mate) r.Left[t] = 0;
++                if (MaskClimb.LeavesBy(kind, n)) r.Left[kind] = Math.Max(r.Left[kind], m.Stand[kind] + MaskClimb.StandBlock * (n - m.Need[kind]));
++                if (mate >= 0 && MaskClimb.LeavesBy(mate, n)) r.Left[mate] = Math.Max(r.Left[mate], m.Stand[mate] + MaskClimb.StandBlock * (n - m.Need[mate]));
++            }
++            for (int i = at; i + n < r.N; i++) { r.Kind[i] = r.Kind[i + n]; r.Flag[i] = r.Flag[i + n]; }
++            r.N -= n;
++            r.Draw -= MaskClimb.PullAfter(r.Since) * m.Period; r.Since = 0; if (MaskClimb.Alike > 0) r.Due = true;
++            for (int i = 0; i < r.N; i++) r.Flag[i] &= 5;
++            r.Chain = joins || links > 0 ? links + 1 : 0;
++            if (joins) { r.Flag[at - 1] |= 3; r.Flag[at] |= 3; }
++            if (m.Refill && (flags & 1) != 0) MindFall(m, r);
++        }
++
++        static void MindFall(MindSelf m, MindRow r)
++        {
++            if (r.N >= m.Of0.Room) return;
++            r.Kind[r.N] = (byte)r.Next; r.Flag[r.N++] = 0;
++            r.Next = m.Future[r.At++ % m.Future.Length];
++        }
++
++        // Lets `dt` go by; or, with dt 0, goes to the next block. Returns the time gone.
++        static float MindPass(MindSelf m, MindRow r, float dt)
++        {
++            float gone = 0;
++            bool one = dt <= 0;
++            while (one || gone < dt)
++            {
++                int grows = -1;
++                if (m.Thorn >= 0 && r.N < m.Of0.Room)
++                    for (int i = 0; i < r.N; i += MindSpan(m, r, i))
++                        if (r.Kind[i] == m.Thorn && MindSpan(m, r, i) < Math.Min(m.Cap, MaskClimb.SproutTo)) { grows = i + MindSpan(m, r, i); break; }
++                // The clock alone may run slower once nothing was clicked for a while.
++                bool idles = MaskClimb.IdleAfter > 0 && r.N > 0, slow = idles && r.Since >= MaskClimb.IdleAfter - .001f;
++                float rate = slow ? MaskClimb.IdleDraw : 1, step = Math.Max(0, r.Draw) / rate;
++                bool turn = idles && !slow && MaskClimb.IdleAfter - r.Since < step;
++                if (turn) step = MaskClimb.IdleAfter - r.Since;
++                bool grow = grows >= 0 && r.Grow < step;
++                if (grow) { step = r.Grow; turn = false; }
++                bool ends = !one && gone + step > dt;
++                if (ends) step = dt - gone;
++                for (int t = 0; t < 10; t++) r.Left[t] -= step;
++                r.CallLeft -= step; r.Since += step; r.Draw -= step * rate;
++                if (grows >= 0) r.Grow -= step;
++                if (ends) return dt;
++                gone += step;
++                if (turn) continue;
++                if (grow)
++                {
++                    for (int i = r.N; i > grows; i--) { r.Kind[i] = r.Kind[i - 1]; r.Flag[i] = r.Flag[i - 1]; }
++                    r.Kind[grows] = (byte)m.Thorn; r.Flag[grows] = 0; r.N++;
++                    r.Grow = MaskClimb.SproutEvery;
++                }
++                else
++                {
++                    r.Draw = Math.Min(0, r.Draw) + m.Period;
++                    if (r.Due)
++                    {
++                        r.Due = false;
++                        int at = r.N - 1, n = 1;
++                        while (at >= 0 && r.Kind[at] >= MindRow.Shut) at--;
++                        while (at - n >= 0 && r.Kind[at - n] == r.Kind[at]) n++;
++                        if (at >= 0 && n < 3) r.Next = r.Kind[at];
++                    }
++                    MindFall(m, r);
++                }
++                if (one) return gone;
++            }
++            return gone;
++        }
++
++        // The rule of thumb: a piece's worth over what its blocks would bring elsewhere, what it joins, what it ends. -1: wait.
++        static int MindQuick(MindSelf m, MindRow r, out float worth)
++        {
++            int best = -1; float most = m.Waits ? 0 : float.MinValue; worth = 0;
++            float full = r.N >= 8 ? 0 : r.N == 7 ? .5f : r.N == 6 ? .8f : 1, price = m.Price * MindPrice * full;
++            int before = -1;
++            for (int i = 0; i < r.N;)
++            {
++                int n = MindSpan(m, r, i), kind = r.Kind[i];
++                if (kind < MindRow.Shut)
++                {
++                    int flags = MindFlags(r, i, n);
++                    bool joins = MindJoins(r, i, n);
++                    int links = r.Chain > 0 && (joins || (flags & 2) != 0) ? r.Chain : 0;
++                    int helps = MindHelps(m, r, kind);
++                    float v = MindWorth(m, kind, n, flags, links, helps), over = v - price * (n - MindBack * MaskClimb.PullAfter(r.Since));
++                    if (m.Reads && MaskClimb.RoadRule > 0)
++                    {
++                        if (helps > 0 && MaskClimb.UsesUp) over -= MindUse * m.Gain[kind];
++                        if (MaskClimb.RoadRule == 7 && helps <= 0 && r.Call >= 0 && r.CallLeft > .1f) over -= NWaste * MindAnswer(m, r, r.Call);
++                        over += MindSets(m, r, kind, n);
++                        if (m.Mate[kind] >= 0) over += MindSets(m, r, m.Mate[kind], n);
++                    }
++                    if (joins)
++                    {
++                        int a = MindSpan(m, r, before), b = MindSpan(m, r, i + n), side = r.Kind[before];
++                        over += MindWorth(m, side, Math.Min(m.Cap, a + b), 1, links + 1) - Math.Max(m.Worth[side, a], price * a) - Math.Max(m.Worth[side, b], price * b);
++                    }
++                    else if (r.Chain > 0 && links == 0) over -= MaskClimb.ChainPower * Math.Min(MaskClimb.ChainTop, r.Chain) * m.Price * MindChain;
++                    if (r.N >= 8) over += 1000;
++                    if (over > most) { most = over; best = i; worth = v; }
++                }
++                before = i;
++                i += n;
++            }
++            return best;
++        }
++
++        // What leaving that thing now would bring the clicks after it.
++        static float MindAnswer(MindSelf m, MindRow r, int kind)
++        {
++            float most = 0;
++            if (kind < 0) return 0;
++            for (int k = 0, n; k < r.N; k += n) { n = MindSpan(m, r, k); if (r.Kind[k] == kind) most = Math.Max(most, MindHits(m, kind, n, 1) - MindHits(m, kind, n, 0)); }
++            return most;
++        }
++        static float MindSets(MindSelf m, MindRow r, int kind, int n)
++        {
++            if (!MaskClimb.LeavesBy(kind, n)) return 0;
++            if (MaskClimb.RoadRule == 7) return NCall * MindAnswer(m, r, m.NextOf[kind]);
++            if (MaskClimb.UsesUp) return r.Left[kind] > 1 ? 0 : MindSet * m.Gain[kind];
++            return MindSet * m.Gain[kind] * Math.Max(0, m.Stand[kind] - Math.Max(0, r.Left[kind])) / MindGap;
++        }
++
++        static float MindLeft(MindSelf m, MindRow r)
++        {
++            float v = 0;
++            if (m.Reads && MaskClimb.RoadRule > 0) for (int t = 0; t < 10; t++) if (r.Left[t] > 0) v += MindSet * m.Gain[t] * (MaskClimb.UsesUp ? 1 : r.Left[t] / MindGap);
++            for (int i = 0; i < r.N;)
++            {
++                int n = MindSpan(m, r, i);
++                if (r.Kind[i] < MindRow.Shut) v += Math.Max(m.Worth[r.Kind[i], n], m.Price * n * .9f);
++                i += n;
++            }
++            return .85f * v + (r.Chain > 0 ? MaskClimb.ChainPower * Math.Min(MaskClimb.ChainTop, r.Chain) * m.Price * MindChain : 0);
++        }
++
++        // One future after the first move: the damage made in it, later damage worth a little less.
++        static float MindPlay(MindSelf m, MindRow r, float t, float room)
++        {
++            float sum = 0, was = 0, worth = 0;
++            while (t < MindAhead)
++            {
++                room += m.Come * (t - was); was = t;
++                int at = r.N == 0 ? -1 : MindQuick(m, r, out worth);
++                if (at < 0) { t += MindPass(m, r, 0); continue; }
++                int n = MindSpan(m, r, at), flags = MindFlags(r, at, n);
++                bool joins = MindJoins(r, at, n);
++                int links = r.Chain > 0 && (joins || (flags & 2) != 0) ? r.Chain : 0;
++                sum += MindFits(worth, room) * MindWhen(m, t);
++                room = Math.Max(0, room - worth);
++                MindCast(m, r, at, n, flags, links, joins);
++                t += MindPass(m, r, MindGap);
++            }
++            return sum + MindLeft(m, r) * MindWhen(m, t);
++        }
++
++        // More than there is to strike comes back into the big block's gauge.
++        static float MindFits(float worth, float room) => worth <= room ? worth : room + (worth - room) * MindOver;
++
++        // A cast before anybody is in the light waits there, and spends itself on the first few.
++        static float MindWhen(MindSelf m, float t) => (t < m.Dark ? MindDark : 1) * (float)Math.Exp(-MindFade * Math.Max(t, m.Dark));
++
++        // The damage that could be done now by a piece of that size: shields, shut plates and a boss's marks counted.
++        static float MindRoom(MaskClimb c, int size)
++        {
++            float room = 0;
++            foreach (var e in c.Pack)
++            {
++                if (e.Hp <= 0 || e.Delay > 0 || e.X > MaskClimb.Lit + 60 || e.Guard > 0 || MaskClimb.Shrugs(e, size)) continue;
++                room += e.Hp - c.MarkOf(e);
++            }
++            foreach (var s in c.Shots) room -= Math.Max(0, s.Left) * s.Power;
++            return Math.Max(0, room);
++        }
++
++        static void MindLook(MindSelf m, MaskClimb c, bool old)
++        {
++            m.Of0 = c;
++            var fused = c.Fused;
++            m.Cap = c.PieceCap;
++            m.Period = c.DrawPeriod;
++            m.FallKinds = 0; m.Price = 0;
++            int echo = c.RankOf(RowCard.Echo);
++            m.Echo = echo > 0 ? (int)RowCards.Number(RowCard.Echo, echo) : 99;
++            m.Both = c.RankOf(RowCard.BothBarrels) > 0 ? 170 : 0;
++            m.Refill = c.RankOf(RowCard.Refill) > 0;
++            int crowd = 0;
++            m.Dark = 99;
++            foreach (var e in c.Pack)
++            {
++                if (e.Hp <= 0 || e.Delay > 0) continue;
++                if (e.Visible) { crowd++; m.Dark = 0; }
++                else m.Dark = Math.Min(m.Dark, (e.X - MaskClimb.Lit) / Math.Max(60, e.Speed));
++            }
++            m.Dark = Math.Min(m.Dark, 6);
++            m.Domino = c.RankOf(RowCard.Domino) > 0 ? RowCards.Number(RowCard.Domino, c.RankOf(RowCard.Domino)) * Math.Max(3, crowd) : 0;
++            m.Thorn = c.Sprouts ? c.CarrierOf(MaskClimb.Thorn) : -1;
++            foreach (int k in c.Worn)
++            {
++                if (c.Broken(k)) continue;
++                m.Falls[m.FallKinds++] = k;
++                int mate = c.PartnerOf(k), level = c.Levels[k];
++                bool bow = k == MaskClimb.Bow || mate == MaskClimb.Bow;
++                int shots = !bow || level < 2 ? 1 : level == 2 ? 2 : level == 3 ? 3 : 5;
++                float times = 1 + MaskClimb.LevelHits * (level - 1) + MaskClimb.ShotHits * (shots - 1), power = MaskClimb.HitPower[k], rate = 0;
++                var a = MindTable(k); var b = mate >= 0 ? MindTable(mate) : a;
++                m.Best[k] = c.BestFor(k); m.Mate[k] = mate;
++                m.Need[k] = MaskClimb.LeavesAt(k); m.Stand[k] = c.StandsFor(k); m.Flat[k] = MaskClimb.RoadFlat * (1 + MaskClimb.LevelHits * (level - 1)) * power;
++                if (mate >= 0) { m.Need[mate] = MaskClimb.LeavesAt(mate); m.Stand[mate] = c.StandsFor(mate); m.Mate[mate] = k; }
++                for (int n = 1; n <= 7; n++)
++                {
++                    m.Cost[k, n] = old ? 1 : c.PriceOf(k, n);
++                    m.Worth[k, n] = Math.Max(a[n - 1], b[n - 1]) * times * power * m.Cost[k, n];
++                    if (n <= 3) rate = Math.Max(rate, m.Worth[k, n] / n);
++                }
++                m.Gift[k] = MaskClimb.GiftHits * power;
++                m.Team[k] = 0;
++                foreach (int o in c.Worn) if (c.Answers(o, k)) m.Team[k] += (MaskClimb.HelperHits + c.Levels[o] - 1) * 14;
++                // Stone mends the weakest mask with every cast, whatever its size.
++                m.Extra[k] = 0;
++                if (k == MaskClimb.Stone || mate == MaskClimb.Stone)
++                {
++                    int lost = 0;
++                    foreach (int o in c.Worn) if (!c.Broken(o)) lost = Math.Max(lost, c.Full(o) - c.Masks[o]);
++                    m.Extra[k] = Math.Min(lost, level >= 2 ? MaskClimb.MendMore : MaskClimb.MendOne) * MindMend;
++                }
++                m.Price += rate;
++            }
++            m.Price /= Math.Max(1, m.FallKinds);
++            // What one thing brings one click of another mask, in the mean.
++            for (int t = 0; t < 10; t++)
++            {
++                m.Gain[t] = 0; int others = 0;
++                foreach (int k in c.Worn)
++                {
++                    if (c.Broken(k) || k == t || m.Mate[k] == t) continue;
++                    others++;
++                    for (int n = 1; n <= 3; n++) m.Gain[t] += (MaskClimb.RoadRule == 6 ? n == 1 ? 0 : n == 2 ? .5f : .3f : MaskClimb.RoadRule == 5 ? n == 1 ? .8f : 0 : n == 1 ? .5f : .25f) * (MindHits(m, k, n, 1) - MindHits(m, k, n, 0));
++                }
++                if (others > 0) m.Gain[t] /= others;
++            }
++            int road = c.RoadNow();
++            for (int t = 0; t < 10; t++) m.Now.Left[t] = m.Reads ? c.LeftOf(t, road) : 0;
++            m.Now.Call = m.Reads && MaskClimb.RoadRule == 7 ? c.Called : -1; m.Now.CallLeft = c.CallLeft;
++            foreach (int k in c.Worn) { m.NextOf[k] = c.CallOf(k); if (m.Mate[k] >= 0) m.NextOf[m.Mate[k]] = m.NextOf[k]; }
++            var r = m.Now;
++            r.N = c.Row.Count;
++            for (int i = 0; i < r.N; i++)
++            {
++                var t = c.Row[i];
++                r.Kind[i] = (byte)(t.Big || t.Ice > 0 || c.Broken(t.Kind) ? MindRow.Shut + (i & 1) : t.Kind);
++                r.Flag[i] = (byte)((t.Gift != 0 ? 1 : 0) | (t.Link ? 2 : 0) | (t.Gold ? 4 : 0));
++            }
++            r.Chain = c.Chain; r.Next = c.Broken(c.Next) ? m.Falls[0] : c.Next; r.At = 0;
++            r.Due = c.AlikeDue; r.Since = c.SinceClick; r.Draw = Math.Max(.02f, (1 - c.DrawProgress) * m.Period);
++            r.Grow = c.Sprouts ? Math.Max(.02f, (1 - c.GrowShare) * MaskClimb.SproutEvery) : 99;
++        }
++
++        static float[] MindTable(int kind) => MaskClimb.BestOf[kind] == 1 ? MaskClimb.OnesHits : MaskClimb.BestOf[kind] == 2 ? MaskClimb.PairHits : MaskClimb.ThreeHits;
++
++        static int Mind(MaskClimb c, int saved, bool reads, bool waits, bool old = false)
++        {
++            // Leaders change the row's rules; no run of the lab has one.
++            if (c.Lead >= 0) return Hold(c, saved);
++            if (BigNow(c, saved, out int big)) return big;
++            if (c.Health <= 0) return -1;
++            var m = mindNow ??= new MindSelf();
++            m.Reads = reads; m.Waits = waits;
++            MindLook(m, c, old);
++            var now = m.Now;
++            if (now.N == 0 || m.FallKinds == 0) return -1;
++            float room1 = MindRoom(c, 1), room3 = MindRoom(c, 3);
++            long seen = now.N * 31 + now.Next;
++            for (int i = 0; i < now.N; i++) seen = seen * 131 + now.Kind[i] * 8 + now.Flag[i];
++            seen = seen * 131 + now.Chain; seen = seen * 131 + saved; seen = seen * 131 + (long)(room1 / 150); seen = seen * 131 + (long)(room3 / 150);
++            if (reads) { for (int i = 0; i < 10; i++) seen = seen * 131 + (long)Math.Max(0, now.Left[i] * 4); seen = seen * 131 + now.Call + 1; }
++            seen = seen * 3 + (m.Dark > 0 ? 1 : 0); seen = seen * 5 + c.Floor;
++            if (MaskClimb.IdleAfter > 0) seen = seen * 3 + (c.ClockIdles ? 1 : 0);
++            if (m.Of == c && m.Seen == seen && m.Said < 0) return -1;
++            uint x = (uint)(seen ^ (seen >> 32)) | 1;
++            for (int i = 0; i < MindFutures * 24; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; m.Future[i] = m.Falls[(x >> 8) % (uint)m.FallKinds]; }
++            int best = -1;
++            // What walks in while it looks ahead.
++            float comes = 0;
++            foreach (var e in c.Pack) if (e.Hp > 0 && e.X > MaskClimb.Lit + 60 && e.Delay + (e.X - MaskClimb.Lit) / Math.Max(60, e.Speed) < MindAhead) comes += e.Hp;
++            m.Come = Math.Max(comes / MindAhead, m.Price * .3f);
++            float most = !waits || now.N >= MindFull && m.Dark <= 0 && room3 > 0 ? float.MinValue : MindTry(m, -1, 0, room3);
++            for (int k = 0; k < now.N; k += MindSpan(m, now, k))
++            {
++                if (now.Kind[k] >= MindRow.Shut || k == saved) continue;
++                int n = MindSpan(m, now, k), flags = MindFlags(now, k, n);
++                int links = now.Chain > 0 && ((flags & 2) != 0 || MindJoins(now, k, n)) ? now.Chain : 0;
++                float v = MindWorth(m, now.Kind[k], n, flags, links, MindHelps(m, now, now.Kind[k]));
++                float room = n >= 3 ? room3 : n == 2 ? MindRoom(c, 2) : room1;
++                v = MindTry(m, k, MindFits(v, room) * MindWhen(m, 0), Math.Max(0, room3 - v));
++                if (v > most) { most = v; best = k; }
++            }
++            m.Of = c; m.Seen = seen; m.Said = best;
++            return best;
++        }
++
++        // The mean over the futures, beginning with the piece at `first` (-1: waiting for the next block).
++        static float MindTry(MindSelf m, int first, float worth, float room)
++        {
++            float sum = 0;
++            var r = m.Sim;
++            for (int f = 0; f < MindFutures; f++)
++            {
++                r.From(m.Now);
++                r.At = f * 24;
++                float t;
++                if (first < 0) t = MindPass(m, r, 0);
++                else
++                {
++                    int n = MindSpan(m, r, first), flags = MindFlags(r, first, n);
++                    bool joins = MindJoins(r, first, n);
++                    int links = r.Chain > 0 && (joins || (flags & 2) != 0) ? r.Chain : 0;
++                    MindCast(m, r, first, n, flags, links, joins);
++                    t = MindPass(m, r, MindGap);
++                }
++                sum += MindPlay(m, r, t, room);
++            }
++            return worth + sum / MindFutures;
++        }
++
++        // --- LAB: three clicks ahead, one code for the reading and the blind twin ---
++        public static float POne = .52f, PTwo = .94f, PPair = .76f, PLike = .11f, PHold = 6, PLink = 9.4f, PThing = 1, PItself = 2, PLater = .95f;
++        public static int PDeep = 3;
++        sealed class Look
++        {
++            public MaskClimb C; public bool Reads, Waits; public int Cap, Road;
++            // Hits by mask and size without the helpers', the helpers' at that size, and what one thing brings that mask in the mean.
++            public readonly float[,] Hits = new float[10, 8], Team = new float[10, 8]; public readonly float[] Gain = new float[10], Stand = new float[10], Whole = new float[10];
++            public readonly int[] Best = new int[10], Two = new int[10], Need = new int[10];
++        }
++        static int HelpersIn(Look l, int kind, float[] left)
++        {
++            int n = 0;
++            for (int k = 1; k < 6; k++) if (left[k] > .3f && k != kind && k != l.Two[kind]) n++;
++            return n;
++        }
++        static float Makes(Look l, int kind, int n, int links, int things)
++        {
++            float h = l.Hits[kind, Math.Min(7, n)], chain = MaskClimb.ChainTimes(links);
++            if (things > 0) switch (MaskClimb.RoadRule)
++            {
++                case 1:
++                    // The price is for the real blocks: the table holds it, so the step up is taken from the size above.
++                    h = l.Hits[kind, Math.Min(7, n + things * MaskClimb.RoadMore)]; break;
++                case 2: return h * chain + l.Team[kind, Math.Min(7, n)] + things * MaskClimb.RoadFlat * (1 + .3f * (l.C.LevelNow(kind) - 1));
++                case 3: case 4: h *= MaskClimb.RoadShare; break;
++            }
++            return h * chain + l.Team[kind, Math.Min(7, n)];
++        }
++        static float Rest(Look l, int[] r, int len, int chain, float[] left)
++        {
++            float v = 0;
++            int others = 0; float gain = 0;
++            for (int k = 0; k < len;)
++            {
++                int kind = r[k];
++                if (kind >= 100) { k++; continue; }
++                int n = 1; while (n < l.Cap && k + n < len && r[k + n] == kind) n++;
++                int b = l.Best[kind], like = 0;
++                for (int i = 0; i < len; i++) if ((i < k || i >= k + n) && r[i] == kind) like++;
++                if (n >= b) v += Math.Max(0, l.Hits[kind, Math.Min(7, n)] + l.Team[kind, Math.Min(7, n)] + (l.Reads && l.Need[kind] > 0 && n >= l.Need[kind] ? .5f * ThingLater(l, kind, l.Stand[kind]) : 0) - PHold);
++                else v += (l.Whole[kind] + (l.Reads && l.Need[kind] > 0 ? .5f * ThingLater(l, kind, l.Stand[kind]) : 0)) * n / b * (b == 2 ? PPair : n == 1 ? POne : PTwo) * (1 + PLike * like);
++                k += n;
++            }
++            if (chain > 0) v += PLink * Math.Min(MaskClimb.ChainTop, chain) * .5f;
++            if (l.Reads) for (int k = 1; k < 6; k++) if (left[k] > 0) v += ThingLater(l, k, left[k]);
++            return v;
++        }
++        // What a thing that stands so long still brings, over the clicks to come.
++        static float ThingLater(Look l, int kind, float left)
++        {
++            float gain = 0; int n = 0;
++            foreach (int j in l.C.Worn) if (j != kind && l.Two[j] != kind) { gain += l.Gain[j]; n++; }
++            gain = n > 0 ? gain / n : 0;
++            if (MaskClimb.UsesUp) return left > 1 ? PThing * gain * 1.3f + PItself : 0;
++            return (PThing * gain + PItself) * Others * left / ClickEvery;
++        }
++        static float Go(Look l, int[] r, int len, int at, int n, int chain, int mark, float[] left, int deep)
++        {
++            int kind = r[at];
++            bool joins = at > 0 && at + n < len && r[at - 1] == r[at + n] && r[at] != r[at - 1] && r[at - 1] < 100;
++            int links = chain > 0 && (joins || mark >= at && mark < at + n) ? chain : 0;
++            int things = l.Reads ? HelpersIn(l, kind, left) : 0;
++            float hits = Makes(l, kind, n, links, things);
++            var rest = new int[len]; int m = 0;
++            for (int i = 0; i < len; i++) if (i < at || i >= at + n) rest[m++] = r[i];
++            var now = (float[])left.Clone();
++            if (things > 0 && MaskClimb.UsesUp) for (int k = 1; k < 6; k++) if (k != kind && k != l.Two[kind]) now[k] = 0;
++            if (l.Need[kind] > 0 && n >= l.Need[kind]) now[kind] = Math.Max(now[kind], l.Stand[kind] + .3f);
++            int two = l.Two[kind];
++            if (two >= 0 && l.Need[two] > 0 && n >= l.Need[two]) now[two] = Math.Max(now[two], l.Stand[two] + .3f);
++            for (int k = 0; k < 10; k++) now[k] = Math.Max(0, now[k] - ClickEvery);
++            int nextChain = joins || links > 0 ? links + 1 : 0, nextMark = joins ? at - 1 : -1;
++            float best = Rest(l, rest, m, nextChain, now);
++            if (deep <= 1) return hits + best;
++            float go = float.MinValue;
++            for (int k = 0; k < m;)
++            {
++                int s = 1; if (rest[k] < 100) while (s < l.Cap && k + s < m && rest[k + s] == rest[k]) s++;
++                if (rest[k] < 100) go = Math.Max(go, Go(l, rest, m, k, s, nextChain, nextMark, now, deep - 1));
++                k += s;
++            }
++            if (go == float.MinValue) return hits + best;
++            // Who may wait may also stop here; who never waits has to click on.
++            return hits + PLater * (l.Waits ? Math.Max(best, go) : go) + (1 - PLater) * best;
++        }
++        static int Ahead(MaskClimb c, int saved, bool reads, bool waits)
++        {
++            if (BigNow(c, saved, out int big)) return big;
++            var l = new Look { C = c, Reads = reads, Waits = waits, Cap = c.PieceCap, Road = c.RoadNow() };
++            for (int k = 0; k < 10; k++) { l.Two[k] = -1; }
++            foreach (int k in c.Worn)
++            {
++                l.Two[k] = c.PartnerOf(k);
++                l.Best[k] = c.BestFor(k);
++                l.Need[k] = MaskClimb.LeavesAt(k);
++                l.Stand[k] = c.StandsFor(k);
++                if (l.Two[k] >= 0) { int t = l.Two[k]; l.Need[t] = MaskClimb.LeavesAt(t); l.Stand[t] = c.StandsFor(t); l.Two[t] = k; }
++                for (int s = 1; s < 8; s++) { l.Team[k, s] = c.TeamFor(k, s); l.Hits[k, s] = c.HitsFor(k, s) - l.Team[k, s]; }
++                l.Whole[k] = l.Hits[k, l.Best[k]] + l.Team[k, l.Best[k]];
++                if (MaskClimb.RoadRule > 0) l.Gain[k] = .5f * (Makes(l, k, 1, 0, 1) - Makes(l, k, 1, 0, 0)) + .2f * (Makes(l, k, 2, 0, 1) - Makes(l, k, 2, 0, 0)) + .3f * (Makes(l, k, 3, 0, 1) - Makes(l, k, 3, 0, 0));
++            }
++            var left = new float[10];
++            if (reads) for (int k = 1; k < 6; k++) left[k] = c.LeftOf(k, l.Road);
++            int len = c.Row.Count, mark = -1, at = -1;
++            var r = new int[len];
++            for (int i = 0; i < len; i++) { r[i] = c.Row[i].Big || c.Row[i].Ice > 0 ? 100 + i : c.Row[i].Kind; if (mark < 0 && c.Row[i].Link) mark = i; }
++            float bestV = float.MinValue, none = Rest(l, r, len, c.Chain, left);
++            for (int k = 0; k < len;)
++            {
++                int s = 1; if (r[k] < 100) while (s < l.Cap && k + s < len && r[k + s] == r[k]) s++;
++                if (r[k] < 100 && k != saved)
++                {
++                    float v = Go(l, r, len, k, s, c.Chain, mark, left, PDeep);
++                    if (v > bestV) { bestV = v; at = k; }
++                }
++                k += s;
++            }
++            return waits && bestV < none && !Pressed(c) ? -1 : at;
++        }
++
++        [ThreadStatic] public static long LabFight, LabWaitLit, LabWaitDark, LabEmpty, LabRow, LabThin;
+         /// <summary>The slot this player would click now (-1: wait), for the editor's driver.</summary>
+-        public static int NextCast(MaskClimb c, Hand hand, int saved = -1, Random rng = null) => hand == Hand.Masher ? Biggest(c, saved) :
++        public static int NextCast(MaskClimb c, Hand hand, int saved = -1, Random rng = null) => hand >= Hand.HMix ? Waiter(c, saved, hand) : hand == Hand.GoldPlain ? GoldenPlain(c, saved) : hand == Hand.MOldWaits ? Mind(c, saved, false, true, true) : hand >= Hand.NRead ? Never(c, saved, hand == Hand.NRead, hand == Hand.NOld) : hand >= Hand.MRead ? Mind(c, saved, hand == Hand.MRead || hand == Hand.MReadWaits, hand >= Hand.MReadWaits) : hand >= Hand.PRead ? Ahead(c, saved, hand == Hand.PRead || hand == Hand.PReadWaits, hand >= Hand.PReadWaits) :
++            hand == Hand.Read ? Weigh(c, saved, true, false) : hand == Hand.Blind ? Weigh(c, saved, false, false) :
++            hand == Hand.ReadWaits ? Weigh(c, saved, true, true) : hand == Hand.BlindWaits ? Weigh(c, saved, false, true) : hand == Hand.Masher ? Biggest(c, saved) :
+             hand == Hand.Gold ? Golden(c, saved) :
+             hand == Hand.Any ? Whatever(c, saved, rng) :
+             hand == Hand.Setter ? SetUp(c, saved) :
++            hand == Hand.Picky ? Picks(c, saved, true) : hand == Hand.PickyLit ? Picks(c, saved, false) : hand == Hand.Sharp ? Think(c, saved, false) : hand == Hand.Small ? Smallest(c, saved) : hand == Hand.Unset ? Last(c, saved) : hand == Hand.SetPicky ? SetsThenPicks(c, saved) :
+             hand == Hand.Holder ? Hold(c, saved) : hand == Hand.Lights ? Lit(c, saved) : Think(c, saved);
+ 
+         // The piece that leaves a thing on the road which is not standing there (or nearly gone); -1: none.
+@@ -394,10 +1455,59 @@ namespace Drakepg.EditorTools
+                     int kind = c.Row[k - 1].Kind;
+                     if (!(c.ThingOf(kind, c.RoadNow())?.Left > 2) && MaskClimb.LeavesAt(kind) > 0) return k;
+                 }
+-            if (c.Quiet) return c.Row.Count >= MaskClimb.Slots - 1 ? Hold(c, saved) : -1;
++            if (c.Quiet) return c.Row.Count >= c.Room - 1 ? Hold(c, saved) : -1;
+             return Hold(c, saved);
+         }
+ 
++        // Never waits: what the Holder would cast, else the piece it costs least to spend.
++        static int Picks(MaskClimb c, int saved, bool dark)
++        {
++            int p = Hold(c, saved);
++            if (p >= 0) return p;
++            if (c.Quiet && !dark) return -1;
++            int at = -1; float least = float.MaxValue;
++            for (int k = 0; k < c.Row.Count; k += c.Span(k))
++            {
++                if (c.Row[k].Ice > 0 || k == saved || c.Row[k].Big) continue;
++                int n = c.Span(k), kind = c.Row[k].Kind, like = 0;
++                for (int i = 0; i < c.Row.Count; i++) if ((i < k || i >= k + n) && !c.Row[i].Big && c.Row[i].Kind == kind) like++;
++                float cost = n * 2 + like;
++                if (cost < least) { least = cost; at = k; }
++            }
++            return at;
++        }
++        // Never waits, but puts what is missing on the road first.
++        static int SetsThenPicks(MaskClimb c, int saved)
++        {
++            if (BigNow(c, saved, out int big)) return big;
++            int set = Sets(c, saved);
++            return set >= 0 ? set : Picks(c, saved, true);
++        }
++        // A Holder in the wrong order: what leaves a thing on the road goes last, after everything else worth casting.
++        static int Last(MaskClimb c, int saved)
++        {
++            if (BigNow(c, saved, out int big)) return big;
++            int p = -1; float best = 0; bool leaves = true;
++            for (int k = 0; k < c.Row.Count; k += c.Span(k))
++            {
++                if (c.Row[k].Ice > 0 || k == saved || c.Row[k].Big) continue;
++                int n = c.SizeAt(k), kind = c.Row[k].Kind;
++                float v = n >= c.BestFor(kind) ? 3 + n : c.Bridges(k, n) ? 4 : Pressed(c) ? n * .5f : 0;
++                if (c.LinksOf(k, n) > 0) v += 2;
++                bool l = c.Leaves(kind, n);
++                if (v <= 0) continue;
++                if (p < 0 || leaves && !l || leaves == l && v > best) { best = v; p = k; leaves = l; }
++            }
++            return p;
++        }
++        // The worst of all: always the smallest piece.
++        static int Smallest(MaskClimb c, int saved)
++        {
++            int p = -1, best = 99;
++            for (int k = 0; k < c.Row.Count; k += c.Span(k)) if (c.Row[k].Ice <= 0 && k != saved && c.SizeAt(k) < best) { best = c.SizeAt(k); p = k; }
++            return p;
++        }
++
+         // Storm leading: a lone block goes to another piece of its mask that has room. False: nothing worth moving.
+         static bool Sort(MaskClimb c) => NextMove(c, out int from, out int to) && c.MoveBlock(from, to);
+ 
+@@ -438,6 +1548,24 @@ namespace Drakepg.EditorTools
+             return Biggest(c, saved);
+         }
+ 
++        // As Golden, but by the number without the road's share: does the number do the reading?
++        static int GoldenPlain(MaskClimb c, int saved)
++        {
++            int at = -1, most = 0, big = c.BigSlot;
++            bool even = false;
++            if (big >= 0 && Seen(c) > 0) return big;
++            for (int k = 0; k < c.Row.Count; k += c.Span(k))
++            {
++                if (c.Row[k].Big || c.Row[k].Ice > 0) continue;
++                int hits = c.HitsIf(k, 0);
++                if (hits == most) even = true;
++                if (hits <= most) continue;
++                most = hits; at = k; even = false;
++            }
++            if (at >= 0 && c.Span(at) == 1 && even) at = -1;
++            return at >= 0 && at != saved ? at : Biggest(c, saved);
++        }
++
+         static int Golden(MaskClimb c, int saved)
+         {
+             int at = c.BestPiece, big = c.BigSlot;
+@@ -469,7 +1597,7 @@ namespace Drakepg.EditorTools
+         }
+ 
+         // How near the row is to wasting a draw, and whether the masks are being hit: both make waiting dear.
+-        static bool Pressed(MaskClimb c) => c.Row.Count >= MaskClimb.Slots - 1 || c.Row.Count >= 6 && c.LandsIn(c.Striker) < .8f;
++        static bool Pressed(MaskClimb c) => c.Row.Count >= c.Room - 1 || c.Row.Count >= 6 && c.LandsIn(c.Striker) < .8f;
+ 
+         static int Hold(MaskClimb c, int saved)
+         {
+@@ -536,7 +1664,7 @@ namespace Drakepg.EditorTools
+         static readonly float[][] Size = { new[] { 1, 1.25f, 1.5f, 1.8f, 2.1f }, new[] { 1, 3.4f, 3.65f, 5.6f, 7 }, new[] { 1, 2, 4.2f, 6.4f, 8.8f } };
+         static float Worth(int kind, int n, int links) => 22 * Size[MaskClimb.BestOf[kind] - 1][Math.Min(5, n) - 1] * MaskClimb.ChainTimes(links) * (1 + .25f * (n + links - 1));
+ 
+-        static int Think(MaskClimb c, int saved)
++        static int Think(MaskClimb c, int saved, bool waits = true)
+         {
+             if (BigNow(c, saved, out int big)) return big;
+             var kinds = new List<int>();
+@@ -554,7 +1682,7 @@ namespace Drakepg.EditorTools
+                     float v = Line(kinds, k, n, mark, c.Chain, cap, 3, out float now);
+                     // A weak cast now is worth it only when the row must move or when it opens a line.
+                     // Otherwise it waits for the piece's best size, as the holder does.
+-                    if (!Pressed(c) && n < c.BestFor(kinds[k]) && !c.Bridges(k, n) && c.LinksOf(k, n) == 0) v = 0;
++                    if (waits && !Pressed(c) && n < c.BestFor(kinds[k]) && !c.Bridges(k, n) && c.LinksOf(k, n) == 0) v = 0;
+                     v = Led(c, k, n, v);
+                     if (v > bestValue) { bestValue = v; bestAt = k; }
+                 }
+diff --git a/unity/Assets/Scripts/Rules/MaskClimb.Finds.cs b/unity/Assets/Scripts/Rules/MaskClimb.Finds.cs
+index 25f5cb9..f18e04f 100644
+--- a/unity/Assets/Scripts/Rules/MaskClimb.Finds.cs
++++ b/unity/Assets/Scripts/Rules/MaskClimb.Finds.cs
+@@ -20,7 +20,7 @@ namespace Drakepg.Rules
+         /// <summary>This climb has that curse.</summary>
+         public bool Under(ClimbCurse curse) => InRun && (Depth >= CurseDepth(curse) || Toll == (int)curse);
+         /// <summary>The blocks the row holds.</summary>
+-        public int Room => Under(ClimbCurse.ShortRow) ? ShortSlots : Slots;
++        public int Room => Under(ClimbCurse.ShortRow) ? ShortSlots : RowHolds > 0 ? RowHolds : Slots;
+         int fallen;
+ 
+         // --- Row cards ---
+diff --git a/unity/Assets/Scripts/Rules/MaskClimb.Jumps.cs b/unity/Assets/Scripts/Rules/MaskClimb.Jumps.cs
+index 213a053..54624b3 100644
+--- a/unity/Assets/Scripts/Rules/MaskClimb.Jumps.cs
++++ b/unity/Assets/Scripts/Rules/MaskClimb.Jumps.cs
+@@ -29,8 +29,8 @@ namespace Drakepg.Rules
+         // Two masks in one count by the better of the two at each size.
+         float HitsBy(int kind, int size) => IsFused(kind) ? Math.Max(TableOf(fuseA)[size - 1], TableOf(fuseB)[size - 1]) : TableOf(kind)[size - 1];
+         /// <summary>The hits a piece makes, all its shots together.</summary>
+-        int HitsOf(int kind, int size, int gifts, int links, float boost, int count) =>
+-            Math.Max(1, (int)Math.Round((HitsBy(kind, size) * (1 + LevelHits * (Levels[kind] - 1) + ShotHits * (count - 1)) + (gifts != 0 ? GiftHits : 0)) * ChainTimes(links) * boost));
++        int HitsOf(int kind, int size, int gifts, int links, float boost, int count, int more = 0) =>
++            Math.Max(1, (int)Math.Round((HitsBy(kind, Math.Min(7, size + more)) * PriceOf(kind, size) * (1 + LevelHits * (Levels[kind] - 1) + ShotHits * (count - 1)) + (gifts != 0 ? GiftHits : 0)) * ChainTimes(links) * boost));
+ 
+         /// <summary>A monster a jump can land on: anyone on the road in sight, in the dark too, in the air too; a boss only once it is in the light.</summary>
+         static bool JumpsTo(Foe e) => e.Hp > 0 && !e.Aimed && e.Impact <= 0 && e.Delay <= 0 && e.Guard <= 0 && e.Visible;
+@@ -299,8 +299,9 @@ namespace Drakepg.Rules
+             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
+             int joined = gifts, more = 0;
+             if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
+-            Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out _, out _, out int hits, out _);
++            Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out _, out _, out int hits, out int shots);
+             hits += LeadReach(LitAt(start));
++            hits += RoadHits(kind, size, gifts, LinksOf(start, size), Boost(start, size), shots, RoadNow(SkipFor(Leader)), roadAsked);
+             // What a card fires on top is part of the click, so of its number (an echoing triple said 34 and made 64).
+             if (Echoes(size)) hits *= 2;
+             if (InRun && Has(RowCard.BothBarrels))
+diff --git a/unity/Assets/Scripts/Rules/MaskClimb.Preview.cs b/unity/Assets/Scripts/Rules/MaskClimb.Preview.cs
+index 12aa2ae..7411863 100644
+--- a/unity/Assets/Scripts/Rules/MaskClimb.Preview.cs
++++ b/unity/Assets/Scripts/Rules/MaskClimb.Preview.cs
+@@ -200,6 +200,7 @@ namespace Drakepg.Rules
+             if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
+             Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out int effects, out int power, out int pierce, out int count);
+             pierce += LeadReach(LitAt(start));
++            pierce += RoadHits(kind, size, gifts, LinksOf(start, size), Boost(start, size), count, RoadNow(SkipFor(Leader)));
+             if (Leaves(kind, size)) into.Leaves = kind;
+             if (IsFused(kind) && Leaves(PartnerOf(kind), size)) { if (into.Leaves < 0) into.Leaves = PartnerOf(kind); else into.LeavesToo = PartnerOf(kind); }
+             size = Math.Min(3, size);
+diff --git a/unity/Assets/Scripts/Rules/MaskClimb.Pull.cs b/unity/Assets/Scripts/Rules/MaskClimb.Pull.cs
+new file mode 100644
+index 0000000..b219743
+--- /dev/null
++++ b/unity/Assets/Scripts/Rules/MaskClimb.Pull.cs
+@@ -0,0 +1,34 @@
++namespace Drakepg.Rules
++{
++    // LAB ONLY: rules against waiting. Every number at 0 is today's game, seed for seed.
++    public sealed partial class MaskClimb
++    {
++        // A click brings the next block nearer by so much of a block (DrawBeat is the clock alone).
++        internal static float PullBy = 0;
++        // A click sooner than so many seconds after the last one pulls less, by its share of them (0: always the whole pull).
++        internal static float PullOver = 0;
++        /// <summary>How much of a block a click brings, so long after the last one.</summary>
++        internal static float PullAfter(float since) => PullBy * (PullOver > 0 ? System.Math.Min(1, since / PullOver) : 1);
++        // Without a click for so many seconds the clock runs at a share.
++        internal static float IdleAfter = 0, IdleDraw = .5f;
++        // Written, never run: the row holds so many (0: nine).
++        internal static int RowHolds = 0;
++        // Written, never run: the block a click brings is of the mask that lies at the row's end (1), or next to the gap the click left (2).
++        internal static int Alike = 0;
++        internal static bool Pulls => PullBy > 0;
++        float sinceClick;
++        bool alikeDue;
++        public float SinceClick => sinceClick;
++        public bool ClockIdles => IdleAfter > 0 && row.Count > 0 && sinceClick >= IdleAfter;
++        public bool AlikeDue => alikeDue;
++        void Pull() { draw += PullAfter(sinceClick) * DrawPeriod; sinceClick = 0; if (Alike > 0) alikeDue = true; }
++        float ClockShare(float dt) { sinceClick += dt; return ClockIdles ? IdleDraw : 1; }
++        // The mask at the row's end takes the block that is due.
++        void MakeAlike()
++        {
++            if (!alikeDue) return;
++            alikeDue = false;
++            for (int i = row.Count - 1; i >= 0; i--) if (!row[i].Big && row[i].Ice <= 0 && !Broken(row[i].Kind)) { if (Span(StartOf(i)) < 3) Next = row[i].Kind; return; }
++        }
++    }
++}
+diff --git a/unity/Assets/Scripts/Rules/MaskClimb.Road.cs b/unity/Assets/Scripts/Rules/MaskClimb.Road.cs
+new file mode 100644
+index 0000000..6d2cbef
+--- /dev/null
++++ b/unity/Assets/Scripts/Rules/MaskClimb.Road.cs
+@@ -0,0 +1,112 @@
++using System;
++
++namespace Drakepg.Rules
++{
++    // LAB ONLY: the road idea in four shapes (scratchpad/road/bar.md). RoadRule 0 is today's game, seed for seed.
++    public sealed partial class MaskClimb
++    {
++        // 0 off, 1 the hits of one block more, 2 flat, 3 a share while it stands, 4 a share and used up.
++        internal static int RoadRule = 0;
++        // Blocks more a thing counts for (shape 1), and whether what helped is used up by the piece it helped.
++        internal static int RoadMore = 1;
++        // Shape 5: a lone block with a thing standing makes the hits of so many joined.
++        internal static int LoneAs = 3;
++        internal static bool RoadOnce = false;
++        internal static bool UsesUp => RoadOnce || RoadRule == 4;
++        internal static float RoadFlat = 6, RoadShare = 1.5f;
++        // True: a thing helps down every road (his masks choose the road themselves); false: only down its own.
++        internal static bool RoadAny = true;
++        // What a piece that leaves a thing still hits itself, by mask.
++        internal static float[] SetHits = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
++
++        // Shape 7: a thing calls one mask, the next on the stands; only the very next cast can answer, within so many seconds.
++        internal static float CallFor = 3;
++        // The helper: the call goes to the mask that gains most by it; a cast that does not answer a standing call makes this share of its hits.
++        internal static bool CallBest = false;
++        internal static float Wrong = 1;
++        public int Called { get; private set; } = -1;
++        float callLeft;
++        public float CallLeft => Called >= 0 ? callLeft : 0;
++        public bool MayAnswer(int kind) => Called >= 0 && callLeft > 0 && kind == Called;
++        /// <summary>Whom a thing left by this mask's blocks would call.</summary>
++        public int CallOf(int kind)
++        {
++            if (CallBest) { int b = -1, g = 0; foreach (int k in worn) if (k != kind && k != PartnerOf(kind) && !Broken(k)) { int d = HitsOf(k, 1, 0, 0, 1, 1, RoadMore) + HitsOf(k, 2, 0, 0, 1, 1, RoadMore) - HitsOf(k, 1, 0, 0, 1, 1) - HitsOf(k, 2, 0, 0, 1, 1); if (d > g) { g = d; b = k; } } return b; }
++            int i = Array.IndexOf(worn, kind);
++            if (i < 0) i = Array.IndexOf(worn, PartnerOf(kind));
++            for (int j = 1; i >= 0 && j < worn.Length; j++) { int k = worn[(i + j) % worn.Length]; if (k != kind && k != PartnerOf(kind) && !Broken(k)) return k; }
++            return -1;
++        }
++        void Call(int kind) { if (RoadRule == 7) { Called = CallOf(kind); callLeft = CallFor; } }
++        void StepCall(float dt) { if (Called >= 0 && (callLeft -= dt) <= 0) Called = -1; }
++
++        // A thing on that road helps pieces of another mask; a fused pair is not helped by either of its own.
++        bool Helps(Thing t, int kind, int road) => t.Stands && t.Left > 0 && t.Kind != kind && t.Kind != PartnerOf(kind) && (RoadAny || road < 0 || t.Road < 0 || t.Road == road);
++        // Two of one kind on two roads count once.
++        public int HelpsNow(int kind, int road) { int n = 0, kinds = 0; foreach (var t in Things) if (Helps(t, kind, road) && (kinds & 1 << t.Kind) == 0) { n++; kinds |= 1 << t.Kind; } return n; }
++        /// <summary>The seconds the longest-standing thing of this mask has left, on any road that counts.</summary>
++        public float LeftOf(int kind, int road) { float most = 0; foreach (var t in Things) if (t.Kind == kind && t.Left > most && (RoadRule > 0 && RoadAny || t.Road == road)) most = t.Left; return most; }
++        public int StandsHere(int kind, int road) { int n = 0; foreach (var t in Things) if (t.Stands && t.Left > 0 && t.Kind != kind && t.Kind != PartnerOf(kind) && (road < 0 || t.Road < 0 || t.Road == road)) n++; return n; }
++        public bool HelpsKind(Thing t, int kind) => t.Kind != kind && t.Kind != PartnerOf(kind);
++
++        internal float PriceOf(int kind, int size)
++        {
++            if (RoadRule == 0) return 1;
++            float p = Leaves(kind, size) ? SetHits[kind] : 1;
++            if (IsFused(kind) && Leaves(fuseB, size)) p = Math.Min(p, SetHits[fuseB]);
++            return p;
++        }
++
++        // The hits the things on that road add to a piece thrown down it. `things` >= 0: as if so many helped (the hands ask).
++        int RoadHits(int kind, int size, int gifts, int links, float boost, int count, int road, int things = -1)
++        {
++            if (RoadRule == 0 || !Jumps) return 0;
++            if (RoadRule == 7) return (things >= 0 ? things > 0 : MayAnswer(kind)) ? HitsOf(kind, size, gifts, links, boost, count, RoadMore) - HitsOf(kind, size, gifts, links, boost, count) : things < 0 && Wrong < 1 && Called >= 0 && callLeft > 0 && kind != Called ? (int)Math.Round(HitsOf(kind, size, gifts, links, boost, count) * (Wrong - 1)) : 0;
++            if (things < 0 && Things.Count == 0) return 0;
++            int n = 0;
++            float flat = 0;
++            if (things >= 0) { n = things; flat = things * RoadFlat * (1 + LevelHits * (Levels[kind] - 1)); }
++            else
++            {
++                int kinds = 0;
++                foreach (var t in Things) if (Helps(t, kind, road) && (kinds & 1 << t.Kind) == 0) { n++; kinds |= 1 << t.Kind; flat += RoadFlat * (1 + LevelHits * (Levels[t.Kind] - 1)); }
++            }
++            if (n == 0) return 0;
++            int plain = HitsOf(kind, size, gifts, links, boost, count);
++            if (RoadRule == 6) return size >= 2 ? HitsOf(kind, size, gifts, links, boost, count, n * RoadMore) - plain : 0;
++            if (RoadRule == 5) return size == 1 ? HitsOf(kind, size, gifts, links, boost, count, LoneAs - 1) - plain : 0;
++            return RoadRule == 1 ? HitsOf(kind, size, gifts, links, boost, count, n * RoadMore) - plain : RoadRule == 2 ? (int)Math.Round(flat) : (int)Math.Round(plain * (RoadShare - 1));
++        }
++
++        // Used up: what helped this piece goes with it.
++        void UseUp(int kind, int road)
++        {
++            if (RoadRule == 7) { Called = -1; return; }
++            if (!UsesUp) return;
++            foreach (var t in Things) if (Helps(t, kind, road)) t.Left = 0;
++        }
++
++        /// <summary>What the block says, with that many things helping (-1: as the road is, 0: without the road).</summary>
++        public int HitsIf(int start, int things)
++        {
++            if (!Jumps || start < 0 || start >= row.Count || row[start].Big) return 0;
++            roadAsked = things;
++            int n = HitsAt(start);
++            roadAsked = -1;
++            return n;
++        }
++        int roadAsked = -1;
++        /// <summary>A piece's hits at that size without chain, gift or road.</summary>
++        public int HitsFor(int kind, int size)
++        {
++            size = Math.Min(7, size);
++            Shape(kind, size, 0, 0, 1, out _, out _, out int hits, out _);
++            return hits + TeamHits(kind, size);
++        }
++        /// <summary>The seconds a thing of this mask would stand if it were made new now.</summary>
++        public float StandsFor(int kind) => StandFor + StandLevel * (Levels[kind] - 1);
++        public int TeamFor(int kind, int size) => TeamHits(kind, Math.Min(7, size));
++        public int TeamAt(int start) => TeamHits(row[start].Kind, Span(start));
++        public int LevelNow(int kind) => Levels[kind];
++    }
++}
+diff --git a/unity/Assets/Scripts/Rules/MaskClimb.Things.cs b/unity/Assets/Scripts/Rules/MaskClimb.Things.cs
+index 983b2c2..187e005 100644
+--- a/unity/Assets/Scripts/Rules/MaskClimb.Things.cs
++++ b/unity/Assets/Scripts/Rules/MaskClimb.Things.cs
+@@ -50,12 +50,16 @@ namespace Drakepg.Rules
+         internal static float IcePace = .5f, PushSmall = .12f, PushBig = .4f, CloudBeat = 1.5f;
+ 
+         /// <summary>The joined blocks it takes for this mask to leave its thing on the road (0: it leaves none).</summary>
+-        public static int LeavesAt(int kind) => Leaving && kind >= 0 && kind < Kinds ? ThingNeeds[kind] : 0;
++        public static int LeavesAt(int kind) => Leaving && kind >= 0 && kind < Kinds && ThingNeeds[kind] > 0 ? ThingNeeds[kind] - (Shorts(kind) ? 1 : 0) : 0;
++        static bool Shorts(int kind) => Short == 1 || Short == 2 && ThingNeeds[kind] == 3;
++        // LAB: 1 = the piece one block short of a full one leaves the thing, and only that one.
++        internal static int Short = 0;
++        public static bool LeavesBy(int kind, int blocks) => LeavesAt(kind) > 0 && (Shorts(kind) ? blocks == LeavesAt(kind) : blocks >= LeavesAt(kind));
+         /// <summary>Where on the lane this mask's thing stands, and half its width.</summary>
+         public static float ThingAt(int kind) => ThingSpots[kind];
+         public static float ThingHalf(int kind) => ThingHalves[kind];
+         /// <summary>A cast of `blocks` of this mask leaves its thing (setup climbs, while shots leap).</summary>
+-        public bool Leaves(int kind, int blocks) => Jumps && LeavesAt(kind) > 0 && blocks >= LeavesAt(kind);
++        public bool Leaves(int kind, int blocks) => Jumps && LeavesBy(kind, blocks);
+ 
+         /// <summary>The thing of this mask that stands on this road (null: none).</summary>
+         public Thing ThingOf(int kind, int road)
+@@ -87,6 +91,7 @@ namespace Drakepg.Rules
+             t.Beat = 0;
+             t.Met.Clear();
+             Events.Add((Effect.Leave, null, kind));
++            Call(kind);
+         }
+ 
+         bool At(Thing t, Foe e) => e.Hp > 0 && e.Delay <= 0 && OnRoad(t.Road, e) && !e.Airborne && !e.Aimed && e.Impact <= 0 && e.Velocity <= 0 && e.Height <= 0;
+@@ -111,6 +116,7 @@ namespace Drakepg.Rules
+ 
+         void StepThings(float dt)
+         {
++            StepCall(dt);
+             for (int i = Things.Count - 1; i >= 0; i--)
+             {
+                 var t = Things[i];
+diff --git a/unity/Assets/Scripts/Rules/MaskClimb.cs b/unity/Assets/Scripts/Rules/MaskClimb.cs
+index 78da362..b6d481c 100644
+--- a/unity/Assets/Scripts/Rules/MaskClimb.cs
++++ b/unity/Assets/Scripts/Rules/MaskClimb.cs
+@@ -512,6 +512,7 @@ namespace Drakepg.Rules
+                 Joined++;
+             }
+             if (stays) Keeps(start, size); else row.RemoveRange(start, size);
++            Pull();
+             // A fuse's own casts never end a chain.
+             if (plans != null) MoveChain(start, joins, links, burning || size >= SmashSize && Charger?.InReach == true);
+             Shape(kind, size, gifts, links, boost, out int effects, out int power, out int pierce, out int count);
+@@ -524,6 +525,8 @@ namespace Drakepg.Rules
+             var lead = Leader;
+             var skip = SkipFor(lead);
+             int road = RoadNow(skip);
++            pierce += RoadHits(kind, blocks, gifts, links, boost, count, road);
++            UseUp(kind, road);
+             int share = Jumps ? ShareOf(pierce, count, 0) : pierce;
+             var first = Launch(kind, effects, power, share, size, 0, road: road);
+             first.Links = links;
+@@ -614,7 +617,8 @@ namespace Drakepg.Rules
+             StepFinds(dt);
+             StepLead(dt);
+             StepWards(dt);
+-            if ((draw += (plans != null && Refill && row.Count <= LowRow ? LowDraw : Jumps && Quiet ? RestDraw : 1) * dt) >= DrawPeriod)
++            float clock = ClockShare(dt);
++            if ((draw += clock * (plans != null && Refill && row.Count <= LowRow ? LowDraw : Jumps && Quiet ? RestDraw : 1) * dt) >= DrawPeriod)
+             {
+                 draw -= DrawPeriod;
+                 // A broken mask's block is drawn and dropped, so the draw order never changes. While shots leap no beat is lost
+@@ -622,6 +626,7 @@ namespace Drakepg.Rules
+                 for (int i = 0; Jumps && i < 40 && Health > 0 && Broken(Next); i++) DrawNext();
+                 if (row.Count < Room)
+                 {
++                    MakeAlike();
+                     bool lands = !Broken(Next);
+                     if (lands) { row.Add(new Tile(Next) { Gold = NextGold }); Fell(); }
+                     DrawNext();

@@ -38,7 +38,9 @@ The fight and the town of 2026-12-23 (hits, bosses, the city won back):
     dotnet bots.dll out 90                          # what is left in the light and in the air as a floor ends
     dotnet bots.dll nan 60                          # no place or wind-up ever stops being a number
 
-They run on every core and take half a minute to a minute: start one hand a call, not all at once.
+They run on every core and take half a minute to a minute: start one hand a call, not all at once. `runs` takes no `worn=` (it always plays the masks of the start); `loss`, `feel` and `far` do.
+
+**Is waiting the best way to play?** `Holder` against `Picky` says it wins 26 more in 100 (22 to 30 on three sets of masks). The strongest hands found so far, one that may wait and one that never does, say about 18 (12 to 25, depths 2 and 3, a click every 1.3 s). They are not in here: `docs/research/2026-12-23_road_idea/lab.patch` puts them, and a `lab` command that plays any three masks at any depth, into a copy of the project (how: the README beside it).
 
 - mashA: the largest group every 200 ms, ties to the left, singles when nothing else. No slow time.
 - mashB: the leftmost mask every 120 ms.
