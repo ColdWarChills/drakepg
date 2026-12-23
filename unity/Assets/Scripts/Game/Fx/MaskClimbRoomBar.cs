@@ -48,11 +48,11 @@ namespace Drakepg
             lightBox.style.overflow = Overflow.Hidden;
             MakeClimbSide();
             // The ink he has.
-            inkBox = Ui.Rect(Root, 120, 18, 112, 34, Color.clear);
+            inkBox = Ui.Rect(Root, 120, 18, 134, 34, Color.clear);
             inkBox.name = "room-ink";
-            Ui.Size(new ClimbStrip(inkBox) { Slant = 9 }, 112, 30);
+            Ui.Size(new ClimbStrip(inkBox) { Slant = 9 }, 134, 30);
             new InkPot(inkBox, 16, 4, 22).Paint(PotBody, PotLine);
-            inkWord = Ui.Text(inkBox, 46, 15, P.Ink.ToString(), 19, ClimbSkin.Words, true, 0, .5f);
+            inkWord = Ui.Text(inkBox, 46, 15, InkSaid(P.Ink), 19, ClimbSkin.Words, true, 0, .5f);
             Fonts.Heavy(inkWord);
             shownInk = P.Ink;
             flight = new InkFlight(Root);
@@ -119,7 +119,7 @@ namespace Drakepg
                 less.Set(depth > 1);
                 more.Set(depth < P.RunDepth);
             }
-            if (shownInk != P.Ink && !lighting) { shownInk = P.Ink; inkWord.text = shownInk.ToString(); }
+            if (shownInk != P.Ink && !lighting) { shownInk = P.Ink; inkWord.text = InkSaid(shownInk); }
         }
 
         /// <summary>The left side for the light that is next now.</summary>
@@ -150,7 +150,8 @@ namespace Drakepg
             var caption = Ui.Text(p, X, 18, next.Mastery ? "NEXT STEP" : "NEXT LIGHT", 13, ClimbSkin.Quiet, true, 0, .5f);
             caption.style.letterSpacing = 1.2f;
             Ui.Text(p, X + 86, 18, next.Mastery ? $"{P.Mastery[next.Mask] + 1} of {ClimbGrowth.Steps}" : $"{lights.Lit} of {lights.All}", 13.5f, ClimbSkin.Quiet, true, 0, .5f);
-            Fonts.Title(Ui.Text(p, X, 41, name, 25, ClimbSkin.Words, false, 0, .5f));
+            // "Stone" beside a house read as a building (2026-12-23).
+            Fonts.Title(Ui.Text(p, X, 41, next.Mask >= 0 && !next.Mastery ? name + " mask" : name, 25, ClimbSkin.Words, false, 0, .5f));
             Ui.Text(p, X, 57, line, 15, ClimbSkin.Words, false, 0, 0, 282);
             if (CanPay(next))
             {
@@ -201,11 +202,13 @@ namespace Drakepg
         // --- The ink: the count, and its way from the key to the house ---
 
         int shownInk;
+        // The pot never stands without its word: in white on the dark it was taken for a drink.
+        static string InkSaid(int ink) => ink + " ink";
 
         void SpendInk()
         {
             int from = shownInk, to = shownInk = P.Ink;
-            Anim.Float(0, 1, .55f, u => inkWord.text = Mathf.RoundToInt(Mathf.Lerp(from, to, u)).ToString(), Ease.CubicOut);
+            Anim.Float(0, 1, .55f, u => inkWord.text = InkSaid(Mathf.RoundToInt(Mathf.Lerp(from, to, u))), Ease.CubicOut);
             Anim.Float(0, 1, .35f, u => inkBox.style.scale = new Scale(Vector3.one * (1 + .14f * Mathf.Sin(u * Mathf.PI) * (1 - u))), Ease.Linear);
         }
 

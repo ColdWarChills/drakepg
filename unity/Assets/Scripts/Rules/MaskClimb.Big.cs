@@ -140,7 +140,7 @@ namespace Drakepg.Rules
             foreach (var e in Pack)
             {
                 if (!InSight(e) || into.Count >= CastPreview.Cap) continue;
-                into.Marks[into.Count] = Opened(e, all) >= e.Hp ? CastPreview.Mark.Kill : CastPreview.Mark.None;
+                into.Marks[into.Count] = e.Guard <= 0 && MarkOf(e) <= 0 && Opened(e, all) >= e.Hp ? CastPreview.Mark.Kill : CastPreview.Mark.None;
                 into.Lane[into.Count] = e.X;
                 into.Hits[into.Count++] = e;
             }

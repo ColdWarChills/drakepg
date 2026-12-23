@@ -40,28 +40,36 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 
   The third: the city is the one thing that ended above where it began. The shield's sign and the cells were understood ("ignored until the first boss, then sure"), so were pink, the dashed line and the ice block; **gold and orange misled** (gold was taken for "best click", orange for "click now"). Its hook is the same as the second's. Its "10 euros? Not today: I had beaten everything in 2:53." Its sessions, like the two before, start in this folder, so the notes of the project were there to read: not a cold look at the marks.
 - **The third critic's points, sorted** (its report's order; what is small was fixed the same night, see the log):
-  1. *The first run is won without trying* (2:53, the biggest piece once a second; that bot wins all three climbs in 38 of 60 runs). **Proposed, for his hands first: F8, "Hard charges" (off).** The loudest sign of the fight costs nothing to ignore: a charge nobody stops takes 12 to 16 of a mask's 44 health in climb 1, but only 3 to 6 in climbs 2 and 3. Today stopping them wins nothing (a careful bot wins 195 of 240 runs when it stops four fifths of them, 207 when it stops a third); with the switch it does (185 against 151). It makes the price the same in every climb (`MaskClimb.HardCharges`; the red part of the mask's bar shows it before it lands; the climb still counts).
+  1. *The first run is won without trying* (2:53, the biggest piece once a second; that bot won all three climbs in 161 of 240 runs then, 136 now). **Proposed, for his hands first: F8, "Hard charges" (off).** The loudest sign of the fight costs nothing to ignore: a charge nobody stops takes 12 to 16 of a mask's 44 health in climb 1, but only 3 to 6 in climbs 2 and 3. Today stopping them wins nothing (a careful bot wins 178 of 240 runs when it stops four fifths of them, 186 when it stops a third); with the switch it does (160 against 123). It makes the price the same in every climb (`MaskClimb.HardCharges`; the red part of the mask's bar shows it before it lands; the climb still counts).
 
-     | all three climbs won, of 60 runs | today | x3 / x3.5 | the switch: x4.5 / x5.5 | x6 / x7.5 |
-     |---|---|---|---|---|
-     | the biggest piece, once a second, stops a third | 38 | 34 | 26 | 19 |
-     | careless, every 1.3 s, stops a third | 24 | 17 | 11 | 8 |
-     | careful, stops a third | 48 | 41 | 35 | 28 |
-     | careful, stops four fifths | 44 | 43 | 43 | 41 |
+     | all three climbs won, of 240 runs | today | the switch |
+     |---|---|---|
+     | the biggest piece, once a second, stops a third | 136 | 100 |
+     | careless, every 1.3 s, stops a third | 69 | 36 |
+     | careful, stops a third | 186 | 123 |
+     | careful, stops four fifths | 178 | 160 |
 
      It is fair by the count: in climbs 2 and 3 a joined pair lies in the row at NOW! for 83 to 99% of the charges. What no bot can say is how many a person stops. On his last two climbs (23:14) one charge and three swings landed in climb 2, one charge and nothing else in climb 3. Not switched on: climbs 2 and 3 were made softer after his lost evening of 2026-12-21.
   2. *Losing masks saves you.* True, and made that night: a broken mask's blocks are skipped so the row never stands empty, and what is left joins by itself. **Open:** skipping only while three blocks or fewer lie there changed nothing in the bots (34 of 55 against 38 of 56 in climb 3).
   3. *The run has no end.* After the third boss it goes on a depth deeper with all its cards, until it is lost. **Proposed:** the third boss ends the run, a depth is a new run from the city.
   4. *The longer a run, the less I plan.* The bots agree: 6 to 7 pieces to choose from in climb 1, about 3 in climbs 2 and 3, because the fused pair joins by itself.
   5. *The fight becomes a heap* (the last boss was not found in it). **Open.**
-  6. *Gold does not mean "best click".* **Fixed:** one gold piece in the row, the click that makes the most hits now (it said "its mask's best size"). It rests while a charge runs in. Bots, all three climbs won of 60 runs: only ever gold 46, mashing the biggest 38, planning 48, so it is a fair guide and does not play the game.
+  6. *Gold does not mean "best click".* **Fixed:** one gold piece in the row, the click that makes the most hits now (it said "its mask's best size"). It rests while a charge runs in. Bots, all three climbs won: only ever gold 165 of 240 runs, mashing the biggest 136, planning 42 of 60, so it is a fair guide and does not play the game.
   7. *Orange comes before the moment it works.* **Fixed:** the row turns orange only while a click stops the charge; the first hint says "Wait for NOW!" until then.
   8. *Cards are sums, or nothing.* The second critic said it too: "a gold number picks for me". **Fixed:** a card shows no sum any more, only what one will see; each fusion says what it adds; when nothing is left to find the floor runs on, no empty cards (seen: F8, "Everything", climb 2 from floor 1 into climb 3 without a panel); the steps taken stand in YOUR CARDS.
   9. *All out is thrown away* on a floor's last second or a shut boss. **Open.**  10. *The town never asks me anything* (one thing for sale, seven presses). **Open.**
   Small ones it wrote on the way, **open:** Frost's and Ranger's blocks are both blue; pressing "Town" after a boss gives a choice first; whether "Town" ends the run is not said anywhere; a mask lit in the city was expected in the run that goes on, it joins with the next one.
+- **Sixteen still pictures shown to two models that know nothing of the game** (Gemini Carbon and Neon, about 05:00, asked mark by mark; they saw no motion, judged no difficulty, gave no marks). Both read the core loop right (click a block, joined blocks are stronger, NOW! and orange stop a charge, gold is the biggest number) and named the right key on every picture of the city; both would play on after losing. What misled them and was small is fixed (the log, "After the cold look"). **Left, look and layout, his call:**
+  - The number on a block is read as strength, never as hits.
+  - NEXT stands left of the row while the blocks arrive at its right end.
+  - The sheet after a boss carries nine things over the fight's own row; the three faces under "Wear it instead of" have no names; "Title" stands right beside "Climb on"; its light bar is of no use in the middle of a run.
+  - A new mask that is not put on is asked about again in the city.
+  - "0 of 18" beside three lit houses; the small row on the title reads as a leftover of the fight.
+  - Two joined blocks of a mask that is strong alone say less than two singles (12 against 9 and 9): true, and nothing says why.
 - **What only his hands can say:** whether it hits now; whether the shields make him plan or annoy him; whether nine cards and one fusion are the right amount; whether the city says what to press.
 - **Known and left:** the card pool is as it was (11 row cards in the deal, some found by feats, and 3 steps a mask), so a second evening may repeat; the hover does not show Ram's shove; which road a shot takes is seen only on hover; the small mask on a joined block (the one that will help) is not explained, and it sits on its mask's longest piece, which nothing marks since gold means the most hits. Standing still for six seconds on a later boss floor loses the climb (a crowd that reaches the masks takes 18 of 44 a blow), with "Hard charges" on or off.
-- **How far runs go** (bots, 32 runs, 10 lights lit, climbs won one after another): a block every 1.3 s, whichever: 100, 69, 34, 13, 9, 0%; careful at 1.1 s: 100, 100, 91, 78, 78, 47, 6, 3%.
+  The second shot of "Both barrels" is in the block's number but not drawn on hover. A floor with nobody left but a shield bearer goes on until three blocks join or All out comes: a bot that clicked every 0.12 s never got there. A gold block, a long chain and Echo multiply: under 2% of the clicks of a strong run say 400 hits or more (his own kept run holds these cards), and such a shot flies 3 to 4 s, the longest 9.
+- **How far runs go** (bots, 32 runs, 10 lights lit, climbs won one after another): a block every 1.3 s, whichever: 100, 56, 16, 3, 0%; careful at 1.1 s: 100, 97, 88, 69, 66, 31, 3, 0%.
 - **Tune with** (`scripts/maskclimb_bots/README.md`): `punch`, `boss`, `shield`, `row`, `out`, `honest`, `loss`, `far`, `lights`.
 - **Where:** rules `Rules/MaskClimb.Jumps.cs` (the leaps), `.Shield.cs`, `.Fuse.cs`, `.Boss.cs`, `.Growth.cs` (the deal), `ClimbTown.cs` (the road of lights), `MaskClimb.Cheats.cs`; screens `Fx/MaskClimbJumps.cs`, `Ui/ClimbNeed.cs` (the card with the cells), `Fx/MaskClimbDoors.cs` (the choice), `Fx/MaskClimbRoom*.cs` (the city). Pictures of any state: `MaskClimbDrive.Stills`, `TownWalk`, `FullRun`.
 

@@ -214,6 +214,8 @@ namespace Drakepg
         void LeaveTo(Func<GameScreen> to)
         {
             Anim.TimeScale = 1;
+            // Paused between the boss's fall and its panel: the climb was won, so it is paid (once: a second time would end the run).
+            if (paused && Run.State == Phase.Won && !Run.Counted) ClimbStore.Finish(Run);
             if (Run.State == Phase.Won && Run.InRun && !spoilsUp && Run.DealSpoils() && Run.Offer.Count > 0) { leaveTo = to; SpoilsPanel(); return; }
             GameRoot.I.Go(to());
         }
@@ -430,8 +432,18 @@ namespace Drakepg
             new ClimbBox(box, 0, 0, 460, 74, 12).Set(PaperLook ? found ? Design.Hex(0xffe39a) : new Color(1, .95f, .8f, .75f) : found ? Design.Hex(0x3a2a12) : ClimbSkin.CardSheet, RowCardArt.Fill, found ? 4 : 2);
             var art = new RowCardArt(box, 44, 37, 56, card);
             if (!found) art.style.opacity = .55f;
-            Fonts.Heavy(Ui.Text(box, 84, 24, found ? "NEW ROW CARD" : "NEXT ROW CARD", 14, ClimbSkin.CardLine, true, 0, .5f));
-            Ui.Text(box, 84, 49, found ? RowCards.Names[(int)card] : RowCards.FeatWords(card), 22, ink, true, 0, .5f);
+            if (found)
+            {
+                // What it does stands right there, not only on hover (2026-12-23: a name and a cup told a stranger nothing).
+                Fonts.Heavy(Ui.Text(box, 84, 20, RowCards.Names[(int)card], 21, ink, true, 0, .5f));
+                Fonts.Heavy(Ui.Text(box, 444, 20, "NEW CARD", 14, ClimbSkin.CardLine, true, 1, .5f));
+                Ui.Text(box, 84, 34, RowCards.Words(card, 1), 15.5f, ink, false, 0, 0, 362);
+            }
+            else
+            {
+                Fonts.Heavy(Ui.Text(box, 84, 24, "NEXT CARD", 14, ClimbSkin.CardLine, true, 0, .5f));
+                Ui.Text(box, 84, 49, RowCards.FeatWords(card), 22, ink, true, 0, .5f);
+            }
             Tooltip.Attach(box, RowCards.Names[(int)card], RowCards.Words(card, 1));
             if (!found) return;
             Anim.Float(0, 1, .5f, u => box.style.scale = new Scale(Vector3.one * (1 + .12f * Mathf.Sin(u * Mathf.PI))), Ease.Linear, .5f);

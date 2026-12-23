@@ -90,6 +90,8 @@ namespace Drakepg
             catch (Exception e)
             {
                 Debug.LogWarning("Mask climb: could not read the progress file, starting fresh. " + e.Message);
+                // The next save writes over it: what is there is kept beside it first.
+                try { File.Copy(FilePath, FilePath + ".unreadable", true); } catch (Exception) { }
             }
             data ??= new Kept();
             var p = data.Progress ??= new ClimbProgress();
@@ -276,8 +278,10 @@ namespace Drakepg
         }
 
         /// <summary>The same climb and masks again, from what is kept now (a mask bought or a step taken since counts).</summary>
+        /// The run that still goes on (its climb was lost by a cheat, so it did not end) goes on from its climb's start: begun
+        /// anew it would be written over by the next boss, and nobody had asked.
         public static ClimbSetup Again(ClimbSetup last) =>
-            last == null ? null : Begun(last.Kept?.StartTier ?? last.Tier, last.Worn, last.Kept?.StartDepth ?? last.Depth, last.Lead);
+            last == null ? null : RunGoesOn ? RunSetup : Begun(last.Kept?.StartTier ?? last.Tier, last.Worn, last.Kept?.StartDepth ?? last.Depth, last.Lead);
 
         // A run begins again at its beginning, not where it was lost: the first climb (2026-12-23: a run begun at the third had
         // nothing of what makes it strong).

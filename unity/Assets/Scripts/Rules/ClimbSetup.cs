@@ -132,11 +132,22 @@ namespace Drakepg.Rules
         /// <summary>The name of two masks fused into one ("Burning arrows").</summary>
         public static string FusedName(int a, int b) => FusedRank[a] >= FusedRank[b] ? FusedAs[b] + " " + FusedInto[a] : FusedAs[a] + " " + FusedInto[b];
 
-        // What the one that does not throw adds to every cast of the pair, as one sees it.
-        static readonly string[] FusedAlso = { "flies on to the next", "sets them on fire", "frees souls", "plants thorns", "calls lightning",
-            "chills them", "mends a mask", "shields a mask", "shoves them back", "bites them" };
-        /// <summary>What fusing these two does, in two short sentences (three pairs once shared one text).</summary>
-        public static string FusedWords(int a, int b) => $"Their blocks join. Every cast also {FusedAlso[FusedRank[a] >= FusedRank[b] ? b : a]}.";
+        // What each mask brings into a pair, as one sees it. The Ranger brings only its number of arrows, so a pair with it says
+        // what the other one brings. Lightning and shields come from joined blocks only.
+        static readonly string[] FusedDoes = { "", "burns", "frees souls", "plants thorns", "calls lightning",
+            "chills", "mends a mask", "shields a mask", "shoves back", "bites" };
+        static bool FromPairs(int kind) => kind == MaskClimb.Storm || kind == MaskClimb.Shell;
+        /// <summary>What fusing these two does, in two short sentences, no two pairs alike (2026-12-23: "Cursed arrows" and
+        /// "Cursed flames" said the same).</summary>
+        public static string FusedWords(int a, int b)
+        {
+            int one = FusedRank[a] >= FusedRank[b] ? a : b, two = one == a ? b : a;
+            string who = FromPairs(two) && (FromPairs(one) || FusedDoes[one].Length == 0) ? "Every pair" : "Every cast";
+            string does = FusedDoes[one].Length == 0 ? FusedDoes[two]
+                : FromPairs(one) == FromPairs(two) ? $"{FusedDoes[one]} and {FusedDoes[two]}"
+                : FromPairs(one) ? $"{FusedDoes[two]}, a pair {FusedDoes[one]}" : $"{FusedDoes[one]}, a pair {FusedDoes[two]}";
+            return $"Their blocks join each other.\n{who} {does}.";
+        }
 
         /// <summary>A curse in two words, beside the row.</summary>
         public static readonly string[] CurseNames = { "Frozen blocks", "Hidden next", "Hard floors", "Short row" };

@@ -52,6 +52,8 @@ namespace Drakepg.Rules
         /// hits together.</summary>
         public const int MostWays = 14;
         public int Ways, Total;
+        /// <summary>How many of the ways are the cast's own shots (the ones that split off and the helpers' come after them).</summary>
+        public int Own;
         public readonly System.Collections.Generic.List<MaskClimb.Foe>[] Way = MakeWays();
         public readonly int[] Times = new int[Cap];
         /// <summary>The way of the shot that splits off from way i (-1: it does not split).</summary>
@@ -75,7 +77,7 @@ namespace Drakepg.Rules
             Array.Clear(Bolt, 0, Cap);
             Helper[0] = Helper[1] = null;
             HelperWay[0] = HelperWay[1] = -1;
-            Ways = Total = 0;
+            Ways = Own = Total = 0;
             foreach (var way in Way) way.Clear();
             for (int i = 0; i < MostWays; i++) Fork[i] = -1;
             Array.Clear(Times, 0, Cap);
@@ -229,7 +231,7 @@ namespace Drakepg.Rules
             Array.Copy(standing, whole, Pack.Count);
             Array.Copy(cracked, broke, Pack.Count);
             Fly(into, kind, size, power, Jumps ? 1 : pierce, skip, lead);
-            if (Jumps) PlanWays(into, kind, size, power, pierce, count);
+            if (Jumps) PlanWays(into, kind, size, power, pierce, count, Echoes(size) ? 2 : 1);
             PlanHelpers(into, power, count);
         }
 

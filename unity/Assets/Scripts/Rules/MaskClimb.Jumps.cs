@@ -149,7 +149,8 @@ namespace Drakepg.Rules
         }
 
         // Every shot of a cast: the first from the monster it was seen to meet, the others from the nearest still standing then.
-        void PlanWays(CastPreview into, int kind, int size, int power, int hits, int count)
+        // `volleys` 2: the card Echo fires them all once more.
+        void PlanWays(CastPreview into, int kind, int size, int power, int hits, int count, int volleys)
         {
             if (into.Count == 0) return;
             shut.Clear();
@@ -160,8 +161,8 @@ namespace Drakepg.Rules
             var mark = into.Marks[0] & CastPreview.Mark.Lift;
             into.Marks[0] = mark | (into.ChillSeconds > 0 ? CastPreview.Mark.Chill : 0);
             // The shots' own ways come first, 0 to count - 1; the ones that split off after them.
-            into.Ways = Math.Min(count, CastPreview.MostWays);
-            for (int i = 0; i < count && i < CastPreview.MostWays; i++)
+            into.Own = into.Ways = Math.Min(count * volleys, CastPreview.MostWays);
+            for (int i = 0; i < into.Own; i++)
             {
                 if (i > 0)
                 {
@@ -169,7 +170,7 @@ namespace Drakepg.Rules
                     for (int j = 0; j < Pack.Count; j++)
                         if (standing[j] > 0 && JumpsTo(Pack[j]) && Pack[j].Visible && OnRoad(into.Road, Pack[j]) && Pack[j] != into.Passed && (first < 0 || Pack[j].X < Pack[first].X)) first = j;
                 }
-                PlanWay(into, i, first, ShareOf(hits, count, i), kind, size, power, false);
+                PlanWay(into, i, first, ShareOf(hits, count, i % count), kind, size, power, false);
             }
         }
 
@@ -286,9 +287,16 @@ namespace Drakepg.Rules
             if (!Jumps || start < 0 || start >= row.Count || row[start].Big) return 0;
             int size = Span(start), kind = KindOf(start, size), gifts = 0;
             for (int i = start; i < start + size; i++) gifts |= row[i].Gift;
+            int joined = gifts, more = 0;
             if (IsFused(kind)) gifts |= 1 << PartnerOf(kind);
             Shape(kind, size, gifts, LinksOf(start, size), Boost(start, size), out _, out _, out int hits, out _);
-            return hits + LeadReach(LitAt(start)) + TeamHits(kind, size);
+            hits += LeadReach(LitAt(start));
+            // What a card fires on top is part of the click, so of its number (an echoing triple said 34 and made 64).
+            if (Echoes(size)) hits *= 2;
+            if (InRun && Has(RowCard.BothBarrels))
+                for (int k = 0; k < Kinds; k++)
+                    if (k != kind && Has(joined, k)) { Shape(k, (int)Num(RowCard.BothBarrels), 0, 0, 1, out _, out _, out int extra, out _); more += extra; }
+            return hits + more + TeamHits(kind, size);
         }
 
         /// <summary>The piece (its first block) whose click makes the most hits now, the one gold thing in the row; -1 while that
@@ -372,7 +380,8 @@ namespace Drakepg.Rules
                 else Hit(e, power, what);
                 Coat(e);
             }
-            if (s.Shove > 0 && e.Hp > 0 && e.Velocity == 0 && e.Height == 0 && !e.Rushing && !e.Small)
+            // Only one in the light: a shove holds its body at the light's edge, which pulled one out of the dark crowd forward.
+            if (s.Shove > 0 && e.Hp > 0 && e.Velocity == 0 && e.Height == 0 && !e.Rushing && !e.Small && e.Visible)
             {
                 Shove(e, s.Shove, s.Effects, bounce);
                 s.Shove = 0;
