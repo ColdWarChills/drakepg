@@ -166,7 +166,7 @@ namespace Drakepg.Rules
 
         // --- Storm: a block may be put anywhere else in the row ---
 
-        public bool CanMove(int from) => Lead == Storm && MovesLeft > 0 && Acting && from >= 0 && from < row.Count && row[from].Ice <= 0;
+        public bool CanMove(int from) => Lead == Storm && MovesLeft > 0 && CanPlay && from >= 0 && from < row.Count && row[from].Ice <= 0;
 
         /// <summary>Moves one block (joining its own there keeps the chain) to slot `to` (counted after it is out). A cast gives a move back.</summary>
         public bool MoveBlock(int from, int to)

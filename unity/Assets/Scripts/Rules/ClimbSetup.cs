@@ -62,15 +62,15 @@ namespace Drakepg.Rules
         // One short line each (2026-12-23, for the leaping hits; he reads no more): what one sees happen, never a sum.
         public static readonly string[,] LevelWords = {
             { "Its arrow leaps from one to the next.", "Two arrows, each its own way.", "Three arrows at once.", "Five arrows at once." },
-            { "Whoever it hits keeps burning.", "Burning ones explode when they fall.", "Explosions set everyone near on fire.",
+            { "Whoever it hits keeps burning. Three light a bonfire.", "Burning ones explode when they fall.", "Explosions set everyone near on fire.",
               "Explosions hit twice as hard." },
             { "Who falls to it leaves a soul that shoots for you.", "Each soul shot strikes three times.", "Souls set what they hit on fire.",
               "Each soul also mends your weakest mask." },
-            { "Its blocks grow by themselves. Who falls to it bursts into thorns.", "Thorns slow whoever wears them.", "Six thorns in one burst at once.",
+            { "Its blocks grow by themselves. Three grow a hedge in their way.", "Thorns slow whoever wears them.", "Six thorns in one burst at once.",
               "Bursting thorns stick in the next one." },
-            { "A pair also calls lightning on the farthest one.", "The lightning strikes everyone on its way.", "Lightning hits half again as hard.",
-              "A pair calls two bolts of lightning." },
-            { "Whoever it hits walks and swings slower.", "Chilled ones take harder hits.", "Chill lasts longer; a pair stops a swing.",
+            { "A pair calls a storm cloud. It strikes again and again.", "The lightning strikes everyone on its way.", "Lightning hits half again as hard.",
+              "The cloud strikes twice each time." },
+            { "Whoever it hits is slower. Two lay ice on the road.", "Chilled ones take harder hits.", "Chill lasts longer; a pair stops a swing.",
               "Chilled ones shatter over all behind them." },
             { "Monsters go for it first. Each cast mends a mask.", "Each cast mends more.", "A cast brings back a broken mask.",
               "Whoever hits Stone is hurt." },
@@ -88,7 +88,7 @@ namespace Drakepg.Rules
             "A triple burns hotter.",
             "Three souls shoot at once, not two.",
             "A triple leaves half again the thorns.",
-            "A pair calls one more bolt of lightning.",
+            "The cloud strikes one more each time.",
             "Chill lasts 2 seconds longer.",
             "Each cast mends even more.",
             "A triple's shields hold one more blow.",
@@ -101,9 +101,20 @@ namespace Drakepg.Rules
             "Long winter", "Mason", "Hard shell", "Running start", "Third bite"
         };
 
+        /// <summary>What a cast leaves on the road (MaskClimb.Things.cs), by its mask ("" for one that leaves nothing).</summary>
+        public static readonly string[] ThingNames = { "", "Bonfire", "", "Hedge", "Storm cloud", "Ice", "", "", "", "" };
+
         public static string JobName(MaskClimb.Job j) => j == MaskClimb.Job.Tank ? "Tank" : j == MaskClimb.Job.Physical ? "Physical" : "Magic";
         /// <summary>One plain line on the group size a mask is best cast in.</summary>
-        public static string BestWords(int kind) => kind == MaskClimb.Thorn && MaskClimb.Jumping ? "Grows into threes" : MaskClimb.BestOf[kind] switch
+        /// <summary>The number of joined blocks a mask is for, and what for: what they put on the road, where they put something.</summary>
+        public static string BestWords(int kind) => MaskClimb.Jumping && MaskClimb.LeavesAt(kind) > 0 ? kind switch
+        {
+            MaskClimb.Fire => "Three light a bonfire",
+            MaskClimb.Thorn => "Three grow a hedge",
+            MaskClimb.Storm => "Two call a cloud",
+            _ => "Two lay ice"
+        }
+        : kind == MaskClimb.Thorn && MaskClimb.Jumping ? "Grows into threes" : MaskClimb.BestOf[kind] switch
         {
             1 => "Strong alone",
             2 => "Best in pairs",

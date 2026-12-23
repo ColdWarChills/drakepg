@@ -12,7 +12,9 @@ namespace Drakepg
     /// </summary>
     /// <summary>The first minutes' things, each taught once by a cue on the thing itself. New values only at the end.</summary>
     // Kept as numbers in the progress file: Defend (2026-12-21: gone from the climb) keeps its place, never taught.
-    public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor, Chain, Big, Shield, Charge, Threes, Alone, Grows, Far }
+    public enum ClimbLesson { Click, Together, Defend, Slow, BestSize, Card, Ink, FirstFloor, Chain, Big, Shield, Charge, Threes, Alone, Grows, Far,
+        // (Far, a click on a sleeping block: not taught any more since blocks never sleep, 2026-12-23.)
+        LeavesFire, LeavesHedge, LeavesCloud, LeavesIce }
 
     public static partial class ClimbStore
     {

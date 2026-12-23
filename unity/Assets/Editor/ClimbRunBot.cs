@@ -9,10 +9,12 @@ namespace Drakepg.EditorTools
     ///  Masher: the biggest piece, at once. Holder: waits for a piece at its mask's best size (or a join), unless the row is
     ///  nearly full. Planner: looks three casts ahead and plays the best line of joins and chains. Lights: clicks whatever
     ///  the screen marks as keeping the chain, else the biggest piece (a masher who follows the marks). Gold: only ever the
-    ///  gold piece, else the biggest (what the one gold mark teaches, if that is all somebody learns).</summary>
+    ///  gold piece, else the biggest (what the one gold mark teaches, if that is all somebody learns). Setter: a Holder who
+    ///  first sets the road up: a piece that leaves something there goes before any other while its thing is not standing.
+    /// The careless ones (Masher, Any, Lights, Gold) click on an empty road too; the careful ones only what leaves something.</summary>
     public static class ClimbRunBot
     {
-        public enum Hand { Masher, Holder, Planner, Lights, Any, Gold }
+        public enum Hand { Masher, Holder, Planner, Lights, Any, Gold, Setter }
 
         public struct Tally
         {
@@ -341,7 +343,7 @@ namespace Drakepg.EditorTools
                 bool inSight = false;
                 foreach (var e in c.Pack) if (e.Hp > 0 && e.Visible) { inSight = true; break; }
                 if (c.State == MaskClimb.Phase.Waiting) { c.Play(Biggest(c, -1)); next = c.Time + Gap(); }
-                else if (c.Time >= next && inSight && c.Row.Count > 0)
+                else if (c.Time >= next && (inSight || !(hand == Hand.Holder || hand == Hand.Planner) || Sets(c, -1) >= 0) && c.Row.Count > 0)
                 {
                     int saved = keep ? Biggest(c, c.BigSlot) : -1;
                     if (saved >= 0 && c.Span(saved) < c.SmashSize) saved = -1;
@@ -363,7 +365,32 @@ namespace Drakepg.EditorTools
         public static int NextCast(MaskClimb c, Hand hand, int saved = -1, Random rng = null) => hand == Hand.Masher ? Biggest(c, saved) :
             hand == Hand.Gold ? Golden(c, saved) :
             hand == Hand.Any ? Whatever(c, saved, rng) :
+            hand == Hand.Setter ? SetUp(c, saved) :
             hand == Hand.Holder ? Hold(c, saved) : hand == Hand.Lights ? Lit(c, saved) : Think(c, saved);
+
+        // The piece that leaves a thing on the road which is not standing there (or nearly gone); -1: none.
+        static int Sets(MaskClimb c, int saved)
+        {
+            int road = c.RoadNow();
+            for (int k = 0; k < c.Row.Count; k += c.Span(k))
+                if (k != saved && c.Row[k].Ice <= 0 && !c.Row[k].Big && c.Leaves(c.Row[k].Kind, c.Span(k)) && !(c.ThingOf(c.Row[k].Kind, road)?.Left > 2)) return k;
+            return -1;
+        }
+
+        static int SetUp(MaskClimb c, int saved)
+        {
+            int at = Sets(c, saved);
+            if (at >= 0) return at;
+            // A click that joins such a piece.
+            for (int k = 0; k < c.Row.Count; k += c.Span(k))
+                if (k != saved && c.Row[k].Ice <= 0 && !c.Row[k].Big && c.Bridges(k, c.Span(k)))
+                {
+                    int kind = c.Row[k - 1].Kind;
+                    if (!(c.ThingOf(kind, c.RoadNow())?.Left > 2) && MaskClimb.LeavesAt(kind) > 0) return k;
+                }
+            if (c.Quiet) return c.Row.Count >= MaskClimb.Slots - 1 ? Hold(c, saved) : -1;
+            return Hold(c, saved);
+        }
 
         // Storm leading: a lone block goes to another piece of its mask that has room. False: nothing worth moving.
         static bool Sort(MaskClimb c) => NextMove(c, out int from, out int to) && c.MoveBlock(from, to);

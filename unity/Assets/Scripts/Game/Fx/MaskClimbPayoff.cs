@@ -35,6 +35,9 @@ namespace Drakepg
             public readonly List<ShotPart> Parts = new List<ShotPart>();
             public SpriteRenderer Dart;
             public PaperLight.Lamp Lamp;
+            // The thing on the road it took along, and its place among those that hang at the light's end (MaskClimbThings.cs).
+            public Thing Carried;
+            public int Hang = -1;
             public CutPiece Track;
             public Vector2 TrackFrom, Leg;
         }

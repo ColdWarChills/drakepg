@@ -35,8 +35,8 @@ namespace Drakepg.Rules
             }
         }
 
-        // How fast a slowed monster walks: chilled, and thorned from Thorn L2.
-        float Pace(Foe e) => (e.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1) * Stride(e.X);
+        // How fast a slowed monster walks: chilled, and thorned from Thorn L2; on the ice, at the hedge (MaskClimb.Things.cs).
+        float Pace(Foe e) => (e.Chill > 0 ? WalkChill : 1) * (e.Thorns > 0 && Levels[Thorn] >= 2 ? .75f : 1) * Stride(e.X) * Drag(e, e.X);
 
         // New damage skips what shots and blasts skip, so it never breaks a throw in flight.
         static bool Open(Foe e) => e.Hp > 0 && e.Visible && !e.Aimed && e.Impact == 0 && !e.Airborne;
@@ -116,8 +116,8 @@ namespace Drakepg.Rules
             Bolts(BoltCalls(size), road);
         }
 
-        // Storm's own line: a pair calls one more bolt.
-        int BoltCalls(int size) => plans != null ? (size >= 2 ? (Levels[Storm] >= 4 ? 2 : 1) + (Sig(Storm) ? 1 : 0) : 0)
+        // Storm's own line: a pair calls one more bolt. None while a pair leaves a cloud: that one strikes (MaskClimb.Things.cs).
+        int BoltCalls(int size) => Jumps && LeavesAt(Storm) > 0 ? 0 : plans != null ? (size >= 2 ? (Levels[Storm] >= 4 ? 2 : 1) + (Sig(Storm) ? 1 : 0) : 0)
             : size == 3 ? 2 : size == 2 ? 1 : Levels[Storm] >= 4 ? 1 : 0;
 
         int BoltDamage => Levels[Storm] >= 3 ? BoltHit * 3 / 2 : BoltHit;

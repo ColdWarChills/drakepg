@@ -68,8 +68,10 @@ namespace Drakepg.Rules
 
         bool PlayBig(int at)
         {
-            State = Phase.Fighting;
             var seen = Pack.FindAll(InSight);
+            // With nobody on the road at all it stays in the row: it would strike nothing.
+            if (Jumps && seen.Count == 0) return false;
+            State = Phase.Fighting;
             row.RemoveAt(at);
             BigCasts++;
             Events.Add((Effect.Big, null, 0));

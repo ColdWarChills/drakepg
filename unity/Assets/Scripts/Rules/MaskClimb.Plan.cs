@@ -39,16 +39,17 @@ namespace Drakepg.Rules
         float EnterFrom => Edge + 130 + (LessonFloor ? LessonMarch : March);
         const float EaseIn = 75, EaseFloor = .22f;
         static float Ease(float gap) => Math.Max(EaseFloor, Math.Min(1, gap / EaseIn));
-        // The quicker draw when the row runs low (2 blocks or fewer): off since 2026-12-23, it paid whoever spent his blocks
-        // without looking (tests and bots may put it on).
-        internal static bool Refill = false;
-        /// <summary>How much quicker blocks come while they sleep (nobody in the light): each wave is met with a full row, and in the
-        /// fight itself they come slowly.</summary>
-        internal static float RestDraw = 2;
+        // The quicker draw when the row runs low: there is always something to press (his "Waiting for cards suck", 2026-12-23).
+        internal static bool Refill = true;
+        internal static int LowRow = 2;
+        internal static float LowDraw = 2;
+        /// <summary>How much quicker blocks come while nobody is in the light. 1 since blocks may be pressed there too.</summary>
+        internal static float RestDraw = 1;
         // Monsters' health in setup climbs, on top of HpScale: the walk-in gives free hits, so they come a little tougher
         // (1.3 before the crowd, which takes some of the casts).
-        // 2026-12-23: .6 with the slow blocks, for about a third of the casts.
-        internal static float Tougher = .6f;
+        // 2026-12-23: .6 with the slow blocks, for about a third of the casts; 1 the same day, when blocks could be pressed on an
+        // empty road and four masks left things there (with .6 a hand that takes whatever lies there won all three climbs).
+        internal static float Tougher = 1;
         int lined;
 
         FloorPlan[] plans;
@@ -132,7 +133,7 @@ namespace Drakepg.Rules
             // Slow hands starves a newcomer of the one thing there is to do: never in a run's first climb.
             if (Lesson && Setup.Run)
                 for (int f = 3; f <= Last; f++) if (twists[f] == ClimbTwist.SlowHands) twists[f] = deck[0];
-            // The row fills up by itself while it sleeps (Asleep), so a floor that only fills it said its name and did nothing
+            // The row fills up by itself while nobody is in the light (RestDraw), so a floor that only fills it said its name and did nothing
             // (seen on 2026-12-23): a quiet floor instead. Last, since the line above can deal one again.
             if (Jumping && Setup.Run && Setup.Twists == null)
                 for (int f = 2; f <= Last; f++) if (twists[f] == ClimbTwist.FullHand) twists[f] = ClimbTwist.None;
@@ -238,7 +239,7 @@ namespace Drakepg.Rules
             // A floor that runs straight on into the next keeps the shots in the air: they go on into its crowd.
             if (!Jumps || Floor == Last || StopsAfter(Floor))
             {
-                foreach (var s in Shots) if (Jumps && (s.Way != null || s.Landed > 0)) ComeBack(s);
+                foreach (var s in Shots) if (Jumps && (s.Way != null || s.Landed > 0 || s.X >= HangAt)) ComeBack(s);
                 Shots.Clear();
             }
             FloorCleared();

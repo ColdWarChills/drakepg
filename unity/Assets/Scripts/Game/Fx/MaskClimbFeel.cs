@@ -396,56 +396,9 @@ namespace Drakepg
         // How far a block that can't turn the charge steps back (still plainly a block to click).
         const float StepBack = .82f;
 
-        // The blocks sleep while nobody is in the light (MaskClimb.Asleep): dark, and a click only shakes one. As the first monster
-        // steps in they light up from left to right.
-        float rowDark = -1, wokeFor = 9;
-        bool slept;
-        float RowShade => 1-.62f*Mathf.Clamp01(rowDark);
-        int shaken = -1;
-        float shakeFor;
-        // The word a click on a sleeping block gets, the first four times.
-        int farAt, farTold;
-        float farFor;
-        void StillAsleep(int slot)
-        {
-            int first = 0;
-            while (first+Run.Span(first) <= slot) first += Run.Span(first);
-            shaken = first;
-            shakeFor = .22f;
-            Sfx.Once("tap",.7f,.12f);
-            if (Knows(ClimbLesson.Far)) return;
-            if (farFor <= 0 && ++farTold >= 4) Learn(ClimbLesson.Far);
-            farAt = first;
-            farFor = 1.4f;
-        }
-
-        void StepSleep(float dt)
-        {
-            bool asleep = Run.Asleep;
-            if (rowDark < 0) { rowDark = asleep ? 1 : 0; slept = asleep; }
-            if (slept && !asleep && Run.State == Phase.Fighting)
-            {
-                wokeFor = 0;
-                shownCount = -1;
-                if (Run.Row.Count > 0) Sfx.Once("pluck",1.1f,.3f);
-            }
-            else if (!slept && asleep) shownCount = -1;
-            slept = asleep;
-            rowDark = Mathf.MoveTowards(rowDark,asleep ? 1 : 0,dt*(asleep ? 5 : 9));
-            float was = wokeFor;
-            wokeFor += dt;
-            for (int i = 0; i < Run.Row.Count; i++) if (was <= i*.028f && wokeFor > i*.028f) bounce[i] = 1;
-            if (shakeFor <= 0) return;
-            shakeFor -= dt;
-            if (shaken < 0 || shaken >= Run.Row.Count || shakeFor <= 0) { shaken = -1; shownCount = -1; return; }
-            float x = 5*Mathf.Sin(shakeFor*58)*Mathf.Clamp01(shakeFor/.22f);
-            for (int i = shaken; i < shaken+Run.Span(shaken) && i < Run.Row.Count; i++) tiles[i].style.translate = new Translate(offsetX[i]+lean[i]+x,liftY[i]);
-        }
-
         void StepRow(float dt,bool gold)
         {
             rowClock += dt;
-            StepSleep(dt);
             var foe = Run.Charger;
             // Only a group big enough can turn a charge: the others step back a little while one comes. Only a little: a click
             // on one still casts (low or early, MaskClimbScreen.Play), so they must not look locked (2026-12-21: at .4 they
@@ -463,7 +416,7 @@ namespace Drakepg
             {
                 int n = Run.Span(i), kind = Run.Row[i].Kind;
                 bool answers = n >= Run.SmashSize && Run.Row[i].Ice <= 0;
-                for (int j = i; j < i+n; j++) tiles[j].style.opacity = (dim && !answers && !Run.Row[i].Big ? StepBack : 1)*RowShade;
+                for (int j = i; j < i+n; j++) tiles[j].style.opacity = (dim && !answers && !Run.Row[i].Big ? StepBack : 1);
                 if (n < 2) continue;
                 var fuse = fuses[f];
                 var halo = halos[f];

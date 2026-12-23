@@ -100,11 +100,16 @@ namespace Drakepg.Rules
             if (first < 0) return;
             if (!part || !own) planned.Clear();
             int at = first, landed = 0, fork = -1, rest = 0, held = 0;
+            // From the ice on its hits chill (MaskClimb.Things.cs).
+            bool cold = into.ChillSeconds > 0;
+            float from = part ? Pack[first].X : HandX;
             for (int left = hits; way.Count < MostHits;)
             {
                 var e = Pack[at];
                 way.Add(e);
-                Strikes(into, at, size, power);
+                cold |= own && Chilled(into.Road, from, e.X);
+                from = e.X;
+                Strikes(into, at, size, power, cold);
                 planned.Add(e.Id);
                 landed++;
                 held++;
@@ -114,7 +119,7 @@ namespace Drakepg.Rules
                 {
                     if (own && Has(RowCard.Finish))
                         for (int j = 0; j < Pack.Count; j++)
-                            if (j != at && standing[j] > 0 && JumpsTo(Pack[j]) && OnRoad(into.Road, Pack[j]) && Math.Abs(Pack[j].X - e.X) <= Num(RowCard.Finish)) Strikes(into, j, size, power);
+                            if (j != at && standing[j] > 0 && JumpsTo(Pack[j]) && OnRoad(into.Road, Pack[j]) && Math.Abs(Pack[j].X - e.X) <= Num(RowCard.Finish)) Strikes(into, j, size, power, cold);
                     break;
                 }
                 int next = NextFrom(e.X, e, into.Road, planned, kind, size, standing, held);
@@ -123,11 +128,11 @@ namespace Drakepg.Rules
             }
             if (fork < 0 || into.Ways >= CastPreview.MostWays) return;
             // The other half flies on from where they parted.
-            int from = NextFrom(Pack[fork].X, Pack[fork], into.Road, planned, kind, size, standing, Stays);
-            if (from < 0) return;
+            int next2 = NextFrom(Pack[fork].X, Pack[fork], into.Road, planned, kind, size, standing, Stays);
+            if (next2 < 0) return;
             int other = into.Ways++;
             into.Fork[shot] = other;
-            PlanWay(into, other, from, rest, kind, size, power, true);
+            PlanWay(into, other, next2, rest, kind, size, power, true);
         }
 
         // The shots still in the air have their hits to make: who falls to them is not this cast's to strike, nor shown for it.
@@ -176,7 +181,7 @@ namespace Drakepg.Rules
         }
 
         // One more hit of the plan on Pack[j].
-        void Strikes(CastPreview into, int j, int size, int power)
+        void Strikes(CastPreview into, int j, int size, int power, bool cold)
         {
             var e = Pack[j];
             int i = Array.IndexOf(into.Hits, e, 0, into.Count);
@@ -186,14 +191,14 @@ namespace Drakepg.Rules
                 i = into.Count++;
                 into.Hits[i] = e;
                 into.Lane[i] = e.X;
-                into.Marks[i] = into.ChillSeconds > 0 ? CastPreview.Mark.Chill : CastPreview.Mark.None;
+                into.Marks[i] = cold ? CastPreview.Mark.Chill : CastPreview.Mark.None;
                 into.Times[i] = 0;
             }
             into.Times[i]++;
             into.Total++;
             if (Shut(j, size, standing)) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
             if (e.Guard > 0 || shut.Contains(e.Id)) { into.Marks[i] |= CastPreview.Mark.Bounce; return; }
-            standing[j] -= HitOn(e, power, into.ChillSeconds > 0);
+            standing[j] -= HitOn(e, power, cold);
             cracked[j] = true;
             int stop = MarkOf(e);
             if (stop > 0 && standing[j] <= stop) { standing[j] = stop; shut.Add(e.Id); }
@@ -240,6 +245,7 @@ namespace Drakepg.Rules
             }
             if ((s.U += dt / s.Took) < 1) return;
             var e = s.To;
+            Through(s, s.X, e.X);
             s.X = e.X;
             Landed(s, e);
         }

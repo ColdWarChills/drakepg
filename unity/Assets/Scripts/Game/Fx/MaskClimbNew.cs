@@ -370,7 +370,7 @@ namespace Drakepg
         void SkyBolt(float x,float y,float floor)
         {
             float top = SideView ? -220 : view.Top-95;
-            if (place != null && cuts != null) { PaperBolt(new Vector2(x,top),new Vector2(x,y),floor,17); return; }
+            if (place != null && cuts != null) { PaperBolt(strikesFrom ?? new Vector2(x,top),new Vector2(x,y),floor,strikesFrom != null ? 14 : 17); return; }
             var root = new GameObject("sky bolt").transform;
             root.SetParent(World,false);
             root.position = Design.World(x,top);

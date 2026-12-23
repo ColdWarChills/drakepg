@@ -217,13 +217,12 @@ namespace Drakepg
         /// <summary>Whether a click on the row plays a block now (a setup climb: at every moment of a floor).</summary>
         public bool TakesBlocks => InputEnabled && !paused && overlay == null && Run.CanPlay;
         /// <summary>A block may be moved now (Storm leading), asleep or not.</summary>
-        bool MovesBlocks => InputEnabled && !paused && overlay == null && Run.Acting;
+        bool MovesBlocks => InputEnabled && !paused && overlay == null && Run.CanPlay;
         /// <summary>The three upgrade cards are up and take a click or the keys 1, 2, 3.</summary>
         public bool Cards => InputEnabled && !paused && overlay != null && Run.State == Phase.Choosing;
 
         public void Play(int slot)
         {
-            if (MovesBlocks && Run.Asleep && slot >= 0 && slot < Run.Row.Count) { StillAsleep(slot); return; }
             if (!TakesBlocks || slot < 0 || slot >= Run.Row.Count) return;
             int start = 0;
             while (start+Run.Span(start) <= slot) start += Run.Span(start);
@@ -494,7 +493,7 @@ namespace Drakepg
                 bool smash = gold && n >= Run.SmashSize && t.Ice <= 0;
                 // A charge on its way: a group that turns it carries the charge's colour on its outline, nothing more.
                 bool answers = charge > 0 && n >= need && t.Ice <= 0;
-                bool hot = hover >= first && hover < first+n && !Run.Asleep;
+                bool hot = hover >= first && hover < first+n;
                 cards[i].Kind=t.Kind;
                 // The lesson's pick: tile 2 in the dark bar; on paper the whole piece holding it, so a pair never steps.
                 // In the first climb of all only: later its gold rim lay on a plain block of 6 (2026-12-23).

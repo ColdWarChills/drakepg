@@ -9,7 +9,7 @@ namespace Drakepg
     public enum PaperShape
     {
         Flame = 0, Comet = 1, Burst = 2, Star = 3, Moon = 4, Bolt = 5, Thorns = 6, Crystals = 7, Slabs = 8, Fan = 9, Ghost = 10, Claws = 11, Crease = 12,
-        Zap = 13, Streamers = 14, Sight = 15,
+        Zap = 13, Streamers = 14, Sight = 15, Cloud = 16, Briar = 17,
         Slit = 20, Trail = 21, Burn = 22, Lace = 23, Tear = 24, Flake = 25, Wings = 26, Dots = 27, Shafts = 30
     }
 
@@ -188,6 +188,8 @@ namespace Drakepg
                 case PaperShape.Zap: w = S * 1.36f + 30; h = S * .66f + 30; break;
                 case PaperShape.Streamers: w = S * 1.25f + 40; h = S * .62f + 30; ox = -S * .56f; break;
                 case PaperShape.Sight: w = h = S * 2 + p.More.y * 2 + 30; break;
+                case PaperShape.Briar: w = S * 1.95f + 24; h = S * .8f + 24; oy = S * .3f; break;
+                case PaperShape.Cloud: w = S * 1.9f + 24; h = S * 1.05f + 24; oy = S * .16f; break;
                 case PaperShape.Thorns: w = S * 1.8f + 24; h = S * 1.3f + 24; oy = S * .5f; break;
                 case PaperShape.Crystals: w = S * 2 + 24; h = S * 1.3f + 24; oy = S * .5f; break;
                 case PaperShape.Slabs: w = S * 2.4f + 24; h = S * 1.35f + 24; oy = S * .5f; break;

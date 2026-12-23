@@ -138,6 +138,8 @@ namespace Drakepg
                 h = new Hop { Kind = s.Caster != null ? Dead : s.Kind, Wide = 6.5f + 2.2f * Mathf.Min(3, s.Size) };
                 // A half that split off begins on the body where they parted, any other where its flight brought it.
                 var body = s.At != null ? BodyOf(s.At, out h.Floor) : default;
+                // One that hung at the light's end sets off from there.
+                if (s.At == null) h.Floor = OnThingRoad(s.Road, Mathf.Max(Front, s.X), 0).y;
                 h.At = s.Part || t.position.sqrMagnitude < 1e-6f ? body : Design.FromWorld(t.position);
                 hops[s] = h;
                 // The cut it left in the floor on its way there shuts; from here on it is in the air.
