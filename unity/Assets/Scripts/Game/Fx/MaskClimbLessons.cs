@@ -10,7 +10,7 @@ namespace Drakepg
     // then it is gone for good (ClimbStore's lesson marks). Click: an arrow on a piece. Joined pieces: an arrow on the
     // biggest group while the leader stands on the ground. Slow: the mouse with its right button on the swing, once joined
     // pieces are known or from floor 3 (Defend, taught first until 2026-12-21, left the climb). Best size: from
-    // floor 2, an arrow on a piece at its mask's best size (its gold line) and a ring on that mask's chip. Nothing here
+    // floor 2, an arrow on the gold piece (the click that makes the most hits) and a ring on it. Nothing here
     // pauses, slows or waits: the cues come and go with what is on screen.
     public sealed partial class MaskClimbScreen
     {
@@ -57,12 +57,12 @@ namespace Drakepg
             CueLog.Add($"learned {l} f{Run.Floor} {Run.Time:0.0}s");
         }
 
-        /// <summary>A piece was cast (Play): the click, a joined piece, a piece at its best size.</summary>
-        void LessonCast(int kind, int size)
+        /// <summary>A piece was cast (Play): the click, a joined piece, the gold one.</summary>
+        void LessonCast(int size, bool golden)
         {
             Learn(ClimbLesson.Click);
             if (size >= 2) Learn(ClimbLesson.Together);
-            if (GoldPiece(kind, size) && Run.Floor >= 2) Learn(ClimbLesson.BestSize);
+            if (golden && Run.Floor >= 2) Learn(ClimbLesson.BestSize);
         }
 
         void StepLessons(float dt)
@@ -111,7 +111,8 @@ namespace Drakepg
                 {
                     want = ClimbLesson.Charge;
                     piece = stops;
-                    said = "Stops the charge";
+                    // A click turns it only in reach: until then the arrow says what to wait for.
+                    said = ChargeShown(rush) > 1 ? "Stops the charge" : "Wait for NOW!";
                 }
                 else if (!Knows(ClimbLesson.Shield) && Run.Bearer is Foe bearer)
                 {
@@ -137,8 +138,9 @@ namespace Drakepg
                 int n = Run.Span(first), last = first + n - 1;
                 float left = 139 + Pitch * first + offsetX[first], right = 139 + Pitch * last + offsetX[last] + 87;
                 float top = 25 + Mathf.Min(liftY[first], 0);
-                cueRow.Point((left + right) * .5f, top - 16);
-                var words = said ?? (want == ClimbLesson.Big ? "All three, on everyone" : want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold edge: best size");
+                // Its tip over the number of the piece, never on it.
+                cueRow.Point((left + right) * .5f, top - (Run.Leaps ? 40 : 16));
+                var words = said ?? (want == ClimbLesson.Big ? "All three, on everyone" : want == ClimbLesson.Click ? "Click" : want == ClimbLesson.Chain ? "Joined: chain it" : want == ClimbLesson.Together ? "Joined hits harder" : "Gold: the most hits");
                 cueRow.Q<Label>().text = words;
                 float pulse = .5f + .5f * Mathf.Sin(rowClock * 6);
                 cueRing.style.display = DisplayStyle.Flex;
@@ -179,9 +181,11 @@ namespace Drakepg
             return at >= 0;
         }
 
-        /// <summary>The first piece at its mask's best size (two or three: the ones with a gold line).</summary>
+        /// <summary>The gold piece. (Without leaping hits: the first at its mask's best size.)</summary>
         bool AtBest(out int at)
         {
+            at = goldAt;
+            if (Run.Leaps) return at >= 0 && at < Run.Row.Count;
             for (int i = 0; i < Run.Row.Count; i += Run.Span(i))
             {
                 int n = Run.Span(i);

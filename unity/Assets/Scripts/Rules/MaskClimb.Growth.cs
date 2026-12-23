@@ -168,7 +168,8 @@ namespace Drakepg.Rules
             offer.Sort((a, b) => Array.IndexOf(on, a.Kind).CompareTo(Array.IndexOf(on, b.Kind)));
             finds.AddRange(oldFinds);
             for (int i = 0; i < finds.Count && offer.Count < show; i++) offer.Add(new Card { Kind = -1, Row = finds[i], IsRow = true });
-            foreach (int k in on) if (offer.Count < 3 && !offer.Exists(c => c.Kind == k)) offer.Add(new Card { Kind = k });
+            // Fewer than three when the pot runs low, none when it is empty: never a card that does nothing (2026-12-23, the
+            // third critic had three of them, "At its best", after six bosses).
         }
 
         // "Four cards", the hero's fourth thing: one more card to choose from at this stop (floor 1, floor 3, the boss: a step
@@ -182,6 +183,8 @@ namespace Drakepg.Rules
             State = Phase.Choosing;
             PayDoor();
             Deal();
+            // Nothing left to find: the floor runs straight into the next.
+            if (InRun && Merged && offer.Count == 0) { PicksLeft = 0; MendAll(); BeginFloor(); }
         }
 
         public int Depth => Math.Max(1, Setup?.Depth ?? 1);

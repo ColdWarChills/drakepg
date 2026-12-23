@@ -7,8 +7,9 @@ using static Drakepg.ClimbMask;
 
 namespace Drakepg
 {
-    // The one choice of three (2026-12-23, his "seems like we are bloating our runs"): a mask's next step with what it does
-    // to its number, and two masks to fuse. Row cards keep their own panel (MaskClimbDoors.cs); all three look alike.
+    // The one choice of three (2026-12-23, his "seems like we are bloating our runs"): a mask's next step, and two masks to
+    // fuse. No sums on them ("26 > 40 hits" stood there for half a night: "a gold number picks for me", two critics): a card
+    // says what one will see. Row cards keep their own panel (MaskClimbDoors.cs); all three look alike.
     public sealed partial class MaskClimbScreen
     {
         void MaskCardPanel(VisualElement parent, float x, float y, MaskClimb.Card card, int key, Action take)
@@ -39,22 +40,15 @@ namespace Drakepg
                 Ui.Text(box, 104, 142, Names[kind], 16, ClimbSkin.Quiet, true, .5f, .5f);
                 Ui.Text(box, 248, 142, Names[card.Other], 16, ClimbSkin.Quiet, true, .5f, .5f);
                 title = ClimbBook.FusedName(kind, card.Other);
-                words = "Their blocks join. Every hit does both.";
+                words = ClimbBook.FusedWords(kind, card.Other);
                 button = "Fuse";
             }
             else
             {
-                new ClimbMask(box, 176, 72, 112, kind);
+                new ClimbMask(box, 176, 88, 132, kind);
                 title = card.Line ? ClimbBook.LineNames[kind] : full ? "At its best" : ClimbBook.LevelNames[kind, lv];
                 words = card.Line ? ClimbBook.Signature[kind] : full ? "Every level is open." : ClimbBook.LevelWords[kind, lv];
                 button = "Take";
-                if (!card.Line && !full)
-                {
-                    // What the step does to the number on its best block.
-                    int was = Run.HitsAtBest(kind, lv), now = Run.HitsAtBest(kind, lv + 1);
-                    var hits = Ui.Text(box, 176, 149, $"{was}  \u203a  {now} hits", 25, RowCardArt.Shine, true, .5f, .5f);
-                    Fonts.Heavy(hits);
-                }
             }
             Fonts.Title(Ui.Text(box, 176, 190, title, title.Length > 17 ? 25 : 31, ink, false, .5f, .5f));
             Ui.Text(box, 176, 238, words, 20, ink, false, .5f, .5f, 300, align: TextAnchor.MiddleCenter);

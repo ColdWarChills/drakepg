@@ -364,7 +364,8 @@ namespace Drakepg
         void EndStamp()
         {
             if (Run.State == Phase.Lost) Stamp("DEFEATED",Design.Hex(0xff8f7a),76,null,.9f);
-            else Stamp("STAGE CLEAR",Design.Hex(0xffd35a),86,Run.State == Phase.Won ? "THE SPIRE IS CLEAR" : null,.95f);
+            // A run is climbs, a climb is floors, a floor is waves: no other words for them (2026-12-23, "one ladder, six names").
+            else Stamp(Run.State == Phase.Won ? "CLIMB CLEAR" : "FLOOR CLEAR",Design.Hex(0xffd35a),86,null,.95f);
             // The climb won: its stinger (Fx/ClimbMusic.cs) plays instead of the synth fanfare, unless the music is off.
             if (Run.State == Phase.Won && ClimbMusic.Audible) return;
             Sfx.Play(Run.State == Phase.Lost ? "thud" : "victory");

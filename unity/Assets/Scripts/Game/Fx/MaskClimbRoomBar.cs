@@ -98,7 +98,8 @@ namespace Drakepg
         {
             if (asking <= 0) { asking = 3; dropKey.Word = "End this run?"; Sfx.Play("click"); return; }
             ClimbStore.DropRun();
-            Sfx.Play("page");
+            // An open panel still speaks of the run that is over.
+            if (panel != null) ClosePanel(); else Sfx.Play("page");
             MakeClimbSide();
             Refresh();
         }

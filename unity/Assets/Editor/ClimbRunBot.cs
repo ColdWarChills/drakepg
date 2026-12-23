@@ -8,10 +8,11 @@ namespace Drakepg.EditorTools
     /// turn the same share of charges, so what differs is only the choice of piece:
     ///  Masher: the biggest piece, at once. Holder: waits for a piece at its mask's best size (or a join), unless the row is
     ///  nearly full. Planner: looks three casts ahead and plays the best line of joins and chains. Lights: clicks whatever
-    ///  the screen marks as keeping the chain, else the biggest piece (a masher who follows the marks).</summary>
+    ///  the screen marks as keeping the chain, else the biggest piece (a masher who follows the marks). Gold: only ever the
+    ///  gold piece, else the biggest (what the one gold mark teaches, if that is all somebody learns).</summary>
     public static class ClimbRunBot
     {
-        public enum Hand { Masher, Holder, Planner, Lights, Any }
+        public enum Hand { Masher, Holder, Planner, Lights, Any, Gold }
 
         public struct Tally
         {
@@ -357,6 +358,7 @@ namespace Drakepg.EditorTools
 
         /// <summary>The slot this player would click now (-1: wait), for the editor's driver.</summary>
         public static int NextCast(MaskClimb c, Hand hand, int saved = -1, Random rng = null) => hand == Hand.Masher ? Biggest(c, saved) :
+            hand == Hand.Gold ? Golden(c, saved) :
             hand == Hand.Any ? Whatever(c, saved, rng) :
             hand == Hand.Holder ? Hold(c, saved) : hand == Hand.Lights ? Lit(c, saved) : Think(c, saved);
 
@@ -398,6 +400,13 @@ namespace Drakepg.EditorTools
             for (int k = 0; k < c.Row.Count; k += c.Span(k))
                 if (k != saved && c.Row[k].Ice <= 0 && (c.LinksOf(k, c.Span(k)) > 0 || c.Marked(k, c.Span(k)))) return k;
             return Biggest(c, saved);
+        }
+
+        static int Golden(MaskClimb c, int saved)
+        {
+            int at = c.BestPiece, big = c.BigSlot;
+            if (big >= 0 && Seen(c) > 0) return big;
+            return at >= 0 && at != saved ? at : Biggest(c, saved);
         }
 
         static int Biggest(MaskClimb c, int saved)
