@@ -4,7 +4,7 @@
   "job": "the night of 2026-12-22",
   "kind": "tests",
   "title": "What three strangers said",
-  "line": "Each had seen nothing and played the built game alone. Only the city ended above where it began. The third: \"one click clears the way for a three, and the three blows up the crowd\", but \"10 euros? Not today: I had beaten everything in 2:53\". Too easy is the biggest open point. (They could read the project's notes, so not perfectly fresh eyes.)",
+  "line": "Each had seen nothing and played the built game alone. The city and \"what to click\" ended a point higher than they began, everything else lower. The third: \"one click clears the way for a three, and the three blows up the crowd\", but \"10 euros? Not today: I had beaten everything in 2:53\" (two thirds of that on the autopilot, which just clicks the biggest piece). Too easy is the biggest open point. (They could read the project's notes, so not perfectly fresh eyes.)",
   "state": "played",
   "table": {
     "columns": [
@@ -45,7 +45,7 @@
         "id": "2026-12-23_0433_what-three-strangers-said#getting-stronger",
         "cells": [
           "Getting stronger",
-          "7",
+          "6",
           "6",
           "5"
         ]
