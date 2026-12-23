@@ -7,6 +7,8 @@ import glob, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__)).replace('\\', '/')
 UNITY = os.path.abspath(HERE + '/../../unity').replace('\\', '/')
+# A second checkout has no Library of its own: CLIMB_UNITY names the unity folder of one that Unity has open.
+BUILT = os.environ.get('CLIMB_UNITY', UNITY).replace('\\', '/')
 OUT = HERE + '/out'
 EDITOR = sorted(glob.glob('C:/Program Files/Unity/Hub/Editor/6000.3*/Editor/Data'))[-1]
 PARTS = (('Drakepg.Rules', 'Assets/Scripts/Rules'), ('Drakepg.Game', 'Assets/Scripts/Game'), ('Drakepg.Tests.EditMode', 'Assets/Tests/EditMode'))
@@ -18,7 +20,7 @@ def sources(folder):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    saved = sorted(glob.glob(UNITY + '/Library/Bee/artifacts/*E.dag/Drakepg.Rules.rsp'), key=os.path.getmtime)
+    saved = sorted(glob.glob(BUILT + '/Library/Bee/artifacts/*E.dag/Drakepg.Rules.rsp'), key=os.path.getmtime)
     if not saved:
         sys.exit('open the project in Unity once first: its saved compile commands are missing')
     dag, bad = os.path.dirname(saved[-1]), 0
@@ -37,7 +39,7 @@ def main():
         rsp = f'{OUT}/{name}.rsp'
         open(rsp, 'w', encoding='utf-8').write('\n'.join(keep + [f'"{f}"' for f in files]))
         ran = subprocess.run([EDITOR + '/NetCoreRuntime/dotnet.exe', EDITOR + '/DotNetSdkRoslyn/csc.dll', '/nologo', '@' + rsp],
-                             cwd=UNITY, capture_output=True, text=True)
+                             cwd=BUILT, capture_output=True, text=True)
         errors = [e for e in (ran.stdout + ran.stderr).split('\n') if ' error ' in e or e.startswith('error')]
         print(f'{name}: {len(files)} files, {len(errors)} errors')
         for e in errors[:8]:
@@ -50,7 +52,7 @@ def main():
     for line in open(f'{OUT}/Drakepg.Tests.EditMode.rsp', encoding='utf-8') if not bad else ():
         m = re.match(r'-r:"?([^"]+)"?', line.strip())
         if m:
-            path = m.group(1) if re.match('[A-Za-z]:', m.group(1)) else UNITY + '/' + m.group(1)
+            path = m.group(1) if re.match('[A-Za-z]:', m.group(1)) else BUILT + '/' + m.group(1)
             if 'netstandard' not in path.lower() and 'unityreferenceassemblies' not in path.lower():
                 dirs.append(path)
     open(OUT + '/dirs.txt', 'w').write('\n'.join(dirs))
