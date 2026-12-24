@@ -229,7 +229,9 @@ namespace Drakepg
             time += dt;
             if (fallen > 0) { Lie(dt); return; }
             shove = push;
-            float moved = walked < 0 ? 0 : Mathf.Max(0, (float)(ways - walked));
+            // Brought back (Rise): he may stand somewhere else than where he fell.
+            bool raised = walked < 0;
+            float moved = raised ? 0 : Mathf.Max(0, (float)(ways - walked));
             walked = ways;
             still = moved > .001f ? 0 : still + dt;
             if (dt > 0) pace = Mathf.MoveTowards(pace, moved / dt, 1500 * dt);
@@ -242,7 +244,7 @@ namespace Drakepg
             float breath = Mathf.Sin(time * (2.1f + .12f * phase) + phase) * (1 - walks);
             Up = leap + (cheer > 0 ? Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 32 * Smooth(0, .4f, cheer) : 0);
             // Where he comes down his feet stand anew.
-            anew = put || leap > 0 || anew && Up > 0;
+            anew = put || raised || leap > 0 || anew && Up > 0;
 
             var m = Now(dt, of, lit, cheer, walks);
             float lean = m.Lean + (4 + 5 * run) * walks + 1.4f * swing - tilt + .4f * breath;
@@ -424,7 +426,8 @@ namespace Drakepg
             float low = -1e9f;
             for (int i = RoadDoll.FarLeg; i <= RoadDoll.Head; i++)
                 foreach (var p in doll.Of[i].Rim) low = Mathf.Max(low, Whole(at[i] + Turned(p, turn[i]) * size[i]).y);
-            sink = -low;
+            // Felled in the middle of a leap he drops, he is not on the road at once.
+            sink = low < 0 ? -low * Smooth(0, .25f, fallen) : -low;
         }
 
         Vector2 Whole(Vector2 p)

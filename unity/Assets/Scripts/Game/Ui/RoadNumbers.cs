@@ -153,6 +153,7 @@ namespace Drakepg
             n.Text.style.fontSize = letters;
             n.Text.style.color = ink;
             n.Box = new Vector2(text.Length * letters * .54f + 8, letters * .8f) / RoadStage.Zoom;
+            at.x = Mathf.Min(at.x, Most - n.Box.x * .5f);
             n.At = n.Now = Free(at, n.Box);
             n.Live = true;
             n.Text.style.display = DisplayStyle.Flex;
@@ -165,6 +166,7 @@ namespace Drakepg
                 for (int i = 0; i < 4; i++)
                 {
                     var p = at + new Vector2(i * box.x * .34f, -row * box.y);
+                    if (i > 0 && p.x + box.x * .5f > Most) break;
                     bool free = true;
                     foreach (var o in all)
                         if (o.Live && Mathf.Abs(o.Now.x - p.x) < (o.Box.x + box.x) * .5f && Mathf.Abs(o.Now.y - p.y) < (o.Box.y + box.y) * .5f) { free = false; break; }
@@ -212,6 +214,11 @@ namespace Drakepg
             }, Ease.Linear, wait).OnComplete(() => l.RemoveFromHierarchy());
         }
 
+        /// <summary>No number rises over this line of the screen: something is written there.</summary>
+        public float Least = 84;
+        /// <summary>None stands beyond this line of the road: there something lies over it.</summary>
+        public float Most = float.MaxValue;
+
         public void Step(float dt, RoadStage stage)
         {
             foreach (var n in all)
@@ -226,7 +233,7 @@ namespace Drakepg
                 if (n.Over != null && n.Over.Of.Rolls > 0) n.At = new Vector2(n.Over.Feet.x, n.Over.Feet.y - n.Over.Lift - n.Over.Tall - 30);
                 n.Now = new Vector2(n.At.x, n.At.y - 38 * (1 - rise * rise));
                 var p = stage.Hud(n.Now.x, n.Now.y);
-                n.Text.style.translate = new Translate(p.x, Mathf.Max(84, p.y));
+                n.Text.style.translate = new Translate(p.x, Mathf.Max(Least, p.y));
                 n.Text.style.scale = new Scale(Vector3.one * pop);
                 n.Text.style.opacity = Mathf.Clamp01((life - n.Age) / (life * .3f));
             }

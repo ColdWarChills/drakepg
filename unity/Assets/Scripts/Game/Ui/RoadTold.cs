@@ -5,12 +5,16 @@ using Drakepg.Rules;
 namespace Drakepg
 {
     /// <summary>
-    /// The few words the town has for a hero's blocks and weapons (2026-12-24): one short line for what a block does, with the one
+    /// The few words there are for a hero's blocks, his weapons and the two skills of his third level, one of which he takes (2026-12-24;
+    /// "cards" in the code: nobody who had not seen the game knew what a card was). One short line for what a block does, with the one
     /// number or the seconds that make two and three joined worth waiting for. The numbers are the rules' own (RoadFight.Does).
     /// </summary>
     internal static class RoadTold
     {
         const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8;
+
+        /// <summary>One of the two is waited for.</summary>
+        public const string Choose = "Choose a skill";
 
         /// <summary>What he holds, his first weapon or the other one.</summary>
         public static string Weapon(int kind, int arm) => kind == Stone ? arm == 1 ? "Thunder hammer" : "Hammer" : kind == Fire ? arm == 1 ? "Lantern" : "Torch" : arm == 1 ? "Crossbow" : "Bow";
@@ -21,34 +25,81 @@ namespace Drakepg
         static string N(double x) => ((int)Math.Round(x)).ToString();
         static string S(double x) => x.ToString("0.#", CultureInfo.InvariantCulture);
 
-        /// <summary>What a block of this size does (4: his round one), when his blows are this hard.</summary>
-        public static string Does(int kind, int arm, int size, double might)
+        /// <summary>The name of a card of his third level, 1 or 2 (RoadPicks.cs).</summary>
+        public static string Card(int kind, int pick)
+        {
+            bool one = pick == 1;
+            switch (kind)
+            {
+                case Stone: return one ? "Comes back" : "Rolls on";
+                case Ram: return one ? "Fury" : "Throw";
+                case Frost: return one ? "Shatter" : "Ice road";
+                case Fire: return one ? "Twins" : "Once more";
+                case Thorn: return one ? "Brambles" : "Overflow";
+                default: return one ? "Quills" : "Rain";
+            }
+        }
+
+        /// <summary>And what it does.</summary>
+        public static string CardDoes(int kind, int arm, int pick)
+        {
+            bool one = pick == 1;
+            switch (kind)
+            {
+                case Stone: return one ? "A single that stops a big blow comes back" : "Three joined: the wall rolls down the road";
+                case Ram: return one ? "Pressed quickly, each block runs farther" : "Small ones fly into the big one";
+                case Frost: return one ? "Whoever falls frozen bursts" : "The ice stays, they slip on it";
+                case Fire: return one ? "A single block goes off twice" : "Joined blocks go off twice";
+                case Thorn: return one ? "The roots stay and slow them" : "Spare health flies at them as spikes";
+                default: return one ? "Five arrows in the same monster explode" : arm == 1 ? "Two bolts instead of one" : "Twice the arrows, all over them";
+            }
+        }
+
+        /// <summary>What a block of this size does (4: his round one), when his blows are this hard and he wears this card (0: none).</summary>
+        public static string Does(int kind, int arm, int size, double might, int pick = 0)
         {
             bool own = size >= RoadFight.Round;
             if (own) arm = 0;
             string hits = N(RoadFight.Does(kind, size, might, arm));
+            // His round one is not in the row by chance: it comes when so many of his blocks are used.
+            if (own) return $"After {RoadKits.Of(kind).Calls} blocks: " + Whole(kind, hits, might);
             int many = RoadFight.Count(kind, size, arm);
             switch (kind)
             {
                 case Stone:
                     if (arm == 1) return $"A wall, and lightning into {many} for {hits}";
-                    return $"A wall for {S(RoadFight.WallTime[size - 1])} seconds" + (size >= 3 ? ", holds a giant" : "");
+                    return $"A wall for {S(RoadFight.WallTime[size - 1])} seconds, " + (size >= 3 ? "holds a giant" : "throws a striker back");
                 case Fire:
-                    if (own) return $"Burns everybody for {hits}";
-                    return arm == 1 ? $"{many} flames wait on the road, {hits} each" : $"Burns {(size == 1 ? "one" : size == 2 ? "a group" : "a crowd")} for {hits}";
-                case Ram: return own ? $"A herd runs them all over for {hits}" : $"Storms through them for {hits}";
-                case Thorn: return own ? $"Heals {N(RoadFight.Heals(size, might))}, or wakes a fallen one" : $"Heals all three for {N(RoadFight.Heals(size, might))}";
-                case Frost: return $"Freezes them {(own ? "all " : "")}for {S(RoadFight.Ices(size))} seconds";
+                    if (pick == 1 && size == 1) return arm == 1 ? $"{many + RoadFight.Twice} flames wait on the road, {hits} each" : $"Two balls, {hits} each";
+                    return (arm == 1 ? $"{many} flames wait on the road, {hits} each" : $"Burns {(size == 1 ? "one" : size == 2 ? "a group" : "a crowd")} for {hits}") + (pick == 2 && size > 1 ? ", then once more" : "");
+                case Ram: return $"Storms through them for {hits}, stops a blow";
+                case Thorn: return $"Heals all three for {N(RoadFight.Heals(size, might))}";
+                case Frost: return $"Freezes them for {S(RoadFight.Ices(size))} seconds, stops a blow";
                 default:
-                    if (own) return $"One huge arrow for {hits}";
-                    if (arm == 1) return $"A bolt through {(size == 3 ? "all" : many.ToString())}, {hits} each";
-                    return size == 1 ? $"An arrow for {hits}" : $"{many} arrows, {hits} each";
+                    if (arm == 1) return $"{(pick == 2 ? "Two bolts" : "A bolt")} through {(size == 3 ? "all" : many.ToString())}, {hits} each";
+                    if (pick == 2) return $"{RoadFight.Rains(size)} arrows into the crowd, {hits} each";
+                    return size == 1 ? $"An arrow for {hits}, stops a blow" : $"{many} arrows, {hits} each, the first stops a blow";
+            }
+        }
+
+        /// <summary>What his round block does.</summary>
+        static string Whole(int kind, string hits, double might)
+        {
+            const int Size = RoadFight.Round;
+            switch (kind)
+            {
+                case Stone: return $"a wall for {S(RoadFight.WallTime[Size - 1])} seconds, holds a giant";
+                case Fire: return $"burns everybody for {hits}";
+                case Ram: return $"a herd runs them over for {hits}";
+                case Thorn: return $"heals {N(RoadFight.Heals(Size, might))} or wakes a fallen one";
+                case Frost: return $"freezes them all for {S(RoadFight.Ices(Size))} seconds";
+                default: return $"one huge arrow for {hits}";
             }
         }
 
         /// <summary>One word for what one block of his does, for the change a level makes, and how much it is.</summary>
         public static string Blow(int kind, int arm) =>
-            kind == Stone ? arm == 1 ? "Lightning" : "Throws" : kind == Fire ? arm == 1 ? "Flame" : "Fire" : kind == Ram ? "Horns" : kind == Thorn ? "Heals" : kind == Frost ? "Ice" : arm == 1 ? "Bolt" : "Arrow";
+            kind == Stone ? arm == 1 ? "Lightning" : "Throw" : kind == Fire ? arm == 1 ? "Flame" : "Fire" : kind == Ram ? "Horns" : kind == Thorn ? "Heal" : kind == Frost ? "Hit" : arm == 1 ? "Bolt" : "Arrow";
         public static int Much(int kind, int arm, double might) => (int)Math.Round(kind == Thorn ? RoadFight.Heals(1, might) : RoadFight.Does(kind, 1, might, arm));
 
         /// <summary>What his round block is, when it comes with his first level.</summary>

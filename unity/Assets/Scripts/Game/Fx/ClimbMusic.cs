@@ -98,7 +98,7 @@ namespace Drakepg
             var screen = GameRoot.I != null ? GameRoot.I.Screen : null;
             var want = Track.None;
             bool restart = false, paused = false, ending = false;
-            if (screen is MaskClimbTitle || screen is MaskClimbRoom || screen is RoadTown) want = Track.Room;
+            if (screen is MaskClimbTitle || screen is MaskClimbRoom || screen is RoadTown || screen is RoadHeroes) want = Track.Room;
             else if (screen is MaskClimbScreen s)
             {
                 // A new climb (also "Climb again") starts its loop from the top.

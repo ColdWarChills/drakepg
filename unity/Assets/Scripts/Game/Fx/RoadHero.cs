@@ -76,13 +76,33 @@ namespace Drakepg
         float X => (float)(Of.X + Of.Out);
         // Ram: where he was a frame ago, px he ran out there, how high he leaps on his way back.
         double wasOut, ran;
-        float leap;
+        float leap, arc, falls;
 
         /// <summary>The middle of what he holds now (a mask: its own middle).</summary>
         public Vector2 Weapon => body != null ? new Vector2(X, Floor) + body.Pose.Middle * Big : At;
 
         /// <summary>Where his weapon is when a blow of this size lands (0: his own): the hammer on the road, the flame, the bow.</summary>
         public Vector2 Lands(int size) => body != null ? new Vector2(X, Floor) + body.Pose.Lands(size) * Big : At;
+
+        /// <summary>A spot of his head now (px of the sheet he is drawn on, heroes.json).</summary>
+        public Vector2 Head(Vector2 sheet) => body != null ? new Vector2(X, Floor) + body.Pose.Put(RoadDoll.Head, sheet) * Big : At;
+        /// <summary>Ram is furious (RoadFx.StepRage), 0 to 1: the edge round him is red-hot.</summary>
+        public float Heat;
+        bool hot;
+        static readonly int InkId = Shader.PropertyToID("_Ink"), GlowId = Shader.PropertyToID("_Glow");
+        static readonly Color Gold = new Color(1, .812f, .369f), GoldGlow = new Color(1, .69f, .165f, .55f), Red = new Color(1, .42f, .10f), RedGlow = new Color(1, .30f, .05f, .95f);
+        static MaterialPropertyBlock heatBlock;
+
+        void Heats()
+        {
+            if (edge == null || Heat <= 0 && !hot) return;
+            hot = Heat > 0;
+            heatBlock ??= new MaterialPropertyBlock();
+            edge.GetPropertyBlock(heatBlock);
+            heatBlock.SetColor(InkId, Color.Lerp(Gold, Red, Heat * 1.4f));
+            heatBlock.SetColor(GlowId, Color.Lerp(GoldGlow, RedGlow, Heat * 1.4f));
+            edge.SetPropertyBlock(heatBlock);
+        }
 
         /// <summary>One more like him, `off` px beside him, as he looks right now (Ram's herd).</summary>
         public void Like(SpriteRenderer r, Vector2 off, float size, int order, bool on)
@@ -100,14 +120,18 @@ namespace Drakepg
         }
 
         /// <summary>Out along the road and back again: how far this frame. True: he was put somewhere else, his feet begin anew.</summary>
-        bool Storm()
+        bool Storm(float dt)
         {
             double way = Of.Out - wasOut;
             wasOut = Of.Out;
             bool put = System.Math.Abs(way) > 420;
             if (way > 0 && !put) ran += way;
             double u = Of.Kind == Ram && Of.Doing == RoadAct.Skill && Of.Size < RoadFight.Round ? Of.T / System.Math.Max(.001, Of.Tail) : 0;
-            leap = Hop + (wink > 0 && wink < WinkTime ? 17 * Mathf.Sin(Mathf.PI * wink / WinkTime) : 0) + (u > .5 && u < 1 ? Mathf.Sin((float)(u - .5) * 2 * Mathf.PI) * (46 + 26 * Of.Size) : 0);
+            // His next block cuts his leap back short: he comes down in a tenth of a second, not at once.
+            float was = arc;
+            arc = u > .5 && u < 1 ? Mathf.Sin((float)(u - .5) * 2 * Mathf.PI) * (46 + 26 * Of.Size) : 0;
+            falls = was - arc > 30 ? was - arc : Mathf.MoveTowards(falls, 0, dt * 1100);
+            leap = Hop + (wink > 0 && wink < WinkTime ? 17 * Mathf.Sin(Mathf.PI * wink / WinkTime) : 0) + arc + falls;
             return put;
         }
 
@@ -180,7 +204,7 @@ namespace Drakepg
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             float go = Smooth(0, 1, walk), stride = (float)Of.Walked * .036f + phase;
-            Storm();
+            Storm(dt);
             float x = X + push.Step(dt, 0, 17, .55f);
             float up = leap + High + Mathf.Sin(time * breath + phase) * 4.5f * (1 - .5f * go) + Mathf.Abs(Mathf.Sin(stride)) * 15 * go;
             float turn = -7 * go + Mathf.Sin(stride) * 3.4f * go + Mathf.Sin(time * 1.45f + phase) * 1.8f * (1 - go) + tilt.Step(dt, 0, 17, .42f);
@@ -246,10 +270,11 @@ namespace Drakepg
             // A mask made stronger wears a gold edge, wider with every step; it grows on him when the paper comes, and goes when he falls.
             float made = Waits ? Of.Steps - 1 : Of.Steps;
             gold = gold < 0 ? made : Mathf.MoveTowards(gold, made, dt * 1.8f);
-            body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8), Smooth(0, 1, gold) * (1 - Mathf.Clamp01(fallen * 3)) * (1 - .85f * Dark));
+            body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8) + (4 + 1.2f * Mathf.Sin(time * 16)) * Heat, Mathf.Max(Heat, Smooth(0, 1, gold)) * (1 - Mathf.Clamp01(fallen * 3)) * (1 - .85f * Dark));
+            Heats();
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
-            bool put = Storm();
+            bool put = Storm(dt);
             pose.Step(dt, Of, X / Big, (Of.Walked + ran) / Big, put, leap / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
             body.Paint();
             if (face.sprite != body.Picture) { face.sprite = body.Picture; Fx.BindTexture(face); }

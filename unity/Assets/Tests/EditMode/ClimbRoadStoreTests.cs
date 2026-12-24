@@ -32,7 +32,7 @@ namespace Drakepg.Tests
             Assert.IsTrue(RoadStore.Gains.Give(MaskClimb.Stone));
             RoadStore.Save();
             RoadStore.Use(file);
-            Assert.AreEqual(17, RoadStore.Gains.Paper);
+            Assert.AreEqual(57 - RoadGains.PriceOf(0), RoadStore.Gains.Paper);
             Assert.AreEqual(.55, RoadStore.Gains.Best, 1e-6);
             Assert.AreEqual(1, RoadStore.Gains.StepsOf(MaskClimb.Stone));
             Assert.AreEqual(3, RoadStore.Gains.Next);

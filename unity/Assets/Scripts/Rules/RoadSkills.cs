@@ -84,17 +84,40 @@ namespace Drakepg.Rules
 
         // --- Ram ---
 
+        /// <summary>How far he walks behind the one in front, px.</summary>
+        double Own(RoadUnit h) => Math.Max(0, Line - h.X - h.Wide);
+
+        /// <summary>px before the one in front that a block of his strikes: pressed while he is still out on the road, on from there.</summary>
+        double Storms(RoadUnit h, int size) => Math.Max(Gets(Ram, size), size == Round ? 0 : Math.Min(RamFar[2], h.Out - Own(h) + 160));
+
         static double Soft(double u) { u = Math.Max(0, Math.Min(1, u)); return u * u * (3 - 2 * u); }
 
-        void Charge(RoadUnit h, int size)
+        /// <summary>`runs`: he was still on his way out, as far as that.</summary>
+        void Charge(RoadUnit h, int size, double runs)
         {
             h.Tail = RamTime[size - 1];
-            // So far before the one in front, wherever he walks himself. Pressed again while he is out: on from there.
-            double own = Math.Max(0, Line - h.X - h.Wide);
-            h.outFrom = Math.Max(0, h.Out);
-            h.outTo = own + Math.Max(Gets(Ram, size), size == Round ? 0 : Math.Min(RamFar[2], h.outFrom - own + 160));
+            // So far before the one in front, wherever he walks himself. Pressed again while he is out: on from there, and never less far than
+            // he was going already; this block strikes only as far as its own way goes.
+            h.outFrom = h.Out;
+            h.outHits = Own(h) + Storms(h, size);
+            h.outTo = Math.Max(h.outHits, runs);
             h.outMost = h.outFrom - 60;
             h.rammed.Clear();
+            flung = 0;
+        }
+
+        /// <summary>Whom he has not struck yet, up to there.</summary>
+        void Gore(RoadUnit h, double edge)
+        {
+            foreach (var f in Foes)
+            {
+                if (f.Down || f.Rolls > 0 || f.X - f.Wide > edge || !h.rammed.Add(f.Id)) continue;
+                bool closes = f == Closing && !f.Struck && Breaks(f, h.Size);
+                Hurt(f, h.Might * RamHits[h.Size - 1], h.Seat, h.Size);
+                if (closes) Break(f, h.Seat);
+                else if (!f.Down && !f.Of.Boss) Throw(f, .5, 80 + 40 * Math.Min(3, h.Size));
+                else if (f.Down && f.Of.Small) Fling(h, f);
+            }
         }
 
         /// <summary>He is out on the road: whomever he reaches he takes on his horns; then he is back in his place.</summary>
@@ -106,31 +129,25 @@ namespace Drakepg.Rules
             else h.Out = own ? -RamBehind * (1 - (u - .5) / .5) : h.outTo * (1 - Soft((u - .5) / .5));
             if (h.Out <= h.outMost) return;
             h.outMost = h.Out;
-            double edge = h.X + h.Wide + h.Out;
-            foreach (var f in Foes)
-            {
-                if (f.Down || f.Rolls > 0 || f.X - f.Wide > edge || !h.rammed.Add(f.Id)) continue;
-                bool closes = f == Closing && !f.Struck && Breaks(f, h.Size);
-                Hurt(f, h.Might * RamHits[h.Size - 1], h.Seat, h.Size);
-                if (closes) Break(f, h.Seat);
-                else if (!f.Down && !f.Of.Boss) Throw(f, .5, 80 + 40 * Math.Min(3, h.Size));
-            }
+            Gore(h, h.X + h.Wide + Math.Min(h.Out, h.outHits));
         }
 
         // --- Thorn ---
 
         void Roots(RoadUnit h, int size)
         {
+            Bed(h, size);
             foreach (var f in Within(Gets(Thorn, size))) Hurt(f, h.Might * RootHits[size - 1], h.Seat, size);
             if (size == Round)
             {
-                var fallen = Heroes.Find(o => o.Down);
+                var fallen = Yard ? null : Heroes.Find(o => o.Down);
                 if (fallen != null) { Rise(fallen); return; }
             }
             foreach (var o in Heroes)
             {
                 if (o.Down) continue;
                 double got = Math.Min(o.MaxHp - o.Hp, Heals(size, h.Might));
+                Spike(h, o, size, 1 - got / Heals(size, h.Might));
                 if (got < .5) continue;
                 o.Hp += got;
                 Events.Add(new RoadEvent(RoadCue.Healed, o.Id, o.X, size, got, h.Seat));
@@ -164,12 +181,14 @@ namespace Drakepg.Rules
                 bool closes = f == Closing && !f.Struck && Breaks(f, size);
                 Hurt(f, h.Might * IceHits[size - 1], h.Seat, size);
                 if (closes) Break(f, h.Seat);
-                // Whoever still draws back is a giant, and it was not enough for him.
-                if (f.Down || f.Big || f.Rolls > 0) continue;
+                // Whoever still draws back is a giant, and it was not enough for him. One whose blow has fallen already stands still like the others.
+                if (f.Down || f.Big && !f.Struck || f.Rolls > 0) continue;
                 f.Doing = RoadAct.None;
+                f.Big = f.Rams = false;
                 f.Ice = f.IceOf = Math.Max(f.Ice, IceTime[size - 1] * (f.Of.Boss ? IceGiant : 1));
                 Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, size, by: h.Seat));
             }
+            if (h.Pick == 2) Sheets.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = Line + SheetFrom, X1 = Line + SheetFrom + SheetLong[size - 1], Left = SheetTime, Of = SheetTime });
         }
 
         // --- Stone's thunder hammer ---
@@ -199,17 +218,19 @@ namespace Drakepg.Rules
         /// <summary>Where so many flames stand: from right before them on along the road, one a little nearer to us, one further off.</summary>
         double FlameAt(int i) => Line + FlameFrom + FlameApart * i;
 
-        void Kindle(RoadUnit h, int size)
+        void Kindle(RoadUnit h, int size, int many)
         {
-            // What still waits there from before moves up: they never stand in each other.
-            int from = 0;
-            foreach (var w in Waiting) if (w.X >= Line + FlameFrom - FlameApart) from = Math.Max(from, (int)Math.Round((w.X - Line - FlameFrom) / FlameApart) + 1);
-            from = Math.Min(from, Flames[2]);
-            for (int i = 0; i < Flames[size - 1]; i++)
+            // The nearest places first where none waits any more: whoever stands there already gets them. They never stand in each other.
+            for (int i = 0, n = 0; n < many; i++)
+            {
+                double at = FlameAt(i);
+                if (Waiting.Exists(w => Math.Abs(w.X - at) < FlameApart * .5)) continue;
                 Waiting.Add(new RoadFlame
                 {
-                    Id = ids++, By = h.Seat, Size = size, X = FlameAt(from + i), Lane = Lanes[(i * 5 + size) % Lanes.Length] * .8, Left = FlameTime, Wait = FlameFly + .012 * i, Power = h.Might * FlameHits
+                    Id = ids++, By = h.Seat, Size = size, X = at, Lane = Lanes[(n * 5 + size) % Lanes.Length] * .8, Left = FlameTime, Wait = FlameFly + .012 * n, Power = h.Might * FlameHits
                 });
+                n++;
+            }
         }
 
         /// <summary>Nobody walks into them: so far the one in front can go.</summary>
@@ -266,14 +287,17 @@ namespace Drakepg.Rules
             while (s.left > 0)
             {
                 RoadUnit next = null;
+                // Where it ends, at the edge of the picture, it still strikes whoever has come into it.
+                double deep = s.T >= s.Time ? 1 : .5;
                 foreach (var f in Foes)
-                    if (!f.Down && !f.doomed && f.X - f.Wide * .5 <= s.X && f.X > s.X0 && !s.hit.Contains(f.Id) && (next == null || f.X < next.X)) next = f;
+                    if (!f.Down && !f.doomed && f.X - f.Wide * deep <= s.X && f.X > s.X0 && !s.hit.Contains(f.Id) && (next == null || f.X < next.X)) next = f;
                 if (next == null) return false;
                 s.hit.Add(next.Id);
                 s.left--;
                 bool closes = next == Closing && !next.Struck && Breaks(next, s.Size);
                 Hurt(next, s.Power, s.By, s.Size);
                 if (closes) Break(next, s.By);
+                Sticks(next, s.By, s.Size);
             }
             return true;
         }

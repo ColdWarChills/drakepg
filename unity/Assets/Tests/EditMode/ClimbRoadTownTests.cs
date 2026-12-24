@@ -198,6 +198,47 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void PressedTwiceRamStrikesWithBothOfThem([Values(0, .1)] double apart)
+        {
+            var f = Against(new[] { Ram, Fire, Bow }, null, null, (RoadKits.Bandit, 9));
+            f.Safe = true;
+            foreach (var e in f.Foes) { e.Hp = e.MaxHp = 9000; e.Might = 0; }
+            for (int i = 0; i < 9; i++) f.Foes[i].X = Line(f) + 80 + 80 * i;
+            var ram = Who(f, Ram);
+            Use(f, Ram, 3);
+            if (apart > 0) Run(f, apart);
+            Use(f, Ram, 1);
+            double far = 0;
+            for (int i = 0; i < 60; i++) { f.Step(Tick); far = System.Math.Max(far, ram.Out); }
+            Assert.Greater(far, 700, "he still goes as far as the three would have gone");
+            double three = RoadFight.Does(Ram, 3, ram.Might), one = RoadFight.Does(Ram, 1, ram.Might);
+            var blows = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == ram.Seat && e.Size > 0).ToList();
+            Assert.AreEqual(9, blows.Count(e => System.Math.Abs(e.Amount - three) < .01), "the three strikes everybody once");
+            Assert.That(blows.Count(e => System.Math.Abs(e.Amount - one) < .01), Is.InRange(2, 7), "and the one whom it reaches");
+            // A giant's ring too: the block after it takes nothing away from the three that breaks it.
+            f = Against(new[] { Ram, Fire, Thorn }, null, null, (RoadKits.Thornheart, 1));
+            Ringed(f, 1);
+            Use(f, Ram, 3);
+            if (apart > 0) Run(f, apart * .3);
+            Use(f, Ram, 1);
+            Run(f, .7);
+            Assert.AreEqual(1, f.Broken);
+        }
+
+        [Test]
+        public void WhereverRamFallsHeLiesInHisPlace()
+        {
+            var f = Against(new[] { Ram, Fire, Bow }, null, null, (RoadKits.Bandit, 3));
+            var ram = Who(f, Ram);
+            Use(f, Ram, 3);
+            Run(f, .3);
+            Assert.Greater(ram.Out, 200);
+            ram.Down = true;
+            Run(f, .6);
+            Assert.AreEqual(0, ram.Out);
+        }
+
+        [Test]
         public void RamAndFrostBreakARingLikeAnArrow()
         {
             foreach (int kind in new[] { Ram, Frost })
@@ -322,7 +363,42 @@ namespace Drakepg.Tests
             }
         }
 
+        [Test]
+        public void TheOneBehindMakesRoomForWhoGetsUpAgain()
+        {
+            var f = Against(new[] { Stone, Fire, Thorn }, null, Of((Thorn, 1)), (RoadKits.Thornheart, 1));
+            f.Safe = true;
+            f.Foes[0].Hp = f.Foes[0].MaxHp = 9e9;
+            f.Foes[0].Might = f.Foes[0].Heavy = 0;
+            Run(f, 6);
+            var fire = Who(f, Fire);
+            fire.Hp = 0;
+            fire.Down = true;
+            Run(f, 3);
+            Use(f, Thorn, RoadFight.Round);
+            Assert.IsFalse(fire.Down);
+            Run(f, 1);
+            Assert.GreaterOrEqual(fire.X - Who(f, Thorn).X, RoadFight.Gap * .55, "they do not stand in each other");
+            Assert.GreaterOrEqual(Who(f, Stone).X - fire.X, RoadFight.Gap * .55);
+        }
+
         // --- Frost ---
+
+        [Test]
+        public void WhoHasJustStruckHisHeavyBlowFreezesToo()
+        {
+            var f = Against(new[] { Stone, Frost, Bow }, null, null, (RoadKits.Mossling, 1));
+            f.Safe = true;
+            var big = Ringed(f, .3);
+            for (int i = 0; i < 60 && !big.Struck; i++) f.Step(Tick);
+            f.Step(Tick);
+            Assert.IsTrue(big.Struck && big.Big, "his blow has just fallen");
+            Use(f, Frost, 2);
+            Assert.Greater(big.Ice, 1);
+            Assert.IsFalse(big.Big);
+            Run(f, 4);
+            Assert.IsTrue(big.Big || big.HeavyIn > 0 || big.Walking, "and later he goes on as before");
+        }
 
         [Test]
         public void WhoStandsFrozenDoesNothingAndTakesTwice()
@@ -448,6 +524,59 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void NewFlamesStandWhereTheOldOnesAreBurntOut()
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, Of((Fire, 1)), null, (RoadKits.Mossling, 1));
+            f.Safe = true;
+            var big = f.Foes[0];
+            big.Hp = big.MaxHp = 9000;
+            big.HeavyIn = 99;
+            big.way = 1;
+            big.X = Line(f) + big.Wide + 20;
+            Use(f, Fire, 2);
+            Run(f, 1.6);
+            Assert.That(f.Waiting.Count, Is.InRange(2, 6), "he has trodden out the ones under him");
+            double hp = big.Hp;
+            Use(f, Fire, 1);
+            var at = f.Waiting.Select(w => w.X).OrderBy(x => x).ToList();
+            for (int i = 1; i < at.Count; i++) Assert.Greater(at[i] - at[i - 1], 8, "none stands in another");
+            Run(f, 1.2);
+            Assert.Less(big.Hp, hp, "and the new ones burn him again");
+        }
+
+        [Test]
+        public void NothingBurnsOnOnceItIsLost()
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, Of((Fire, 1)), null, (RoadKits.Mossling, 1), (RoadKits.Sprout, 6));
+            Use(f, Fire, 3);
+            Assert.Greater(f.Waiting.Count, 0);
+            foreach (var h in f.Heroes) { h.Hp = 0; h.Down = true; }
+            f.Step(Tick);
+            Assert.IsTrue(f.Lost);
+            Assert.AreEqual(0, f.Waiting.Count);
+        }
+
+        [Test]
+        public void ABoltReachesWhoeverIsLitAtTheEdgeOfThePicture()
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, Of((Bow, 1)), null, (RoadKits.Mossling, 1), (RoadKits.Bandit, 1));
+            f.Safe = true;
+            foreach (var e in f.Foes) { e.Hp = e.MaxHp = 9000; e.Might = 0; }
+            f.Foes[1].X = Line(f) + f.Foes[1].Wide + 20;
+            Run(f, .2);
+            var far = f.Foes[0];
+            far.X = Line(f) + far.Wide + RoadFight.View - 12;
+            far.Ice = far.IceOf = 9;
+            f.Row.Clear();
+            for (int i = 0; i < 3; i++) f.Row.Add(new RoadBlock { Id = 7000 + i, Seat = Who(f, Bow).Seat });
+            CollectionAssert.Contains(f.Aim(7000), far.Id);
+            f.Events.Clear();
+            f.Play(7000);
+            Run(f, .8);
+            Assert.AreEqual(1, f.Events.Count(e => e.Cue == RoadCue.Hurt && e.Who == far.Id));
+        }
+
+        [Test]
         public void ABoltGoesThroughTheNearestAndBreaksOnlyTheRingItReaches()
         {
             for (int size = 1; size <= 3; size++)
@@ -485,11 +614,12 @@ namespace Drakepg.Tests
             g.Steps[Stone] = 4; g.Steps[Fire] = 2; g.Steps[Bow] = 3;
             Assert.IsFalse(g.Owns(Ram));
             Assert.IsFalse(g.Swap(Ram, Stone), "he is not his yet");
-            int first = g.GuestPrice;
+            int price = RoadGains.GuestPrice(Ram), other = RoadGains.GuestPrice(Frost);
+            Assert.Greater(price, 0);
             Assert.IsTrue(g.TakeIn(Ram));
-            Assert.AreEqual(1000 - first, g.Paper);
+            Assert.AreEqual(1000 - price, g.Paper);
             Assert.AreEqual(2, g.StepsOf(Ram));
-            Assert.Greater(g.GuestPrice, first, "the next one costs more");
+            Assert.AreEqual(other, RoadGains.GuestPrice(Frost), "each has his own price, whoever was taken in before");
             Assert.IsFalse(g.TakeIn(Ram), "only once");
             Assert.IsFalse(g.Goes(Ram), "who stays at home for him is his to say");
             Assert.IsTrue(g.Swap(Ram, Stone));
@@ -501,7 +631,7 @@ namespace Drakepg.Tests
             CollectionAssert.AreEqual(new[] { Stone, Ram, Bow }, g.Three().Select(k => k.Kind));
             Assert.AreEqual(4, g.StepsOf(Stone), "nothing he was given is lost");
             CollectionAssert.AreEqual(new[] { Fire, Frost, Thorn }, g.Rest, "who stays has the place at the inn of the one who came");
-            g.Paper = g.GuestPrice - 1;
+            g.Paper = RoadGains.GuestPrice(Frost) - 1;
             Assert.IsFalse(g.TakeIn(Frost));
         }
 
@@ -509,9 +639,14 @@ namespace Drakepg.Tests
         public void AWeaponIsBoughtOnceAndChangedForNothing()
         {
             var g = new RoadGains();
-            int first = g.ArmPrice;
-            Assert.AreEqual(0, first, "the first one is a gift");
+            Assert.AreEqual(Stone, g.Offer);
+            Assert.AreEqual(0, RoadGains.ArmPrice(Stone), "the first one the smith has is a gift");
+            Assert.IsTrue(g.Forge(Stone));
             Assert.IsFalse(g.Hold(Fire, 1), "not his yet");
+            Assert.IsFalse(g.Forge(Fire), "there is no paper for it");
+            int price = RoadGains.ArmPrice(Fire);
+            Assert.Greater(price, 0);
+            g.Paper = price;
             Assert.IsTrue(g.Forge(Fire));
             Assert.AreEqual(0, g.Paper);
             Assert.AreEqual(1, g.Holds[Fire], "he takes it at once");
@@ -519,10 +654,30 @@ namespace Drakepg.Tests
             Assert.IsTrue(g.Hold(Fire, 1));
             Assert.IsFalse(g.Hold(Fire, 1), "he holds it already");
             g.Paper = 9999;
-            Assert.Greater(g.ArmPrice, first, "the next one costs more");
+            Assert.AreEqual(price, RoadGains.ArmPrice(Fire), "a price never changes");
             Assert.IsFalse(g.Forge(Fire), "only once");
             Assert.IsFalse(g.Forge(Ram), "there is none for him, and he is not his");
             Assert.AreEqual(0, g.StepsOf(Fire), "a weapon is no level");
+        }
+
+        [Test]
+        public void AFightSaysWhatFallsThere()
+        {
+            // What "Fight again" promises is what he finds: everybody felled, nobody's helper counted.
+            for (int fight = 0; fight < RoadKits.Road.Length; fight++)
+            {
+                int pays = RoadKits.Pays(fight);
+                Assert.Greater(pays, 0);
+                if (fight > 0 && fight != 5) Assert.Greater(pays, RoadKits.Pays(fight - 1), "a later one pays more");
+            }
+            var f = new RoadFight(RoadKits.First, RoadKits.Road[0], 3) { Safe = true };
+            for (int i = 0; i < 200 * 60 && !f.Won; i++)
+            {
+                foreach (var e in f.Foes) if (!e.Down && e.X < Line(f) + 500) e.Hp = System.Math.Min(e.Hp, 1);
+                f.Step(Tick);
+            }
+            Assert.IsTrue(f.Won);
+            Assert.AreEqual(RoadKits.Pays(0), f.Paper);
         }
 
         [Test]
@@ -627,13 +782,13 @@ namespace Drakepg.Tests
         public void WhatIsNewIsWhatTheNextFightBeginsWith()
         {
             var g = new RoadGains { Paper = 1000, Fights = 4, Won = 2 };
-            RoadFight Next(int stop) => new RoadFight(g.Three(), RoadKits.Road[stop], 5, g.Steps, g.Holds, fresh: g.Fresh);
+            RoadFight Next(int stop) => new RoadFight(g.Three(), RoadKits.Road[stop], 5, g.Steps, g.Holds, fresh: g.Newest);
             Assert.AreEqual(-1, Next(2).Shows);
             g.TakeIn(Frost);
             Assert.AreEqual(-1, Next(2).Shows, "he does not go yet");
             g.Bank(Next(2), 2);
-            Assert.AreEqual(Frost, g.Fresh);
             g.Swap(Frost, Bow);
+            Assert.AreEqual(Frost, g.Newest, "it was not shown yet");
             Assert.AreEqual(-1, Next(0).Shows, "the first fight has its own lesson");
             var fight = Next(2);
             Assert.AreEqual(Frost, fight.Shows);
@@ -643,9 +798,25 @@ namespace Drakepg.Tests
             Assert.AreEqual(7, fight.Row.Count);
             foreach (var h in fight.Heroes) Assert.IsTrue(fight.Row.Exists(b => b.Seat == h.Seat));
             g.Bank(fight, 2);
-            Assert.AreEqual(-1, g.Fresh, "once");
+            Assert.AreEqual(-1, g.Newest, "once");
+            // Two new things in one visit: the last one first, the other one in the fight behind it.
             g.Forge(Stone);
+            g.Forge(Fire);
+            Assert.AreEqual(Fire, Next(2).Shows);
+            g.Bank(Next(2), 2);
             Assert.AreEqual(Stone, Next(2).Shows);
+            g.Bank(Next(2), 2);
+            Assert.AreEqual(-1, g.Newest);
+            // Somebody new who stays at the inn does not hide it.
+            g = new RoadGains { Paper = 1000, Fights = 4, Won = 2 };
+            g.Forge(Stone);
+            g.TakeIn(Ram);
+            Assert.AreEqual(Stone, Next(2).Shows);
+            // A file that knew only one.
+            g = new RoadGains { Fresh = Stone, News = null };
+            g.Mend();
+            Assert.AreEqual(Stone, g.Newest);
+            Assert.AreEqual(-1, g.Fresh);
         }
 
         [Test]

@@ -123,6 +123,7 @@ namespace Drakepg
         /// <summary>A hero's skill happens. `off`: px from the one in front to the nearest of them.</summary>
         public void Act(RoadHero h, int size, float off)
         {
+            Picked(h, size);
             var at = new Vector2((float)(h.Of.X + h.Of.Wide), RoadStage.Floor);
             if (h.Of.Kind == Ram || h.Of.Kind == Thorn || h.Of.Kind == Frost)
             {
@@ -175,8 +176,10 @@ namespace Drakepg
                 return;
             }
             bool stone = who != null && who.Kind == Stone;
-            if (stone && who.Arm == 1 && e.Size > 0) { Jump(at, e.Size); Sfx.Once("hit", Random.Range(1.1f, 1.3f), .04f); return; }
-            if (bow) Raise(PaperShape.Star, at.x, at.y, e.Size > 0 ? 104 : 44, Ream(Bow), .22f, Over + 1, turn: Random.Range(-20f, 20f), thick: 2.2f, glow: e.Size > 0 ? .5f : 0);
+            bool rolled = stone && e.Size == 3 && Rolled(e.By);
+            if (stone && who.Arm == 1 && e.Size > 0 && !rolled) { Jump(at, e.Size); Sfx.Once("hit", Random.Range(1.1f, 1.3f), .04f); return; }
+            if (bow) Raise(PaperShape.Star, at.x, at.y, e.Size == 0 ? 44 : who.Pick == 2 && who.Arm == 0 ? 70 : 104, Ream(Bow), .22f, Over + 1, turn: Random.Range(-20f, 20f), thick: 2.2f, glow: e.Size > 0 ? .5f : 0);
+            else if (rolled && f.Of.Down) Shed(at.x, at.y, 3, 220, 420, Rubble, false);
             else if (stone && e.Size > 0) Raise(PaperShape.Star, at.x - 14, at.y, 92 + 18 * Mathf.Min(3, e.Size), Rock, .24f, Over + 1, turn: Random.Range(0, 45f), thick: 2.6f);
             if (e.Size > 0) Sfx.Once("hit", Random.Range(1, 1.2f), .05f); else Sfx.Once("paper_light", Random.Range(.95f, 1.15f), .07f);
         }
@@ -235,6 +238,7 @@ namespace Drakepg
                 return;
             }
             if (look == RoadLook.Sun) { Sunk(at); return; }
+            if (look == RoadLook.Spike || look == RoadLook.RainArrow) { LandPick(look, at, size); return; }
             if (look != RoadLook.FireBall) return;
             float hole = size == 1 ? 66 : size == 2 ? 108 : 185, wide = size == 1 ? 160 : size == 2 ? 265 : 450, high = 76 + 32 * size, life = .3f + .1f * size;
             CutIn(PaperShape.Burn, at, hole, Fire, .5f + .28f * size, up: .12f, down: .5f, more: Coals, thick: 3 + size);
@@ -275,6 +279,12 @@ namespace Drakepg
             public Vector2 Last, Off;
             /// <summary>The cut a bolt leaves along the road.</summary>
             public CutPiece Track;
+            /// <summary>An arrow of the rain (RoadFxPicks.cs): how far out in their fan (0 to 1), where it set out, how long it was under way a frame
+            /// ago, whether it goes straight on to another one.</summary>
+            public float Beside;
+            public Vector2 From;
+            public double Was = -1;
+            public bool Straight;
         }
         readonly Dictionary<int, Flying> flying = new Dictionary<int, Flying>();
         readonly List<int> gone = new List<int>();
@@ -285,7 +295,7 @@ namespace Drakepg
             {
                 if (s.Wait > 0) continue;
                 if (!flying.TryGetValue(s.Id, out var v)) flying[s.Id] = v = Launch(s, heroes);
-                var at = Place(s) + v.Off * Leaving(s);
+                var at = Way(v, s);
                 var way = at - v.Last;
                 if (way.sqrMagnitude < .01f) way = s.High <= 0 ? Vector2.right : new Vector2((float)(s.X1 - s.X0), -(float)s.High);
                 float turn = Mathf.Atan2(-way.y, way.x) * Mathf.Rad2Deg;
@@ -380,6 +390,7 @@ namespace Drakepg
                 case RoadLook.Spark:
                     v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, 13, Ream(Fire), 1, Over - 6, 9, thick: 2, glow: .6f));
                     break;
+                case RoadLook.Spike: case RoadLook.RainArrow: LaunchPick(v, s, heroes); break;
                 default:
                     v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, Ball(s.Size) * .55f, Ream(Fire), 1, Over - 6, 9, thick: 2.4f + .8f * s.Size, glow: .9f));
                     v.Lamp = PaperLight.Hold(at, Light(Fire), .8f + .25f * s.Size, 200 + 90 * s.Size, 90);
@@ -504,6 +515,9 @@ namespace Drakepg
         void Sink(float seconds)
         {
             foreach (var (p, _) in wall) p.Drop(seconds);
+            sunk.Clear();
+            sunk.AddRange(wall);
+            sunkAt = time;
             wall.Clear();
         }
 
@@ -564,7 +578,8 @@ namespace Drakepg
             {
                 var r = kv.Value;
                 var u = r.Of.Of;
-                if (u.Down || !u.Big || u.Struck) { gone.Add(kv.Key); continue; }
+                // Or it is no longer there at all: on the heroes' page he has turned to somebody else.
+                if (u.Down || !u.Big || u.Struck || !fight.Foes.Contains(u)) { gone.Add(kv.Key); continue; }
                 float g = (float)u.Gather, left = (float)(u.Wind * (1 - g)), wide = RingWide(r.Of);
                 bool now = left <= Now;
                 r.Far.At = r.Shut.At = r.Of.Heart;
@@ -684,6 +699,7 @@ namespace Drakepg
             }
             StepShots(heroes);
             StepRush();
+            StepStrays(dt);
             StepCandles();
             StepCold();
             // The next lightning begins at the wall again.
@@ -692,6 +708,7 @@ namespace Drakepg
             StepWall(dt);
             StepDread();
             StepRings();
+            StepPicks(dt);
             cuts?.Step(dt);
             StepBits(dt);
         }

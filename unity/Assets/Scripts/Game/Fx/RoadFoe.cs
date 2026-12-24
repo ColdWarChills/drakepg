@@ -26,7 +26,7 @@ namespace Drakepg
         MaskClimbScreen.Spring turn, squash, give;
         float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom, frost;
         double walked;
-        bool white;
+        bool white, shook;
         readonly List<Material> kept = new List<Material>();
 
         public RoadFoe(Transform world, RoadUnit of, RoadFx fx)
@@ -142,12 +142,15 @@ namespace Drakepg
             if (Of.Air > 0)
             {
                 float u = 1 - (float)(Of.Air / Of.AirOf);
-                angle += small ? -360 * Smooth(0, 1, u) : -34 * Mathf.Sin(u * Mathf.PI);
+                if (slid) Slide(u, ref x, ref angle);
+                // One in ice flies as one block with it.
+                else if (Of.Ice <= 0) angle += small ? -360 * Smooth(0, 1, u) : -34 * Mathf.Sin(u * Mathf.PI);
             }
             else if (wasAir > 0)
             {
                 squash.Speed += 7;
-                fx.Dust(x, RoadStage.Y(Of.Lane), small ? 2 : Of.Of.Boss ? 7 : 4);
+                if (!slid) fx.Dust(x, RoadStage.Y(Of.Lane), small ? 2 : Of.Of.Boss ? 7 : 4);
+                slid = false;
             }
             wasAir = (float)Of.Air;
 
@@ -156,14 +159,16 @@ namespace Drakepg
             Fig.SetFeet(x, floor);
             Tall = Fig.TopY;
             // A mirrored one's own turn goes the other way round. In the air it turns about its middle.
-            float own = small ? angle : -angle, pivot = Tall * .48f * Mathf.Clamp01(Lift / 40), rad = own * Mathf.Deg2Rad;
+            float own = small ? angle : -angle, pivot = Tall * .48f * (slid ? 1 : Mathf.Clamp01(Lift / 40)), rad = own * Mathf.Deg2Rad;
             var art = Fig.ArtRoot;
             art.localPosition = new Vector3(pivot * Mathf.Sin(rad), up + Lift + pivot * (1 - Mathf.Cos(rad)), 0) / (Design.PixelsPerUnit * Fig.transform.localScale.y);
             art.localRotation = Quaternion.Euler(0, 0, own);
             grow += .05f * lit;
             art.localScale = new Vector3(grow * (1 + crouch * .7f), grow * (1 - crouch), 1);
             if (!seen) return;
-            Fig.Monster?.Pose(dt, travel, Tall, raise, hit, hurt, false);
+            // In ice it does not breathe either, once its last step and the shudder of a blow have run out.
+            if (Of.Ice <= 0 || frost < 1 || hurt > 0 || shook) Fig.Monster?.Pose(dt, travel, Tall, raise, hit, hurt, false);
+            shook = hurt > 0;
             if (flash > 0) { flash -= dt; White(true); } else White(false);
             if (!white)
             {

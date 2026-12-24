@@ -18,6 +18,8 @@ namespace Drakepg.Rules
         public int Calls = 5;
         /// <summary>Weapons there are for him (RoadGains.Holds).</summary>
         public int Arms = 1;
+        /// <summary>Paper it costs to take him in, and what his other weapon costs. Each has his own price, the same from the first day on.</summary>
+        public int Price, ArmPrice;
     }
 
     /// <summary>
@@ -50,8 +52,9 @@ namespace Drakepg.Rules
     {
         /// <summary>Where it is: 0 the wood, 1 the fen (RoadStage.Look).</summary>
         public int Place;
-        /// <summary>Health and blows of the big ones, times this. The others are the same everywhere, there are only more of them.</summary>
-        public double Strong = 1;
+        /// <summary>Health and blows of the big ones, times this; and of the others. A fight is made for heroes of its own number: up to the seventh
+        /// it stays behind what that level gives them, the tenth is as strong as the last level there is (RoadGains.Power).</summary>
+        public double Strong = 1, Crowd = 1;
         /// <summary>Seconds after a heavy blow in which no other ring closes.</summary>
         public double Calm = 2.2;
         /// <summary>Paper each small one leaves (half a scrap: every second one leaves one).</summary>
@@ -68,11 +71,11 @@ namespace Drakepg.Rules
     public static class RoadKits
     {
         public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Leads = 1, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4, Arms = 2 };
-        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 3, Leads = 5, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8, Arms = 2 };
-        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 5, Leads = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4, Arms = 2 };
-        public static readonly RoadKit Ram = new RoadKit { Kind = 8, Place = 1, Leads = 4, Hp = 430, Might = 12, Every = .95, Reach = 60, Wide = 48, Calls = 5 };
-        public static readonly RoadKit Thorn = new RoadKit { Kind = 3, Place = 4, Leads = 0, Hp = 240, Might = 6, Every = .95, Reach = 380, Shoots = true, Calls = 5 };
-        public static readonly RoadKit Frost = new RoadKit { Kind = 5, Place = 2, Leads = 3, Hp = 240, Might = 8, Every = .85, Reach = 330, Shoots = true, Calls = 5 };
+        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 3, Leads = 5, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 5, Leads = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Ram = new RoadKit { Kind = 8, Place = 1, Leads = 4, Hp = 430, Might = 12, Every = .95, Reach = 60, Wide = 48, Calls = 5, Price = 90 };
+        public static readonly RoadKit Thorn = new RoadKit { Kind = 3, Place = 4, Leads = 0, Hp = 240, Might = 6, Every = .95, Reach = 380, Shoots = true, Calls = 5, Price = 140 };
+        public static readonly RoadKit Frost = new RoadKit { Kind = 5, Place = 2, Leads = 3, Hp = 240, Might = 8, Every = .85, Reach = 330, Shoots = true, Calls = 5, Price = 140 };
 
         /// <summary>The first team; the ones he can take in; all of them.</summary>
         public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn };
@@ -82,6 +85,18 @@ namespace Drakepg.Rules
         {
             foreach (var k in All) if (k.Kind == kind) return k;
             return null;
+        }
+
+        /// <summary>So much paper falls in this fight when all of them are felled (0 the first one). Whoever runs to a giant's help leaves a little more.</summary>
+        public static int Pays(int fight)
+        {
+            var stop = Road[fight];
+            double small = 0;
+            int big = 0;
+            foreach (var wave in stop.Waves)
+                foreach (var (kind, many) in wave)
+                    if (Foes[kind].Small) small += many * stop.Scraps; else big += many * Foes[kind].Paper;
+            return big + (int)(small + 1e-6);
         }
 
         /// <summary>Which of these leads: his place among them.</summary>
@@ -155,7 +170,7 @@ namespace Drakepg.Rules
             },
             new RoadStop
             {
-                Place = 1, Face = Tadpole, Strong = 2.1, Calm = 2.1, Scraps = .35, Waves = new[]
+                Place = 1, Face = Tadpole, Strong = 2.4, Crowd = 1.3, Calm = 2.1, Scraps = .35, Waves = new[]
                 {
                     new[] { (Tadpole, 15) }, new[] { (Tadpole, 14), (Mossling, 1) }, new[] { (Tadpole, 21) }, new[] { (Tadpole, 13), (Mossling, 2) }, new[] { (Bandit, 5), (Tadpole, 13) },
                     new[] { (Tadpole, 24) }, new[] { (Tadpole, 15), (Mossling, 2) }, new[] { (Tadpole, 21) }, new[] { (Bandit, 5), (Tadpole, 15) }, new[] { (Tadpole, 17), (Mossling, 3) }
@@ -163,7 +178,7 @@ namespace Drakepg.Rules
             },
             new RoadStop
             {
-                Place = 1, Face = Toad, Strong = 2.3, Calm = 2, Scraps = .35, Waves = new[]
+                Place = 1, Face = Toad, Strong = 2.8, Crowd = 1.6, Calm = 2, Scraps = .35, Waves = new[]
                 {
                     new[] { (Tadpole, 14), (Toad, 1) }, new[] { (Tadpole, 18) }, new[] { (Tadpole, 13), (Toad, 2) }, new[] { (Tadpole, 22) }, new[] { (Bandit, 6), (Tadpole, 13) },
                     new[] { (Tadpole, 13), (Toad, 2) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 15), (Toad, 1), (Mossling, 1) }, new[] { (Tadpole, 20) },
@@ -172,7 +187,7 @@ namespace Drakepg.Rules
             },
             new RoadStop
             {
-                Place = 1, Face = Lurker, Strong = 2.5, Calm = 1.9, Scraps = .35, Waves = new[]
+                Place = 1, Face = Lurker, Strong = 3.2, Crowd = 2, Calm = 1.9, Scraps = .35, Waves = new[]
                 {
                     new[] { (Tadpole, 14), (Lurker, 1) }, new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Toad, 1), (Lurker, 1) }, new[] { (Tadpole, 24) },
                     new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Bandit, 5), (Tadpole, 11), (Toad, 1) }, new[] { (Tadpole, 22) }, new[] { (Tadpole, 14), (Lurker, 2) },
@@ -181,7 +196,7 @@ namespace Drakepg.Rules
             },
             new RoadStop
             {
-                Place = 1, Face = Revenant, Strong = 2.7, Calm = 1.8, Scraps = .35, Waves = new[]
+                Place = 1, Face = Revenant, Strong = 3.7, Crowd = 2.4, Calm = 1.8, Scraps = .35, Waves = new[]
                 {
                     new[] { (Tadpole, 14), (Revenant, 1) }, new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 14), (Revenant, 1) },
                     new[] { (Bandit, 6), (Tadpole, 13), (Toad, 1) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 14), (Lurker, 1), (Revenant, 1) }, new[] { (Tadpole, 22) },
@@ -190,7 +205,7 @@ namespace Drakepg.Rules
             },
             new RoadStop
             {
-                Place = 1, Face = Bogmother, Strong = 3, Scraps = .7, Help = new[] { (Tadpole, 8) }, Waves = new[]
+                Place = 1, Face = Bogmother, Strong = 4.1, Crowd = 2.8, Scraps = .7, Help = new[] { (Tadpole, 8) }, Waves = new[]
                 {
                     new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Tadpole, 22), (Toad, 2) }, new[] { (Bogmother, 1) }
                 }

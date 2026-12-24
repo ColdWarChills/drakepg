@@ -18,6 +18,8 @@ namespace Drakepg
             Floor = Design.Hex(0xcbb68c), FloorGold = Design.Hex(0xe9b94f);
         /// <summary>Words on what is pressed into the card: not to be had yet.</summary>
         public static readonly Color Faint = Design.Hex(0x503f2d);
+        /// <summary>A small line that asks to be pressed: there is enough paper for it, or something waits to be chosen.</summary>
+        public static readonly Color Calls = Design.Hex(0x9a5d00);
 
         /// <summary>A mask's colour for its name on cream card.</summary>
         public static Color Of(int kind) => kind == 0 ? Design.Hex(0x1c7cad) : kind == 1 ? Design.Hex(0xc23f1c) : kind == 3 ? Design.Hex(0x3f7a22) : kind == 5 ? Design.Hex(0x2a6fa6) :
@@ -265,13 +267,104 @@ namespace Drakepg
             }
         }
 
+        // --- Pieces of a sheet ---
+
+        /// <summary>A piece that is only seen: `draw` paints it (null: it only holds others).</summary>
+        public static VisualElement Part(VisualElement parent, float x, float y, float w, float h, Action<MeshGenerationContext> draw = null)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(e, x, y);
+            Ui.Size(e, w, h);
+            if (draw != null) e.generateVisualContent += draw;
+            parent.Add(e);
+            return e;
+        }
+
+        /// <summary>A place that feels the pointer and the left button, and is not seen itself: what is seen may move, this stays.</summary>
+        public static VisualElement Feels(VisualElement parent, float x, float y, float w, float h, string id, Action<bool> over, Action down)
+        {
+            var hit = Ui.Rect(parent, x, y, w, h, Color.clear);
+            hit.name = id;
+            hit.pickingMode = PickingMode.Position;
+            if (over != null)
+            {
+                hit.RegisterCallback<PointerEnterEvent>(_ => over(true));
+                hit.RegisterCallback<PointerLeaveEvent>(_ => over(false));
+            }
+            hit.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0) return;
+                e.StopPropagation();
+                down?.Invoke();
+            });
+            return hit;
+        }
+
         // --- Words ---
+
+        /// <summary>Words that would run over their place are set a little smaller.</summary>
+        public static Label Fit(Label l, float wide, float size)
+        {
+            void Set()
+            {
+                float w = l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, now = l.resolvedStyle.fontSize;
+                if (w <= 0 || now <= 0) return;
+                float fits = Mathf.Min(size, Mathf.Floor(now * wide / w * 4) / 4);
+                if (Mathf.Abs(fits - now) > .3f) l.style.fontSize = fits;
+            }
+            l.RegisterCallback<GeometryChangedEvent>(_ => Set());
+            return l;
+        }
+
+        /// <summary>The arrow between what is and what will be, `long` px and as high as the letters beside it: the fonts have none.</summary>
+        public static VisualElement Arrow(VisualElement parent, float size, Color c)
+        {
+            float s = size / 17.5f;
+            var arrow = new VisualElement { pickingMode = PickingMode.Ignore };
+            arrow.style.width = 30 * s;
+            arrow.style.height = 14 * s;
+            arrow.generateVisualContent += ctx =>
+            {
+                float at = 8 * s;
+                Line(ctx, c, 2 * s, new Vector2(6 * s, at), new Vector2(22 * s, at));
+                Line(ctx, c, 2 * s, new Vector2(17.5f * s, at - 4.3f * s), new Vector2(23 * s, at), new Vector2(17.5f * s, at + 4.3f * s));
+            };
+            parent.Add(arrow);
+            return arrow;
+        }
+
+        /// <summary>Words, arrows and signs side by side, their middle at `y`: put them in with Beside and Arrow.</summary>
+        public static VisualElement Row(VisualElement parent, float x, float y, float w, float h, Justify how)
+        {
+            var row = Part(parent, x, y - h * .5f, w, h);
+            row.style.flexDirection = FlexDirection.Row;
+            row.style.justifyContent = how;
+            row.style.alignItems = Align.Center;
+            return row;
+        }
+
+        /// <summary>A word in such a row, `off` px from the one before it.</summary>
+        public static Label Beside(VisualElement row, string text, float size, Color c, float off = 0, bool title = false)
+        {
+            var l = new Label(text) { pickingMode = PickingMode.Ignore };
+            l.style.fontSize = size;
+            l.style.color = c;
+            l.style.marginRight = l.style.marginTop = l.style.marginBottom = 0;
+            l.style.marginLeft = off;
+            l.style.paddingLeft = l.style.paddingRight = l.style.paddingTop = l.style.paddingBottom = 0;
+            l.style.whiteSpace = WhiteSpace.NoWrap;
+            if (title) Fonts.Title(l); else Fonts.Heavy(l);
+            row.Add(l);
+            return l;
+        }
 
         /// <summary>Words on card, `y` their middle. `title`: the face of names and prices; else the plain one, `heavy` or bold.</summary>
         public static Label Word(VisualElement parent, float x, float y, string text, float size, Color c, float ax = 0, bool title = false, bool heavy = false)
         {
             var l = Ui.Text(parent, x, y, text, size, c, !title && !heavy, ax, .5f);
             if (title) Fonts.Title(l); else if (heavy) Fonts.Heavy(l);
+            // Unity forgets the middle of a word that becomes longer or shorter: it is found again whenever its size changes.
+            l.RegisterCallback<GeometryChangedEvent>(_ => l.style.translate = new Translate(-ax * l.layout.width, -.5f * l.layout.height));
             return l;
         }
 

@@ -14,9 +14,17 @@ namespace Drakepg
         readonly float W;
         readonly VisualElement sheet;
         float shown;
+        /// <summary>Whose three it shows, and whether his round one too.</summary>
+        public readonly int Kind;
+        public readonly bool Own;
+
+        /// <summary>Another one takes its place.</summary>
+        public void Drop() => sheet.RemoveFromHierarchy();
 
         public RoadNeed(VisualElement parent, int kind, bool round)
         {
+            Kind = kind;
+            Own = round;
             W = Three + (round ? Or : 0);
             sheet = Ui.Rect(parent, 0, 0, W, H, Color.clear);
             sheet.name = "road-need";

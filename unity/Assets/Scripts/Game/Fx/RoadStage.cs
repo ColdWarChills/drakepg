@@ -56,6 +56,8 @@ namespace Drakepg
         readonly List<int> gone = new List<int>();
         static readonly int RoadId = Shader.PropertyToID("_Road");
         float cam;
+        /// <summary>How quickly the view follows: so much of what is left of the way, every second.</summary>
+        public float Quick = 3;
 
         /// <summary>The road's own x in the middle of the view.</summary>
         public float Cam => cam;
@@ -163,7 +165,7 @@ namespace Drakepg
         /// <summary>`lead`: where the one in front is.</summary>
         public void Step(float dt, float lead)
         {
-            cam = Mathf.Lerp(lead + Ahead, cam, Mathf.Exp(-dt * 3));
+            cam = Mathf.Lerp(lead + Ahead, cam, Mathf.Exp(-dt * Quick));
             GameRoot.I.ViewNow(cam, Middle, Zoom);
             PaperLight.Follow(new Vector2(cam - 130, Floor - 30));
             PaperLight.Step(dt);

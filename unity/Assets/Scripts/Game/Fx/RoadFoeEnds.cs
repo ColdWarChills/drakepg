@@ -19,6 +19,7 @@ namespace Drakepg
             White(false);
             Tint(Color.white);
             if (Of.Of.Boss) GoOver();
+            else if (slid && by == Frost) SlipOut();
             else if (frost > .2f || by == Frost && size > 0) Shatter();
             else if (by == Fire && size > 0 && size < RoadFight.Round && small && bursts) Burst();
             else if (by == Fire && size > 0 && (!small || bursts)) { fx.Blast(this); Burn(); }

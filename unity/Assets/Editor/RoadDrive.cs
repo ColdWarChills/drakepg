@@ -121,9 +121,10 @@ namespace Drakepg.EditorTools
             }
         }
 
-        /// <summary>The town as he would use it, step by step, with pictures: `start` is what is won, `brought` what the last fight brought. A line of
+        /// <summary>The town and the heroes' screen as he would use them, step by step, with pictures: `start` is what is won, `brought` what the last fight brought. A line of
         /// `script` is "wait 60" (frames), "press road-hero-6", "point road-block-3", "off road-block-3", "keep name" (a picture), or
-        /// "strip name 4 20" (a sheet of 20 small pictures, one every 4 frames; "strip name 4 20 0 100 640 360" only this part).</summary>
+        /// "strip name 4 20" (a sheet of 20 small pictures, one every 4 frames; "strip name 4 20 0 100 640 360" only this part). "title" as the first line: the
+        /// game has just been started, its name stands there.</summary>
         public static string Town(string folder, RoadGains start, int brought, params string[] script)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
@@ -155,7 +156,7 @@ namespace Drakepg.EditorTools
                 UnityEngine.Random.InitState(7);
                 RoadTown.Brought = brought;
                 RoadTown.Opened = -1;
-                RoadTown.Named = true;
+                RoadTown.Named = script.Length == 0 || script[0] != "title";
                 var s = new RoadTown();
                 GameRoot.I.Go(s, 0);
                 while (GameRoot.I.Screen != s) yield return wait;
@@ -171,9 +172,9 @@ namespace Drakepg.EditorTools
                             most = Mathf.Max(most, Time.realtimeSinceStartup - last);
                             last = Time.realtimeSinceStartup;
                         }
-                    else if (word[0] == "press") { Press(s, word[1]); yield return wait; }
-                    else if (word[0] == "point") { Point(s, word[1]); yield return wait; }
-                    else if (word[0] == "off") { Leave(s, word[1]); yield return wait; }
+                    else if (word[0] == "press") { Press(GameRoot.I.Screen, word[1]); yield return wait; }
+                    else if (word[0] == "point") { Point(GameRoot.I.Screen, word[1]); yield return wait; }
+                    else if (word[0] == "off") { Leave(GameRoot.I.Screen, word[1]); yield return wait; }
                     else if (word[0] == "keep") { yield return wait; File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), Grab(rt, buffer)); made++; }
                     else if (word[0] == "strip")
                     {
@@ -205,7 +206,7 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>This part of the picture, on the small one.</summary>
-        static void Shrink(RenderTexture rt, Texture2D small, Rect cut)
+        internal static void Shrink(RenderTexture rt, Texture2D small, Rect cut)
         {
             var tex = ScreenCapture.CaptureScreenshotAsTexture();
             float k = Mathf.Min(tex.width / Design.Width, tex.height / Design.Height);
@@ -360,7 +361,7 @@ namespace Drakepg.EditorTools
             RoadStore.Use(road);
         }
 
-        static byte[] Grab(RenderTexture rt, Texture2D buffer)
+        internal static byte[] Grab(RenderTexture rt, Texture2D buffer)
         {
             var tex = ScreenCapture.CaptureScreenshotAsTexture();
             // Without the black bars of a window that is not 16 to 9.

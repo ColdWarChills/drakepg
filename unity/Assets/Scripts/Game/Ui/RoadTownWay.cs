@@ -227,16 +227,18 @@ namespace Drakepg
         readonly Lantern[] lanterns = new Lantern[N];
         readonly Party[] seen = new Party[N];
         readonly VisualElement back, front, sign, lifts, board, again;
-        readonly Label which, name5, name10;
+        readonly Label which, name5, name10, waits, pays;
         readonly Party party;
         readonly Cutout thornDark, thorn, bogDark, bog;
         readonly VisualElement thornEyes, bogEyes;
         float time, over, signDrawn = -1, foeUp, called, poke;
         bool signOver, foeOver, againOver, over5, over10;
+        /// <summary>The dark lantern the pointer is on, and the last one it was on (-1: none).</summary>
+        int ahead = -1, named = -1;
         /// <summary>The won fight he has pressed (-1: none), how far its button has come up, and how long it stays without the pointer.</summary>
         int picked = -1;
         float pop, stays;
-        const float Stays = 2.6f;
+        const float Stays = 2.6f, AgainH = 51;
 
         /// <summary>`before`: how many fights were won when he last saw it, `won`: now. `go`: he goes to this one.</summary>
         public RoadTownWay(VisualElement parent, RoadTownStage stage, int before, int won, Action<int> go)
@@ -296,7 +298,11 @@ namespace Drakepg
                 float w = next == Thorn ? 170 : next == Bog ? 200 : 150, h = next == Thorn ? 220 : next == Bog ? 210 : 112;
                 Press(Ui.Rect(front, to.Foe - w * .5f, Line(to.Foe) + 6 - h, w, h, Color.clear), Poke, on => foeOver = on);
             }
-            again = RoadCut.Button(front, 0, 0, 132, 36, "Fight again", 20, true, () => { if (picked >= 0) go(picked); }, "road-again");
+            again = RoadCut.Button(front, 0, 0, 136, AgainH, "Fight again", 20, true, () => { if (picked >= 0) go(picked); }, "road-again");
+            Ui.Place(again.Q<Label>(), 68, 17, .5f, .5f);
+            pays = RoadCut.Word(again[0], 68, 36, "", 16, RoadCut.Brown, .5f, false, true);
+            waits = RoadCut.Lamp(front, 0, 0, "", 20, RoadCut.Cream, .5f);
+            waits.style.opacity = 0;
             again.RegisterCallback<PointerEnterEvent>(_ => againOver = true);
             again.RegisterCallback<PointerLeaveEvent>(_ => againOver = false);
             again.style.display = DisplayStyle.None;
@@ -362,6 +368,14 @@ namespace Drakepg
             l.Number = RoadCut.Word(l.Moves, Lantern.W * .5f, 45.5f, (i + 1).ToString(), i == N - 1 ? 25 : 27, DarkInk, .5f, true);
             // He may go back to those he has won: the first press asks, the gold button over it goes.
             if (i < won) Press(l.Box, () => Pick(l.Of), on => l.Over = on);
+            // A dark one says who waits there.
+            else if (i > next) Press(l.Box, () => Sfx.Once("tap", .8f, .1f), on =>
+            {
+                if (i == Thorn) over5 = on;
+                else if (i == Bog) over10 = on;
+                else if (on) { ahead = named = i; waits.text = Says(i, won); }
+                else if (ahead == i) ahead = -1;
+            });
             return l;
         }
 
@@ -371,6 +385,8 @@ namespace Drakepg
             if (picked != fight) pop = 0;
             picked = fight;
             stays = Stays;
+            // What falls there is his again: that is how he gets stronger.
+            pays.text = $"+{RoadKits.Pays(fight)} paper";
         }
 
         /// <summary>The one who waits beside the sign is pressed: he answers, and the sign jumps. It alone sends them off.</summary>
@@ -477,20 +493,26 @@ namespace Drakepg
                     seen[i] = new Party(back, RoadKits.Road[i].Face, 104, i == Thorn || i == Bog ? 104 : 72);
                     foreach (var (of, _, _, _) in seen[i].All) of.Box.pickingMode = PickingMode.Ignore;
                 }
-                // Over its button they stand higher, and look over it.
-                seen[i]?.Step(x, y - 2 - 44 * size - (i == picked ? Mathf.Max(34, 78 - seen[i].Tall) * pop : 0), l.Rise, time, 0);
+                // Its button stands in their place.
+                seen[i]?.Step(x, y - 2 - 44 * size, i == picked ? l.Rise * (1 - pop) : l.Rise, time, 0);
             }
             again.style.display = pop > 0 && picked >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (picked >= 0)
             {
                 float x = Mix(from.X[picked], to.X[picked]), size = Mix(from.Size[picked], to.Size[picked]);
-                again.style.translate = new Translate(Mathf.Clamp(x, 74, 1206), Line(x) - 17 - 58 * size - 24);
+                again.style.translate = new Translate(Mathf.Clamp(x, 74, 1206), Line(x) - 17 - 58 * size - 24 - (AgainH - 36) * .5f);
                 again.style.scale = new Scale(Vector3.one * (.7f + .3f * pop + .12f * Mathf.Sin(Mathf.PI * pop)));
                 again.style.opacity = pop;
             }
             void Name(Label l, bool on) { if (l != null && dt > 0) l.style.opacity = Mathf.MoveTowards(l.resolvedStyle.opacity, on ? 1 : 0, dt * 7); }
             Name(name5, over5);
             Name(name10, over10);
+            Name(waits, ahead >= 0);
+            if (named >= 0)
+            {
+                float x = Mix(from.X[named], to.X[named]);
+                Ui.Place(waits, Mathf.Clamp(x, 90, 1180), Line(x) - 17 - 58 * Mix(from.Size[named], to.Size[named]) - 14, .5f, .5f);
+            }
 
             // The sign hops on.
             float hop = moves && next != before ? Mathf.Sin(Mathf.PI * Mathf.Clamp01((time - Leaves) / (Lands - Leaves))) : 0;

@@ -7,23 +7,23 @@ namespace Drakepg
 {
     /// <summary>
     /// What stands under each of the three in the city (2026-12-24): his name, the level the paper takes him to, and what it
-    /// costs, gold as soon as there is enough. The card is pressed to pay, he himself to be looked at (RoadTownPage). Under the
-    /// pointer it lifts and says what he gets: harder blows and more health; the first time his round block. When somebody comes
-    /// along instead, all it asks is whether this one stays here.
+    /// costs, gold as soon as there is enough. The card is pressed to pay, he himself to be looked at (RoadHeroes). Under the
+    /// pointer it lifts and says what he gets: harder blows and more health; the first time his round block. When he has a card to
+    /// choose, the gold says that instead and leads there.
     /// </summary>
     internal sealed class RoadTownCard
     {
-        public const float Wide = 160, High = 97, More = 47, Top = 427;
+        public const float Wide = 160, High = 97, More = 41, Top = 427;
         const float PlainHigh = 40, ButtonX = 12, ButtonY = 54, ButtonW = Wide - 2 * ButtonX, ButtonH = 33;
 
-        /// <summary>Who stands over it now (the same one with his other weapon, too).</summary>
-        public RoadHero Hero;
+        /// <summary>Who stands over it.</summary>
+        public readonly RoadHero Hero;
         readonly RoadGains gains;
         readonly RoadPaper paper;
         readonly RoadTownStage stage;
         readonly Func<bool> ready;
         readonly Action<int> look, paidFor;
-        readonly VisualElement him, hit, seen, sheet, button, more, row, dusk;
+        readonly VisualElement seen, sheet, button, more, row, arrow;
         readonly Label has, gets, price, news, gift;
         readonly Change blow, health;
         readonly RoadRound round;
@@ -32,26 +32,13 @@ namespace Drakepg
         bool over, overHim, can, drawnCan;
         float lift, open, drawnOpen = -1, drawnLift = -1, shake, shine, buttonDrawn = -1;
         int paid, risen;
-        Action stays;
 
         int Kind => Hero.Of.Kind;
         /// <summary>The pointer is on him, or on his card.</summary>
         public bool Over => over || overHim;
-        /// <summary>Paper is on its way to him.</summary>
-        public bool Paying => paid > 0;
-        /// <summary>Somebody else's page is open: how far he has sunk into the dusk. A press on his card turns the page to him.</summary>
-        public float Dark;
-
-        /// <summary>Somebody comes along: what stands under this one is only "Stays here", and what a press on it does. Null: his price again.</summary>
-        public Action Stays
-        {
-            set
-            {
-                stays = value;
-                drawnCan = !(can = value != null);
-                Say();
-            }
-        }
+        /// <summary>He has a card to choose first; he has the last level.</summary>
+        bool Chooses => gains.Waits(Kind) && paid == 0;
+        bool Full => gains.Full(Kind) && paid == 0;
 
         /// <summary>A line of "Arrow 28 -> 38": what it is, what it is now, and what the paper makes of it. The fonts have no arrow.</summary>
         sealed class Change
@@ -113,14 +100,12 @@ namespace Drakepg
             this.plain = plain;
             x = RoadTownStage.Stand[hero.Of.Seat];
             // What is seen moves, what feels the pointer stays.
-            him = Feels(parent, "road-hero-", 212, Top - 212, on => overHim = on, () => { if (stays != null) Press(); else if (ready()) look(Kind); });
-            hit = Feels(parent, "road-gift-", Top, plain ? PlainHigh : High, on => over = on, Press);
+            Feels(parent, "road-hero-", 212, Top - 212, on => overHim = on, () => { if (ready()) look(Kind); });
+            Feels(parent, "road-gift-", Top, plain ? PlainHigh : High, on => over = on, Press);
             seen = Ui.Rect(parent, x - Wide * .5f, Top, Wide, High + More, Color.clear);
             seen.usageHints = UsageHints.DynamicTransform;
-            sheet = Part(seen, 0, 0, Wide, High + More, ctx => RoadCut.Sheet(ctx, RoadCut.Box(0, 0, Wide, plain ? PlainHigh : High + More * open, 6), 4, .5f * lift));
+            sheet = RoadCut.Part(seen, 0, 0, Wide, High + More, ctx => RoadCut.Sheet(ctx, RoadCut.Box(0, 0, Wide, plain ? PlainHigh : High + More * open, 6), 4, .5f * lift));
             RoadCut.Word(seen, Wide * .5f, plain ? 19 : 18, ClimbBook.MaskNames[Kind], 26, RoadCut.Of(Kind), .5f, true);
-            dusk = Part(seen, 0, 0, Wide, High + 8, ctx => RoadCut.Fill(ctx, RoadCut.Box(-1, -1, Wide + 2, (plain ? PlainHigh : High) + 6, 7), new Color(.045f, .035f, .11f, .60f)));
-            dusk.style.opacity = 0;
             if (plain) return;
 
             // "Level 2 -> 3"; the fonts have no arrow.
@@ -143,19 +128,10 @@ namespace Drakepg
                 return l;
             }
             has = Put();
-            var arrow = new VisualElement { pickingMode = PickingMode.Ignore };
-            arrow.style.width = 30;
-            arrow.style.height = 14;
-            arrow.generateVisualContent += ctx =>
-            {
-                const float y = 8;
-                RoadCut.Line(ctx, RoadCut.Quiet, 2, new Vector2(6, y), new Vector2(22, y));
-                RoadCut.Line(ctx, RoadCut.Quiet, 2, new Vector2(17.5f, y - 4.3f), new Vector2(23, y), new Vector2(17.5f, y + 4.3f));
-            };
-            row.Add(arrow);
+            arrow = RoadCut.Arrow(row, 17.5f, RoadCut.Quiet);
             gets = Put();
 
-            button = Part(seen, ButtonX, ButtonY, ButtonW, ButtonH, ctx =>
+            button = RoadCut.Part(seen, ButtonX, ButtonY, ButtonW, ButtonH, ctx =>
             {
                 if (can) { RoadCut.GoldPiece(ctx, 0, 0, ButtonW, ButtonH, 5, Mathf.Max(lift, shine), 0); return; }
                 // Not enough paper: the same button lies flat in the card.
@@ -165,17 +141,16 @@ namespace Drakepg
             });
             price = RoadCut.Word(button, ButtonW * .5f, ButtonH * .5f - 1, "", 20, RoadCut.Brown, .5f, true);
 
-            more = Part(seen, 0, High - 4, Wide, More, null);
-            round = new RoadRound(more, 9, 2, 38, 38, Kind, true);
+            more = RoadCut.Part(seen, 0, High - 4, Wide, More, null);
+            round = new RoadRound(more, 9, 1, 37, 37, Kind, true);
             news = RoadCut.Word(more, 51, 11, "New block", 16, RoadCut.Ink, 0, false, true);
             gift = RoadCut.Word(more, 51, 30, "", 14.2f, RoadCut.Green, 0, false, true);
-            blow = new Change(more, 12, Wide, 15.5f, RoadCut.Green);
-            health = new Change(more, 32, Wide, 15.5f, RoadCut.Green);
-            dusk.BringToFront();
+            blow = new Change(more, 11, Wide, 15.5f, RoadCut.Green);
+            health = new Change(more, 30, Wide, 15.5f, RoadCut.Green);
             Say();
         }
 
-        VisualElement Feels(VisualElement parent, string id, float y, float h, Action<bool> on, Action down)
+        void Feels(VisualElement parent, string id, float y, float h, Action<bool> on, Action down)
         {
             var e = Ui.Rect(parent, x - Wide * .5f - 4, y, Wide + 8, h, Color.clear);
             e.name = id + Kind;
@@ -188,28 +163,13 @@ namespace Drakepg
                 p.StopPropagation();
                 down();
             });
-            return e;
         }
-
-        /// <summary>Another card takes its place.</summary>
-        public void Drop() { foreach (var e in new[] { him, hit, seen }) e.RemoveFromHierarchy(); }
 
         void Press()
         {
             if (!ready()) return;
-            if (stays != null) { Sfx.Play("click"); stays(); return; }
-            // His card is his: with nothing to pay on it, or in the dusk behind another one's page, it opens his own page.
-            if (plain || Dark > .3f) look(Kind); else Give();
-        }
-
-        static VisualElement Part(VisualElement parent, float x, float y, float w, float h, Action<MeshGenerationContext> draw)
-        {
-            var e = new VisualElement { pickingMode = PickingMode.Ignore };
-            Ui.Place(e, x, y);
-            Ui.Size(e, w, h);
-            if (draw != null) e.generateVisualContent += draw;
-            parent.Add(e);
-            return e;
+            // With nothing to pay on it his card leads to him.
+            if (plain || Chooses || Full) look(Kind); else Give();
         }
 
         /// <summary>What one of his blocks does, and how much, as the numbers over the monsters say it.</summary>
@@ -222,13 +182,14 @@ namespace Drakepg
         {
             if (plain) return;
             int steps = gains.StepsOf(Kind);
-            row.style.display = stays == null ? DisplayStyle.Flex : DisplayStyle.None;
-            Ui.Place(button, ButtonX, stays == null ? ButtonY : 45);
+            bool rises = !Chooses && !Full;
             buttonDrawn = -1;
-            if (stays != null) { price.text = "Stays here"; return; }
             has.text = $"Level {steps + 1}";
             gets.text = $"{steps + 2}";
-            price.text = $"{gains.Price(Kind)} paper";
+            arrow.style.display = gets.style.display = rises ? DisplayStyle.Flex : DisplayStyle.None;
+            button.style.display = Full && !Chooses ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.Place(row, 0, Full && !Chooses ? 44 : 31);
+            price.text = Chooses ? RoadTold.Choose : $"{gains.Price(Kind)} paper";
             bool block = steps == 0;
             foreach (var e in new VisualElement[] { round, news, gift }) e.style.display = block ? DisplayStyle.Flex : DisplayStyle.None;
             foreach (var c in new[] { blow, health }) c.Row.style.display = block ? DisplayStyle.None : DisplayStyle.Flex;
@@ -310,17 +271,16 @@ namespace Drakepg
         {
             bool on = over && live;
             lift = Mathf.MoveTowards(lift, on ? 1 : 0, dt * 8);
-            open = Mathf.MoveTowards(open, on && !plain && stays == null && Dark < .3f && paid == 0 ? 1 : 0, dt * 8);
+            open = Mathf.MoveTowards(open, on && !plain && !Chooses && !Full && paid == 0 ? 1 : 0, dt * 8);
             shake = Mathf.Max(0, shake - dt * 3.2f);
             shine = Mathf.Max(0, shine - dt * 1.8f);
-            dusk.style.opacity = Dark;
             if (Hero.At != Vector2.zero) seen.style.translate = new Translate(9 * shake * Mathf.Sin(shake * 22), -3 * lift);
             if (Mathf.Abs(lift - drawnLift) > .02f || Mathf.Abs(open - drawnOpen) > .01f) { drawnLift = lift; drawnOpen = open; sheet.MarkDirtyRepaint(); }
             bool lit = live && Over;
             if (plain) return lit;
             more.style.opacity = MaskClimbScreen.Smooth(.4f, 1, open);
             // Gold as soon as the count has enough: the paper may still be flying to it.
-            can = stays != null || paid == 0 && gains.CanGive(Kind) && paper.Shown >= gains.Price(Kind);
+            can = Chooses || paid == 0 && gains.CanGive(Kind) && paper.Shown >= gains.Price(Kind);
             if (can != drawnCan)
             {
                 drawnCan = can;

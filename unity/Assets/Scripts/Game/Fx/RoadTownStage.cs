@@ -20,24 +20,20 @@ namespace Drakepg
 
         /// <summary>So many fights' worth of houses are lit; up to where the road is; where its wood ends and its fen begins.</summary>
         public float Won, Lit, Seam;
-        /// <summary>A round card somebody stands on: its middle, its size (0: it is not there), light on it for a moment, how dark it lies.</summary>
-        public sealed class Disc { public Vector2 At; public float Size, Shone, Dark; }
+        /// <summary>A round card somebody stands on: its middle, its size (0: it is not there), light on it for a moment.</summary>
+        public sealed class Disc { public Vector2 At; public float Size, Shone; }
         /// <summary>The three's by their place in the team, 3 to 5 those at the inn, 6 the one with the smith's weapon.</summary>
         public readonly Disc[] Discs = new Disc[7];
         public const int Inn = 3, Smith = 6;
-        /// <summary>The terraces the inn and the smith's stand on, over the roofs: the middle, how much of it is there, how dark it lies.</summary>
+        /// <summary>The terraces the inn and the smith's stand on, over the roofs: the middle, how much of it is there.</summary>
         public readonly Vector4[] Places = new Vector4[2];
-        /// <summary>A page is open: whom it is about (his feet), and how far the rest has sunk into the dusk.</summary>
-        public Vector2 Eye;
-        public float Dusk;
         /// <summary>The lanterns' light: middle, how strong, how far. The sign's: middle, half its size; and how strong.</summary>
         public readonly Vector4[] Lamps = new Vector4[10];
         public Vector4 Sign;
         public float SignGlow;
 
         static readonly int HeroId = Shader.PropertyToID("_TownHero"), PlaceId = Shader.PropertyToID("_TownPlace"), WayId = Shader.PropertyToID("_TownWay"), LampId = Shader.PropertyToID("_TownLamp"),
-            SignId = Shader.PropertyToID("_TownSign"), GlowId = Shader.PropertyToID("_TownGlow"), DuskId = Shader.PropertyToID("_TownDusk"), PartId = Shader.PropertyToID("_Part"),
-            CardId = Shader.PropertyToID("_Card");
+            SignId = Shader.PropertyToID("_TownSign"), GlowId = Shader.PropertyToID("_TownGlow"), PartId = Shader.PropertyToID("_Part"), CardId = Shader.PropertyToID("_Card");
         readonly Vector4[] heroes = new Vector4[7];
         readonly Material[] materials = new Material[2];
         readonly Mesh[] sheets = new Mesh[2];
@@ -111,7 +107,7 @@ namespace Drakepg
 
         void Send()
         {
-            for (int i = 0; i < Discs.Length; i++) { var d = Discs[i]; heroes[i] = new Vector4(d.At.x, d.At.y, d.Shone > 0 ? d.Shone : -d.Dark, d.Size); }
+            for (int i = 0; i < Discs.Length; i++) { var d = Discs[i]; heroes[i] = new Vector4(d.At.x, d.At.y, d.Shone, d.Size); }
             foreach (var m in materials)
             {
                 if (m == null) continue;
@@ -120,7 +116,6 @@ namespace Drakepg
                 m.SetVectorArray(LampId, Lamps);
                 m.SetVector(WayId, new Vector4(Won, clock, Lit, Seam));
                 m.SetVector(SignId, Sign);
-                m.SetVector(DuskId, new Vector4(Eye.x, Eye.y, Dusk, 0));
                 m.SetFloat(GlowId, SignGlow);
             }
         }

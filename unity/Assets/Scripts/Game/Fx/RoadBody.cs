@@ -49,20 +49,77 @@ namespace Drakepg
         /// <summary>His body, or null: this mask has none (yet), or this machine cannot paint it.</summary>
         public static RoadBody Make(int kind, int arm, int seat, GameObject owner)
         {
-            string name = Name(kind, arm);
-            if (name == null || !Art.Has("hero_" + name) || (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0) return null;
-            if (dolls == null)
-            {
-                var file = Resources.Load<TextAsset>("Data/heroes");
-                if (file == null) return null;
-                dolls = RoadDoll.Read(file.text);
-            }
-            if (!Ready()) return null;
-            var sheet = Art.Get("hero_" + name);
-            if (sheet == null || !dolls.TryGetValue(name, out var doll)) return null;
+            if (!Drawn(kind, arm, out string name, out var doll, out var sheet)) return null;
             var body = new RoadBody(doll, sheet, name, kind, seat);
             owner.AddComponent<Keeper>().Of = body;
             return body;
+        }
+
+        /// <summary>His pieces with this weapon in his hand. False: he has none, or this machine cannot paint them.</summary>
+        static bool Drawn(int kind, int arm, out string name, out RoadDoll doll, out Sprite sheet)
+        {
+            doll = null;
+            sheet = null;
+            name = Name(kind, arm);
+            if (name == null || !Art.Has("hero_" + name) || (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0) return false;
+            if (dolls == null)
+            {
+                var file = Resources.Load<TextAsset>("Data/heroes");
+                if (file == null) return false;
+                dolls = RoadDoll.Read(file.text);
+            }
+            if (!Ready()) return false;
+            sheet = Art.Get("hero_" + name);
+            return sheet != null && dolls.TryGetValue(name, out doll);
+        }
+
+        /// <summary>A hero at rest as a picture for the UI, which lies over everything on the road: how wide and high it is, and where in it, from its
+        /// upper left, the spot is he stands on (px of the screen).</summary>
+        public sealed class Still { public Texture2D Picture; public float Wide, High; public Vector2 Feet; }
+        static readonly Dictionary<string, Still> stills = new Dictionary<string, Still>();
+
+        /// <summary>`tall`: how high he would stand on the road's own measure of 200. `dark`: only his shape, with a rim in his colour: he is not
+        /// his yet. Null where this machine cannot make it, or he has no body.</summary>
+        public static Still Portrait(int kind, int arm, float tall, bool dark = false)
+        {
+            if (!Drawn(kind, arm, out string name, out var doll, out var sheet)) return null;
+            string key = $"{name} {Mathf.RoundToInt(tall)}{(dark ? " dark" : "")}";
+            if (stills.TryGetValue(key, out var had) && had.Picture != null) return had;
+            var pose = new RoadPose(doll, kind, 0);
+            pose.Step(0, new Drakepg.Rules.RoadUnit { Kind = kind, Arm = arm }, 0, 0, true, 0, 0, 0, 0, 0, 0);
+            Vector2 low = new Vector2(1e9f, 1e9f), up = -low;
+            for (int i = 0; i < RoadDoll.Parts; i++)
+            {
+                if (doll.Of[i] == null) continue;
+                // Its outline, not its box: that has air in its corners.
+                foreach (var c in doll.Of[i].Rim) { var p = pose.Put(i, c + doll.Of[i].Pin) - pose.Pan; low = Vector2.Min(low, p); up = Vector2.Max(up, p); }
+            }
+            float fine = Fine, k = tall / 200;
+            var still = new Still { Wide = (up.x - low.x) * k + 2 * CutAir, High = (up.y - low.y) * k + 2 * CutAir, Feet = new Vector2(CutAir - low.x * k, CutAir - low.y * k) };
+            int w = Mathf.CeilToInt(still.Wide * fine), h = Mathf.CeilToInt(still.High * fine);
+            still.Picture = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = "still " + key, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            still.Picture.Apply(false, true);
+            Paint(w, h, still.Picture, () =>
+            {
+                material.mainTexture = sheet.texture;
+                material.SetPass(0);
+                GL.Begin(GL.QUADS);
+                GL.Color(dark ? Unmet : Color.white);
+                for (int i = 0; i < RoadDoll.Parts; i++)
+                {
+                    if (doll.Of[i] == null) continue;
+                    var b = doll.Of[i].Box;
+                    var r = sheet.rect;
+                    foreach (var (x, y) in new[] { (b.xMin - Air, b.yMin - Air), (b.xMax + Air, b.yMin - Air), (b.xMax + Air, b.yMax + Air), (b.xMin - Air, b.yMax + Air) })
+                    {
+                        var p = pose.Put(i, new Vector2(x, y)) - pose.Pan;
+                        GL.TexCoord2((r.x + x) / sheet.texture.width, (r.yMax - y) / sheet.texture.height);
+                        GL.Vertex3((p.x * k + still.Feet.x) * fine, h - (p.y * k + still.Feet.y) * fine, 0);
+                    }
+                }
+                GL.End();
+            }, (dark ? 1.9f : 3.2f) * fine, dark ? Color.Lerp(Dusky, MaskClimbScreen.Light(kind), .55f) : Cream);
+            return stills[key] = still;
         }
 
         static bool Ready()

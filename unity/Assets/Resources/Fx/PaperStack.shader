@@ -579,6 +579,101 @@ Shader "Drakepg/PaperStack"
                 return best;
             }
 
+            // --- What only the cards of the heroes' third level use (Game/Fx/RoadFxPicks.cs): 18 and 19 ---
+
+            // Splinters of ice flying out of one spot, SIZE px far: COUNT long ones and as many short ones between them, each folded down
+            // its length (sheet 2 its half in the light, 3 the shine on it). At the end they shrink to nothing.
+            float Splinters(float2 q, int k)
+            {
+                float best = -100, n = max(4, floor(COUNT)), t = atan2(q.y, q.x) / TAU * n;
+                float go = 1 - pow(1 - saturate(U * 1.15 + .10), 3), left = 1 - smoothstep(.40, 1, U);
+                [loop] for (int i = 0; i < 6; i++)
+                {
+                    float out_ = i < 3 ? 1 : 0, c = floor(t + .5 - .5 * out_) + i - 4 + 3 * out_, own = wrap(c, n);
+                    float h = hash21(float2(own, SEED + 5.3 * (1 - out_))), g = hash21(float2(own + 11, SEED + 2.1 + 5 * (1 - out_)));
+                    float a = (c + .5 * out_ + (h - .5) * .45) / n * TAU;
+                    float L = SIZE * lerp(.26 + .12 * g, .44 + .18 * g, out_) * (.25 + .75 * left), tip = SIZE * go * lerp(.50 + .18 * h, .86 + .14 * h, out_);
+                    float2 p = rot(q, -a);
+                    float x = (p.x - tip + L * .5) / (L * .5), w = SIZE * lerp(.066, .098, out_) * (.75 + .5 * g), lit = h > .5 ? 1 : -1;
+                    // (A thin line would still throw its shadow: at the end each is less than nothing.)
+                    float d = (min(1, min((x + 1) / .6, (1 - x) / 1.4)) * w - abs(p.y)) * .92 - (1 - left) * (w + 7) - min(k, 1) * 1.8;
+                    if (k == 2) d = min(d, p.y * lit);
+                    if (k == 3) d = min(d, min(p.y * lit - w * .34, (.35 - abs(x + .1)) * L * .5));
+                    best = max(best, d);
+                }
+                return best;
+            }
+
+            // A block of the row as a card, its corners cut off: SIZE px high, COUNT px wide, _More.x of that while it turns over. Sheet 1 its
+            // face, 2 the window in it, 3 the light behind that.
+            float Block(float2 q, int k)
+            {
+                float turn = max(.05, abs(_More.x)), in_ = k == 0 ? 0 : k == 1 ? 5 : k == 2 ? 17 : 27;
+                float2 h = float2(COUNT, SIZE) * .5 - in_, p = abs(float2(q.x / turn, q.y));
+                float c = k == 0 ? 13 : 10;
+                return min(min((h.x - p.x) * turn, h.y - p.y), (h.x + h.y - c - p.x - p.y) * .7071 * turn);
+            }
+
+            float CardShape(float2 q, int k)
+            {
+                if (k > 3) return -100;
+                [branch] if (_More.w > .5) return Block(q, k);
+                return Splinters(q, k);
+            }
+
+            // How far the nearest crack in the ice is, px: its cells are about 62 by 31.
+            float Crack(float2 p)
+            {
+                float2 g = p / float2(62, 31) + SEED, c = floor(g), f = g - c, r = 0;
+                float near_ = 9, best = 9;
+                [loop] for (int i = 0; i < 9; i++)
+                {
+                    float2 b = float2(fmod(i, 3), floor(i / 3.0)) - 1, o = b + .12 + .76 * float2(hash21(c + b), hash21(c + b + 57)) - f;
+                    float d = dot(o, o);
+                    if (d < near_) { near_ = d; r = o; }
+                }
+                [loop] for (int j = 0; j < 9; j++)
+                {
+                    float2 b = float2(fmod(j, 3), floor(j / 3.0)) - 1, o = b + .12 + .76 * float2(hash21(c + b), hash21(c + b + 57)) - f, e = o - r;
+                    if (dot(e, e) > 1e-4) best = min(best, dot(.5 * (r + o), normalize(e)));
+                }
+                return best * 36;
+            }
+
+            // How far the ice reaches at this place of its edge, 0 to 1: straight cuts between corners `apart` px from each other.
+            float Rim(float x, float apart, float row)
+            {
+                float c = floor(x / apart);
+                return lerp(hash21(float2(c, row + SEED)), hash21(float2(c + 1, row + SEED)), x / apart - c);
+            }
+
+            // A sheet of ice that lies on the road, seen from the side as the road is: SIZE px to both sides, COUNT px deep to both. _More: how far
+            // it has run out from its left end (0-1), how wide its cracks are and how far its pieces have shrunk (px), where a glint is on it
+            // (px from its middle). Sheet 0: its cut side, toward us; 1 its pale rim; 2 the ice; 3 the light on it; 4 the cracks.
+            float Ice(float2 q, int k)
+            {
+                float2 p = float2(q.x, q.y * _How.w);
+                float H = COUNT, e = min(p.x + SIZE, min(SIZE, (2 * SIZE + 20) * _More.x - SIZE) - p.x);
+                // Its ends run out in points.
+                float far_ = min(H * (.72 + .28 * Rim(p.x, 58, 3)), H * .10 + max(0, e) * .60), near_ = min(H * (.74 + .26 * Rim(p.x, 47, 9)), H * .16 + max(0, e) * .85);
+                float d = min(min(far_ - p.y, p.y + near_ + (k == 0 ? 8 : 0)), e * .8) - (k > 1 ? 2.8 : 0);
+                [branch] if (_More.y + _More.z > .01)
+                {
+                    float c = Crack(p);
+                    if (k == 4) return min(d - 2, _More.y - c);
+                    d = min(d, c - _More.z);
+                }
+                if (k == 4) return -100;
+                [branch] if (k == 3)
+                {
+                    float s = p.x + p.y * 1.5, c = floor(s / 92), h = hash21(float2(c, SEED)), g = hash21(float2(c, SEED + 4));
+                    float streak = min(2 + 9 * h - abs(s - (c + .3 + .4 * g) * 92), H * (.22 + .34 * g) - abs(p.y - H * (h - .5) * .9));
+                    float glint = max(17 - abs(s - _More.w), 4.5 - abs(s - _More.w - 34));
+                    d = min(d - 2.5, max(streak, glint) * .6);
+                }
+                return d;
+            }
+
             float Shape(float2 q, int k)
             {
                 int s = (int)(_Of.x + .5);
@@ -602,6 +697,8 @@ Shader "Drakepg/PaperStack"
                 [branch] if (s == 14) return Streamers(q, k);
                 [branch] if (s == 16) return Cloud(q, k);
                 [branch] if (s == 17) return Briar(q, k);
+                [branch] if (s == 18) return CardShape(q, k);
+                [branch] if (s == 19) return Ice(q, k);
                 return Sight(q, k);
             #else
                 [branch] if (s == 0) return Flame(q, k);

@@ -35,11 +35,14 @@ namespace Drakepg
             int size = Mathf.Min(3, e.Size);
             if (kind == Ram && size > 0)
             {
+                // One he threw into it: that has its own mark.
+                if (struck == f.Of.Id) { struck = 0; return; }
                 Raise(PaperShape.Crease, at.x, at.y, 74 + 26 * size, Horn, .30f, Over + 1, 14 + 4 * size, thick: 3, more: new Vector4(.26f, 0), up: .04f, glow: .3f);
                 Sfx.Once("thud", Random.Range(1.05f, 1.25f), .035f);
                 bursts++;
                 return;
             }
+            if (kind == Thorn && InBed(f, e)) Pricked(f);
             if (size == 0) Raise(PaperShape.Star, at.x, at.y, kind == Ram ? 64 : 46, kind == Ram ? Horn : Ream(kind), .22f, Over + 1, turn: Random.Range(-20f, 20f), thick: 2.2f);
             Sfx.Once(size > 0 ? "hit" : "paper_light", Random.Range(.95f, 1.15f), .06f);
         }
@@ -78,6 +81,20 @@ namespace Drakepg
             }
             Sfx.Play("dash", 1.2f - .1f * big);
             GameRoot.I.Kick(3 + 2 * big, 2);
+        }
+
+        // A herd whose leader was called to something else: it runs on by itself, out of the picture.
+        readonly List<(SpriteRenderer of, float left)> strays = new List<(SpriteRenderer, float)>();
+
+        void StepStrays(float dt)
+        {
+            for (int i = strays.Count - 1; i >= 0; i--)
+            {
+                var (r, left) = strays[i];
+                if (left <= 0 || r == null) { if (r != null) Object.Destroy(r.gameObject); strays.RemoveAt(i); continue; }
+                strays[i] = (r, left - dt);
+                r.transform.position += new Vector3(2700 * dt / Design.PixelsPerUnit, 0, 0);
+            }
         }
 
         void StepRush()
@@ -135,7 +152,11 @@ namespace Drakepg
         void EndRush()
         {
             EndWake();
-            foreach (var r in rush.Herd) if (r != null) Object.Destroy(r.gameObject);
+            foreach (var r in rush.Herd)
+            {
+                if (r == null) continue;
+                if (r.enabled && r.sprite != null) strays.Add((r, .6f)); else Object.Destroy(r.gameObject);
+            }
             rush = null;
         }
 
@@ -220,7 +241,7 @@ namespace Drakepg
                 var (f, p) = kv.Value;
                 if (f.Of.Down || f.Of.Ice <= 0 || !f.Made) { gone.Add(kv.Key); continue; }
                 // Before it breaks it trembles.
-                p.At = f.Feet + new Vector2(f.Of.Ice < .35 ? Mathf.Sin(time * 80) * 2 : 0, 9);
+                p.At = f.Feet + new Vector2(f.Of.Ice < .35 ? Mathf.Sin(time * 80) * 2 : 0, 9 - f.Lift);
                 p.Order = f.Fig.Order + 5;
                 p.Age = Mathf.Min(p.Age, .5f);
             }
@@ -240,7 +261,10 @@ namespace Drakepg
         {
             var at = f.Heart;
             bool small = f.Of.Of.Tall < 100;
-            Raise(PaperShape.Star, at.x, at.y, small ? 120 : 230, Ream(Frost), .26f, Over + 1, turn: Random.Range(0, 45f), thick: 3, glow: .5f);
+            // With his first card it is the splinters one sees (Shards).
+            bool bursts = false;
+            foreach (var h in fight.Heroes) bursts |= h.Kind == Frost && h.Pick == 1;
+            if (!bursts) Raise(PaperShape.Star, at.x, at.y, small ? 120 : 230, Ream(Frost), .26f, Over + 1, turn: Random.Range(0, 45f), thick: 3, glow: .5f);
             Shed(at.x, at.y, small ? 6 : 16, 260, 520, Splinters, false);
             Sfx.Once("shatter", Random.Range(1.1f, 1.35f), .04f);
         }
