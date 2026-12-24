@@ -81,6 +81,19 @@ What other people do (threads, repos, videos he brings), each idea with a verdic
 
 **Rests until the road stands:** the city, the stages with two and three roads, things on the road, row cards, the painted title (it is the old climb's now), the Steam page, the demo. They stay playable under "Old climb"; what comes back is his call. The older fight's code is not taken out before he says so.
 
+## Blocks at once, waves, skills with a moment, the city (his words, 2026-12-24, 01:01; IN WORK on `codex/mask-climb`, not merged)
+
+- **His words:** "okay, seems fine. though when I press on a block it shoots, if that's what the block does, it shouldn't wait. have a better menu, maybe a city like we used to, but everything must be clear, do a check when made if all is clear. Need a clear way to progress. More monsters, monsters should be faster and more, more juicy killings. For example the stone mask, could have a skill where when it's activated for 0.5s negates x damage. things like that that makes me decide when and what to use".
+- **Built, on the side branch:**
+  - The fight: a press goes off at once; ten numbered fights (`RoadKits.Road`: five in the wood, five in the fen, the fifth and tenth a giant) of waves, two abreast, about 170 monsters each; Stone's wall holds .5, .8 or 1.2 s, 3 s his round one (`RoadFight.WallTime`), and a big one's blow it stops in time throws him back; a closing ring shows the blow, arrows break it; Fire's kills set off the next ones.
+  - The city (`Screens/RoadTown.cs`, `Fx/RoadTownStage.cs`, `Ui/RoadTownCard.cs`, `Ui/RoadTownWay.cs`, `Resources/Fx/RoadTown.shader`, pictures from `scripts/climb_town.py bring plain`): it replaces `RoadRest`. The three stand on the square, he and his card are one button (level, price, what it gives under the pointer); at the foot the ten fights as lanterns, won ones lit and to be fought again, the next one under the gold sign "Go", giants as dark shapes until their turn; more houses light up with every fight won.
+- **Checked:** the road's 42 tests outside Unity; pictures of every state of the city (`RoadDrive.Rests`), the last two small mends after them (lantern 5 further from the giant, who fought there stands higher behind a lantern under the pointer) only compiled, not looked at.
+- **Still to do, in this order:**
+  1. **The check he asked for, "if all is clear":** people who know nothing see the city and play the built game by hand (`scripts/climb_hand.md`): what can I do, what is next, how do I get further, what is unclear. Mend what they stumble over. Open guesses of mine: does a price without a verb read as a button; "Fight 2: Mosslings" shows only one.
+  2. A read of the new code by somebody fresh; the whole EditMode set in Unity (`ClimbRoadStoreTests` has a new test for a file from the day before, not run yet); the Windows build.
+  3. `docs/IMPROVEMENTS_2026-10.md`, the road's paragraph in `CLAUDE.md` (RoadRest is gone, RoadTown, the driver's new arguments), `scripts/climb_hand.md`; then merge into the default branch.
+- **For whoever goes on:** no scripted fights to tune anything, no advisor for this job (both told to him). His two files before any driven run, sha256 inside Unity: `mask-climb-editor.json` ad789b9e..., `mask-road-editor.json` d243c883... (they change as soon as he plays).
+
 ## Where it stands (2026-12-23, night)
 
 - **The game is the heroes' road** (above). "Old climb" in the menu is the whole game before it: three climbs, the city, cards, fusing (`docs/PLANS_ARCHIVE_2026-12.md`, "From: the older climb"). Unity 6 (6000.3.30f1).

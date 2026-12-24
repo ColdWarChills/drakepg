@@ -23,44 +23,45 @@ namespace Drakepg.EditorTools
         /// `at`: the seconds at which a picture is taken; `moments`: also one of every hero's one, two and three, the
         /// giant and the end. `until`: stop there. `point`: rest the pointer on this place of the row. `real`: no
         /// pictures, real time, and Status says how long the frames took. `start`: what he has won before (null: the first day); it
-        /// lives in a file of its own in `folder`. `give`: back on the road after the fight the paper goes to this mask (its number,
-        /// -1: to nobody). `named`: the game's name hangs over them, as when it has just begun.
+        /// lives in a file of its own in `folder`. `number`: which fight of the road, from 0 (-1: the next one). `home`: pictures of the
+        /// city after it too.
         /// </summary>
         public static string Run(string folder, int hand = 2, float every = .8f, int seed = 7, float[] at = null, bool moments = true, float until = 200,
-            int point = -1, bool real = false, bool safe = false, int width = 1920, int height = 1080, RoadGains start = null, int give = -1, bool named = false)
+            int point = -1, bool real = false, bool safe = false, int width = 1920, int height = 1080, RoadGains start = null, int number = -1, bool home = false)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(Loop(folder, hand, every, seed, at ?? new float[0], moments, until, point, real, safe, width, height, start, give, named));
+            GameRoot.I.StartCoroutine(Loop(folder, hand, every, seed, at ?? new float[0], moments, until, point, real, safe, width, height, start, number, home));
             return Status;
         }
 
         /// <summary>
         /// The movement of one thing, picture by picture: `what` are names like "h6_0" (hero of mask 6 strikes by himself),
-        /// "h1_3" (mask 1's three), "f4_Blow" (monster 4 strikes), "join", "hurt6", "fall". Each comes once as a sheet of 5 by 4
-        /// small pictures, one every `step` frames, cut to `cut` (px of the 1280 by 720 view).
+        /// "h1_3" (mask 1's three), "f4_Blow" (monster 4 strikes), "ring1" (its ring closes), "fall0_1" (monster 0 falls by mask 1, -1
+        /// nobody's), "sent", "pop". Each comes once as a sheet of 5 by 4 small pictures, one every `step` frames, cut to `cut` (px of the
+        /// 1280 by 720 view).
         /// </summary>
-        public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null)
+        public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(StripLoop(folder, new List<string>(what), step, hand, every, seed, until, cut ?? new Rect(40, 130, 880, 495)));
+            GameRoot.I.StartCoroutine(StripLoop(folder, new List<string>(what), step, hand, every, seed, until, cut ?? new Rect(40, 130, 880, 495), number, start));
             return Status;
         }
 
         /// <summary>
-        /// The road between two fights, a few pictures a state, no fight played: "first" (never fought, the game's name over them),
-        /// "open" (begun again later), "after" (a lost fight), "given" (Stone gets the paper), "later" (one of them strong), "poor", "fen",
-        /// "all" (both giants down), "menu", "settings", "go" (they set off), "stop" (a stop in the fight).
+        /// The city, a few pictures a state, no fight played: "first" (never fought), "after" (a lost fight brought paper), "given" (Stone
+        /// gets it), "opened" (a won fight opened the next), "later" (the third fight won), "poor", "giant" (the first giant is next), "fen"
+        /// (he is down), "all", "menu", "settings", "go" (they set off).
         /// </summary>
         public static string Rests(string folder, params string[] which)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(RestLoop(folder, which.Length > 0 ? which : new[] { "first", "open", "after", "given", "later", "poor", "fen", "all", "menu", "settings", "go", "stop" }));
+            GameRoot.I.StartCoroutine(RestLoop(folder, which.Length > 0 ? which : new[] { "first", "after", "given", "opened", "later", "poor", "giant", "fen", "all", "over", "again", "menu", "settings", "go" }));
             return Status;
         }
 
@@ -72,12 +73,6 @@ namespace Drakepg.EditorTools
             var rt = new RenderTexture(1920, 1080, 0);
             var buffer = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
             var wait = new WaitForEndOfFrame();
-            RoadGains Has(int paper, int fights, int giants, double far, int bow, int fire, int stone)
-            {
-                var g = new RoadGains { Paper = paper, Fights = fights, Giants = giants, Far = far };
-                g.Steps[0] = bow; g.Steps[1] = fire; g.Steps[6] = stone;
-                return g;
-            }
             try
             {
                 string file = Path.Combine(folder, "progress.json");
@@ -86,24 +81,30 @@ namespace Drakepg.EditorTools
                 Time.captureFramerate = 60;
                 foreach (string name in which)
                 {
-                    Won(folder, name == "first" ? null : name == "later" ? Has(97, 6, 0, 1.8, 1, 2, 3) : name == "poor" ? Has(11, 1, 0, .62, 0, 1, 0)
-                        : name == "fen" ? Has(97, 9, 1, 1.3, 1, 2, 3) : name == "all" ? Has(240, 20, 2, 0, 5, 6, 6) : Has(51, 1, 0, 1.55, 0, 0, 0));
+                    Won(folder, name == "first" ? null : name == "after" || name == "given" ? Has(58, 1, 0, .6, 0, 0, 0) : name == "opened" ? Has(97, 4, 1, 0, 1, 1, 0) : name == "later" ? Has(96, 7, 3, .4, 2, 3, 2)
+                        : name == "poor" ? Has(11, 2, 0, .8, 0, 1, 0) : name == "giant" ? Has(64, 9, 4, .45, 2, 3, 2) : name == "fen" ? Has(130, 11, 5, 0, 3, 3, 3) : name == "all" ? Has(240, 30, 10, 0, 6, 7, 6) : name == "over" ? Has(96, 7, 3, .4, 2, 3, 0) : name == "again" ? Has(96, 7, 3, .4, 2, 3, 2) : Has(38, 3, 0, .4, 1, 1, 0));
                     UnityEngine.Random.InitState(7);
-                    RoadScreen.Hung = !(name == "first" || name == "open");
-                    var s = new RoadScreen(7);
+                    RoadTown.Brought = name == "after" ? 58 : name == "opened" ? 61 : 0;
+                    RoadTown.Opened = name == "opened" ? 1 : name == "fen" ? 5 : -1;
+                    RoadTown.Named = name != "first";
+                    var s = new RoadTown();
                     GameRoot.I.Go(s, 0);
                     while (GameRoot.I.Screen != s) yield return wait;
                     int frame = 0;
                     IEnumerator Until(int f) { while (frame < f) { frame++; yield return wait; } }
                     void Keep(string to) { File.WriteAllBytes(Path.Combine(folder, to + ".jpg"), Grab(rt, buffer)); made++; Status = $"rests: {made}, {to}"; }
+                    if (name == "after" || name == "opened") foreach (int i in new[] { 30, 60, 90, 120 }) { yield return Until(i); Keep($"{name}_{i:000}"); }
                     yield return Until(150);
-                    if (name == "given") s.Rest.Give(6);
+                    if (name == "given") Press(s, "road-gift-6");
                     if (name == "menu" || name == "settings") Press(s, "road-menu");
                     if (name == "settings") { yield return Until(156); Press(s, "road-settings"); }
-                    if (name == "go" || name == "stop") s.Go();
-                    int[] at = name == "given" ? new[] { 162, 176, 186, 194, 204, 240 } : name == "go" ? new[] { 156, 164, 174, 190, 212, 250, 300 } : name == "stop" ? new[] { 300 } : new[] { 175 };
-                    if (name == "stop") { yield return Until(270); s.Pause(); }
+                    if (name == "go") Press(s, "road-go");
+                    // The pointer on a mask, and on a fight he has won.
+                    if (name == "over") Point(s, "road-gift-1");
+                    if (name == "again") Point(s, "road-fight-2");
+                    int[] at = name == "given" ? new[] { 162, 176, 186, 194, 204, 240 } : name == "go" ? new[] { 156, 164, 174, 190 } : new[] { 175 };
                     for (int i = 0; i < at.Length; i++) { yield return Until(at[i]); Keep(at.Length > 1 ? $"{name}_{at[i] - 150:000}" : name); }
+                    if (name == "go") for (int i = 0; i < 90 && !(GameRoot.I.Screen is RoadScreen); i++) yield return wait;
                 }
                 Status = $"Done rests: {made}";
             }
@@ -116,8 +117,24 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>What he may have won: paper, fights fought, how many of the road are won, how far the next one came, the levels of the three.</summary>
+        public static RoadGains Has(int paper, int fights, int won, double best, int bow, int fire, int stone)
+        {
+            var g = new RoadGains { Paper = paper, Fights = fights, Won = won, Best = best };
+            g.Steps[0] = bow; g.Steps[1] = fire; g.Steps[6] = stone;
+            return g;
+        }
+
+        /// <summary>The pointer comes onto the thing with this name.</summary>
+        static void Point(GameScreen s, string name)
+        {
+            var e = UnityEngine.UIElements.UQueryExtensions.Q(s.Root, name);
+            if (e == null) { Debug.LogWarning("RoadDrive: nothing is called " + name); return; }
+            using (var on = UnityEngine.UIElements.PointerEnterEvent.GetPooled()) { on.target = e; e.SendEvent(on); }
+        }
+
         /// <summary>A press on the thing with this name, as the mouse would do it.</summary>
-        static void Press(RoadScreen s, string name)
+        static void Press(GameScreen s, string name)
         {
             var e = UnityEngine.UIElements.UQueryExtensions.Q(s.Root, name);
             if (e == null) { Debug.LogWarning("RoadDrive: nothing is called " + name); return; }
@@ -125,7 +142,7 @@ namespace Drakepg.EditorTools
             using (var down = UnityEngine.UIElements.PointerDownEvent.GetPooled(how)) { down.target = e; e.SendEvent(down); }
         }
 
-        static IEnumerator StripLoop(string folder, List<string> what, int step, int hand, float every, int seed, float until, Rect cut)
+        static IEnumerator StripLoop(string folder, List<string> what, int step, int hand, float every, int seed, float until, Rect cut, int number, RoadGains start)
         {
             active = true;
             Status = "Starting";
@@ -142,16 +159,15 @@ namespace Drakepg.EditorTools
             {
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
-                Won(folder, null);
+                Won(folder, start);
                 Time.captureFramerate = 60;
                 UnityEngine.Random.InitState(seed);
-                RoadScreen.Hung = true;
-                var s = new RoadScreen(seed);
+                var s = new RoadScreen(number, seed);
                 GameRoot.I.Go(s, 0);
                 while (GameRoot.I.Screen != s) yield return wait;
                 var f = s.Fight;
-                while (s.Resting) { yield return wait; s.Go(); }
                 float next = 1.2f;
+                int sent = 0;
                 var last = new Dictionary<int, RoadAct>();
                 while (f.Time < until && what.Count + (now != null ? 1 : 0) > 0)
                 {
@@ -172,11 +188,12 @@ namespace Drakepg.EditorTools
                         }
                         foreach (var u in f.Foes)
                         {
-                            if (!u.Awake || !s.Stage.Sees((float)u.X, -60)) continue;
+                            if (!s.Stage.Sees((float)u.X, -60)) continue;
                             last.TryGetValue(u.Id, out var was);
-                            if (u.Doing != RoadAct.None && was != u.Doing) Start($"f{u.Kind}_{u.Doing}");
-                            if (u.Down && was != (RoadAct)99) Start("fall" + u.Kind);
+                            if (u.Doing != RoadAct.None && was != u.Doing) Start((u.Big ? "ring" : "f") + u.Kind + (u.Big ? "" : "_" + u.Doing));
+                            if (u.Down && was != (RoadAct)99) { Start("fall" + u.Kind + "_" + (s.LastBy.TryGetValue(u.Id, out int by) ? by : -1)); }
                             last[u.Id] = u.Down ? (RoadAct)99 : u.Doing;
+                            if (f.Sent > sent) { sent = f.Sent; Start("sent"); }
                         }
                     }
                     void Start(string name)
@@ -263,19 +280,23 @@ namespace Drakepg.EditorTools
         static int Choose(RoadFight f, int hand)
         {
             if (hand == 0 || f.Row.Count == 0) return -1;
-            // A round one waits for its moment: the wall for the big blow, the sun for a crowd, the great arrow for the giant.
-            bool big = f.Boss.Big && !f.Boss.Struck, near = f.Boss.X - f.Heroes[0].X < 520;
-            int crowd = 0, held = 0;
-            foreach (var e in f.Foes) if (!e.Down && e.Awake && e.X - f.Heroes[0].X < RoadFight.Far) crowd++;
+            // One that has a moment waits for it: the wall and the arrow for a closing ring, the sun for a crowd, the great arrow for a giant.
+            var c = f.Closing;
+            double left = c == null ? 9 : c.Wind * (1 - c.Gather);
+            int crowd = 0;
+            foreach (var e in f.Foes) if (!e.Down && e.X - f.Heroes[0].X < 620) crowd++;
             for (int i = 0; i < f.Row.Count; i++)
             {
-                if (!f.Row[i].Round) continue;
-                held++;
-                int kind = f.Heroes[f.Row[i].Seat].Kind;
-                if (kind == 6 ? big && f.Boss.Gather > .4 && f.Wall <= 0 : kind == 1 ? crowd >= 5 : near) return i;
+                int kind = f.Heroes[f.Row[i].Seat].Kind, size = f.PieceAt(i).size;
+                bool round = f.Row[i].Round;
+                if (hand != 1 && !round && c != null && f.Wall <= 0 && kind == 6 && left < .42 && (!c.Of.Boss || size == 3)) return i;
+                if (!round) continue;
+                if (kind == 6 ? c != null && left < 1 && f.Wall <= 0 : kind == 1 ? crowd >= 6 : c != null && c.Of.Boss || f.Boss == null && crowd > 0) return i;
             }
             if (hand == 1) { for (int i = 0; i < f.Row.Count; i++) if (!f.Row[i].Round) return i; return -1; }
             int best = -1, bestSize = 0;
+            // The next press comes in a moment: nothing else is spent while somebody draws back.
+            if (c != null && left < .8 && f.Row.Exists(b => !b.Round && f.Heroes[b.Seat].Kind == 6)) return -1;
             for (int i = 0; i < f.Row.Count;)
             {
                 int n = f.PieceAt(i).size;
@@ -291,7 +312,7 @@ namespace Drakepg.EditorTools
             return -1;
         }
 
-        static IEnumerator Loop(string folder, int hand, float every, int seed, float[] at, bool moments, float until, int point, bool real, bool safe, int width, int height, RoadGains start, int give, bool named)
+        static IEnumerator Loop(string folder, int hand, float every, int seed, float[] at, bool moments, float until, int point, bool real, bool safe, int width, int height, RoadGains start, int number, bool home)
         {
             active = true;
             Status = "Starting";
@@ -310,17 +331,9 @@ namespace Drakepg.EditorTools
                 Won(folder, start);
                 if (!real) Time.captureFramerate = 60;
                 UnityEngine.Random.InitState(seed);
-                RoadScreen.Hung = !named;
-                var s = new RoadScreen(seed);
+                var s = new RoadScreen(number, seed);
                 GameRoot.I.Go(s, 0);
                 while (GameRoot.I.Screen != s) yield return wait;
-                // They stand first, then he sends them off.
-                if (!real)
-                {
-                    for (int i = 0; i < 100; i++) yield return wait;
-                    if (moments) { File.WriteAllBytes(Path.Combine(folder, "rest.jpg"), Grab(rt, buffer)); taken.Add("rest"); }
-                }
-                while (s.Resting) { yield return wait; s.Go(); }
                 s.Fight.Safe = safe;
                 s.Row.Point = point;
                 float next = 1.2f;
@@ -328,7 +341,7 @@ namespace Drakepg.EditorTools
                 var due = new List<(int frame, string name)>();
                 var seen = new HashSet<string>();
                 var struck = new Dictionary<int, bool>();
-                int frame = 0, swept = GC.CollectionCount(0);
+                int frame = 0, swept = GC.CollectionCount(0), most = 0;
                 var f = s.Fight;
                 var last = System.Diagnostics.Stopwatch.GetTimestamp();
                 while (f.Time < until)
@@ -367,40 +380,46 @@ namespace Drakepg.EditorTools
                             struck[h.Id] = h.Struck;
                             if (h.Down) Once("fallen", 40);
                             if (h.Doing == RoadAct.Skill && h.Size == RoadFight.Round && h.Struck) Once($"round{h.Kind}_d", 62);
-                            if (h.Holds) Once("hold" + h.Kind, 16);
                         }
                         foreach (var e in f.Foes)
                         {
-                            if (!e.Awake || e.Down) continue;
-                            if (e.Big) { string how = f.Wall > 0 ? "stopped" : "big"; if (!e.Struck) { Once("rear_a", 20); Once("rear_b", 84); } else { Once(how + "_a", 4); Once(how + "_b", 14); Once(how + "_c", 30); } }
-                            else if (e.Of.Boss && e.Doing == RoadAct.Blow) Once(e.Struck ? "boss_hit" : "boss_wind", e.Struck ? 3 : 36);
-                            if (e.Of.Boss && s.Stage.Sees((float)e.X, -120)) Once("boss", 30);
+                            if (e.Down) continue;
+                            string of = e.Of.Boss ? "giant" : "big";
+                            if (e.Big && !e.Struck)
+                            {
+                                double left = e.Wind * (1 - e.Gather);
+                                Once(of + "_ring_a", 6);
+                                if (left < .75) Once(of + "_ring_b", 0);
+                                if (left < .3) Once(of + "_ring_c", 0);
+                            }
+                            else if (e.Big) { string how = f.Wall > 0 ? "_stopped" : "_smash"; Once(of + how + "_a", 3); Once(of + how + "_b", 12); }
+                            if (e.Rolls > 0) { Once(of + "_sent_a", 1); Once(of + "_sent_b", 12); Once(of + "_sent_c", 24); }
+                            if (e.Of.Boss && s.Stage.Sees((float)e.X, -120)) Once("giant", 30);
                         }
+                        if (f.Broken > 0) { Once("broken_a", 2); Once("broken_b", 14); }
+                        int crowd = 0;
+                        foreach (var e in f.Foes) if (!e.Down && s.Stage.Sees((float)e.X, 0)) crowd++;
+                        if (crowd > most) { most = crowd; if (crowd >= 8 && crowd % 3 == 0) Once("crowd" + crowd, 0); }
                         if (f.Row.Exists(b => b.Round && b.Slide <= 0)) Once("round", 12);
                         if (f.Paper > 0) { Once("paper_a", 14); Once("paper_b", 46); }
                         if (f.Won || f.Lost) { Once("over", 60); Once("end", 190); }
                     }
                     foreach (var d in due) if (d.frame == frame) save = save == null ? d.name : save + "_" + d.name;
                     if (save != null && !real) { File.WriteAllBytes(Path.Combine(folder, save + ".jpg"), Grab(rt, buffer)); taken.Add(save); }
-                    Status = $"{f.Time:0.0}s frame {frame} x {f.Heroes[0].X:0} team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))} pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, giant {f.Boss.Hp / f.Boss.MaxHp:0.00}, big {f.Smashes}/{f.Walled}";
+                    Status = $"{f.Time:0.0}s frame {frame} x {f.Heroes[0].X:0} team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))} pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, fell {f.Fell}/{f.Many}, giant {(f.Boss != null ? f.Boss.Hp / f.Boss.MaxHp : 0):0.00}, heavy {f.Smashes}, held {f.Walled}, sent {f.Sent}, broken {f.Broken}, most {most}";
                     if (s.Over && (!moments || due.TrueForAll(d => d.frame <= frame)) && frame > 10) { if (!real || times.Count > 100) { if (moments || real) break; } }
                 }
-                // Back on their road: what he has now, and what a mask gets for it.
-                if (give >= 0 && !real && s.Over)
+                if (home && !real && s.Over)
                 {
-                    while (GameRoot.I.Screen == s || !(GameRoot.I.Screen is RoadScreen)) yield return wait;
-                    var home = (RoadScreen)GameRoot.I.Screen;
-                    for (int i = 0; i < 100; i++) yield return wait;
-                    void Keep(string name) { File.WriteAllBytes(Path.Combine(folder, name + ".jpg"), Grab(rt, buffer)); taken.Add(name); }
-                    Keep("back");
-                    if (home.Rest.Give(give))
-                        foreach (var (name, after) in new[] { ("given_a", 22), ("given_b", 26), ("given_c", 70) })
-                        {
-                            for (int i = 0; i < after; i++) yield return wait;
-                            Keep(name);
-                        }
+                    while (!(GameRoot.I.Screen is RoadTown)) yield return wait;
+                    foreach (int after in new[] { 20, 40, 60, 80 })
+                    {
+                        for (int i = 0; i < 20; i++) yield return wait;
+                        File.WriteAllBytes(Path.Combine(folder, $"home_{after}.jpg"), Grab(rt, buffer));
+                        taken.Add("home");
+                    }
                 }
-                Status = $"Done: {(f.Won ? "won" : f.Lost ? "lost" : "stopped")} at {f.Time:0.0}s, team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))}, pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, giant {f.Boss.Hp / f.Boss.MaxHp:0.00}, big {f.Smashes}/{f.Walled}, stills {taken.Count}";
+                Status = $"Done: {(f.Won ? "won" : f.Lost ? "lost" : "stopped")} at {f.Time:0.0}s, team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))}, pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, fell {f.Fell}/{f.Many}, giant {(f.Boss != null ? f.Boss.Hp / f.Boss.MaxHp : 0):0.00}, heavy {f.Smashes}, held {f.Walled}, sent {f.Sent}, broken {f.Broken}, stood {f.Stood:0.0}, most in the picture {most}, stills {taken.Count}";
                 if (real && times.Count > 0)
                 {
                     times.Sort();

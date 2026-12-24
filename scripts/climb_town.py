@@ -10,10 +10,11 @@ art/redo/town_paper/ (git-ignored); `bring` makes the game's pictures from the p
   python scripts/climb_town.py house fire:43 fang:53   a landmark; fang, clock and storm on green, the rest on magenta
   python scripts/climb_town.py folk smith:71 ...       the people
   python scripts/climb_town.py plinth 53               what a worn mask hangs over
-  python scripts/climb_town.py bring [fire city folk]  everything picked (or only that) into src/assets/art, about a minute:
+  python scripts/climb_town.py bring [fire city plain folk]  everything picked (or only that) into src/assets/art, about a minute:
      bg_climb_town        the city with every light on
      bg_climb_town_night  the same city as bare card, made from it, so both lie on each other to the pixel. No picture to look
                           at: red says how light the card is, green where a window is, blue its glow (Fx/TownCity.shader)
+     bg_road_city, bg_road_city_night   (`bring plain`) the empty city and its dark twin, for the heroes' road (Fx/RoadTown.shader)
      ui_town_<place>      a landmark alive (left) and as the uncoloured paper model it is before it is lit (right), 8 px between
      ui_town_folk_<who>, ui_town_plinth, ui_town_boss_<1 to 3> (a climb's boss with its pale border, for the bar)
 
@@ -365,6 +366,11 @@ def bring(only):
         city = Image.open(OUT / f"courts_{PICK['courts']}.png").convert("RGB")
         city.save(ART / "bg_climb_town@2x.webp", quality=95, method=6)
         night(city).save(ART / "bg_climb_town_night@2x.webp", quality=95, method=6)
+    if not only or "plain" in only:
+        # The same city without the climb's courts: the heroes' road's own (Game/Screens/RoadTown.cs).
+        plain = Image.open(OUT / f"city_{PICK['city']}.png").convert("RGB")
+        plain.save(ART / "bg_road_city@2x.webp", quality=95, method=6)
+        night(plain).save(ART / "bg_road_city_night@2x.webp", quality=95, method=6)
     if only and "folk" not in only:
         return
     for who in FOLK:

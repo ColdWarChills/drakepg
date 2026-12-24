@@ -4,7 +4,8 @@ using NUnit.Framework;
 
 namespace Drakepg.Tests
 {
-    /// <summary>The heroes' road (RoadFight, 2026-12-23): the row and the three skills. Whether it is fun, no test says.</summary>
+    /// <summary>The heroes' road (RoadFight, 2026-12-23): the row, the three skills and the moment for each of them (2026-12-24).
+    /// Whether it is fun, no test says.</summary>
     public class ClimbRoadTests
     {
         static RoadFight Quiet(int seed) => new RoadFight(seed: seed) { Safe = true };
@@ -55,63 +56,8 @@ namespace Drakepg.Tests
             Assert.AreEqual(3, f.Play(f.Row[2].Id));
         }
 
-        static double Dealt(int seat, int size)
-        {
-            var f = Quiet(3);
-            // Up to the first wave, then this skill alone counts.
-            while (f.Foes.All(e => e.X - f.Heroes[0].X > 330)) f.Step(1 / 60.0);
-            for (int i = 0; i < 60 && f.Shots.Count > 0; i++) f.Step(1 / 60.0);
-            foreach (var h in f.Heroes) { h.Cool = 99; h.Dealt = 0; }
-            // Enough health that a blow counts whole.
-            foreach (var e in f.Foes) e.Hp = e.MaxHp = 5000;
-            f.Heroes[seat].Next.Enqueue(size);
-            for (int i = 0; i < 110; i++) f.Step(1 / 60.0);
-            return f.Heroes[seat].Dealt;
-        }
-
-        [Test]
-        public void TwoAndThreeAreTheSameSkillBigger()
-        {
-            for (int seat = 0; seat < 3; seat++)
-            {
-                double one = Dealt(seat, 1), two = Dealt(seat, 2), three = Dealt(seat, 3);
-                Assert.Greater(one, 0, "hero " + seat);
-                Assert.Greater(two, one, "hero " + seat);
-                Assert.Greater(three, two, "hero " + seat);
-            }
-        }
-
-        [Test]
-        public void WhatIsShownIsHit()
-        {
-            var f = Quiet(5);
-            while (f.Foes.All(e => e.X - f.Heroes[0].X > 200)) f.Step(1 / 60.0);
-            int at = f.Row.FindIndex(b => b.Seat == 0);
-            Assert.GreaterOrEqual(at, 0);
-            var shown = f.Aim(f.Row[at].Id);
-            Assert.IsNotEmpty(shown);
-            int size = f.Play(f.Row[at].Id);
-            f.Events.Clear();
-            for (int i = 0; i < 20; i++) f.Step(1 / 60.0);
-            var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == 0 && e.Size == size).Select(e => e.Who).Distinct().ToList();
-            Assert.IsNotEmpty(hit);
-            foreach (int id in shown) Assert.Contains(id, hit);
-        }
-
-        [Test]
-        public void TheRoadIsWonWhenTheGiantFalls()
-        {
-            var f = Quiet(2);
-            f.Boss.Hp = 1;
-            f.Boss.X = 520;
-            for (int i = 0; i < 20 * 60 && !f.Won; i++) f.Step(1 / 60.0);
-            Assert.IsTrue(f.Won);
-            Assert.IsTrue(f.Foes.All(e => e.Down));
-        }
-
-        // --- The loop round it: paper, stronger masks, round blocks, the giant's big blow ---
-
         const int Bow = 0, Fire = 1, Stone = 6;
+        const double Tick = 1 / 60.0;
 
         static int[] Made(int bow, int fire, int stone)
         {
@@ -120,7 +66,415 @@ namespace Drakepg.Tests
             return s;
         }
 
-        static void Run(RoadFight f, double seconds) { for (int i = 0; i < seconds * 60; i++) f.Step(1 / 60.0); }
+        static void Run(RoadFight f, double seconds) { for (int i = 0; i < seconds * 60; i++) f.Step(Tick); }
+
+        /// <summary>A fight against these alone, the heroes' own blows held back: what a block does is all that happens.</summary>
+        static RoadFight Against(int[] steps, params (int kind, int many)[] who)
+        {
+            var f = new RoadFight(stop: new RoadStop { Waves = new[] { who } }, seed: 3, steps: steps);
+            foreach (var h in f.Heroes) h.Cool = 999;
+            Run(f, .3);
+            Assert.AreEqual(who.Sum(w => w.many), f.Foes.Count, "they have come");
+            return f;
+        }
+
+        static double Line(RoadFight f) => f.Front.X + f.Front.Wide;
+
+        /// <summary>One hero's block of this size, used now.</summary>
+        static int Use(RoadFight f, int seat, int size)
+        {
+            f.Row.Clear();
+            int id = 9000 + (int)(f.Time * 100) * 10;
+            for (int i = 0; i < (size == RoadFight.Round ? 1 : size); i++) f.Row.Add(new RoadBlock { Id = id + i, Seat = seat, Round = size == RoadFight.Round });
+            foreach (var h in f.Heroes) h.Cool = 999;
+            return f.Play(id);
+        }
+
+        // --- A press goes off in the same moment ---
+
+        [Test]
+        public void APressGoesOffAtOnceWhateverHeIsAt()
+        {
+            for (int seat = 0; seat < 3; seat++)
+            {
+                var f = new RoadFight(seed: 4) { Safe = true };
+                // In the middle of his own blow.
+                for (int i = 0; i < 900 && f.Heroes[seat].Doing != RoadAct.Blow; i++) f.Step(Tick);
+                Assert.AreEqual(RoadAct.Blow, f.Heroes[seat].Doing, "hero " + seat);
+                f.Shots.Clear();
+                f.Events.Clear();
+                f.Row.Clear();
+                f.Row.Add(new RoadBlock { Id = 9000, Seat = seat });
+                Assert.AreEqual(1, f.Play(9000));
+                Assert.AreEqual(1, f.Events.Count(e => e.Cue == RoadCue.Act && e.Who == f.Heroes[seat].Id), "in the call itself");
+                if (seat == 0) Assert.Greater(f.Wall, 0); else Assert.AreEqual(1, f.Shots.Count, "hero " + seat);
+            }
+        }
+
+        [Test]
+        public void TwoPressesInARowBothGoOff()
+        {
+            var f = Against(null, (RoadKits.Sprout, 8));
+            Use(f, 1, 1);
+            Use(f, 1, 1);
+            Use(f, 2, 1);
+            Assert.AreEqual(3, f.Shots.Count);
+        }
+
+        // --- They come running ---
+
+        [Test]
+        public void TheNextWaveComesWhenHalfOfTheLastOneIsDown()
+        {
+            var f = new RoadFight(seed: 2) { Safe = true };
+            Run(f, .3);
+            Assert.AreEqual(1, f.Waves);
+            Run(f, 1);
+            Assert.AreEqual(1, f.Waves);
+            foreach (var e in f.Foes.Take(f.Foes.Count / 2 + 1)) e.Down = true;
+            f.Step(Tick);
+            Assert.AreEqual(2, f.Waves);
+            // And by itself, or a slow one would wait for ever.
+            Run(f, 6);
+            Assert.GreaterOrEqual(f.Waves, 3);
+        }
+
+        [Test]
+        public void EveryFightOfTheRoadComesToItsEnd()
+        {
+            for (int i = 0; i < RoadKits.Road.Length; i++)
+            {
+                var f = new RoadFight(stop: RoadKits.Road[i], seed: 7, steps: Made(12, 12, 12)) { Safe = true };
+                for (int n = 0; n < 240 * 60 && !f.Won; n++)
+                {
+                    f.Step(Tick);
+                    if (n % 30 == 0 && f.Row.Count > 0) f.Play(f.Row[0].Id);
+                    f.Events.Clear();
+                }
+                Assert.IsTrue(f.Won, "fight " + (i + 1));
+                Assert.AreEqual(1, f.Done);
+                Assert.Greater(f.Paper, 20);
+                Assert.IsTrue(f.Foes.All(e => e.Down));
+                bool giant = RoadKits.Foes[RoadKits.Road[i].Face].Boss;
+                Assert.AreEqual(i % 5 == 4, giant, "a giant stands at the end of every five");
+                Assert.AreEqual(giant, f.Boss != null);
+            }
+        }
+
+        // --- Stone: the wall and the ring ---
+
+        /// <summary>A big one alone, drawing back right before them.</summary>
+        static (RoadFight f, RoadUnit big) Ringed(int kind, double left, int[] steps = null, bool first = false)
+        {
+            var f = Against(steps, (kind, 1));
+            var big = f.Foes[0];
+            if (!first)
+            {
+                // The very first blow is a lesson of its own: here it has been.
+                big.X = Line(f) + big.Wide + 40;
+                for (int i = 0; i < 1200 && f.Smashes == 0; i++) f.Step(Tick);
+                Assert.AreEqual(1, f.Smashes);
+                foreach (var h in f.Heroes) h.Hp = h.MaxHp;
+                big.Hp = big.MaxHp;
+            }
+            for (int i = 0; i < 1800 && !(big.Big && !big.Struck && big.Wind * (1 - big.Gather) <= left); i++) f.Step(Tick);
+            Assert.IsTrue(big.Big && !big.Struck, "his ring closes");
+            Assert.AreSame(big, f.Closing);
+            f.Events.Clear();
+            foreach (var h in f.Heroes) h.Hp = h.MaxHp;
+            return (f, big);
+        }
+
+        [Test]
+        public void AHeavyBlowFallsOnAllThree()
+        {
+            var (f, big) = Ringed(RoadKits.Mossling, .3);
+            Run(f, .5);
+            foreach (var h in f.Heroes) Assert.AreEqual(h.MaxHp - big.Heavy, h.Hp, .01, "hero " + h.Seat);
+        }
+
+        [Test]
+        public void AWallInTheLastMomentHoldsItAndSendsHimBack()
+        {
+            var (f, big) = Ringed(RoadKits.Mossling, .4);
+            double hp = big.Hp, x = big.X;
+            Use(f, 0, 1);
+            Run(f, .5);
+            foreach (var h in f.Heroes) Assert.AreEqual(h.MaxHp, h.Hp, .01, "hero " + h.Seat);
+            Assert.AreEqual(1, f.Sent);
+            Assert.AreEqual(1, f.Walled);
+            Assert.Less(big.Hp, hp - 200);
+            Run(f, .6);
+            Assert.IsTrue(big.Down, "a mossling of the first fights does not get up again");
+            Assert.Greater(big.X, x + 250);
+        }
+
+        [Test]
+        public void AWallRaisedTooEarlyWaitsForTheBlowAndOnlyHoldsIt()
+        {
+            var (f, big) = Ringed(RoadKits.Mossling, 1.1);
+            double hp = big.Hp;
+            Use(f, 0, 1);
+            Run(f, .8);
+            Assert.AreEqual(1, f.Smashes, "it has not fallen yet");
+            Assert.Greater(f.Wall, 0, "past its half second it still stands for him");
+            Run(f, .5);
+            Assert.AreEqual(2, f.Smashes);
+            foreach (var h in f.Heroes) Assert.AreEqual(h.MaxHp, h.Hp, .01, "hero " + h.Seat);
+            Assert.AreEqual(0, f.Sent);
+            Assert.AreEqual(hp, big.Hp, .01);
+            Assert.AreEqual(1, f.Events.Count(e => e.Cue == RoadCue.Crumbled));
+            Assert.AreEqual(0, f.Wall);
+        }
+
+        [Test]
+        public void AgainstTheVeryFirstBlowAnyWallIsInTime()
+        {
+            var (f, _) = Ringed(RoadKits.Mossling, 1.2, first: true);
+            Use(f, 0, 1);
+            Run(f, 1.6);
+            Assert.AreEqual(1, f.Smashes);
+            Assert.AreEqual(1, f.Sent);
+        }
+
+        [Test]
+        public void AGiantsBlowTakesThreeJoined()
+        {
+            for (int size = 1; size <= 3; size++)
+            {
+                var (f, big) = Ringed(RoadKits.Thornheart, .3);
+                Use(f, 0, size);
+                Run(f, .35);
+                double through = big.Heavy * (1 - size / 3.0);
+                Assert.AreEqual(f.Heroes[2].MaxHp - through, f.Heroes[2].Hp, .01, "joined: " + size);
+                Assert.AreEqual(size == 3 ? 1 : 0, f.Walled);
+                Assert.IsFalse(big.Down);
+            }
+        }
+
+        [Test]
+        public void TwoWallsOneAfterTheOtherAreAsThickAsTheTwoTogether()
+        {
+            var (f, _) = Ringed(RoadKits.Thornheart, 1);
+            Use(f, 0, 1);
+            Run(f, .2);
+            Use(f, 0, 2);
+            Assert.AreEqual(3, f.WallSize);
+            Run(f, 1);
+            Assert.AreEqual(1, f.Walled);
+        }
+
+        [Test]
+        public void WhoeverHeFliesIntoGoesDown()
+        {
+            var f = Against(null, (RoadKits.Mossling, 1), (RoadKits.Sprout, 6));
+            var big = f.Foes[0];
+            for (int i = 0; i < 1200 && !(big.Big && big.Wind * (1 - big.Gather) <= .3); i++) f.Step(Tick);
+            int up = f.Foes.Count(e => e.Of.Small && !e.Down && e.X > big.X);
+            for (int i = 0; i < 6; i++) f.Foes[1 + i].X = big.X + 60 + 30 * i;
+            Use(f, 0, 1);
+            Run(f, 1.2);
+            Assert.AreEqual(1, f.Sent);
+            Assert.GreaterOrEqual(f.Foes.Count(e => e.Of.Small && e.Down), 5, "standing behind him before: " + up);
+        }
+
+        [Test]
+        public void WhileTheWallStandsNoSmallOneHurtsThem()
+        {
+            var f = Against(null, (RoadKits.Sprout, 8));
+            Run(f, 3);
+            double hp = f.Heroes[0].Hp;
+            Assert.Less(hp, f.Heroes[0].MaxHp, "they bite");
+            Use(f, 0, 3);
+            Run(f, RoadFight.WallTime[2] - .05);
+            Assert.AreEqual(hp, f.Heroes[0].Hp, .01);
+            Run(f, .2);
+            Assert.AreEqual(0, f.Wall);
+        }
+
+        [Test]
+        public void HisRoundBlockHoldsEverythingForThreeSeconds()
+        {
+            var (f, _) = Ringed(RoadKits.Thornheart, 1.5, Made(0, 0, 1));
+            Use(f, 0, RoadFight.Round);
+            Run(f, 2.4);
+            Assert.AreEqual(1, f.Walled);
+            Assert.AreEqual(1, f.Sent);
+            foreach (var h in f.Heroes) Assert.AreEqual(h.MaxHp, h.Hp, .01, "hero " + h.Seat);
+            Run(f, 1);
+            Assert.AreEqual(0, f.Wall);
+        }
+
+        [Test]
+        public void OnlyOneRingClosesAtATimeAndThenThereIsABreath()
+        {
+            var f = Against(null, (RoadKits.Mossling, 4));
+            f.Safe = true;
+            double over = -9;
+            RoadUnit last = null;
+            int rings = 0;
+            for (int i = 0; i < 40 * 60; i++)
+            {
+                f.Step(Tick);
+                var closing = f.Foes.Where(e => e.Big && !e.Struck).ToList();
+                Assert.LessOrEqual(closing.Count, 1);
+                if (closing.Count == 1 && last == null) { rings++; Assert.GreaterOrEqual(f.Time - over, f.Stop.Calm - .05, "a breath between two"); }
+                if (closing.Count == 0 && last != null) over = f.Time;
+                last = closing.FirstOrDefault();
+            }
+            Assert.Greater(rings, 5);
+        }
+
+        // --- Fire: the crowd ---
+
+        [Test]
+        public void OneBallTakesTwoOnTheRunAndAWholePackOnceItStands()
+        {
+            int Fallen(double wait)
+            {
+                var f = Against(null, (RoadKits.Sprout, 12));
+                f.Safe = true;
+                while (f.Foes[0].X > Line(f) + 520) f.Step(Tick);
+                Run(f, wait);
+                Use(f, 1, 1);
+                Run(f, 1.5);
+                return f.Foes.Count(e => e.Down);
+            }
+            Assert.That(Fallen(0), Is.InRange(1, 4), "they come running, far apart");
+            Assert.GreaterOrEqual(Fallen(7), 11, "they stand close, one sets the next alight");
+        }
+
+        [Test]
+        public void ItsChainGoesFromOneToTheNext()
+        {
+            var f = Against(null, (RoadKits.Sprout, 12));
+            f.Safe = true;
+            Run(f, 8);
+            f.Events.Clear();
+            Use(f, 1, 1);
+            Run(f, 1.5);
+            var pops = f.Events.Where(e => e.Cue == RoadCue.Pop).Select(e => e.Size).ToList();
+            Assert.GreaterOrEqual(pops.Count, 11);
+            Assert.Greater(pops.Max(), 1, "the later ones know how many went before them");
+        }
+
+        [Test]
+        public void WhatIsShownIsHit()
+        {
+            foreach (int seat in new[] { 1, 2 })
+            {
+                var f = Against(null, (RoadKits.Sprout, 9), (RoadKits.Mossling, 1));
+                f.Safe = true;
+                Run(f, 2.4);
+                f.Row.Clear();
+                f.Row.Add(new RoadBlock { Id = 9000, Seat = seat });
+                var shown = f.Aim(9000);
+                Assert.IsNotEmpty(shown);
+                f.Events.Clear();
+                f.Play(9000);
+                Run(f, 1.2);
+                var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == seat && e.Size > 0).Select(e => e.Who).Distinct().ToList();
+                CollectionAssert.IsSubsetOf(shown, hit, "hero " + seat);
+            }
+        }
+
+        [Test]
+        public void HisSunBurnsEverybodyInThePicture()
+        {
+            var f = Against(Made(0, 1, 0), (RoadKits.Bandit, 5));
+            f.Safe = true;
+            foreach (var e in f.Foes) e.Hp = e.MaxHp = 9000;
+            f.Foes[4].X = Line(f) + RoadFight.View + 400;
+            for (int i = 0; i < 4; i++) f.Foes[i].X = Line(f) + 200 + 150 * i;
+            f.Events.Clear();
+            Use(f, 1, RoadFight.Round);
+            Run(f, .5);
+            CollectionAssert.AreEquivalent(f.Foes.Take(4).Select(e => e.Id), f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == 1).Select(e => e.Who));
+        }
+
+        // --- Ranger: the big one ---
+
+        [Test]
+        public void HisArrowBreaksTheRing()
+        {
+            var (f, big) = Ringed(RoadKits.Mossling, .8);
+            Use(f, 2, 1);
+            Run(f, 1.2);
+            Assert.AreEqual(1, f.Broken);
+            Assert.AreEqual(1, f.Smashes, "that blow never fell");
+            foreach (var h in f.Heroes) Assert.AreEqual(h.MaxHp, h.Hp, .01, "hero " + h.Seat);
+            Assert.IsFalse(big.Down);
+        }
+
+        [Test]
+        public void AGiantsRingBreaksOnlyUnderThreeJoined()
+        {
+            for (int size = 1; size <= 3; size++)
+            {
+                var (f, _) = Ringed(RoadKits.Thornheart, 1);
+                Use(f, 2, size);
+                Run(f, .9);
+                Assert.AreEqual(size == 3 ? 1 : 0, f.Broken, "joined: " + size);
+            }
+        }
+
+        [Test]
+        public void HisArrowsGoToTheOneWhoDrawsBackElseToTheBiggest()
+        {
+            var f = Against(null, (RoadKits.Mossling, 2), (RoadKits.Sprout, 4));
+            f.Safe = true;
+            for (int i = 0; i < 1200 && f.Closing == null; i++) f.Step(Tick);
+            f.Closing.Hp = 100;
+            f.Row.Clear();
+            f.Row.Add(new RoadBlock { Id = 9000, Seat = 2 });
+            CollectionAssert.AreEqual(new[] { f.Closing.Id }, f.Aim(9000), "though the other one has more");
+            var other = f.Foes.First(e => !e.Of.Small && e != f.Closing);
+            other.X = Line(f) + 500;
+            for (int i = 0; i < 1200 && f.Closing != null; i++) f.Step(Tick);
+            CollectionAssert.AreEqual(new[] { other.Id }, f.Aim(9000));
+        }
+
+        [Test]
+        public void TheGreatArrowTakesTheNextOneWhenTheFirstFallsOnTheWay()
+        {
+            var f = Against(Made(1, 0, 0), (RoadKits.Bandit, 2));
+            f.Safe = true;
+            RoadUnit big = f.Foes[0], next = f.Foes[1];
+            big.Hp = big.MaxHp = 500;
+            next.Hp = next.MaxHp = 400;
+            big.X = Line(f) + 700;
+            next.X = Line(f) + 420;
+            Use(f, 2, RoadFight.Round);
+            Assert.AreEqual(1, f.Shots.Count, "it flies");
+            big.Down = true;
+            Run(f, .6);
+            var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == 2).ToList();
+            Assert.AreEqual(1, hit.Count);
+            Assert.AreEqual(next.Id, hit[0].Who);
+        }
+
+        [Test]
+        public void TwoAndThreeAreTheSameSkillBigger()
+        {
+            foreach (int seat in new[] { 1, 2 })
+            {
+                double before = 0;
+                for (int size = 1; size <= 3; size++)
+                {
+                    var f = Against(null, (RoadKits.Bandit, 6));
+                    f.Safe = true;
+                    foreach (var e in f.Foes) e.Hp = e.MaxHp = 5000;
+                    for (int i = 0; i < 6; i++) f.Foes[i].X = Line(f) + 260 + 80 * i;
+                    Use(f, seat, size);
+                    Run(f, 1);
+                    Assert.Greater(f.Heroes[seat].Dealt, before * 1.8, $"hero {seat}, {size} joined");
+                    before = f.Heroes[seat].Dealt;
+                }
+            }
+            for (int i = 1; i < 4; i++) Assert.Greater(RoadFight.WallTime[i], RoadFight.WallTime[i - 1]);
+        }
+
+        // --- The round blocks ---
 
         [Test]
         public void ARoundBlockComesOnlyToAMaskMadeStronger()
@@ -140,11 +494,13 @@ namespace Drakepg.Tests
         [Test]
         public void EnoughOfHisOwnBlocksBringTheNextRoundOne()
         {
-            var f = new RoadFight(seed: 4, steps: Made(0, 0, 1)) { Safe = true };
+            // A crowd that never ends: only the blocks are counted.
+            var f = new RoadFight(stop: new RoadStop { Waves = new[] { new[] { (RoadKits.Bandit, 1) } } }, seed: 4, steps: Made(0, 0, 1)) { Safe = true };
             int used = 0, came = 0;
-            for (int i = 0; i < 60 * 60 && !f.Won; i++)
+            for (int i = 0; i < 60 * 60; i++)
             {
-                f.Step(1 / 60.0);
+                f.Step(Tick);
+                foreach (var e in f.Foes) e.Hp = e.MaxHp = 9e9;
                 foreach (var e in f.Events) if (e.Cue == RoadCue.Deal && e.Size == RoadFight.Round) came++;
                 f.Events.Clear();
                 if (i % 40 != 0) continue;
@@ -172,145 +528,18 @@ namespace Drakepg.Tests
             Assert.AreEqual(3, f.PieceAt(0).size, "with the round ones used they come together");
         }
 
-        // The giant alone, right before them, about to rear up.
-        static RoadFight Before(RoadFight f, double left = .05)
-        {
-            foreach (var e in f.Foes) if (e != f.Boss) { e.Down = true; e.Hp = 0; }
-            f.Boss.X = f.Heroes[0].X + f.Heroes[0].Wide + f.Boss.Wide + f.Boss.Of.Reach;
-            f.Boss.Cool = 9;
-            f.Boss.BigIn = left;
-            return f;
-        }
-
-        [Test]
-        public void TheBigBlowHitsAllOfThemAndTheWallStopsIt()
-        {
-            foreach (bool wall in new[] { false, true })
-            {
-                var f = Before(new RoadFight(seed: 2, steps: Made(0, 0, 1)));
-                Run(f, .5);
-                Assert.IsTrue(f.Boss.Big, "he rears up");
-                if (wall) f.Heroes[0].Next.Enqueue(RoadFight.Round);
-                Run(f, f.Boss.Of.BigWind);
-                Assert.AreEqual(1, f.Smashes);
-                Assert.AreEqual(wall ? 1 : 0, f.Walled);
-                foreach (var h in f.Heroes) Assert.AreEqual(wall ? h.MaxHp : h.MaxHp - f.Boss.Of.BigMight, h.Hp, .01, "hero " + h.Seat);
-                Run(f, 4);
-                Assert.AreEqual(0, f.Wall, "the wall does not stay");
-            }
-        }
-
-        [Test]
-        public void NothingButTheWallStopsTheBigBlow()
-        {
-            var f = Before(new RoadFight(seed: 2));
-            Run(f, .5);
-            f.Heroes[0].Next.Enqueue(3);
-            Run(f, f.Boss.Of.BigWind);
-            Assert.AreEqual(1, f.Smashes);
-            Assert.Less(f.Heroes[2].Hp, f.Heroes[2].MaxHp);
-        }
-
-        [Test]
-        public void TheSunBurnsHarderTheMoreThereAre()
-        {
-            double Burnt(int many)
-            {
-                var f = new RoadFight(seed: 2, steps: Made(0, 1, 0)) { Safe = true };
-                for (int i = 0; i < f.Foes.Count; i++)
-                {
-                    var e = f.Foes[i];
-                    e.Hp = e.MaxHp = 9000;
-                    if (e == f.Boss) continue;
-                    if (i >= many) { e.Down = true; continue; }
-                    e.X = f.Heroes[0].X + 260 + 30 * i;
-                }
-                foreach (var h in f.Heroes) h.Cool = 99;
-                f.Heroes[1].Next.Enqueue(RoadFight.Round);
-                Run(f, 1.5);
-                var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == 1).ToList();
-                Assert.AreEqual(many, hit.Count, "everybody in sight, once");
-                return hit[0].Amount;
-            }
-            Assert.Greater(Burnt(5), 2 * Burnt(1));
-        }
-
-        [Test]
-        public void TheSunBurnsWhoeverIsInThePictureAndHasCome()
-        {
-            var f = new RoadFight(seed: 2, steps: Made(0, 1, 0)) { Safe = true };
-            foreach (var e in f.Foes) { e.Hp = e.MaxHp = 9000; if (e != f.Boss) e.Down = true; }
-            double line = f.Heroes[0].X + f.Heroes[0].Wide;
-            foreach (var h in f.Heroes) h.Cool = 99;
-            var near = f.Foes[0];
-            var far = f.Foes[1];
-            var sleeps = f.Foes[f.Foes.Count - 1];
-            near.Down = far.Down = sleeps.Down = false;
-            near.X = line + 200;
-            far.X = line + RoadFight.View - 60;
-            sleeps.X = line + RoadFight.View - 40;
-            near.Awake = far.Awake = true;
-            // His block's light shows the same ones.
-            f.Row[0].Round = true;
-            f.Row[0].Seat = 1;
-            CollectionAssert.AreEquivalent(new[] { near.Id, far.Id }, f.Aim(f.Row[0].Id));
-            f.Heroes[1].Next.Enqueue(RoadFight.Round);
-            Run(f, 1.2);
-            CollectionAssert.AreEquivalent(new[] { near.Id, far.Id }, f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == 1).Select(e => e.Who).ToList());
-        }
-
-        [Test]
-        public void TheGreatArrowGoesIntoTheBiggest()
-        {
-            var f = new RoadFight(seed: 2, steps: Made(1, 0, 0)) { Safe = true };
-            Before(f, 99);
-            var small = f.Foes.First(e => e != f.Boss);
-            small.Down = false;
-            small.Hp = small.MaxHp = 40;
-            small.X = f.Heroes[0].X + 150;
-            foreach (var h in f.Heroes) h.Cool = 99;
-            f.Heroes[2].Next.Enqueue(RoadFight.Round);
-            Run(f, 1.5);
-            var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == 2).ToList();
-            Assert.AreEqual(1, hit.Count);
-            Assert.AreEqual(f.Boss.Id, hit[0].Who);
-        }
-
-        [Test]
-        public void TheGreatArrowTakesTheNextOneWhenTheFirstFallsOnTheWay()
-        {
-            var f = new RoadFight(seed: 2, steps: Made(1, 0, 0)) { Safe = true };
-            foreach (var e in f.Foes) if (e != f.Boss) e.Down = true;
-            foreach (var h in f.Heroes) h.Cool = 99;
-            RoadUnit big = f.Foes[0], next = f.Foes[1];
-            big.Down = next.Down = false;
-            big.Awake = next.Awake = true;
-            big.Hp = big.MaxHp = 500;
-            next.Hp = next.MaxHp = 400;
-            big.X = f.Heroes[0].X + 400;
-            next.X = f.Heroes[0].X + 260;
-            f.Heroes[2].Next.Enqueue(RoadFight.Round);
-            for (int i = 0; i < 120 && f.Shots.Count == 0; i++) f.Step(1 / 60.0);
-            Assert.AreEqual(1, f.Shots.Count, "it flies");
-            big.Down = true;
-            Run(f, 1);
-            var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == 2).ToList();
-            Assert.AreEqual(1, hit.Count);
-            Assert.AreEqual(next.Id, hit[0].Who);
-        }
-
         [Test]
         public void AloneHisRoundBlockTakesMoreOfHisOwn()
         {
             int Came(bool alone)
             {
-                var f = new RoadFight(seed: 4, steps: Made(0, 0, 1)) { Safe = true };
+                var f = new RoadFight(stop: new RoadStop { Waves = new[] { new[] { (RoadKits.Bandit, 1) } } }, seed: 4, steps: Made(0, 0, 1)) { Safe = true };
                 if (alone) f.Heroes[1].Down = f.Heroes[2].Down = true;
                 int used = 0;
                 for (int i = 0; i < 120 * 60 && used < 25; i++)
                 {
-                    f.Step(1 / 60.0);
-                    f.Heroes[0].Next.Clear();
+                    f.Step(Tick);
+                    foreach (var e in f.Foes) e.Hp = e.MaxHp = 9e9;
                     if (f.Row.Count == 0) continue;
                     var b = f.Row[0];
                     b.Seat = 0;
@@ -325,35 +554,61 @@ namespace Drakepg.Tests
             Assert.That(one, Is.InRange(1, three / 2), "alone every block is his");
         }
 
+        // --- The end ---
+
         [Test]
-        public void WhenAllAreDownTheGiantComesToRest()
+        public void AGiantsFightIsWonWhenHeFallsWhoeverElseStands()
         {
-            var f = Before(new RoadFight(seed: 2));
-            foreach (var h in f.Heroes) h.Hp = 1;
-            for (int i = 0; i < 4 * 60 && !f.Lost; i++) f.Step(1 / 60.0);
-            Assert.IsTrue(f.Lost);
-            Assert.IsTrue(f.Boss.Big, "still in his blow");
-            Run(f, 1);
-            Assert.AreEqual(RoadAct.None, f.Boss.Doing);
-            Assert.IsFalse(f.Boss.Big);
-            Assert.AreEqual(1, f.Smashes);
+            var f = new RoadFight(stop: RoadKits.Road[4], seed: 2, steps: Made(6, 6, 6)) { Safe = true };
+            for (int i = 0; i < 90 * 60 && f.Boss == null; i++) f.Step(Tick);
+            Assert.AreEqual(0, f.Done, "he is the measure of it");
+            Run(f, 6);
+            f.Boss.Hp = 1;
+            for (int i = 0; i < 20 * 60 && !f.Won; i++) f.Step(Tick);
+            Assert.IsTrue(f.Won);
+            Assert.IsTrue(f.Foes.All(e => e.Down));
         }
+
+        [Test]
+        public void WhenAllAreDownTheLastBlowComesToRest()
+        {
+            var (f, big) = Ringed(RoadKits.Mossling, .2);
+            foreach (var h in f.Heroes) h.Hp = 1;
+            for (int i = 0; i < 120 && !f.Lost; i++) f.Step(Tick);
+            Assert.IsTrue(f.Lost);
+            Run(f, 1);
+            Assert.AreEqual(RoadAct.None, big.Doing);
+            Assert.IsFalse(big.Big);
+        }
+
+        [Test]
+        public void SomebodyDownLeavesTheRow()
+        {
+            var f = new RoadFight(seed: 6);
+            f.Heroes[2].Hp = 1;
+            for (int i = 0; i < 60 * 60 && !f.Heroes[2].Down; i++) { f.Heroes[0].Hp = f.Heroes[0].MaxHp; f.Heroes[1].Hp = f.Heroes[1].MaxHp; f.Step(Tick); }
+            Assert.IsTrue(f.Heroes[2].Down, "the heavy blow reaches him too");
+            Run(f, 4);
+            Assert.IsFalse(f.Row.Any(b => b.Seat == 2));
+        }
+
+        // --- What stays between two fights ---
 
         [Test]
         public void WhatFallsStaysWonOrLostAndMakesAMaskStronger()
         {
             var g = new RoadGains();
             var f = new RoadFight(seed: 3, steps: g.Steps);
-            f.Foes[0].Hp = 1;
-            Run(f, 12);
-            Assert.Greater(f.Paper, 0);
+            f.Play(f.Row[0].Id);
+            Run(f, 8);
             foreach (var h in f.Heroes) h.Hp = 1;
-            Before(f);
-            Run(f, 4);
+            for (int i = 0; i < 90 * 60 && !f.Lost; i++) { foreach (var h in f.Heroes) h.Hp = System.Math.Min(h.Hp, 1); f.Step(Tick); }
             Assert.IsTrue(f.Lost);
+            Assert.Greater(f.Paper, 0);
             g.Bank(f, 0);
             Assert.AreEqual(f.Paper, g.Paper, "lost, and still his");
-            Assert.AreEqual(0, g.Stretch);
+            Assert.AreEqual(0, g.Won);
+            Assert.AreEqual(f.Done, g.Best, 1e-9);
             g.Paper = g.Price(Stone) + 3;
             Assert.IsTrue(g.Give(Stone));
             Assert.AreEqual(3, g.Paper);
@@ -365,89 +620,50 @@ namespace Drakepg.Tests
             Assert.AreEqual(f.Heroes[1].Might, next.Heroes[1].Might);
         }
 
+        static RoadFight Finished(int stop, bool won)
+        {
+            var f = new RoadFight(stop: new RoadStop { Waves = new[] { new[] { (RoadKits.Sprout, 4) } } }, seed: 2) { Safe = won };
+            Run(f, .5);
+            foreach (var e in f.Foes.Skip(won ? 0 : 1)) e.Down = true;
+            if (!won) foreach (var h in f.Heroes) h.Down = true;
+            f.Step(Tick);
+            Assert.AreEqual(won, f.Won);
+            Assert.AreEqual(!won, f.Lost);
+            return f;
+        }
+
         [Test]
-        public void AFightBeginsBehindTheLastGiantThatFell()
+        public void AWonFightOpensTheNextOneAndOnlyThat()
         {
             var g = new RoadGains();
-            for (int i = 0; i < 4; i++)
-            {
-                int at = g.Stretch;
-                Assert.AreEqual(System.Math.Min(i, RoadKits.Stretches.Length - 1), at);
-                var f = new RoadFight(groups: RoadKits.Stretches[at], seed: 2) { Safe = true };
-                f.Boss.Hp = 1;
-                f.Boss.X = 520;
-                Run(f, 20);
-                Assert.IsTrue(f.Won);
-                Assert.AreEqual(f.Foes.Sum(e => e.Of.Paper), f.Paper, "all of them leave their paper");
-                g.Bank(f, at);
-            }
-        }
-
-        // --- Between two fights ---
-
-        [Test]
-        public void TheOnesBehindCloseUpOnTheWay()
-        {
-            const double apart = RoadScreen.Apart;
-            var f = new RoadFight(seed: 4, apart: apart) { Safe = true };
-            for (int i = 0; i < 3; i++) Assert.AreEqual(RoadFight.Start - i * apart, f.Heroes[i].X, 1e-6);
-            Run(f, 2.5);
-            for (int i = 1; i < 3; i++) Assert.AreEqual(RoadFight.Gap * i, f.Heroes[0].X - f.Heroes[i].X, 13, "hero " + i);
+            Assert.AreEqual(0, g.Next);
+            g.Bank(Finished(0, false), 0);
+            Assert.AreEqual(0, g.Next);
+            g.Bank(Finished(0, true), 0);
+            Assert.AreEqual(1, g.Won);
+            Assert.AreEqual(1, g.Next);
+            Assert.AreEqual(0, g.Best, "the next one is a new way");
+            // An old one again brings its paper and opens nothing.
+            g.Bank(Finished(0, true), 0);
+            Assert.AreEqual(1, g.Won);
+            for (int i = 1; i < 12; i++) g.Bank(Finished(g.Next, true), g.Next);
+            Assert.AreEqual(RoadKits.Road.Length, g.Won);
+            Assert.AreEqual(RoadKits.Road.Length - 1, g.Next, "with all of them won, the last one again");
+            Assert.AreEqual(14, g.Fights);
         }
 
         [Test]
-        public void MadeStrongerWhileTheyStandHeSetsOutWithIt()
+        public void AFileFromBeforeKeepsPaperAndLevelsAndItsGiants()
         {
-            var waits = new RoadFight(seed: 5);
-            waits.Stronger(Fire, 2);
-            var made = new RoadFight(seed: 5, steps: Made(0, 2, 0));
-            for (int i = 0; i < 3; i++)
-            {
-                Assert.AreEqual(made.Heroes[i].Steps, waits.Heroes[i].Steps);
-                Assert.AreEqual(made.Heroes[i].Might, waits.Heroes[i].Might, 1e-9);
-                Assert.AreEqual(made.Heroes[i].Hp, waits.Heroes[i].Hp, 1e-9);
-                Assert.AreEqual(made.Heroes[i].MaxHp, waits.Heroes[i].MaxHp, 1e-9);
-            }
-            waits.Step(1 / 60.0);
-            double hp = waits.Heroes[0].MaxHp;
-            waits.Stronger(Stone, 3);
-            Assert.AreEqual(hp, waits.Heroes[0].MaxHp, "once they walk it is the next fight's");
-        }
-
-        [Test]
-        public void HowFarHeGotIsKeptUntilTheGiantFalls()
-        {
-            var g = new RoadGains();
-            RoadFight Try(double bossLeft, bool awake)
-            {
-                var f = new RoadFight(groups: RoadKits.Stretches[g.Stretch], seed: 6, steps: g.Steps);
-                f.Boss.Awake = awake;
-                f.Boss.Hp = f.Boss.MaxHp * bossLeft;
-                return f;
-            }
-            g.Bank(Try(1, false), 0);
-            Assert.AreEqual(0, g.Far, 1e-9);
-            var half = Try(1, false);
-            half.Heroes[0].X = (RoadFight.Start + half.End) / 2;
-            Assert.AreEqual(.5, half.Reached, 1e-9, "half of the way");
-            g.Bank(half, 0);
-            Assert.AreEqual(.5, g.Far, 1e-9);
-            g.Bank(Try(.45, true), 0);
-            Assert.AreEqual(1.55, g.Far, 1e-9, "45 % of him were left");
-            g.Bank(Try(.8, true), 0);
-            Assert.AreEqual(1.55, g.Far, 1e-9, "the best try stays");
-            var won = Try(1, false);
-            won.Safe = true;
-            won.Boss.Hp = 1;
-            won.Boss.X = 520;
-            Run(won, 20);
-            Assert.IsTrue(won.Won);
-            g.Bank(won, 0);
-            Assert.AreEqual(0, g.Far, "the next giant is a new way");
-            Assert.AreEqual(1, g.Giants);
-            g.Giants = 2;
-            g.Bank(Try(.5, true), 1);
-            Assert.AreEqual(0, g.Far, "both are down: there is nobody left to come nearer to");
+            var g = new RoadGains { Paper = 38, Fights = 3, Giants = 1, Steps = new[] { 1, 1 } };
+            g.Mend();
+            Assert.AreEqual(38, g.Paper);
+            Assert.AreEqual(5, g.Won, "a giant beaten: the five fights up to him are won");
+            Assert.AreEqual(5, g.Next);
+            Assert.AreEqual(1, g.StepsOf(Fire));
+            Assert.AreEqual(0, g.StepsOf(Stone));
+            g.Mend();
+            Assert.AreEqual(5, g.Won);
         }
     }
 }

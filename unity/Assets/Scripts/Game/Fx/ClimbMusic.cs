@@ -98,7 +98,7 @@ namespace Drakepg
             var screen = GameRoot.I != null ? GameRoot.I.Screen : null;
             var want = Track.None;
             bool restart = false, paused = false, ending = false;
-            if (screen is MaskClimbTitle || screen is MaskClimbRoom) want = Track.Room;
+            if (screen is MaskClimbTitle || screen is MaskClimbRoom || screen is RoadTown) want = Track.Room;
             else if (screen is MaskClimbScreen s)
             {
                 // A new climb (also "Climb again") starts its loop from the top.
@@ -122,8 +122,6 @@ namespace Drakepg
                     want = ReferenceEquals(bossRun, run) ? Track.Boss : Track.Climb1 + Mathf.Clamp(run.Tier, 1, 3) - 1;
                 }
             }
-            // Between two fights the three rest.
-            else if (screen is RoadScreen rests && rests.Resting) want = Track.Room;
             else if (screen is RoadScreen r)
             {
                 if (!ReferenceEquals(r, road)) { road = r; restart = true; }
@@ -133,7 +131,7 @@ namespace Drakepg
                     ending = true;
                     if (!ReferenceEquals(roadOver, r)) { roadOver = r; Stinger(r.Won ? win : loss); }
                 }
-                else want = r.BossUp ? Track.Boss : r.Stretch > 0 ? Track.Climb2 : Track.Climb1;
+                else want = r.BossUp ? Track.Boss : r.Fight.Stop.Place > 0 ? Track.Climb2 : Track.Climb1;
             }
             if (!(screen is MaskClimbScreen)) fight = null;
             if (!(screen is RoadScreen)) road = roadOver = null;

@@ -1077,9 +1077,9 @@ namespace Drakepg
             }
         }
 
-        /// <summary>A fight on the heroes' road is over (`won`, `lost`, `left`): one `road` line with every press in it. `stretch`: which
-        /// one, from 0; `gains`: what he has after it.</summary>
-        public static void RoadEnd(RoadFight fight, List<string> casts, string result, int stretch, RoadGains gains)
+        /// <summary>A fight on the heroes' road is over (`won`, `lost`, `left`): one `road` line with every press in it. `number`: which
+        /// fight of the road, from 0 (written from 1, as he reads it); `gains`: what he has after it.</summary>
+        public static void RoadEnd(RoadFight fight, List<string> casts, string result, int number, RoadGains gains)
         {
             try
             {
@@ -1092,7 +1092,8 @@ namespace Drakepg
                 for (int i = 0; i < fight.Took.Length; i++) if (fight.Took[i] > 0) took[RoadKits.Foes[i].Art] = (int)Math.Round(fight.Took[i]);
                 climbBuffer.Add(new PlayLogText.Line(T, "road").Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
                     .Add("result", result).Add("s", Math.Round(fight.Time, 1)).Add("stood", Math.Round(fight.Stood, 1)).Add("left", left).Add("hurt_by", took)
-                    .Add("boss", Math.Round(fight.Boss != null ? fight.Boss.Hp / fight.Boss.MaxHp : 0, 2)).Add("stretch", stretch).Add("steps", steps).Add("fell", fight.Paper).Add("paper", gains.Paper).Add("big", fight.Smashes).Add("big_stopped", fight.Walled)
+                    .Add("fight", number + 1).Add("done", Math.Round(fight.Done, 2)).Add("fell", fight.Fell).Add("many", fight.Many).Add("steps", steps).Add("brought", fight.Paper).Add("paper", gains.Paper)
+                    .Add("big", fight.Smashes).Add("big_stopped", fight.Walled).Add("big_sent_back", fight.Sent).Add("rings_broken", fight.Broken)
                     .Add("casts", casts).Add("driven", Driven).ToString());
                 ClimbFlush();
             }

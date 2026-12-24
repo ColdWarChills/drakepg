@@ -263,13 +263,13 @@ namespace Drakepg
             // What the climb reads (no rebinding yet).
             Heading(590, 118, "Keys");
             float y = 160;
-            bool road = GameRoot.I != null && GameRoot.I.Screen is RoadScreen;
+            bool road = GameRoot.I != null && (GameRoot.I.Screen is RoadScreen || GameRoot.I.Screen is RoadTown);
             foreach (var (key, what) in road
                 ? new[]
                 {
                     ("Click a block, or 1 to 9", "use the skill"),
-                    ("Space", "go"),
-                    ("Esc", "stop, menu"),
+                    ("Space", "go, in the city"),
+                    ("Esc", "pause, menu"),
                 }
                 : new[]
                 {

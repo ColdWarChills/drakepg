@@ -103,7 +103,7 @@ namespace Drakepg
         {
             if (leaving || !InputEnabled) return;
             leaving = true;
-            GameRoot.I.Go(new RoadScreen());
+            GameRoot.I.Go(new RoadTown());
         }
 
         /// <summary>The older climb, as it was.</summary>

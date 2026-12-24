@@ -78,7 +78,7 @@ namespace Drakepg
         }
 
         /// <summary>
-        /// The game opens on the heroes' road, with the three standing on it; the older climb and its title are in the menu there.
+        /// The game opens in the city, with the three on its square; the older climb and its title are in the menu there.
         /// In a build, -framelog plays climb 3 by itself and writes its frame times (Test/ClimbFrameLog.cs).
         /// </summary>
         void Start()
@@ -86,7 +86,7 @@ namespace Drakepg
 #if !UNITY_EDITOR
             if (ClimbFrameLog.FromCommandLine() || ClimbHand.FromCommandLine()) return;
 #endif
-            Go(new RoadScreen(), 0);
+            Go(new RoadTown(), 0);
         }
 
         /// <summary>The next fade's start, when its opacity was set this frame (resolvedStyle lags a layout pass).</summary>

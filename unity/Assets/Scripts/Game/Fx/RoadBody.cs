@@ -16,7 +16,8 @@ namespace Drakepg
         const float Left = 142, Right = 212, Above = 292, Below = 36;
         /// <summary>How many of its own px one px of the stage has: a little finer than this screen can show him. The screen's size, not
         /// the window's: that may still grow.</summary>
-        readonly float fine = Mathf.Clamp(1.5f * Mathf.Min(Screen.currentResolution.width / Design.Width, Screen.currentResolution.height / Design.Height), 1.8f, 2.7f);
+        static float Fine => Mathf.Clamp(1.5f * Mathf.Min(Screen.currentResolution.width / Design.Width, Screen.currentResolution.height / Design.Height), 1.8f, 2.7f);
+        readonly float fine = Fine;
         /// <summary>The border, px (as wide as the monsters'); sheet px of air taken along round a piece, so that its edge stays soft.</summary>
         const float Border = 4.5f, Air = 4;
         static readonly Color Cream = Design.Hex(0xf6ead3);
@@ -65,36 +66,40 @@ namespace Drakepg
             return true;
         }
 
-        static readonly Dictionary<string, Texture2D> shapes = new Dictionary<string, Texture2D>();
-        static readonly Color Unmet = Design.Hex(0x1c2438);
+        static readonly Dictionary<string, Texture2D> cuts = new Dictionary<string, Texture2D>();
+        static readonly Color Unmet = Design.Hex(0x1b1f3d), Dusky = Design.Hex(0x7f7a9c);
+        /// <summary>px of air round a cut-out.</summary>
+        public const float CutAir = 7;
 
-        /// <summary>A picture of the art as a dark cut-out with a thin pale edge, `high` px: somebody who has not been met yet. Null where
-        /// this machine cannot make it.</summary>
-        public static Texture2D Shape(string key, int high)
+        /// <summary>A picture of the art, `tall` px high and CutAir px round it, with the pale border of everything on the road. `turned`: it
+        /// looks the other way; `dark`: only its shape, somebody he has not met yet. Null where this machine cannot make it.</summary>
+        public static Texture2D Cut(string key, float tall, bool turned = false, bool dark = false)
         {
-            if (shapes.TryGetValue(key, out var had) && had != null) return had;
+            string name = $"{key} {Mathf.RoundToInt(tall)}{(turned ? " turned" : "")}{(dark ? " dark" : "")}";
+            if (cuts.TryGetValue(name, out var had) && had != null) return had;
             var art = Art.Has(key) ? Art.Get(key) : null;
             if (art == null || (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0 || !Ready()) return null;
-            const int air = 6;
+            float fine = Fine;
+            int air = Mathf.RoundToInt(CutAir * fine), high = Mathf.RoundToInt(tall * fine);
             int w = Mathf.RoundToInt(high * art.rect.width / art.rect.height) + 2 * air, h = high + 2 * air;
-            var made = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = "shape " + key, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            var made = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = name, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             made.Apply(false, true);
             Paint(w, h, made, () =>
             {
                 material.mainTexture = art.texture;
                 material.SetPass(0);
                 GL.Begin(GL.QUADS);
-                GL.Color(Unmet);
+                GL.Color(dark ? Unmet : Color.white);
                 var r = art.rect;
                 float tw = art.texture.width, th = art.texture.height;
                 foreach (var (x, y) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
                 {
-                    GL.TexCoord2((r.x + x * r.width) / tw, (r.y + y * r.height) / th);
+                    GL.TexCoord2((r.x + (turned ? 1 - x : x) * r.width) / tw, (r.y + y * r.height) / th);
                     GL.Vertex3(air + x * (w - 2 * air), air + y * high, 0);
                 }
                 GL.End();
-            }, 4, Design.Hex(0x8e8a86));
-            return shapes[key] = made;
+            }, (dark ? 1.6f : 3.4f) * fine, dark ? Dusky : Cream);
+            return cuts[name] = made;
         }
 
         // The picture goes when the hero does.

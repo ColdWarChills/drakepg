@@ -9,9 +9,10 @@ namespace Drakepg
 {
     /// <summary>
     /// The row of the road (2026-12-23): the heroes' skills as blocks. They come in from the right, neighbours of one hero join,
-    /// three at the most, and a press sends the whole piece up to its hero, who does it. Nothing is written on a block and
-    /// nothing marks the best one: the face says whose it is, the joined paper how many go at once. A press bursts into light,
-    /// and three that join flash white, as in the video of Crusaders Quest he sent. A round block among them (RoadRound) is a
+    /// three at the most, and with a press the whole piece goes off where it lies: its hero does it in the same moment (2026-12-24,
+    /// his "when I press on a block it shoots, it shouldn't wait"). Nothing is written on a block and nothing marks the best one:
+    /// the face says whose it is, the joined paper how many go at once. A press bursts into light, and three that join flash
+    /// white, as in the video of Crusaders Quest he sent. A round block among them (RoadRound) is a
     /// hero's own other skill: it joins with nobody and waits until he wants it.
     /// </summary>
     internal sealed class RoadRow : VisualElement
@@ -25,7 +26,7 @@ namespace Drakepg
             /// <summary>The piece it has just grown into: shown once the two sides have met.</summary>
             public int Grew;
             public bool Cast, Came;
-            public Vector2 From, To;
+            public Vector2 From;
             public VisualElement Box;
             /// <summary>The square block's paper, or the round one.</summary>
             public PaperPiece Piece;
@@ -33,7 +34,6 @@ namespace Drakepg
         }
 
         readonly RoadFight fight;
-        readonly Func<int, Vector2> place;
         readonly List<Tile> tiles = new List<Tile>(), leaving = new List<Tile>();
         readonly Stack<Tile> free = new Stack<Tile>();
 
@@ -54,13 +54,9 @@ namespace Drakepg
         public bool Down;
         public bool Still;
 
-        /// <summary>`place`: where a hero is on the screen now (his number in the team). `down`: it is not there yet, they rest.</summary>
-        public RoadRow(VisualElement parent, RoadFight fight, Func<int, Vector2> place, bool down = false)
+        public RoadRow(VisualElement parent, RoadFight fight)
         {
             this.fight = fight;
-            this.place = place;
-            Down = down;
-            sunk = down ? 1 : 0;
             name = "road-row";
             Ui.Place(this, 0, Top0);
             Ui.Size(this, 1280, 180);
@@ -233,17 +229,16 @@ namespace Drakepg
             Pressed[round ? RoadFight.Round : size]++;
             int seat = tiles.Find(t => t.Id == id).Seat;
             Casts.Add(System.FormattableString.Invariant($"{fight.Time:0.0} {ClimbBook.MaskNames[fight.Heroes[seat].Kind]} {(round ? "round" : size.ToString())}"));
-            var to = place(seat) - new Vector2(Left + W * .5f, Top0 + Top + H * .5f);
             for (int i = 0; i < ids.Count; i++)
             {
                 var t = tiles.Find(o => o.Id == ids[i]);
                 if (t == null) continue;
                 tiles.Remove(t);
                 t.Cast = true;
+                // It swells as one card, about the piece's own middle.
                 t.From = new Vector2(t.X, t.Lift);
-                // The piece flies up as one card.
+                t.Tilt = (i - (size - 1) * .5f) * Pitch;
                 t.Gone = 0;
-                t.To = to + new Vector2((i - (size - 1) * .5f) * Pitch * .42f, 0);
                 leaving.Add(t);
                 Light(new Shine { At = new Vector2(Left + t.X + W * .5f, Top + H * .5f), C = MaskClimbScreen.Light(t.Kind), Last = round ? .42f : .24f + .04f * size, Size = round ? 5 : size, Turn = t.Id * 47 % 360 });
             }
@@ -349,7 +344,7 @@ namespace Drakepg
             for (int i = leaving.Count - 1; i >= 0; i--)
             {
                 var t = leaving[i];
-                t.Gone += dt / (t.Cast ? .23f : .5f);
+                t.Gone += dt / (t.Cast ? .16f : .5f);
                 float u = Mathf.Clamp01(t.Gone);
                 if (t.Gone >= 1)
                 {
@@ -360,12 +355,11 @@ namespace Drakepg
                 }
                 if (t.Cast)
                 {
-                    float go = u * u * (3 - 2 * u);
-                    var at = Vector2.Lerp(t.From, t.To, go);
-                    t.Box.style.translate = new Translate(at.x, at.y);
-                    // Gone before it could lie on the hero like a pane of glass.
-                    t.Box.style.scale = new Scale(Vector3.one * Mathf.Lerp(1.06f, .24f, go));
-                    t.Box.style.opacity = 1 - Mathf.Clamp01((u - .48f) / .34f);
+                    // Off in the same moment: it swells once and is gone in its own light.
+                    float go = 1 - (1 - u) * (1 - u), big = .24f * go;
+                    t.Box.style.translate = new Translate(t.From.x + t.Tilt * big, t.From.y - 16 * go);
+                    t.Box.style.scale = new Scale(Vector3.one * (1 + big));
+                    t.Box.style.opacity = 1 - u * u;
                     t.Box.BringToFront();
                 }
                 else

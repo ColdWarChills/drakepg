@@ -208,6 +208,8 @@ bg_climb_gate
 # The paper city under the tower, lit and with its lights out, its landmarks and its people (scripts/climb_town.py)
 bg_climb_town
 bg_climb_town_night
+bg_road_city
+bg_road_city_night
 ui_town_ranger
 ui_town_fire
 ui_town_necro

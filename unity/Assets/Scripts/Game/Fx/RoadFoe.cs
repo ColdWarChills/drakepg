@@ -6,8 +6,8 @@ using Object = UnityEngine.Object;
 namespace Drakepg
 {
     /// <summary>A monster on the road (2026-12-23): its cut-out figure walks by the ground it covers, raises its blow and strikes
-    /// when the rules count it, flies when it is thrown and goes over when it falls.</summary>
-    internal sealed class RoadFoe
+    /// when the rules count it, flies when it is thrown. How it goes when it falls: RoadFoeEnds.cs.</summary>
+    internal sealed partial class RoadFoe
     {
         public readonly RoadUnit Of;
         /// <summary>Where it stands and how high its head is now, stage px.</summary>
@@ -24,7 +24,7 @@ namespace Drakepg
         readonly bool small;
         SpriteRenderer shade;
         MaskClimbScreen.Spring turn, squash, give;
-        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9;
+        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom;
         double walked;
         bool white;
         readonly List<Material> kept = new List<Material>();
@@ -79,20 +79,29 @@ namespace Drakepg
             float travel = (float)(Of.Walked - walked);
             walked = Of.Walked;
             walk = Mathf.MoveTowards(walk, Of.Walking ? 1 : 0, dt * 6);
-            float w = (float)Of.Walked, bob = small ? Mathf.Abs(Mathf.Sin(w * .055f + Of.Id)) * 17 : Mathf.Abs(Mathf.Sin(w * .032f + Of.Id)) * 8;
+            float w = (float)Of.Walked, bob = small ? Mathf.Abs(Mathf.Sin(w * .038f + Of.Id)) * 22 : Mathf.Abs(Mathf.Sin(w * .026f + Of.Id)) * 9;
             bob *= Smooth(0, 1, walk);
+            bool rams = Of.Rams && !Of.Struck;
 
             float g = (float)Of.Gather, s = (float)Of.Strike;
-            // The big blow: up in half a second, there he stands and shakes, and down in a tenth.
-            float low = Of.Big ? .94f : .78f, raise = Smooth(0, Of.Big ? .3f : .7f, g) * (1 - Smooth(low, 1, g)), hit = Of.Struck ? s * s * (3 - 2 * s) : Smooth(low, 1, g);
+            // The heavy blow: up in no time, there he stands and shakes, and down in a tenth. One that charges leans into it.
+            float low = Of.Big ? .94f : .78f, raise = rams ? 0 : Smooth(0, Of.Big ? .3f : .7f, g) * (1 - Smooth(low, 1, g)), hit = Of.Struck ? s * s * (3 - 2 * s) : rams ? 0 : Smooth(low, 1, g);
             float x = (float)Of.X + give.Step(dt, 0, 26, .6f), angle = turn.Step(dt, 0, 26, .55f), up = bob, crouch = squash.Step(dt, 0, 30, .5f) * .05f, grow = 1;
-            if (Of.Big)
+            if (rams)
             {
-                x += 64 * raise - 120 * hit + Mathf.Sin(time * 58) * 4 * raise * g;
+                angle += 11 + 5 * Mathf.Sin(w * .05f);
+                grow += .10f * g;
+                // Its hooves tear up the road.
+                if ((dusty += travel) > 74) { dusty = 0; fx.Dust(x + (float)Of.Wide, RoadStage.Y(Of.Lane), 3); }
+            }
+            else if (Of.Big)
+            {
+                float k = Of.Of.Boss ? 1 : .62f;
+                x += k * (64 * raise - 120 * hit) + Mathf.Sin(time * 58) * 4 * raise * g;
                 // Back as he rears up, forward as it comes down.
                 angle += 20 * hit - 25 * raise;
                 grow += .20f * raise + .06f * hit;
-                up += 48 * raise;
+                up += k * 48 * raise;
                 crouch += .15f * hit;
             }
             else if (Of.Doing == RoadAct.Blow)
@@ -108,6 +117,22 @@ namespace Drakepg
             else if (!Of.Walking && Of.Air <= 0) angle += Mathf.Sin(time * 2.1f + Of.Id * 1.7f) * 2.4f * (1 - walk);
 
             Lift = (float)Of.High;
+            if (Of.Rolls > 0)
+            {
+                // Sent back by the wall: low over the road, over and over, the road's dust behind it.
+                rolled -= 1050 * dt;
+                angle = small ? -rolled : rolled;
+                Lift = 34 + 26 * Mathf.Abs(Mathf.Sin((float)Of.Rolls * 11));
+                crouch = 0;
+                if ((dusty += Mathf.Abs((float)Of.X - rolledFrom)) > 90) { dusty = 0; fx.Dust(x - 30, RoadStage.Y(Of.Lane), 5); }
+                rolledFrom = (float)Of.X;
+            }
+            else if (rolled != 0)
+            {
+                rolled = 0;
+                squash.Speed += 9;
+                fx.Dust(x, RoadStage.Y(Of.Lane), 7);
+            }
             if (Of.Air > 0)
             {
                 float u = 1 - (float)(Of.Air / Of.AirOf);
@@ -139,8 +164,8 @@ namespace Drakepg
                 lit = Mathf.MoveTowards(lit, Lit ? 1 : 0, dt * 9);
                 // Whom the block under the pointer will hit: they glow and swell in one beat.
                 var tint = Color.white * (1 + (.34f + .26f * Mathf.Sin(Time.unscaledTime * 9)) * lit + .55f * bright);
-                // Reared up he burns red, faster and faster.
-                if (Of.Big) tint = Color.Lerp(tint, new Color(2, .62f, .46f, 1), raise * (.5f + .3f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
+                // While its ring closes it stands out white-hot, faster and faster.
+                if (Of.Big) tint = Color.Lerp(tint, new Color(1.9f, 1.55f, 1.2f, 1), (rams ? 1 : raise) * (.35f + .25f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
                 Fig.SetTint(tint);
                 foreach (var r in Fig.Renderers) if (r != null && r.name != "shadow") MaskClimbScreen.CardOn(r, x, floor);
             }
@@ -170,109 +195,6 @@ namespace Drakepg
                 if (on) { r.sharedMaterial = Fx.FillMaterial; r.color = Color.white; }
                 else if (i < kept.Count && kept[i] != null) r.sharedMaterial = kept[i];
             }
-        }
-
-        /// <summary>It is out of the fight: a small one is flung away, a big one burns or goes over.</summary>
-        public void Fall(bool burnt, float push)
-        {
-            if (!Made) return;
-            White(false);
-            Fig.SetTint(Color.white);
-            if (small && !(burnt && Random.value < .5f)) Fling(push);
-            else GoOver(burnt);
-        }
-
-        void Fling(float push)
-        {
-            var body = Fig.Body;
-            if (fx.Flung > 14 || body == null) { Drop(); return; }
-            fx.Flung++;
-            float floor = Feet.y, unit = Mathf.Abs(body.transform.lossyScale.y) * Design.PixelsPerUnit, tall = Tall;
-            var at = Heart;
-            var pivot = new GameObject("flung").transform;
-            pivot.SetParent(world, false);
-            pivot.position = Design.World(at.x, at.y);
-            Fig.ArtRoot.SetParent(pivot, true);
-            var start = pivot.localScale;
-            bool near = Random.value < .55f;
-            body.sortingOrder = near ? Design.Depth(floor) + 700 : Design.Depth(floor) - 200;
-            var speed = new Vector2(Random.Range(170f, 430f) + push, -Random.Range(480f, 800f));
-            float spin = -Random.Range(280f, 640f), flip = Random.Range(8f, 15f), phase = Random.Range(-.5f, .5f), life = Random.Range(.8f, 1f), last = 0, angle = 0;
-            Anim.Float(0, 1, life, u =>
-            {
-                if (pivot == null || body == null) return;
-                float dt = (u - last) * life;
-                last = u;
-                speed.y += 2000 * dt;
-                at += speed * dt;
-                angle += spin * dt;
-                float over = Mathf.Cos(phase + u * life * flip), size = Mathf.Lerp(1, near ? 1.35f : .7f, u);
-                pivot.position = Design.World(at.x, at.y);
-                pivot.localRotation = Quaternion.Euler(0, 0, angle);
-                pivot.localScale = new Vector3(start.x * size * (Mathf.Abs(over) < .12f ? .12f : over), start.y * size, 1);
-                MaskClimbScreen.CardOn(body, at.x, floor, dark: Smooth(floor + 20, floor + 190, at.y) * .92f);
-                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - at.y), unit, unit * .6f, tall, .5f * (1 - Smooth(.12f, .5f, u)));
-            }, Ease.Linear).OnComplete(() =>
-            {
-                fx.Flung--;
-                if (pivot != null) Object.Destroy(pivot.gameObject);
-                Drop();
-            });
-        }
-
-        // Burnt away from its feet, or over it goes, a cut-out that is only card, and is gone in shreds.
-        void GoOver(bool burnt)
-        {
-            var body = Fig.Body;
-            if (body == null) { Drop(); return; }
-            bool boss = Of.Of.Boss;
-            float unit = Mathf.Abs(body.transform.lossyScale.y) * Design.PixelsPerUnit, tall = Tall, seed = Random.Range(1f, 50f), from = Lift;
-            var mid = new Vector4(0, tall * .5f / Mathf.Max(.01f, unit), unit, tall);
-            var art = Fig.ArtRoot;
-            // As it stands right now: leaning, reared up and bigger. From there it goes over.
-            var rest = art.localPosition;
-            var grown = art.localScale;
-            float lean = Mathf.DeltaAngle(0, art.localEulerAngles.z);
-            float thick = body.sprite.bounds.size.x * .17f * Mathf.Abs(body.transform.lossyScale.x) / Mathf.Max(.01f, Mathf.Abs(Fig.transform.localScale.y) * Mathf.Abs(grown.x));
-            float life = burnt ? .75f : boss ? 1.9f : .95f, down = burnt ? 2 : boss ? .52f : .36f;
-            bool landed = false;
-            if (!burnt) Fig.Order -= 160;
-            Anim.Float(0, 1, life, u =>
-            {
-                if (Fig == null || body == null) return;
-                if (!burnt)
-                {
-                    // Slow off its feet, then faster and faster, and one small bounce.
-                    float t = Mathf.Clamp01(u / down), fall = t * t * t, bounce = u > down ? Mathf.Sin(Mathf.Clamp01((u - down) / .16f) * Mathf.PI) * 6 : 0;
-                    float shake = boss && t < .5f ? Mathf.Sin(u * life * 70) * 3 * (1 - t * 2) : 0;
-                    art.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(lean, 84, fall) - bounce + shake);
-                    art.localPosition = Vector3.Lerp(rest, new Vector3(0, thick, 0), t);
-                    art.localScale = Vector3.Lerp(grown, Vector3.one, t);
-                    if (!landed && t >= 1)
-                    {
-                        landed = true;
-                        fx.Dust(Feet.x + tall * .45f, Feet.y, boss ? 9 : 4);
-                        Sfx.Play("thud", boss ? .7f : .95f);
-                        if (boss) GameRoot.I?.Kick(0, 9);
-                    }
-                }
-                float gone = burnt ? u : Smooth(down + .2f, 1, u);
-                foreach (var r in Fig.Renderers)
-                {
-                    if (r == null || r.name == "shadow") continue;
-                    MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
-                    if (gone > 0) MaskClimbScreen.GoneOn(r, burnt ? 1 : 4, gone, seed, 0, mid);
-                }
-                Shade(burnt ? 1 - Smooth(.35f, .9f, u) : (1 - .8f * Smooth(0, down, u)) * (1 - gone));
-            }, Ease.Linear).OnComplete(Drop);
-        }
-
-        void Drop()
-        {
-            if (Fig != null) Object.Destroy(Fig.gameObject);
-            if (shade != null) Object.Destroy(shade.gameObject);
-            Fig = null;
-            shade = null;
         }
     }
 }

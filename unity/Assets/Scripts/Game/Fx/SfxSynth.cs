@@ -680,6 +680,12 @@ namespace Drakepg
                     m.Tone(0, Wave.Sine, 784 * v, 760 * v, 0.035, 0.06);
                     m.Hiss(0, 0.018, 0.16, Pass.Bandpass, 2600, 1800, 1.2);
                     return true;
+                case "ring":
+                    // The ring round a big one of the road closes: one knock of a ladder that climbs (RoadFx.StepRings).
+                    m.Tone(0, Wave.Triangle, 330 * v, 316 * v, 0.11, 0.2);
+                    m.Tone(0, Wave.Sine, 660 * v, 640 * v, 0.08, 0.11);
+                    m.Hiss(0, 0.02, 0.1, Pass.Bandpass, 1800, 1200, 1.2);
+                    return true;
                 case "tap":
                     // A drawn block landing in the row: the softest paper tap.
                     m.Hiss(0, 0.04, 0.06, Pass.Lowpass, 1400 * v, 300);

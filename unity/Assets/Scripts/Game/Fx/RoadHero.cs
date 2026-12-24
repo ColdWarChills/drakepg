@@ -27,7 +27,7 @@ namespace Drakepg
         readonly RoadBody body;
         readonly float lane, phase, breath;
         MaskClimbScreen.Spring push, tilt, pop;
-        float time, walk, lift, hold, flash, sore, fallen, cheer, gold = -1;
+        float time, walk, lift, flash, sore, fallen, cheer, gold = -1;
         Vector2 fallAt, fallSpeed;
         float fallTurn, fallSpin;
         bool bounced;
@@ -49,6 +49,8 @@ namespace Drakepg
 
         /// <summary>The paper that makes him stronger is still on its way: no gold edge yet.</summary>
         public bool Waits;
+        /// <summary>He stands in the city, on this line (null: on the road, in his lane).</summary>
+        public float? Stands;
 
         /// <summary>He has a body: what he does starts at his weapon, not at a mask's middle.</summary>
         public bool Bodied => body != null;
@@ -109,19 +111,17 @@ namespace Drakepg
                 Fx.BindTexture(face);
             }
             time += dt;
-            Floor = RoadStage.Y(lane);
+            Floor = Stands ?? RoadStage.Y(lane);
             if (fallen > 0) { Lie(dt); return; }
             walk = Mathf.MoveTowards(walk, Of.Walking ? 1 : 0, dt * 4.5f);
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
-            hold = Mathf.MoveTowards(hold, Of.Holds ? 1 : 0, dt * 7);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             float go = Smooth(0, 1, walk), stride = (float)Of.Walked * .036f + phase;
             float x = (float)Of.X + push.Step(dt, 0, 17, .55f);
             float up = High + Mathf.Sin(time * breath + phase) * 4.5f * (1 - .5f * go) + Mathf.Abs(Mathf.Sin(stride)) * 15 * go;
             float turn = -7 * go + Mathf.Sin(stride) * 3.4f * go + Mathf.Sin(time * 1.45f + phase) * 1.8f * (1 - go) + tilt.Step(dt, 0, 17, .42f);
             float size = 1 + pop.Step(dt, 0, 24, .42f) * .06f + .06f * Smooth(0, 1, lift), wide = 1, tall = 1;
-            up += 13 * Smooth(0, 1, lift) + 34 * Smooth(0, 1, hold);
-            size += .14f * Smooth(0, 1, hold);
+            up += 13 * Smooth(0, 1, lift);
 
             // He raises it, and the last third of that is the blow: it lands as the rules count it, then he comes back.
             float g = (float)Of.Gather, s = (float)Of.Strike;
@@ -173,9 +173,8 @@ namespace Drakepg
         void StepBody(float dt, bool lit)
         {
             time += dt;
-            Floor = RoadStage.Y(lane);
+            Floor = Stands ?? RoadStage.Y(lane);
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
-            hold = Mathf.MoveTowards(hold, Of.Holds ? 1 : 0, dt * 7);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             if (cheer > 0) cheer += dt;
             // A mask made stronger wears a gold edge, wider with every step; it grows on him when the paper comes, and goes when he falls.
@@ -184,7 +183,7 @@ namespace Drakepg
             body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8), Smooth(0, 1, gold) * (1 - Mathf.Clamp01(fallen * 3)));
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
-            pose.Step(dt, Of, Smooth(0, 1, lift), hold, cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
+            pose.Step(dt, Of, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
             body.Paint();
             if (face.sprite != body.Picture) { face.sprite = body.Picture; Fx.BindTexture(face); }
             float x = (float)Of.X;

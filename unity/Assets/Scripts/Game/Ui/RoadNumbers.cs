@@ -29,7 +29,7 @@ namespace Drakepg
         static readonly float[] Letters = { 27, 38, 48, 62, 66 }, Life = { .55f, .8f, .95f, 1.15f, 1.35f }, Jump = { 1.2f, 1.3f, 1.35f, 1.4f, 1.5f };
         // Each mask's ink for them, light enough to stand on its own fire (Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang).
         static readonly long[] Inks = { 0x74e0ff, 0xffd257, 0xd9bfff, 0xbdf27f, 0xfff08c, 0xe2f6ff, 0xfbeac6, 0x9ff0d6, 0xffc49a, 0xcfe3fa };
-        static readonly Color Edge = Design.Hex(0x1a0a10), Loss = Design.Hex(0xff5a42);
+        static readonly Color Edge = Design.Hex(0x1a0a10), Loss = Design.Hex(0xff5a42), Kept = Design.Hex(0xfff2d2);
 
         readonly VisualElement layer;
         readonly List<One> all = new List<One>();
@@ -70,7 +70,30 @@ namespace Drakepg
             if (size > 0) n.Text.BringToFront();
         }
 
-        /// <summary>What the giant's big blow took from a hero, red, over him.</summary>
+        One held;
+        /// <summary>What Stone's wall held, over the wall: everything one wall holds counts up in one number.</summary>
+        public void Held(Vector2 at, double amount)
+        {
+            bool fresh = held == null || !held.Live || held.Kind != -2 || held.Age > .7f;
+            if (fresh)
+            {
+                held = null;
+                foreach (var o in all) if (!o.Live) { held = o; break; }
+                if (held == null) all.Add(held = Make());
+                held.Sum = 0;
+                held.Foe = 0;
+                held.Kind = -2;
+                held.Size = 3;
+            }
+            held.Sum += amount;
+            held.Age = fresh ? 0 : Mathf.Min(held.Age, .05f);
+            string text = "Blocked " + Math.Max(1, (int)Math.Round(held.Sum));
+            held.Text.text = text;
+            if (fresh) Stand(held, text, 46, Kept, at);
+            held.Text.BringToFront();
+        }
+
+        /// <summary>What a heavy blow took from a hero, red, over him.</summary>
         public void Lose(RoadHero hero, double amount)
         {
             One n = null;

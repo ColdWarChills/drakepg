@@ -10,42 +10,60 @@ namespace Drakepg.Rules
         public double Hp, Might;
         /// <summary>Seconds between the blows he strikes by himself; how far they reach, px before the one in front; half his width.</summary>
         public double Every, Reach, Wide = 44;
-        /// <summary>How near the first monster must be before he lets go of a skill. Until then he holds it up and all three run.</summary>
-        public double Let;
         /// <summary>Strikes from behind the one in front.</summary>
         public bool Shoots;
         /// <summary>So many of his own blocks used, and his round block comes.</summary>
         public int Calls = 5;
     }
 
-    /// <summary>One kind of monster on the road. They all do the same: walk up and strike. `Art`: its picture; `Tall`: how high
-    /// it is drawn, px.</summary>
+    /// <summary>
+    /// One kind of monster on the road. The small ones run up and bite the one in front. The big ones do one thing: they draw back,
+    /// a ring closes round them, and then a heavy blow falls on all three (`Heavy`). `Art`: its picture; `Tall`: how high it is
+    /// drawn, px.
+    /// </summary>
     public sealed class RoadFoeKind
     {
         public string Art;
         public double Tall, Hp, Might, Every, Reach, Speed, Wide, Weight = 1;
-        /// <summary>The one at the road's end.</summary>
+        /// <summary>The one at the road's end: he bites and has his heavy blow.</summary>
         public bool Boss;
-        /// <summary>Seconds it takes to raise its blow: the time to see it coming.</summary>
-        public double Wind = .45;
-        /// <summary>Scraps of paper it leaves when it falls.</summary>
-        public int Paper = 1;
-        /// <summary>A giant's big blow, on all of them: how hard, seconds from one to the next, seconds he rears up for it.</summary>
-        public double BigMight, BigEvery, BigWind = 2;
+        /// <summary>Seconds it takes to raise its bite.</summary>
+        public double Wind = .3;
+        /// <summary>Scraps of paper it leaves when it falls (a small one: RoadStop.Scraps).</summary>
+        public int Paper;
+        /// <summary>The heavy blow: what it takes from each of them, seconds from one to the next, seconds until the ring has closed.</summary>
+        public double Heavy, HeavyEvery, HeavyWind = 1.2;
+        /// <summary>It comes charging, this fast, and its first heavy blow is the ram (0: it walks up).</summary>
+        public double Charge;
+        /// <summary>One of the crowd: a block of Fire's fells it, and there it bursts.</summary>
+        public bool Small => Hp < 40;
     }
 
-    /// <summary>Monsters that stand together somewhere on the road: who, how far behind the first (px), how near the eye (-1 to 1).</summary>
-    public sealed class RoadGroup
+    /// <summary>One fight of the road: who comes, wave after wave, and how strong they are.</summary>
+    public sealed class RoadStop
     {
-        public double At;
-        public (int kind, double behind, double lane)[] Who;
+        /// <summary>Where it is: 0 the wood, 1 the fen (RoadStage.Look).</summary>
+        public int Place;
+        /// <summary>Health and blows of the big ones, times this. The others are the same everywhere, there are only more of them.</summary>
+        public double Strong = 1;
+        /// <summary>Seconds after a heavy blow in which no other ring closes.</summary>
+        public double Calm = 2.2;
+        /// <summary>Paper each small one leaves (half a scrap: every second one leaves one).</summary>
+        public double Scraps = .2;
+        /// <summary>The kind whose fight it is: its head stands for it on the way.</summary>
+        public int Face;
+        /// <summary>Who comes together. The giant is alone in his last one.</summary>
+        public (int kind, int many)[][] Waves;
+        /// <summary>Who runs to the giant's help as long as he stands, and how often.</summary>
+        public (int kind, int many)[] Help;
+        public double HelpEvery = 4;
     }
 
     public static class RoadKits
     {
-        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Let = 150, Calls = 4 };
-        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 1, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Let = 330, Calls = 8 };
-        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Let = 420, Calls = 4 };
+        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4 };
+        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 1, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8 };
+        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4 };
 
         /// <summary>The first team.</summary>
         public static readonly RoadKit[] First = { Stone, Fire, Ranger };
@@ -53,41 +71,106 @@ namespace Drakepg.Rules
         public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4, Tadpole = 5, Toad = 6, Lurker = 7, Revenant = 8, Bogmother = 9;
         public static readonly RoadFoeKind[] Foes =
         {
-            new RoadFoeKind { Art = "mini_climb_sprout", Tall = 96, Hp = 40, Might = 4, Every = 1.5, Reach = 16, Speed = 100, Wide = 33 },
-            new RoadFoeKind { Art = "mon_climb_mossling", Tall = 162, Hp = 150, Might = 9, Every = 1.8, Reach = 20, Speed = 70, Wide = 66, Weight = 1.7, Wind = .55, Paper = 3 },
-            new RoadFoeKind { Art = "mon_climb_bramble_bandit", Tall = 178, Hp = 105, Might = 8, Every = 1.25, Reach = 24, Speed = 135, Wide = 52, Weight = 1.3, Wind = .35, Paper = 2 },
-            new RoadFoeKind { Art = "mon_climb_thornback_boar", Tall = 186, Hp = 270, Might = 14, Every = 1.9, Reach = 22, Speed = 90, Wide = 104, Weight = 2.4, Wind = .5, Paper = 5 },
-            new RoadFoeKind { Art = "mon_climb_thornheart", Tall = 470, Hp = 2400, Might = 40, Every = 2.4, Reach = 46, Speed = 60, Wide = 215, Weight = 6, Boss = true, Wind = .9,
-                Paper = 25, BigMight = 130, BigEvery = 9 },
-            new RoadFoeKind { Art = "mini_climb_tadpole", Tall = 92, Hp = 76, Might = 7, Every = 1.3, Reach = 16, Speed = 125, Wide = 40, Paper = 2 },
-            new RoadFoeKind { Art = "mon_climb_mire_toad", Tall = 158, Hp = 270, Might = 15, Every = 1.8, Reach = 26, Speed = 80, Wide = 84, Weight = 1.8, Wind = .5, Paper = 6 },
-            new RoadFoeKind { Art = "mon_climb_bog_lurker", Tall = 104, Hp = 210, Might = 14, Every = 1.2, Reach = 24, Speed = 140, Wide = 118, Weight = 1.6, Wind = .35, Paper = 4 },
-            new RoadFoeKind { Art = "mon_climb_sunken_revenant", Tall = 208, Hp = 520, Might = 24, Every = 2, Reach = 28, Speed = 72, Wide = 96, Weight = 2.8, Wind = .55, Paper = 10 },
-            new RoadFoeKind { Art = "mon_climb_bogmother", Tall = 430, Hp = 5000, Might = 62, Every = 2.4, Reach = 46, Speed = 60, Wide = 225, Weight = 7, Boss = true, Wind = .9,
-                Paper = 60, BigMight = 200, BigEvery = 8.5 }
+            new RoadFoeKind { Art = "mini_climb_sprout", Tall = 96, Hp = 24, Might = 4, Every = 1.2, Reach = 16, Speed = 270, Wide = 33 },
+            new RoadFoeKind { Art = "mon_climb_mossling", Tall = 162, Hp = 240, Reach = 20, Speed = 150, Wide = 66, Weight = 1.7, Paper = 3, Heavy = 45, HeavyEvery = 4, HeavyWind = 1.3, Charge = 520 },
+            new RoadFoeKind { Art = "mon_climb_bramble_bandit", Tall = 178, Hp = 60, Might = 8, Every = 1.1, Reach = 24, Speed = 330, Wide = 52, Weight = 1.3, Paper = 1 },
+            new RoadFoeKind { Art = "mon_climb_thornback_boar", Tall = 186, Hp = 240, Reach = 22, Speed = 170, Wide = 104, Weight = 2.4, Paper = 7, Heavy = 55, HeavyEvery = 4.5, Charge = 640 },
+            new RoadFoeKind { Art = "mon_climb_thornheart", Tall = 470, Hp = 2300, Might = 20, Every = 2.4, Reach = 46, Speed = 210, Wide = 215, Weight = 6, Boss = true, Wind = .7, Paper = 60, Heavy = 65,
+                HeavyEvery = 8, HeavyWind = 2 },
+            new RoadFoeKind { Art = "mini_climb_tadpole", Tall = 92, Hp = 24, Might = 6, Every = 1.1, Reach = 16, Speed = 300, Wide = 40 },
+            new RoadFoeKind { Art = "mon_climb_mire_toad", Tall = 158, Hp = 220, Reach = 26, Speed = 190, Wide = 84, Weight = 1.8, Paper = 5, Heavy = 48, HeavyEvery = 3.8 },
+            new RoadFoeKind { Art = "mon_climb_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 680 },
+            new RoadFoeKind { Art = "mon_climb_sunken_revenant", Tall = 208, Hp = 380, Reach = 28, Speed = 150, Wide = 96, Weight = 2.8, Paper = 12, Heavy = 62, HeavyEvery = 4 },
+            new RoadFoeKind { Art = "mon_climb_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
+                HeavyEvery = 7.5, HeavyWind = 1.9 }
         };
 
-        /// <summary>The first road: the wood, four waves and the thorn giant at its end.</summary>
-        public static readonly RoadGroup[] Wood =
+        /// <summary>The road, fight by fight: each brings one new monster, the fifth and the tenth a giant.</summary>
+        public static readonly RoadStop[] Road =
         {
-            new RoadGroup { At = 800, Who = new[] { (Sprout, 0.0, .1), (Sprout, 40.0, -.7), (Sprout, 75.0, .7), (Sprout, 120.0, -.2), (Sprout, 160.0, .5), (Sprout, 205.0, -.6) } },
-            new RoadGroup { At = 1500, Who = new[] { (Sprout, 0.0, -.5), (Sprout, 34.0, .5), (Mossling, 90.0, 0), (Sprout, 130.0, .8), (Sprout, 165.0, -.7), (Sprout, 200.0, .3), (Sprout, 240.0, -.4), (Sprout, 275.0, .7) } },
-            new RoadGroup { At = 2200, Who = new[] { (Bandit, 0.0, .4), (Bandit, 70.0, -.5), (Sprout, 110.0, .8), (Sprout, 140.0, -.1), (Mossling, 200.0, .2), (Bandit, 260.0, -.6), (Sprout, 300.0, .6), (Mossling, 360.0, -.2) } },
-            new RoadGroup { At = 2920, Who = new[] { (Sprout, 0.0, .6), (Sprout, 30.0, -.6), (Boar, 90.0, .1), (Sprout, 130.0, .8), (Sprout, 170.0, -.8), (Bandit, 220.0, .4), (Sprout, 250.0, -.3), (Bandit, 300.0, -.6), (Sprout, 330.0, .7) } },
-            new RoadGroup { At = 3680, Who = new[] { (Thornheart, 0.0, 0.0), (Sprout, -260.0, .7), (Sprout, -225.0, -.7), (Sprout, 250.0, .5), (Sprout, 285.0, -.5), (Sprout, 330.0, .2) } }
+            new RoadStop
+            {
+                Face = Sprout, Calm = 2.5, Waves = new[]
+                {
+                    new[] { (Sprout, 11), (Mossling, 1) }, new[] { (Sprout, 14) }, new[] { (Sprout, 13), (Mossling, 1) }, new[] { (Sprout, 18) }, new[] { (Sprout, 14), (Mossling, 1) },
+                    new[] { (Sprout, 20) }, new[] { (Sprout, 13), (Mossling, 2) }, new[] { (Sprout, 18) }, new[] { (Sprout, 24) }, new[] { (Sprout, 15), (Mossling, 2) }
+                }
+            },
+            new RoadStop
+            {
+                Face = Mossling, Strong = 1.25, Waves = new[]
+                {
+                    new[] { (Sprout, 13), (Mossling, 1) }, new[] { (Sprout, 13), (Mossling, 1) }, new[] { (Sprout, 20) }, new[] { (Sprout, 13), (Mossling, 2) }, new[] { (Sprout, 18) },
+                    new[] { (Sprout, 13), (Mossling, 2) }, new[] { (Sprout, 24) }, new[] { (Sprout, 14), (Mossling, 2) }, new[] { (Sprout, 20) }, new[] { (Sprout, 14), (Mossling, 3) }
+                }
+            },
+            new RoadStop
+            {
+                Face = Bandit, Strong = 1.5, Waves = new[]
+                {
+                    new[] { (Bandit, 3), (Sprout, 10) }, new[] { (Sprout, 17) }, new[] { (Sprout, 13), (Mossling, 1) }, new[] { (Bandit, 5), (Sprout, 10) }, new[] { (Sprout, 21) },
+                    new[] { (Bandit, 3), (Sprout, 10), (Mossling, 2) }, new[] { (Bandit, 7), (Sprout, 8) }, new[] { (Sprout, 24) }, new[] { (Bandit, 3), (Sprout, 13), (Mossling, 1) },
+                    new[] { (Bandit, 6), (Sprout, 13), (Mossling, 2) }
+                }
+            },
+            new RoadStop
+            {
+                Face = Boar, Strong = 1.75, Waves = new[]
+                {
+                    new[] { (Sprout, 13), (Boar, 1) }, new[] { (Sprout, 17) }, new[] { (Bandit, 5), (Sprout, 10) }, new[] { (Sprout, 13), (Boar, 1) }, new[] { (Sprout, 21) },
+                    new[] { (Sprout, 14), (Mossling, 2) }, new[] { (Bandit, 3), (Sprout, 10), (Boar, 1) }, new[] { (Sprout, 24) }, new[] { (Bandit, 6), (Sprout, 12) },
+                    new[] { (Sprout, 14), (Boar, 2) }
+                }
+            },
+            new RoadStop
+            {
+                Face = Thornheart, Strong = 2, Scraps = .5, Help = new[] { (Sprout, 7) }, Waves = new[]
+                {
+                    new[] { (Sprout, 17) }, new[] { (Bandit, 4), (Sprout, 11) }, new[] { (Sprout, 18), (Mossling, 2) }, new[] { (Thornheart, 1) }
+                }
+            },
+            new RoadStop
+            {
+                Place = 1, Face = Tadpole, Strong = 2.1, Calm = 2.1, Scraps = .35, Waves = new[]
+                {
+                    new[] { (Tadpole, 15) }, new[] { (Tadpole, 14), (Mossling, 1) }, new[] { (Tadpole, 21) }, new[] { (Tadpole, 13), (Mossling, 2) }, new[] { (Bandit, 5), (Tadpole, 13) },
+                    new[] { (Tadpole, 24) }, new[] { (Tadpole, 15), (Mossling, 2) }, new[] { (Tadpole, 21) }, new[] { (Bandit, 5), (Tadpole, 15) }, new[] { (Tadpole, 17), (Mossling, 3) }
+                }
+            },
+            new RoadStop
+            {
+                Place = 1, Face = Toad, Strong = 2.3, Calm = 2, Scraps = .35, Waves = new[]
+                {
+                    new[] { (Tadpole, 14), (Toad, 1) }, new[] { (Tadpole, 18) }, new[] { (Tadpole, 13), (Toad, 2) }, new[] { (Tadpole, 22) }, new[] { (Bandit, 6), (Tadpole, 13) },
+                    new[] { (Tadpole, 13), (Toad, 2) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 15), (Toad, 1), (Mossling, 1) }, new[] { (Tadpole, 20) },
+                    new[] { (Tadpole, 15), (Toad, 3) }
+                }
+            },
+            new RoadStop
+            {
+                Place = 1, Face = Lurker, Strong = 2.5, Calm = 1.9, Scraps = .35, Waves = new[]
+                {
+                    new[] { (Tadpole, 14), (Lurker, 1) }, new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Toad, 1), (Lurker, 1) }, new[] { (Tadpole, 24) },
+                    new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Bandit, 5), (Tadpole, 11), (Toad, 1) }, new[] { (Tadpole, 22) }, new[] { (Tadpole, 14), (Lurker, 2) },
+                    new[] { (Tadpole, 24) }, new[] { (Tadpole, 15), (Lurker, 3) }
+                }
+            },
+            new RoadStop
+            {
+                Place = 1, Face = Revenant, Strong = 2.7, Calm = 1.8, Scraps = .35, Waves = new[]
+                {
+                    new[] { (Tadpole, 14), (Revenant, 1) }, new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 14), (Revenant, 1) },
+                    new[] { (Bandit, 6), (Tadpole, 13), (Toad, 1) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 14), (Lurker, 1), (Revenant, 1) }, new[] { (Tadpole, 22) },
+                    new[] { (Tadpole, 14), (Revenant, 2) }
+                }
+            },
+            new RoadStop
+            {
+                Place = 1, Face = Bogmother, Strong = 3, Scraps = .7, Help = new[] { (Tadpole, 8) }, Waves = new[]
+                {
+                    new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Tadpole, 22), (Toad, 2) }, new[] { (Bogmother, 1) }
+                }
+            }
         };
-
-        /// <summary>Behind the thorn giant: the fen, and what sits at its end.</summary>
-        public static readonly RoadGroup[] Fen =
-        {
-            new RoadGroup { At = 800, Who = new[] { (Tadpole, 0.0, .2), (Tadpole, 36.0, -.7), (Tadpole, 72.0, .7), (Tadpole, 112.0, -.2), (Tadpole, 150.0, .5), (Tadpole, 190.0, -.6), (Tadpole, 230.0, .3) } },
-            new RoadGroup { At = 1520, Who = new[] { (Toad, 0.0, .1), (Tadpole, 60.0, -.7), (Tadpole, 95.0, .7), (Toad, 170.0, -.4), (Tadpole, 215.0, .5), (Tadpole, 250.0, -.2) } },
-            new RoadGroup { At = 2240, Who = new[] { (Lurker, 0.0, .5), (Lurker, 90.0, -.5), (Tadpole, 130.0, .8), (Tadpole, 165.0, 0), (Toad, 240.0, .2), (Lurker, 330.0, -.6), (Tadpole, 370.0, .7) } },
-            new RoadGroup { At = 2980, Who = new[] { (Tadpole, 0.0, .6), (Tadpole, 32.0, -.6), (Revenant, 110.0, .1), (Tadpole, 160.0, .8), (Lurker, 240.0, -.5), (Toad, 330.0, .4), (Tadpole, 380.0, -.2), (Tadpole, 415.0, .7) } },
-            new RoadGroup { At = 3760, Who = new[] { (Bogmother, 0.0, 0.0), (Tadpole, -270.0, .7), (Tadpole, -235.0, -.7), (Tadpole, 250.0, .5), (Tadpole, 285.0, -.5), (Tadpole, 325.0, .2) } }
-        };
-
-        /// <summary>The road, giant by giant: he who is down opens the next stretch, and it is begun behind him.</summary>
-        public static readonly RoadGroup[][] Stretches = { Wood, Fen };
     }
 }

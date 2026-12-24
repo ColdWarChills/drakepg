@@ -146,9 +146,6 @@ namespace Drakepg
         /// <summary>He stands (0) or walks (1).</summary>
         Move Rest(float walks) => kind == Stone ? new Move(-7 + 4 * walks, 0, 0) : new Move(0, 0, 0);
 
-        /// <summary>A skill held up until somebody is near. Stone's hammer stays beside his face: raised higher it hides it.</summary>
-        Move Held => kind == Stone ? new Move(-11, -5, -3, 0, 1.2f) : kind == Fire ? new Move(-32, -3, -2, 0, 1.08f) : new Move(-15, -3, -2, 0, 1.06f);
-
         /// <summary>The weapon raised for a blow of this size (0: his own, 1 to 3 the skill).</summary>
         Move High(int n)
         {
@@ -189,9 +186,9 @@ namespace Drakepg
             return new Vector2(p.x, Mathf.Min(0, p.y));
         }
 
-        Move Now(float dt, RoadUnit of, float lit, float hold, float cheer, float walks)
+        Move Now(float dt, RoadUnit of, float lit, float cheer, float walks)
         {
-            var m = Move.Mix(Rest(walks), Held, Smooth(0, 1, hold));
+            var m = Rest(walks);
             m.Arm -= (kind == Stone ? 6 : kind == Fire ? 9 : 5) * lit;
             if (cheer > 0)
             {
@@ -217,9 +214,9 @@ namespace Drakepg
 
         // --- One frame ---
 
-        /// <summary>`lit`: the pointer is on his block, `hold`: he holds a skill up (0 to 1); `cheer`: seconds he has been hopping; `push`,
-        /// `tilt`, `pop`: what a blow does to him, px, degrees, part of his size.</summary>
-        public void Step(float dt, RoadUnit of, float lit, float hold, float cheer, float push, float tilt, float pop)
+        /// <summary>`lit`: the pointer is on his block; `cheer`: seconds he has been hopping; `push`, `tilt`, `pop`: what a blow does to him,
+        /// px, degrees, part of his size.</summary>
+        public void Step(float dt, RoadUnit of, float lit, float cheer, float push, float tilt, float pop)
         {
             time += dt;
             if (fallen > 0) { Lie(dt); return; }
@@ -237,7 +234,7 @@ namespace Drakepg
             float breath = Mathf.Sin(time * (2.1f + .12f * phase) + phase) * (1 - walks);
             Up = cheer > 0 ? Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 32 * Smooth(0, .4f, cheer) : 0;
 
-            var m = Now(dt, of, lit, hold, cheer, walks);
+            var m = Now(dt, of, lit, cheer, walks);
             float lean = m.Lean + (4 + 5 * run) * walks + 1.4f * swing - tilt + .4f * breath;
             // Lowest when a foot comes down, highest when the other goes past it.
             float bob = (2.6f + 2 * run) * walks - (4 + 3 * run) * rise + .8f * breath;

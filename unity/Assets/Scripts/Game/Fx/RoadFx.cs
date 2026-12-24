@@ -8,9 +8,10 @@ namespace Drakepg
 {
     /// <summary>
     /// What the heroes do on the road (2026-12-23), in cut paper (PaperStack) and light (PaperLight). Each has one picture and it
-    /// only grows with two and three joined: the ground breaks up before Stone, Fire's ball bursts, Ranger's arrows go through
-    /// all of them. A round block is another picture each: Stone's wall, Fire's sun, Ranger's great arrow. It reads the rules'
-    /// lists and events, it decides nothing.
+    /// only grows with two and three joined: a wall breaks out of the road before Stone, Fire's ball bursts and who dies in it
+    /// bursts after it, Ranger's arrows go into the biggest one. A round block is another picture each: the great wall, Fire's sun,
+    /// Ranger's great arrow. A ring that closes round a monster says when its heavy blow falls. It reads the rules' lists and
+    /// events, it decides nothing.
     /// </summary>
     internal sealed class RoadFx
     {
@@ -124,19 +125,9 @@ namespace Drakepg
             if (size == RoadFight.Round) { Own(h, at); return; }
             if (h.Of.Kind == Stone)
             {
-                // Stone spikes burst out of the road before him, near first and then farther.
-                int n = 1 + 2 * size;
-                float far = size == 1 ? 150 : size == 2 ? 330 : 600;
-                // From where the hammer comes down.
-                float from = h.Bodied ? h.Lands(size).x : at.x + 20, to = at.x + 20 + far;
-                for (int i = 0; i < n; i++)
-                {
-                    float u = (i + .5f) / n, y = RoadStage.Y(-.9f + i % 2 * .5f);
-                    Raise(PaperShape.Crystals, Mathf.Lerp(from, to, u), y + 10, (104 + 26 * size) * Random.Range(.85f, 1.15f), Spike, .5f + .12f * size,
-                        Design.Depth(RoadStage.Y(-1)) - 4 + i % 2, 4, wait: u * .09f * size, up: .07f, down: .25f);
-                }
-                Shock(h.Bodied ? new Vector2(from, at.y) : at + new Vector2(60, 0), Stone, size);
-                Shed(h.Bodied ? from : at.x + 70, at.y - 20, 4 * size, 200 + 60 * size, 460 + 80 * size, clods, false);
+                // The wall itself is StepWall's; this is the road that breaks where it comes up.
+                Shock(at + new Vector2(50, 0), Stone, size);
+                Shed(at.x + 60, at.y - 20, 4 + 4 * size, 220 + 60 * size, 460 + 80 * size, clods, false);
                 MaskClimbScreen.BlowSound(Stone, size == 3);
                 GameRoot.I.Kick(size, 2 + 2 * size);
             }
@@ -169,8 +160,24 @@ namespace Drakepg
                 Sfx.Once("hit", .9f, .05f);
                 return;
             }
-            if (bow) Raise(PaperShape.Star, at.x, at.y, e.Size > 0 ? 80 : 44, Ream(Bow), .22f, Over + 1, turn: Random.Range(-20f, 20f), thick: 2.2f, glow: e.Size > 0 ? .4f : 0);
+            bool stone = e.By >= 0 && fight.Heroes[e.By].Kind == Stone;
+            if (bow) Raise(PaperShape.Star, at.x, at.y, e.Size > 0 ? 104 : 44, Ream(Bow), .22f, Over + 1, turn: Random.Range(-20f, 20f), thick: 2.2f, glow: e.Size > 0 ? .5f : 0);
+            else if (stone && e.Size > 0) Raise(PaperShape.Star, at.x - 14, at.y, 92 + 18 * Mathf.Min(3, e.Size), Rock, .24f, Over + 1, turn: Random.Range(0, 45f), thick: 2.6f);
             if (e.Size > 0) Sfx.Once("hit", Random.Range(1, 1.2f), .05f); else Sfx.Once("paper_light", Random.Range(.95f, 1.15f), .07f);
+        }
+
+        /// <summary>A small flame at the feet of one that burns.</summary>
+        public void Lick(Vector2 feet, float tall) => FlameAt(feet + new Vector2(0, 4), Mathf.Clamp(tall * .95f, 80, 230), 0, .55f);
+
+        /// <summary>One that died in Fire's skill bursts at `x` and burns the ones beside it; every one of a chain a tone higher.</summary>
+        public void Pop(float x, int link)
+        {
+            var at = new Vector2(x, RoadStage.Floor);
+            Raise(PaperShape.Burst, x, at.y - 52, 178, Ream(Fire), .3f, Over + 1, 10, Random.Range(0, 60f), thick: 3, more: new Vector4(0, .58f), up: .04f, glow: .9f);
+            PaperLight.Flash(at, Light(Fire), .9f, 230, .3f, 80);
+            Shed(x, at.y - 60, 5, 220, 640, Embers);
+            Sfx.Once("explode", Mathf.Min(2, 1.25f + .09f * link), .025f);
+            GameRoot.I.Kick(1.5f, 2.5f);
         }
 
         /// <summary>A monster strikes.</summary>
@@ -219,11 +226,14 @@ namespace Drakepg
             GameRoot.I.Kick(1 + size, size == 3 ? 11 : 3 * size);
         }
 
-        public void Fell(RoadFoe f)
+        /// <summary>One of them is out: it goes up in scraps, a big one shakes the picture.</summary>
+        public void Fell(RoadFoe f, int size)
         {
-            Shed(f.Feet.x, f.Heart.y, f.Of.Of.Boss ? 26 : f.Of.Of.Tall < 100 ? 3 : 9, 280, 620, null);
-            Sfx.Once(f.Of.Of.Tall < 100 ? "paper_crush" : "crinkle", Random.Range(.9f, 1.1f), .06f);
-            if (f.Of.Of.Boss) Shock(f.Feet, Fire, 3);
+            bool boss = f.Of.Of.Boss, small = f.Of.Of.Tall < 100;
+            Shed(f.Feet.x, f.Heart.y, boss ? 34 : small ? size > 0 ? 5 : 3 : 14, 300 + 60 * Mathf.Min(3, size), 640 + 60 * Mathf.Min(3, size), null);
+            Sfx.Once(small ? "paper_crush" : "crinkle", Random.Range(.9f, 1.1f), .04f);
+            if (boss) Shock(f.Feet, Fire, 3);
+            else if (!small) { GameRoot.I.Kick(4, 5); Dust(f.Feet.x, f.Feet.y, 6); }
         }
 
         // --- What flies ---
@@ -248,7 +258,7 @@ namespace Drakepg
                 if (!flying.TryGetValue(s.Id, out var v)) flying[s.Id] = v = Launch(s, heroes);
                 var at = Place(s) + v.Off * Leaving(s);
                 var way = at - v.Last;
-                if (way.sqrMagnitude < .01f) way = s.Flat ? Vector2.right : new Vector2((float)(s.X1 - s.X0), -(float)s.High);
+                if (way.sqrMagnitude < .01f) way = s.High <= 0 ? Vector2.right : new Vector2((float)(s.X1 - s.X0), -(float)s.High);
                 float turn = Mathf.Atan2(-way.y, way.x) * Mathf.Rad2Deg;
                 // A skill goes before the masks, what they shoot by themselves behind them.
                 int over = s.Size > 0 ? Before : Over - 6;
@@ -291,7 +301,7 @@ namespace Drakepg
 
         static Vector2 Place(RoadShot s) => new Vector2((float)s.X, RoadStage.Floor - (float)s.Y);
         /// <summary>1 as it leaves the weapon, 0 once it is on its way.</summary>
-        static float Leaving(RoadShot s) { float u = 1 - Mathf.Clamp01((float)(s.Flat ? (s.X - s.X0) / 240 : s.T / s.Time)); return u * u; }
+        static float Leaving(RoadShot s) { float u = 1 - Mathf.Clamp01((float)(s.T / s.Time)); return u * u; }
         static float Ball(int size) => size == 1 ? 32 : size == 2 ? 58 : 106;
 
         Flying Launch(RoadShot s, IEnumerable<RoadHero> heroes)
@@ -300,11 +310,7 @@ namespace Drakepg
             var v = new Flying { Of = s };
             foreach (var h in heroes)
                 if (h.Of.Seat == s.By && h.Bodied)
-                {
                     v.Off = h.Weapon - at;
-                    // Many arrows leave the bow all along it, each at its own height.
-                    if (s.Flat && s.Size > 1) v.Off.y = 0;
-                }
             v.Last = at += v.Off * Leaving(s);
             void Dart(float scale)
             {
@@ -316,8 +322,8 @@ namespace Drakepg
             {
                 case RoadLook.Arrow: Dart(.62f); break;
                 case RoadLook.LongArrow:
-                    Dart(1.1f + .2f * s.Size);
-                    v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, 20 + 4 * s.Size, Ream(Bow), 1, Over - 6, 9, thick: 2.6f, glow: .6f));
+                    Dart(1.35f + .1f * s.Size);
+                    v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, 26 + 2 * s.Size, Ream(Bow), 1, Over - 6, 9, thick: 2.6f, glow: .7f));
                     // One light for three arrows.
                     if (s.Wait <= 0 && s.Id % 3 == 0 || s.Size == 1) v.Lamp = PaperLight.Hold(at, Light(Bow), .9f, 260, 70);
                     break;
@@ -328,7 +334,7 @@ namespace Drakepg
                     break;
                 case RoadLook.Sun:
                     crowd = 0;
-                    foreach (var f in fight.Foes) if (!f.Down && f.Awake && f.X - f.Wide < (fight.Front?.X ?? 0) + RoadFight.View) crowd++;
+                    foreach (var f in fight.Foes) if (!f.Down && f.X - f.Wide < (fight.Front?.X ?? 0) + RoadFight.View) crowd++;
                     v.Body = Held(Raise(PaperShape.Burst, at.x, at.y, 90, Ream(Fire), 1, Before, 18, thick: 5, more: new Vector4(0, .62f), glow: 1));
                     v.Lamp = PaperLight.Hold(at, Light(Fire), 1.8f, 760, 170);
                     break;
@@ -403,56 +409,176 @@ namespace Drakepg
             GameRoot.I.Kick(13, 3);
         }
 
-        // The wall stands before the one in front and goes along with him as long as it holds.
+        // The wall stands before the one in front: slabs of the road for one, two and three joined, spikes for his round block.
         readonly List<(CutPiece piece, Vector2 off)> wall = new List<(CutPiece, Vector2)>();
-        float wallAt;
+        float wallAt, jolt;
+        int wallOf;
+
+        /// <summary>The middle of the wall, to write what it held.</summary>
+        public Vector2 WallHeart => new Vector2(wallAt - 40, RoadStage.Floor - 262);
 
         void StepWall(float dt)
         {
             bool stands = fight.Wall > 0 && fight.Front != null;
             float line = fight.Front != null ? (float)(fight.Front.X + fight.Front.Wide) : wallAt;
+            if (stands && wall.Count > 0 && fight.WallSize > wallOf) Sink(.06f);
             if (stands && wall.Count == 0)
             {
                 wallAt = line;
-                void Spikes(float x, float lane, float size, float count, float wait)
+                wallOf = fight.WallSize;
+                void Stand(PaperShape shape, float x, float lane, float size, float count, float wait)
                 {
-                    var p = Raise(PaperShape.Crystals, line + x, RoadStage.Y(lane) + 10, size, Spike, 1, Behind + 2 + wall.Count, count, wait: wait, thick: 4, up: .10f);
+                    var p = Raise(shape, line + x, RoadStage.Y(lane) + 10, size, Spike, 1, Behind + 2 + wall.Count, count, wait: wait, thick: 4, up: .05f);
                     p.Held = true;
                     wall.Add((p, new Vector2(x, 0)));
                 }
-                Spikes(34, -1.1f, 228, 5, 0);
-                Spikes(6, -.2f, 190, 4, .04f);
-                Spikes(58, .3f, 205, 5, .07f);
-                Spikes(26, 1.2f, 150, 5, .10f);
+                if (wallOf >= RoadFight.Round)
+                {
+                    Stand(PaperShape.Crystals, 34, -1.1f, 228, 5, 0);
+                    Stand(PaperShape.Crystals, 6, -.2f, 190, 4, .04f);
+                    Stand(PaperShape.Crystals, 58, .3f, 205, 5, .07f);
+                    Stand(PaperShape.Crystals, 26, 1.2f, 150, 5, .10f);
+                }
+                else
+                {
+                    // One slab that hides nobody, then a taller one before it, then a rampart.
+                    if (wallOf == 3) Stand(PaperShape.Slabs, 40, -1.2f, 262, 5, 0);
+                    if (wallOf >= 2) Stand(PaperShape.Slabs, 24, -.4f, wallOf == 3 ? 232 : 212, 4, 0);
+                    Stand(PaperShape.Slabs, 36, .7f, 150 + 14 * wallOf, 3, wallOf > 1 ? .03f : 0);
+                }
             }
             if (wall.Count == 0) return;
             wallAt = Mathf.Lerp(line, wallAt, Mathf.Exp(-dt * 12));
-            // Before it comes down it trembles.
-            float shake = fight.Wall < .5 ? Mathf.Sin(time * 70) * 3 : 0;
+            jolt = Mathf.Max(0, jolt - dt * 6);
+            // A blow drives it back for a moment; before the great one comes down it trembles.
+            float shake = wallOf >= RoadFight.Round && fight.Wall < .5 ? Mathf.Sin(time * 70) * 3 : -16 * jolt * Mathf.Cos(jolt * 9);
             foreach (var (p, off) in wall) p.At = new Vector2(wallAt + off.x + shake, p.At.y);
             if (stands) return;
-            foreach (var (p, _) in wall) p.Drop(.22f);
-            wall.Clear();
+            bool great = wallOf >= RoadFight.Round;
+            Sink(great ? .22f : .16f);
+            if (!great) return;
             Shed(wallAt + 36, RoadStage.Floor - 90, 14, 160, 260, Rubble, false);
             Sfx.Play("shatter", .9f);
         }
 
-        /// <summary>A small blow breaks on the wall.</summary>
-        public void Stopped()
+        void Sink(float seconds)
         {
-            Raise(PaperShape.Star, wallAt + 52 + Random.Range(-8f, 8f), RoadStage.Floor - Random.Range(50f, 120f), 70, Rock, .2f, Before, turn: Random.Range(0, 45f), thick: 2.4f);
-            Sfx.Once("block", Random.Range(1, 1.15f), .1f);
+            foreach (var (p, _) in wall) p.Drop(seconds);
+            wall.Clear();
         }
 
-        // --- The giant's big blow ---
+        /// <summary>The wall has held all it could: it bursts.</summary>
+        public void Crumbled()
+        {
+            Shed(wallAt + 36, RoadStage.Floor - 90, 10 + 4 * wallOf, 160, 320, Rubble, false);
+            Sfx.Play("shatter", .9f);
+        }
+
+        /// <summary>A blow breaks on the wall; `heavy`: a big one's.</summary>
+        public void Stopped(bool heavy)
+        {
+            jolt = heavy ? 1 : Mathf.Max(jolt, .35f);
+            Raise(PaperShape.Star, wallAt + (heavy ? 86 : 52) + Random.Range(-8f, 8f), RoadStage.Floor - Random.Range(50f, 120f), heavy ? 106 : 70, Rock, heavy ? .3f : .2f, Before, turn: Random.Range(0, 45f), thick: heavy ? 3.4f : 2.4f);
+            Sfx.Once("block", heavy ? .75f : Random.Range(1, 1.15f), .08f);
+        }
+
+        // --- The heavy blow of a big one: a ring closes round it, and when it is shut the blow falls ---
+
+        sealed class Ring { public RoadFoe Of; public CutPiece Far, Shut; public int Knocks; }
+        readonly Dictionary<int, Ring> rings = new Dictionary<int, Ring>();
+        // Pale with a dark edge: the road, the trees and Fire are red already.
+        static readonly Color[] RingInk = Inked(0xfff6e2), RingLit = Inked(0xffd24a);
+        static Color[] Inked(long c)
+        {
+            Color dark = Design.Hex(0x1a0f18), pale = Design.Hex(c);
+            dark.a = pale.a = 0;
+            return new[] { dark, dark, pale };
+        }
+        /// <summary>The last half second is the moment for Stone's shortest wall: the ring turns gold.</summary>
+        const float Now = .5f;
+        /// <summary>So many knocks climb while a ring closes, faster and faster; he hears it while he looks at his blocks.</summary>
+        const int Ladder = 9;
+
+        static float RingWide(RoadFoe f) => f.Of.Of.Boss ? 205 : Mathf.Clamp((float)f.Of.Of.Tall * .56f, 84, 118);
+
+        /// <summary>A big one draws back.</summary>
+        public void Rear(RoadFoe f)
+        {
+            Sfx.Play("boss_charge", f.Of.Of.Boss ? .85f : 1.25f);
+            // It stands out from the crowd round it for as long as its ring closes.
+            if (rings.TryGetValue(f.Of.Id, out var old)) { old.Far.Drop(.05f); old.Shut.Drop(.05f); }
+            CutPiece Made(float half)
+            {
+                // A plain ring: a sight without its teeth (PaperStack.shader, Sight).
+                var p = Raise(PaperShape.Sight, f.Heart.x, f.Heart.y, RingWide(f), RingInk, 1, Before + 60, 3, thick: 2.5f, more: new Vector4(100000, half, -20, 0), up: .1f);
+                p.Held = true;
+                return p;
+            }
+            rings[f.Of.Id] = new Ring { Of = f, Shut = Made(4.4f), Far = Made(f.Of.Of.Boss ? 9.5f : 7.5f) };
+        }
+
+        void StepRings()
+        {
+            gone.Clear();
+            foreach (var kv in rings)
+            {
+                var r = kv.Value;
+                var u = r.Of.Of;
+                if (u.Down || !u.Big || u.Struck) { gone.Add(kv.Key); continue; }
+                float g = (float)u.Gather, left = (float)(u.Wind * (1 - g)), wide = RingWide(r.Of);
+                bool now = left <= Now;
+                r.Far.At = r.Shut.At = r.Of.Heart;
+                r.Shut.Size = wide;
+                r.Far.Size = wide * Mathf.Lerp(2.5f, 1, g);
+                r.Far.Inks = r.Shut.Inks = now ? RingLit : RingInk;
+                if (r.Knocks < Ladder && g >= 1 - Mathf.Pow(1 - r.Knocks / (float)Ladder, 1.25f))
+                {
+                    Sfx.Play("ring", (u.Of.Boss ? .62f : .8f) * Mathf.Pow(2, r.Knocks * 1.5f / 12));
+                    r.Knocks++;
+                }
+                // A held piece does not burn down.
+                r.Far.Age = r.Shut.Age = Mathf.Min(r.Far.Age, .5f);
+            }
+            foreach (int id in gone)
+            {
+                rings[id].Far.Drop(.10f);
+                rings[id].Shut.Drop(.10f);
+                rings.Remove(id);
+            }
+        }
+
+        /// <summary>An arrow went into the middle of it: the ring flies to pieces, no blow falls.</summary>
+        public void RingBroken(RoadFoe f)
+        {
+            var at = f.Heart;
+            Raise(PaperShape.Star, at.x, at.y, 250, Ream(Bow), .34f, Before + 7, turn: Random.Range(-16f, 16f), thick: 4, glow: .9f);
+            PaperLight.Flash(new Vector2(at.x, RoadStage.Floor), Light(Bow), 1.3f, 420, .4f, 110);
+            Shed(at.x, at.y, 14, 260, 520, RingScraps, false);
+            Sfx.Play("shatter", 1.25f);
+            GameRoot.I.Kick(8, 3);
+        }
+        static readonly long[] RingScraps = { 0xfff6e2, 0xffd24a, 0x5a4a52 };
+
+        /// <summary>The wall went up at the right moment: what was in the blow goes back into the one who struck, and off he flies.</summary>
+        public void Sent(RoadFoe f)
+        {
+            var at = f.Heart;
+            bool boss = f.Of.Of.Boss;
+            Raise(PaperShape.Star, at.x - 20, at.y, boss ? 420 : 300, Rock, .36f, Before + 62, turn: Random.Range(-16f, 16f), thick: 5);
+            Raise(PaperShape.Burst, at.x - 10, at.y, boss ? 300 : 210, Spike, .28f, Before + 61, 13, Random.Range(0, 60f), more: new Vector4(0, .5f), thick: 3);
+            var floor = new Vector2(at.x, RoadStage.Floor);
+            PaperLight.Flash(floor, Light(Stone), 1.6f, 560, .45f, 120);
+            PaperLight.RunOut(floor, Light(Stone), 1, 1100, 260, .7f, 40);
+            Shed(at.x, at.y, 14, 420, 520, Rubble, false);
+            Sfx.Play("crit", .8f);
+            Sfx.Play("explode", 1.05f);
+            GameRoot.I.Kick(12, 5);
+        }
 
         PaperLight.Lamp dread;
         static readonly Color Red = Design.Hex(0xff2616);
 
-        /// <summary>He rears up: two seconds in which everybody can see it coming.</summary>
-        public void Rear() => Sfx.Play("boss_charge", .85f);
-
-        // The road under all three of them glows red until it falls.
+        // The road under all three of them glows red until the giant's falls.
         void StepDread()
         {
             var b = fight.Boss;
@@ -466,10 +592,25 @@ namespace Drakepg
 
         static readonly long[] Rubble = { 0xf4ecd8, 0xcfc6b2, 0xa39a88 };
 
-        /// <summary>It falls: on the wall, or the road breaks up under all of them.</summary>
-        public void Smash(float line, bool stopped)
+        /// <summary>It falls: on the wall, or the road breaks up under all of them. The giant's shakes the whole picture.</summary>
+        public void Smash(RoadFoe f, float line, bool stopped)
         {
             var at = new Vector2(line + 50, RoadStage.Floor);
+            if (f == null || !f.Of.Of.Boss)
+            {
+                Shock(at, Fire, 1);
+                Dust(at.x + 40, at.y, 7);
+                Shed(at.x, at.y - 10, 9, 60, 520, clods, false);
+                Sfx.Play("quake", 1.1f);
+                GameRoot.I.Kick(stopped ? 5 : -7, 7);
+                if (stopped)
+                {
+                    Shed(wallAt + 40, at.y - 120, 8, 200, 360, Rubble, false);
+                    return;
+                }
+                CutIn(PaperShape.Tear, new Vector2(line - 150, RoadStage.Floor + 4), 620, Red, .7f, 15, 0, .06f, .4f, 4, default);
+                return;
+            }
             Shock(at, Fire, 3);
             Dust(at.x + 110, at.y, 13);
             Dust(at.x + 10, at.y + 6, 9);
@@ -480,7 +621,7 @@ namespace Drakepg
             if (stopped)
             {
                 // It bursts behind the wall: the wall and the one who holds it stay to be seen.
-                Raise(PaperShape.Star, wallAt + 60, at.y - 104, 236, Rock, .42f, Behind + 1, turn: Random.Range(-14f, 14f), thick: 4);
+                Raise(PaperShape.Star, wallAt + 78, at.y - 104, 182, Rock, .38f, Behind + 1, turn: Random.Range(-14f, 14f), thick: 4);
                 Shed(wallAt + 40, at.y - 150, 16, 240, 420, Rubble, false);
                 Sfx.Play("block", .65f);
                 return;
@@ -492,39 +633,13 @@ namespace Drakepg
                 Raise(PaperShape.Crystals, (float)h.X + 10, RoadStage.Y(-.2f + .5f * (n % 2)) + 12, 168, earth, .7f, Before + 2 + n, 5, wait: .05f * n++, thick: 4, up: .07f, down: .3f);
         }
 
-        // --- He holds a skill up until somebody is near: his light burns behind him ---
-
-        readonly Dictionary<int, CutPiece> held = new Dictionary<int, CutPiece>();
-
-        void StepHeld(IEnumerable<RoadHero> heroes)
-        {
-            foreach (var h in heroes)
-            {
-                held.TryGetValue(h.Of.Id, out var c);
-                float big = h.Bodied ? h.Of.Kind == Stone ? 145 : 115 : h.Of.Kind == Stone ? 185 : 150;
-                if (h.Of.Holds && c == null)
-                {
-                    c = held[h.Of.Id] = Raise(h.Of.Kind == Fire ? PaperShape.Burst : PaperShape.Star, h.Weapon.x, h.Weapon.y, big, h.Of.Kind == Stone ? Rock : Ream(h.Of.Kind), 1, Behind, 10,
-                        thick: 3, more: h.Of.Kind == Fire ? new Vector4(0, .6f) : default, up: .12f, glow: .8f);
-                    c.Held = true;
-                }
-                if (c == null) continue;
-                if (!h.Of.Holds) { c.Drop(.1f); held.Remove(h.Of.Id); continue; }
-                c.At = h.Weapon;
-                c.Turn = time * 70;
-                // As long as he holds it, it does not burn down.
-                c.Age = Mathf.Min(c.Age, .28f);
-                c.Size = big + 12 * Mathf.Sin(time * 14);
-            }
-        }
-
         public void Step(float dt, IEnumerable<RoadHero> heroes)
         {
             time += dt;
             StepShots(heroes);
             StepWall(dt);
             StepDread();
-            StepHeld(heroes);
+            StepRings();
             cuts?.Step(dt);
             StepBits(dt);
         }
@@ -542,7 +657,7 @@ namespace Drakepg
             for (int i = 0; i < count; i++)
             {
                 Bit b;
-                if (bits.Count < 90)
+                if (bits.Count < 170)
                 {
                     var go = new GameObject("bit");
                     go.transform.SetParent(world, false);
@@ -578,7 +693,7 @@ namespace Drakepg
                 {
                     b.Rest += dt;
                     var c = b.R.color;
-                    c.a = 1 - Mathf.Clamp01((b.Rest - .8f) / .45f);
+                    c.a = 1 - Mathf.Clamp01((b.Rest - 1.1f) / .5f);
                     b.R.color = c;
                     if (c.a <= 0) { b.Live = false; b.R.enabled = false; }
                     continue;

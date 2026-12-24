@@ -6,9 +6,8 @@ namespace Drakepg
     /// <summary>
     /// The road the heroes walk (2026-12-23, his "followed crusaders quest and build from it"): sheets of cut paper seen from the
     /// side (Resources/Fx/PaperRoad.shader), trees that go by slower the farther off they stand, a light that walks along with
-    /// the team, and the camera. Places on it are stage px: x along the road as in the rules (RoadFight), y down. The wood is the
-    /// first stretch, the fen lies behind the thorn giant's gate. Between two fights the view stands nearer to the three, with room
-    /// for their cards under them, and goes over to the fight's without a cut (Resting).
+    /// the team, and the camera. Places on it are stage px: x along the road as in the rules (RoadFight), y down. The first five
+    /// fights are in the wood, the fen lies behind the thorn giant's gate.
     /// </summary>
     internal sealed class RoadStage
     {
@@ -16,8 +15,6 @@ namespace Drakepg
         public const float Floor = 506, Across = 27, Back = 440, Near = 562;
         /// <summary>How big it is seen, the height the view looks at, and how far ahead of the one in front its middle lies.</summary>
         public const float Zoom = .9f, Middle = 358, Ahead = 185;
-        /// <summary>The same while they rest, and the seconds the view takes from one to the other.</summary>
-        const float RestZoom = 1.2f, RestMiddle = 440, BareMiddle = 402, RestAhead = -158, Over = 1.25f;
         const float Flat = .40f, Half = 640 / Zoom;
 
         sealed class Stand
@@ -58,27 +55,24 @@ namespace Drakepg
         readonly Transform ground;
         readonly List<int> gone = new List<int>();
         static readonly int RoadId = Shader.PropertyToID("_Road");
-        readonly float low;
-        float cam, zoom, middle, rest;
+        float cam;
 
-        /// <summary>They stand between two fights.</summary>
-        public bool Resting;
         /// <summary>The road's own x in the middle of the view.</summary>
         public float Cam => cam;
         public static float Y(double lane) => Floor + (float)lane * Across;
         /// <summary>A place of the stage on the screen (the UI's px).</summary>
-        public Vector2 Hud(float x, float y) => new Vector2(640 + zoom * (x - cam), 360 + zoom * (y - middle));
+        public Vector2 Hud(float x, float y) => new Vector2(640 + Zoom * (x - cam), 360 + Zoom * (y - Middle));
         public bool Sees(float x, float room = 0) => Mathf.Abs(x - cam) < Half + room;
 
-        /// <summary>The colours of a stretch (its number in RoadKits.Stretches).</summary>
-        public static FieldLook Look(int stretch) => stretch > 0 ? PaperField.Fen : PaperField.Wood;
+        /// <summary>The colours of a place (RoadStop.Place: 0 the wood, 1 the fen).</summary>
+        public static FieldLook Look(int place) => place > 0 ? PaperField.Fen : PaperField.Wood;
+        readonly bool fen;
 
-        /// <summary>`carded`: cards lie under them while they rest, the view leaves room for those.</summary>
-        public RoadStage(Transform world, float lead, float end, int stretch, bool resting = false, bool carded = true)
+        /// <summary>`lead`: where the one in front sets out.</summary>
+        public RoadStage(Transform world, float lead, int place)
         {
-            low = carded ? RestMiddle : BareMiddle;
-            var look = Look(stretch);
-            bool fen = stretch > 0;
+            var look = Look(place);
+            fen = place > 0;
             lines = fen ? Fen() : Wood();
             root = new GameObject("road").transform;
             root.SetParent(world, false);
@@ -114,12 +108,7 @@ namespace Drakepg
                 r.sharedMaterial = material;
                 r.sortingOrder = -32000;
             }
-            // Where a stretch ends its giant stands before his gate; the next one begins with that gate behind them.
-            Put(new Stand { Home = end + 420, Y = Back + 4, High = 400, Dark = .06f }, fen ? "stand_fen_gate" : "stand_wood_gate");
-            if (fen) Put(new Stand { Home = lead - 290, Y = Back + 4, High = 400, Dark = .06f }, "stand_wood_gate");
-            Resting = resting;
-            rest = resting ? 1 : 0;
-            cam = lead + (resting ? RestAhead : Ahead);
+            cam = lead + Ahead;
             Step(0, lead);
         }
 
@@ -131,6 +120,9 @@ namespace Drakepg
         }
 
         readonly List<Stand> fixedOnes = new List<Stand>();
+
+        /// <summary>The gate a giant stands before, on the road's own x.</summary>
+        public void Gate(float x) => Put(new Stand { Home = x, Y = Back + 4, High = 400, Dark = .06f }, fen ? "stand_fen_gate" : "stand_wood_gate");
 
         void Put(Stand s, string key)
         {
@@ -168,18 +160,14 @@ namespace Drakepg
         /// <summary>`lead`: where the one in front is.</summary>
         public void Step(float dt, float lead)
         {
-            rest = Mathf.MoveTowards(rest, Resting ? 1 : 0, dt / Over);
-            float r = rest * rest * (3 - 2 * rest);
-            zoom = Mathf.Lerp(Zoom, RestZoom, r);
-            middle = Mathf.Lerp(Middle, low, r);
-            cam = Mathf.Lerp(lead + Mathf.Lerp(Ahead, RestAhead, r), cam, Mathf.Exp(-dt * 3));
-            GameRoot.I.ViewNow(cam, middle, zoom);
+            cam = Mathf.Lerp(lead + Ahead, cam, Mathf.Exp(-dt * 3));
+            GameRoot.I.ViewNow(cam, Middle, Zoom);
             PaperLight.Follow(new Vector2(cam - 130, Floor - 30));
             PaperLight.Step(dt);
             if (ground != null && material != null)
             {
                 ground.position = Design.World(cam, Middle);
-                float px = zoom * Mathf.Max(.2f, Mathf.Min(Screen.width / 1280f, Screen.height / 720f));
+                float px = Zoom * Mathf.Max(.2f, Mathf.Min(Screen.width / 1280f, Screen.height / 720f));
                 material.SetVector(RoadId, new Vector4(cam, Back, Near, px));
             }
             foreach (var l in lines)

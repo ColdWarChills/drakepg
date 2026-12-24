@@ -24,18 +24,18 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void Paper_masks_and_giants_are_there_again()
+        public void Paper_masks_and_won_fights_are_there_again()
         {
             RoadStore.Gains.Paper = 57;
-            RoadStore.Gains.Giants = 1;
-            RoadStore.Gains.Far = 1.55;
+            RoadStore.Gains.Won = 3;
+            RoadStore.Gains.Best = .55;
             Assert.IsTrue(RoadStore.Gains.Give(MaskClimb.Stone));
             RoadStore.Save();
             RoadStore.Use(file);
             Assert.AreEqual(17, RoadStore.Gains.Paper);
-            Assert.AreEqual(1.55, RoadStore.Gains.Far, 1e-6);
+            Assert.AreEqual(.55, RoadStore.Gains.Best, 1e-6);
             Assert.AreEqual(1, RoadStore.Gains.StepsOf(MaskClimb.Stone));
-            Assert.AreEqual(1, RoadStore.Gains.Stretch);
+            Assert.AreEqual(3, RoadStore.Gains.Next);
         }
 
         [Test]
@@ -83,7 +83,18 @@ namespace Drakepg.Tests
             Assert.AreEqual(2, RoadStore.Gains.StepsOf(MaskClimb.Fire));
             Assert.AreEqual(0, RoadStore.Gains.StepsOf(MaskClimb.Stone));
             Assert.AreEqual(12, RoadStore.Gains.Paper);
-            Assert.AreEqual(0, RoadStore.Gains.Far, "a file from before it was kept");
+            Assert.AreEqual(0, RoadStore.Gains.Won, "a file from before it was kept");
+        }
+
+        [Test]
+        public void A_file_from_the_day_before_opens_with_its_giants_as_won_fights()
+        {
+            File.WriteAllText(file, "{\"Paper\":38,\"Fights\":3,\"Giants\":1,\"Far\":1.82,\"Steps\":[1,1,0,0,0,0,0,0,0,0]}");
+            Assert.AreEqual(38, RoadStore.Gains.Paper);
+            Assert.AreEqual(5, RoadStore.Gains.Next);
+            RoadStore.Save();
+            RoadStore.Use(file);
+            Assert.AreEqual(5, RoadStore.Gains.Next, "once, not again with every opening");
         }
     }
 }

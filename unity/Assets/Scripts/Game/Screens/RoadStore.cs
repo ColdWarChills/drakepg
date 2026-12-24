@@ -7,7 +7,7 @@ namespace Drakepg
 {
     /// <summary>
     /// What he has won on the road (RoadGains), in a small file of its own beside the older climb's (ClimbStore, not touched
-    /// here): the paper, how strong each mask is, how many giants are down. The editor and a build each have theirs.
+    /// here): the paper, how strong each mask is, how many fights are won. The editor and a build each have theirs.
     /// </summary>
     public static class RoadStore
     {
@@ -49,11 +49,7 @@ namespace Drakepg
                 try { Beside(); } catch (Exception) { }
             }
             gains ??= new RoadGains();
-            gains.Paper = Mathf.Max(0, gains.Paper);
-            gains.Giants = Mathf.Max(0, gains.Giants);
-            gains.Far = Math.Max(0, Math.Min(2, gains.Far));
-            Array.Resize(ref gains.Steps, MaskClimb.Kinds);
-            for (int i = 0; i < gains.Steps.Length; i++) gains.Steps[i] = Mathf.Max(0, gains.Steps[i]);
+            gains.Mend();
         }
 
         static void Beside()

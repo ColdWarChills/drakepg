@@ -1,0 +1,486 @@
+using System;
+using System.Collections.Generic;
+using Drakepg.Rules;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Drakepg
+{
+    /// <summary>
+    /// His way at the foot of the city (2026-12-24, his "need a clear way to progress"): the ten fights of the road, numbered.
+    /// Those he has won are lit lanterns, and he may go there again; at the next one stands the gold sign, "Go", with the monster
+    /// that waits there beside it; the ones behind it are dark. At the end of each stretch stands its giant, a dark shape until it
+    /// is his turn. A fight won: its lantern lights up, the sign hops on, the next monster stands up. The stretch he is on has
+    /// nearly the whole road, the other one the end of it.
+    /// </summary>
+    internal sealed class RoadTownWay : VisualElement
+    {
+        const int N = 10, Thorn = 4, Bog = 9;
+        static readonly string[] Names = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother" };
+        /// <summary>The sign's board: how wide with its point, how high, how long the point is, how high over the road its top is.</summary>
+        const float SignW = 240, SignH = 98, Tip = 30, SignUp = 120;
+
+        static float Smooth(float a, float b, float x) => MaskClimbScreen.Smooth(a, b, x);
+        static float Line(float x) => RoadTownStage.RoadY(x);
+
+        /// <summary>Where everything stands while a certain fight is the next.</summary>
+        sealed class Map
+        {
+            public readonly float[] X = new float[N], Size = new float[N];
+            /// <summary>The sign's left edge, the middle of the monster beside it, how far the road is lit, where the fen begins.</summary>
+            public float Sign, Foe, Lit, Seam;
+            public float ThornX, BogX, BogTall;
+        }
+
+        static Map Lay(int next)
+        {
+            var m = new Map { ThornX = 986 };
+            bool wood = next <= Thorn;
+            for (int i = 0; i < N; i++) m.Size[i] = i == Thorn || i == Bog ? 1.14f : 1;
+            if (wood)
+            {
+                float apart = next == Thorn ? 132 : 76;
+                for (int i = 0; i < Thorn; i++) m.X[i] = i < next ? 58 + apart * i : 432 + 105 * i;
+                m.X[Thorn] = 866;
+                for (int i = Thorn + 1; i < N; i++) { m.X[i] = 1112 + 36 * (i - 5); m.Size[i] *= .66f; }
+                m.Sign = next < Thorn ? 36 + 76 * next : 628;
+                m.Seam = 1088;
+                m.BogX = 1226;
+                m.BogTall = 118;
+            }
+            else
+            {
+                float apart = next == Bog ? 128 : 76;
+                for (int i = 0; i <= Thorn; i++) { m.X[i] = 24 + 32 * i; m.Size[i] *= .66f; }
+                for (int i = Thorn + 1; i < Bog; i++) m.X[i] = i < next ? 222 + apart * (i - 5) : 594 + 102 * (i - 5);
+                m.X[Bog] = 1006;
+                m.Sign = next < Bog ? 198 + 76 * (next - 5) : 754;
+                m.Seam = 184;
+                m.BogX = 1132;
+                m.BogTall = 218;
+            }
+            m.Foe = next == Thorn ? m.ThornX : next == Bog ? m.BogX : m.Sign + SignW + 92;
+            m.Lit = m.Foe + (next == Thorn || next == Bog ? 96 : 66);
+            return m;
+        }
+
+        // --- A monster, cut out ---
+
+        /// <summary>It stands on its feet at a place of the road; what lies under it is its shade.</summary>
+        sealed class Cutout
+        {
+            public readonly VisualElement Box;
+            public readonly float Wide, Tall;
+            const float Air = RoadBody.CutAir;
+
+            public Cutout(VisualElement parent, string key, float tall, bool turned, bool dark = false, bool shade = true)
+            {
+                Tall = tall;
+                var tex = RoadBody.Cut(key, tall, turned, dark);
+                var art = Art.Get(key);
+                Wide = art != null ? tall * art.rect.width / art.rect.height : tall;
+                float w = Wide + 2 * Air, h = tall + 2 * Air;
+                Box = Ui.Rect(parent, 0, 0, w, h, Color.clear);
+                Box.usageHints = UsageHints.DynamicTransform;
+                Box.style.transformOrigin = new TransformOrigin(w * .5f, tall + Air);
+                if (shade)
+                {
+                    float rx = Mathf.Min(Wide * .46f, 90);
+                    var spot = new VisualElement { pickingMode = PickingMode.Ignore };
+                    Ui.Place(spot, 0, 0);
+                    Ui.Size(spot, w, h);
+                    spot.generateVisualContent += ctx => ClimbRack.Glow(ctx, new Vector2(w * .5f + 4, tall + Air), rx, 11, new Color(.03f, .02f, .09f, .62f));
+                    Box.Add(spot);
+                }
+                // The card's thickness under it, then its face.
+                if (!dark) Face(tex, key, turned, w, h, 2.6f, new Color(.36f, .30f, .27f));
+                Face(tex, key, turned, w, h, 0, Color.white);
+            }
+
+            void Face(Texture2D tex, string key, bool turned, float w, float h, float down, Color ink)
+            {
+                VisualElement e;
+                if (tex != null)
+                {
+                    e = Ui.Rect(Box, 0, down, w, h, Color.clear);
+                    e.style.backgroundImage = tex;
+                }
+                else
+                {
+                    e = Ui.Image(Box, Air, Air + down, w - 2 * Air, h - 2 * Air, key);
+                    if (turned) e.style.scale = new Scale(new Vector3(-1, 1, 1));
+                }
+                e.pickingMode = PickingMode.Ignore;
+                e.style.unityBackgroundImageTintColor = ink;
+            }
+
+            /// <summary>Its feet, how big, how far it is squeezed flat, how it leans.</summary>
+            public void At(float x, float y, float size = 1, float squash = 0, float lean = 0)
+            {
+                Box.style.translate = new Translate(x - Wide * .5f - Air, y - Tall - Air);
+                Box.style.scale = new Scale(new Vector3(size * (1 + .5f * squash), size * (1 - squash), 1));
+                Box.style.rotate = new Rotate(new Angle(lean));
+            }
+            public float Much { set { Box.style.opacity = value; Box.style.display = value > .004f ? DisplayStyle.Flex : DisplayStyle.None; } }
+        }
+
+        static bool Turned(int face) => RoadKits.Foes[face].Tall >= 100;
+
+        /// <summary>The ones who wait at a fight: a big one alone, of the small ones three.</summary>
+        sealed class Party
+        {
+            public readonly List<(Cutout of, float x, float y, float phase)> All = new List<(Cutout, float, float, float)>();
+            readonly bool small;
+            public Party(VisualElement parent, int face, float wide, float high)
+            {
+                var kind = RoadKits.Foes[face];
+                var art = Art.Get(kind.Art);
+                float slim = art != null ? art.rect.width / art.rect.height : 1;
+                small = kind.Small;
+                float tall = Mathf.Min(high, wide / slim);
+                if (!small) { All.Add((new Cutout(parent, kind.Art, tall, Turned(face)), 0, 0, 0)); return; }
+                All.Add((new Cutout(parent, kind.Art, tall * .60f, Turned(face)), -wide * .19f, -13, 1.1f));
+                All.Add((new Cutout(parent, kind.Art, tall * .66f, Turned(face)), wide * .27f, -9, 2.3f));
+                All.Add((new Cutout(parent, kind.Art, tall * .78f, Turned(face)), wide * .02f, 6, 0));
+            }
+
+            /// <summary>`up`: how far they have stood up, 0 to 1 and a little over; `lit`: the pointer is on them.</summary>
+            public void Step(float x, float y, float up, float time, float lit)
+            {
+                foreach (var (of, dx, dy, phase) in All)
+                {
+                    float hop = small ? Mathf.Abs(Mathf.Sin(time * 3.1f + phase)) * 5 : 0, breath = small ? 0 : .012f * Mathf.Sin(time * 2.1f + phase);
+                    of.At(x + dx, y + dy - hop - 5 * lit, .2f + .8f * Mathf.Clamp(up, 0, 1.2f), (1 - Mathf.Clamp01(up)) * .7f + breath, small ? 2.4f * Mathf.Sin(time * 3.1f + phase) : 0);
+                    of.Much = Mathf.Clamp01(up * 4);
+                }
+            }
+            public void Drop() { foreach (var (of, _, _, _) in All) of.Box.RemoveFromHierarchy(); }
+        }
+
+        // --- A fight's lantern ---
+
+        sealed class Lantern
+        {
+            public const float W = 46, H = 84, Foot = 80;
+            public VisualElement Box, Seen;
+            public Label Number;
+            public int Of;
+            /// <summary>How brightly it burns, 0 to 1; as it was drawn last; how far it has come up; how far the pointer lifts it.</summary>
+            public float On, Drawn = -1, Up = 1, Rise;
+            public bool Over;
+        }
+
+        static Vector2[] Round(float x, float y, float w, float h, float r)
+        {
+            const int n = 7;
+            var pts = new Vector2[4 * n];
+            for (int c = 0; c < 4; c++)
+            {
+                var mid = new Vector2(c == 0 || c == 3 ? x + r : x + w - r, c < 2 ? y + r : y + h - r);
+                for (int i = 0; i < n; i++)
+                {
+                    float a = (180 + 90 * c + 90f * i / (n - 1)) * Mathf.Deg2Rad;
+                    pts[c * n + i] = mid + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+                }
+            }
+            return pts;
+        }
+
+        static readonly Color LitTop = Design.Hex(0xfff6e0), LitFoot = Design.Hex(0xf6cd8f), DarkTop = Design.Hex(0x4c4887), DarkFoot = Design.Hex(0x323060),
+            LitWood = Design.Hex(0x7b5539), DarkWood = Design.Hex(0x2a274f), DarkInk = Design.Hex(0xd9d5ee);
+
+        static void DrawLantern(MeshGenerationContext ctx, float on, float lit)
+        {
+            const float mid = Lantern.W * .5f, w = 42, h = 42, y1 = Lantern.Foot - 13, y0 = y1 - h;
+            var wood = Color.Lerp(DarkWood, LitWood, on);
+            ClimbRack.Glow(ctx, new Vector2(mid + 1, Lantern.Foot), 16, 4.4f, new Color(.03f, .02f, .09f, .6f));
+            RoadCut.Fill(ctx, RoadCut.Box(mid - 2.3f, y1 - 2, 4.6f, 16, 1), wood);
+            var body = Round(mid - w * .5f, y0, w, h, 15);
+            if (on < 1) RoadCut.Soft(ctx, body, 0, 3, 6, new Color(.02f, .02f, .09f, .5f * (1 - on)));
+            Color top = Color.Lerp(DarkTop, LitTop, on), foot = Color.Lerp(DarkFoot, LitFoot, on);
+            RoadCut.Fill(ctx, body, Color.Lerp(top, Color.white, .5f * lit), Color.Lerp(foot, LitTop, .5f * lit));
+            // Its folds, bent as it bulges.
+            for (int i = 1; i < 6; i++)
+            {
+                float y = y0 + h * i / 6, bow = i < 3 ? -1.6f : i > 3 ? 1.6f : 0, half = w * .5f - (i == 1 || i == 5 ? 4.2f : 1);
+                RoadCut.Line(ctx, new Color(.35f, .18f, .10f, Mathf.Lerp(.0f, .20f, on)) + new Color(0, 0, 0, .16f * (1 - on)), 1, new Vector2(mid - half, y), new Vector2(mid - half * .5f, y + bow * .75f), new Vector2(mid, y + bow),
+                    new Vector2(mid + half * .5f, y + bow * .75f), new Vector2(mid + half, y));
+            }
+            foreach (float y in new[] { y0 - 3, y1 - 2.4f }) RoadCut.Fill(ctx, RoadCut.Box(mid - 10, y, 20, 5.4f, 1.6f), wood);
+        }
+
+        // --- All of it ---
+
+        readonly RoadTownStage stage;
+        readonly Action<int> go;
+        readonly int won, before, next;
+        readonly Map from, to;
+        readonly Lantern[] lanterns = new Lantern[N];
+        readonly Party[] seen = new Party[N];
+        readonly VisualElement back, front, sign, board;
+        readonly Label which, again;
+        readonly Party party;
+        readonly Cutout thornDark, thorn, bogDark, bog;
+        readonly VisualElement thornEyes, bogEyes;
+        float time, over, signDrawn = -1, foeUp, called;
+        bool signOver, foeOver;
+
+        /// <summary>`before`: how many fights were won when he last saw it, `won`: now. `go`: he goes to this one.</summary>
+        public RoadTownWay(VisualElement parent, RoadTownStage stage, int before, int won, Action<int> go)
+        {
+            this.stage = stage;
+            this.go = go;
+            this.won = won;
+            this.before = before;
+            next = Mathf.Min(won, N - 1);
+            from = Lay(Mathf.Min(before, N - 1));
+            to = Lay(next);
+            name = "road-way";
+            pickingMode = PickingMode.Ignore;
+            Ui.Place(this, 0, 0);
+            Ui.Size(this, 1280, 720);
+            style.transformOrigin = new TransformOrigin(0, 0);
+            parent.Add(this);
+            back = Ui.Rect(this, 0, 0, 1280, 720, Color.clear);
+            front = Ui.Rect(this, 0, 0, 1280, 720, Color.clear);
+
+            // The giants: a dark shape with two eyes, in his colours when it is his turn. The first one is gone once he is down.
+            if (won <= Thorn)
+            {
+                (thornDark, thorn, thornEyes) = Giant(Thorn, 228, new Vector2(.555f, .186f), new Vector2(.467f, .190f), next == Thorn);
+                (bogDark, bog, bogEyes) = Giant(Bog, 218, new Vector2(.345f, .307f), new Vector2(.141f, .321f), false);
+            }
+            else (bogDark, bog, bogEyes) = Giant(Bog, 218, new Vector2(.345f, .307f), new Vector2(.141f, .321f), next == Bog);
+
+            for (int i = 0; i < N; i++) lanterns[i] = Make(i);
+            again = RoadCut.Lamp(front, 0, 0, "Fight again", 18, RoadCut.Cream, .5f);
+            again.style.opacity = 0;
+            if (next != Thorn && next != Bog) party = new Party(front, RoadKits.Road[next].Face, 156, 116);
+
+            // The sign, over everything that stands there.
+            sign = Ui.Rect(front, 0, 0, SignW, SignUp, Color.clear);
+            sign.name = "road-go";
+            sign.usageHints = UsageHints.DynamicTransform;
+            sign.pickingMode = PickingMode.Position;
+            sign.style.transformOrigin = new TransformOrigin(SignW * .45f, SignUp);
+            board = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(board, 0, 0);
+            Ui.Size(board, SignW, SignUp + 12);
+            board.generateVisualContent += DrawSign;
+            sign.Add(board);
+            which = RoadCut.Word(sign, (SignW - Tip) * .5f + 3, 23, Says(before == won ? next : Mathf.Min(before, N - 1)), 20, RoadCut.Brown, .5f, false, true);
+            RoadCut.Word(sign, (SignW - Tip) * .5f + 3, 60, "Go", 63, RoadCut.Brown, .5f, true);
+            Press(sign, next, on => signOver = on);
+            // The one who waits beside it is as good as the sign.
+            if (party != null) foreach (var (of, _, _, _) in party.All) Press(of.Box, next, on => foeOver = on);
+            if (next == Thorn && thorn != null) Press(thorn.Box, next, on => foeOver = on);
+            if (next == Bog) Press(bog.Box, next, on => foeOver = on);
+            time = before == won ? 9 : 0;
+            foeUp = before == won ? 1 : 0;
+            Step(0);
+        }
+
+        static string Says(int fight) => $"Fight {fight + 1}: {Names[RoadKits.Road[fight].Face]}";
+
+        (Cutout, Cutout, VisualElement) Giant(int fight, float tall, Vector2 eye, Vector2 other, bool his)
+        {
+            string key = RoadKits.Foes[RoadKits.Road[fight].Face].Art;
+            var dark = new Cutout(back, key, tall, true, true);
+            // His eyes, over the dark: `eye` and `other` are parts of his width and height.
+            var eyes = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(eyes, RoadBody.CutAir, RoadBody.CutAir);
+            Ui.Size(eyes, dark.Wide, tall);
+            eyes.generateVisualContent += ctx =>
+            {
+                foreach (var e in new[] { eye, other })
+                {
+                    var at = new Vector2(e.x * dark.Wide, e.y * tall);
+                    float r = tall * .017f;
+                    ClimbRack.Glow(ctx, at, r * 4, r * 3, new Color(1, .74f, .36f, .5f));
+                    RoadCut.Fill(ctx, new[] { at + new Vector2(-1.5f * r, .3f * r), at + new Vector2(-.6f * r, -.7f * r), at + new Vector2(1.5f * r, -1.0f * r), at + new Vector2(1.1f * r, .6f * r), at + new Vector2(-.2f * r, .9f * r) },
+                        Design.Hex(0xffe0a0));
+                }
+            };
+            dark.Box.Add(eyes);
+            return (dark, his ? new Cutout(back, key, tall, true) : null, eyes);
+        }
+
+        Lantern Make(int i)
+        {
+            var l = new Lantern { Of = i };
+            l.Box = Ui.Rect(front, 0, 0, Lantern.W, Lantern.H, Color.clear);
+            l.Box.name = "road-fight-" + (i + 1);
+            l.Box.usageHints = UsageHints.DynamicTransform;
+            l.Box.style.transformOrigin = new TransformOrigin(Lantern.W * .5f, Lantern.Foot);
+            l.Seen = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(l.Seen, 0, 0);
+            Ui.Size(l.Seen, Lantern.W, Lantern.H);
+            l.Seen.generateVisualContent += ctx => DrawLantern(ctx, l.On, l.Rise);
+            l.Box.Add(l.Seen);
+            l.Number = RoadCut.Word(l.Box, Lantern.W * .5f, 45.5f, (i + 1).ToString(), i == N - 1 ? 25 : 27, DarkInk, .5f, true);
+            // He may go back to those he has won.
+            if (i < won) Press(l.Box, i, on => l.Over = on);
+            return l;
+        }
+
+        void Press(VisualElement e, int fight, Action<bool> on)
+        {
+            e.pickingMode = PickingMode.Position;
+            e.RegisterCallback<PointerEnterEvent>(_ => { on(true); Sfx.Once("tap", 1.2f, .05f); });
+            e.RegisterCallback<PointerLeaveEvent>(_ => on(false));
+            e.RegisterCallback<PointerDownEvent>(ev =>
+            {
+                if (ev.button != 0) return;
+                ev.StopPropagation();
+                go(fight);
+            });
+        }
+
+        // --- The sign ---
+
+        static Vector2[] Board(float y) => new[]
+        {
+            new Vector2(4, y), new Vector2(SignW - Tip, y), new Vector2(SignW - 1, y + SignH * .5f), new Vector2(SignW - Tip, y + SignH), new Vector2(4, y + SignH), new Vector2(0, y + SignH - 4), new Vector2(0, y + 4)
+        };
+
+        void DrawSign(MeshGenerationContext ctx)
+        {
+            Color wood = Design.Hex(0x7d4f37), deep = Design.Hex(0x5c3826);
+            foreach (float x in new[] { 36f, SignW - Tip - 24 })
+            {
+                ClimbRack.Glow(ctx, new Vector2(x + 3, SignUp + 1), 19, 5, new Color(.03f, .02f, .09f, .65f));
+                RoadCut.Fill(ctx, RoadCut.Box(x - 4.6f, SignH - 4, 9.2f, SignUp - SignH + 5, 1.2f), wood);
+                RoadCut.Fill(ctx, RoadCut.Box(x + 1.4f, SignH - 4, 3.2f, SignUp - SignH + 5, 1), deep);
+            }
+            var b = Board(0);
+            RoadCut.Soft(ctx, b, 1.5f, 11, 10, new Color(.03f, .02f, .09f, .6f));
+            RoadCut.Fill(ctx, RoadCut.Moved(b, 0, 7), Design.Hex(0xa06c20));
+            RoadCut.Fill(ctx, b, Color.Lerp(Design.Hex(0xffe290), Color.white, .45f * over), Color.Lerp(Design.Hex(0xefb646), Design.Hex(0xffd97a), over));
+            RoadCut.Rim(ctx, b, new Color(1, .96f, .80f, .8f), 1.6f);
+        }
+
+        // --- Every frame ---
+
+        /// <summary>A moment of the scene in which the way goes on has just been passed.</summary>
+        bool Past(float at, float dt) => time >= at && time - dt < at;
+
+        const float Leaves = .45f, Lands = 1.05f;
+
+        public void Step(float dt)
+        {
+            time += dt;
+            bool moves = before != won;
+            float go = moves ? Smooth(Leaves, Lands, time) : 1;
+            float Mix(float a, float b) => Mathf.Lerp(a, b, go);
+
+            // The light runs on, the houses light up behind it.
+            stage.Won = moves ? Mathf.Lerp(before, won, Smooth(.55f, 2.1f, time)) : won;
+            stage.Lit = moves ? Mathf.Lerp(from.Lit, to.Lit, Smooth(.5f, 1.25f, time)) : to.Lit;
+            stage.Seam = Mix(from.Seam, to.Seam);
+            if (moves && next == won)
+            {
+                if (Past(Leaves, dt)) { which.text = Says(next); Sfx.Once("tap", .8f, .05f); }
+                if (Past(Lands, dt)) Sfx.Once("tap", .62f, .05f);
+            }
+            if (moves && Past(.6f, dt)) Sfx.Play("glint");
+
+            // The lanterns.
+            Lantern shown = null;
+            for (int i = 0; i < N; i++)
+            {
+                var l = lanterns[i];
+                // Where the sign stands there is none: it comes when the sign has left, and goes when the sign comes.
+                bool here = moves && i == before && next != before ? time > .55f : i == next ? moves && next != before && time < Lands - .12f : true;
+                l.Up = Mathf.MoveTowards(l.Up, here ? 1 : 0, dt <= 0 ? 1 : dt * 6);
+                float burn = i < won && !(moves && i >= before && time < .6f) ? 1 : 0;
+                l.On = dt <= 0 ? burn : Mathf.MoveTowards(l.On, burn, dt * 3);
+                float lift = l.Over ? 1 : 0;
+                if (dt > 0) l.Rise = Mathf.MoveTowards(l.Rise, lift, dt * 8);
+                float x = Mix(from.X[i], to.X[i]), size = Mix(from.Size[i], to.Size[i]), y = Line(x) - 17;
+                float up = l.Up <= 0 ? 0 : 1 + .25f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(l.Up)) - (1 - l.Up);
+                l.Box.style.display = l.Up > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                l.Box.style.translate = new Translate(x - Lantern.W * .5f, y - Lantern.Foot - 4 * l.Rise);
+                l.Box.style.scale = new Scale(Vector3.one * (size * up * (1 + .06f * l.Rise)));
+                float ink = l.On + 2 * Mathf.Round(l.Rise * 6) / 6;
+                if (Mathf.Abs(ink - l.Drawn) > .01f)
+                {
+                    l.Drawn = ink;
+                    l.Seen.MarkDirtyRepaint();
+                    l.Number.style.color = Color.Lerp(DarkInk, RoadCut.Ink, l.On);
+                }
+                stage.Lamps[i] = new Vector4(x, y - (Lantern.Foot - 46) * size, l.On * Mathf.Clamp01(l.Up) * (1 + .5f * l.Rise + .04f * Mathf.Sin(time * 2.3f + i * 1.7f)), 52 * size);
+                // Behind the one under the pointer stands who fought there.
+                if (l.Rise > 0 && seen[i] == null)
+                {
+                    seen[i] = new Party(back, RoadKits.Road[i].Face, 120, i == Thorn || i == Bog ? 150 : 92);
+                    foreach (var (of, _, _, _) in seen[i].All) of.Box.pickingMode = PickingMode.Ignore;
+                }
+                seen[i]?.Step(x, y - 2 - 44 * size, l.Rise, time, 0);
+                if (l.Rise > 0 && (shown == null || l.Over)) shown = l;
+            }
+            again.style.opacity = shown != null ? shown.Rise : 0;
+            if (shown != null)
+            {
+                float x = Mix(from.X[shown.Of], to.X[shown.Of]), size = Mix(from.Size[shown.Of], to.Size[shown.Of]);
+                again.style.left = Mathf.Max(58, x);
+                again.style.top = Line(x) - 36 - 44 * size - (shown.Of == Thorn || shown.Of == Bog ? 150 : 92);
+            }
+
+            // The sign hops on.
+            float hop = moves && next != before ? Mathf.Sin(Mathf.PI * Mathf.Clamp01((time - Leaves) / (Lands - Leaves))) : 0;
+            over = dt <= 0 ? 0 : Mathf.MoveTowards(over, signOver || foeOver ? 1 : 0, dt * 8);
+            float left = Mix(from.Sign, to.Sign), stand = Line(left + SignW * .45f) + 3;
+            sign.style.translate = new Translate(left, stand - SignUp - 46 * hop - 3 * over);
+            sign.style.rotate = new Rotate(new Angle(5 * hop));
+            if (Mathf.Abs(over - signDrawn) > .01f) { signDrawn = over; board.MarkDirtyRepaint(); }
+            stage.Sign = new Vector4(left + SignW * .47f, stand - SignUp + SignH * .5f - 46 * hop, SignW * .42f, SignH * .40f);
+            stage.SignGlow = 1 + .14f * Mathf.Sin(time * 2.2f) + .5f * over;
+
+            // Who waits there stands up when the sign has come.
+            if (time > Lands) foeUp = Mathf.MoveTowards(foeUp, 1, dt / .32f);
+            if (moves && Past(Lands + .02f, dt) && next != before) Sfx.Once("page", 1.2f, .05f);
+            float rises = foeUp >= 1 ? 1 : foeUp <= 0 ? 0 : 1 + 2.2f * Mathf.Pow(foeUp - 1, 3) + 1.2f * Mathf.Pow(foeUp - 1, 2);
+            float foeX = to.Foe;
+            party?.Step(foeX, Line(foeX) + 9, rises, time, over);
+            float breath = .008f * Mathf.Sin(time * 1.5f);
+            float turned = next == won || moves ? Smooth(0, 1, foeUp) : 1;
+            if (thornDark != null)
+            {
+                float x = Mix(from.ThornX, to.ThornX);
+                bool his = next == Thorn;
+                thornDark.At(x, Line(x) + 4, 1, breath);
+                thornDark.Much = his ? 1 - turned : 1;
+                thorn?.At(x, Line(x) + 4 - 4 * over, 1 + .05f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(turned)) * (moves ? 1 : 0), breath);
+                if (thorn != null) thorn.Much = turned;
+                Blink(thornEyes, 0);
+            }
+            {
+                float x = Mix(from.BogX, to.BogX), size = Mix(from.BogTall, to.BogTall) / 218, far = 1 - Mathf.InverseLerp(118, 218, Mix(from.BogTall, to.BogTall));
+                bool his = next == Bog;
+                bogDark.At(x, Line(x) + 4 - 20 * far, size, breath);
+                bogDark.Much = his ? 1 - turned : 1;
+                bog?.At(x, Line(x) + 4 - 4 * over, 1, breath);
+                if (bog != null) bog.Much = turned;
+                Blink(bogEyes, 2.4f);
+            }
+            // His turn has come: one hears him.
+            if (moves && called == 0 && time > Lands + .1f && next != before) { called = 1; if (next == Thorn || next == Bog) Sfx.Play("boss_call"); }
+        }
+
+        void Blink(VisualElement eyes, float later)
+        {
+            float t = (time + later) % 5.2f;
+            eyes.style.opacity = t < .14f ? 0 : 1;
+        }
+
+        /// <summary>The view goes in to (x, y) of the picture.</summary>
+        public void Zoom(float zoom, float x, float y)
+        {
+            style.scale = new Scale(new Vector3(zoom, zoom, 1));
+            style.translate = new Translate(640 - zoom * x, 360 - zoom * y);
+        }
+
+        /// <summary>The middle of the next fight's place on the road.</summary>
+        public float Next => to.Foe;
+    }
+}

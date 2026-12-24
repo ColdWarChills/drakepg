@@ -53,8 +53,8 @@ namespace Drakepg
 
     /// <summary>
     /// The paper that falls (2026-12-23, "Build the loop"): scraps jump out of a fallen monster, bounce on the road, lie there for
-    /// a moment and fly to the count at the top left. All of it is his, won or lost. Between two fights they fly from the count,
-    /// under the line at the top, to the mask he gives them to (Pay).
+    /// a moment and fly to the count at the top left. All of it is his, won or lost. In the city what they brought flies to the
+    /// count (Bring), and from it to the mask he gives it to (Pay).
     /// </summary>
     internal sealed class RoadPaper
     {
@@ -67,7 +67,7 @@ namespace Drakepg
             public int Worth;
             /// <summary>It goes from the count to somebody (Goal, on the screen, wherever he is by then).</summary>
             public Func<Vector2> Goal;
-            public bool Live, Lies;
+            public bool Live, Lies, Brought;
             public Action Landed;
         }
 
@@ -78,7 +78,7 @@ namespace Drakepg
         readonly RoadStage stage;
         readonly List<Scrap> all = new List<Scrap>();
         int shown;
-        float pop, on = 1;
+        float pop, on = 1, sore;
         bool off;
         /// <summary>The fight is over: nothing lies about any longer.</summary>
         public bool Hurry;
@@ -109,12 +109,37 @@ namespace Drakepg
             Say();
         }
 
+        /// <summary>How much the count says now: some may still be on its way to it.</summary>
+        public int Shown => shown;
+
+        /// <summary>There is not enough of it: the count turns red for a moment.</summary>
+        public void Short() { sore = 1; pop = 1; }
+
+        /// <summary>What they brought from the fight: it flies from there to the count, the first scraps after `wait` seconds.</summary>
+        public void Bring(int worth, Vector2 from, float wait)
+        {
+            if (worth <= 0) return;
+            int n = Mathf.Min(worth, 18);
+            for (int i = 0; i < n; i++)
+            {
+                var s = Take();
+                s.Live = s.Brought = true;
+                s.Worth = worth / n + (i < worth % n ? 1 : 0);
+                s.Rest = wait + .04f * i;
+                s.From = from + new Vector2(Random.Range(-46f, 46f), Random.Range(-20f, 20f));
+                s.Bend = Random.Range(-120f, -20f);
+                s.Turn = Random.Range(0, 360f);
+                s.Fly = 0;
+                s.E.style.display = DisplayStyle.None;
+            }
+        }
+
         /// <summary>The last words say it themselves: the count makes room for them.</summary>
         public void Away() => off = true;
 
         Scrap Take()
         {
-            foreach (var o in all) if (!o.Live) { o.Landed = null; o.Goal = null; return o; }
+            foreach (var o in all) if (!o.Live) { o.Landed = null; o.Goal = null; o.Brought = false; return o; }
             var s = new Scrap { E = new PaperScrap(layer, 0, 0, Side) };
             s.E.usageHints = UsageHints.DynamicTransform;
             all.Add(s);
@@ -202,6 +227,13 @@ namespace Drakepg
                 Vector2 at;
                 float size = 1;
                 if (s.Goal != null) { if (!Paying(s, dt, out at)) continue; }
+                else if (s.Brought && s.Fly <= 0)
+                {
+                    if ((s.Rest -= dt) > 0) continue;
+                    s.Fly = .001f;
+                    s.E.style.display = DisplayStyle.Flex;
+                    at = s.From;
+                }
                 else if (s.Fly <= 0)
                 {
                     if (!s.Lies)
@@ -243,6 +275,7 @@ namespace Drakepg
                 s.E.style.scale = new Scale(Vector3.one * size);
             }
             if (off && on > 0) { on = Mathf.Max(0, on - dt * 4); count.style.opacity = on; }
+            if (sore > 0) { sore = Mathf.Max(0, sore - dt * 2.2f); words.style.color = Color.Lerp(RoadCut.Cream, RoadCut.Red, Mathf.Clamp01(sore * 2)); }
             if (pop <= 0) return;
             pop = Mathf.Max(0, pop - dt * 6);
             count.style.scale = new Scale(Vector3.one * (1 + .14f * Mathf.Sin(Mathf.PI * pop)));
