@@ -18,6 +18,8 @@ namespace Drakepg.Rules
         /// long after his last block; from so far off.</summary>
         const int Crowd = 9, Left = 3;
         const double Behind = 170, Next = .8, YardFrom = 760;
+        /// <summary>px before him that are seen beside the page: nobody farther off is aimed at or struck. (Everybody in his place stands nearer.)</summary>
+        const double YardSees = 560;
         double room, cast = -9, bigs = -9;
 
         public static RoadFight ForYard(int seed = 5)
@@ -55,6 +57,13 @@ namespace Drakepg.Rules
             wall = Wall = 0;
             waits = null;
             rolls = alone = false;
+            // So is the blow that was on its way: with the wall that would have met it gone, it would fall on him.
+            if (Closing != null)
+            {
+                Closing.Doing = RoadAct.None;
+                Closing.Big = Closing.Rams = false;
+                Closing = null;
+            }
             foreach (var f in Foes)
             {
                 f.Ice = f.meant = 0;

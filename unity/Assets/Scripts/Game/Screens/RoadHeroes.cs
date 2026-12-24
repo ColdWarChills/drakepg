@@ -196,7 +196,7 @@ namespace Drakepg
 
         /// <summary>One moment of what he shows, `At` seconds after its beginning: the big one draws back, health is taken from him, he does his block of
         /// this size, so many come running.</summary>
-        struct Beat { public float At; public bool Ring, Hurt; public int Cast, Come; }
+        struct Beat { public float At; public bool Ring; public int Hurt, Cast, Come; }
         Beat[] script;
         int beat;
         float clock, idle;
@@ -205,7 +205,7 @@ namespace Drakepg
         (int block, int card) shown, on;
 
         static Beat Ring(float at = 0) => new Beat { At = at, Ring = true };
-        static Beat Hurts(float at = 0) => new Beat { At = at, Hurt = true };
+        static Beat Hurts(int size, float at = 0) => new Beat { At = at, Hurt = size };
         static Beat Do(int size, float at = 0) => new Beat { At = at, Cast = size };
         static Beat Come(int many, float at) => new Beat { At = at, Come = many };
 
@@ -223,7 +223,7 @@ namespace Drakepg
                 int size = card == 0 ? block : one ? 1 : 2;
                 return arm == 1 ? new[] { Do(size), Come(size == 1 && card == 0 ? 4 : 6, .2f) } : new[] { Do(size) };
             }
-            if (kind == Thorn) return card == 0 ? new[] { Hurts(), Do(block, .15f) } : one ? new[] { Do(2), Come(6, .5f) } : new[] { Do(2) };
+            if (kind == Thorn) return card == 0 ? new[] { Hurts(block), Do(block, .15f) } : one ? new[] { Do(2), Come(6, .5f) } : new[] { Do(2) };
             // The crossbow has its five in somebody with the second one; an arrow of the bow stops the big one's blow.
             if (one && arm == 1) return new[] { Do(3), Do(3, .5f) };
             return card == 0 && arm == 0 && block < RoadFight.Round ? new[] { Ring(), Do(block, .75f) } : new[] { Do(card == 0 ? block : 3) };
@@ -256,12 +256,19 @@ namespace Drakepg
             greets = -1;
             Fight.Stands.Pick = Worn;
             // There has to be something to heal.
-            if (about == Thorn && Worn != 2) Fight.Stands.Hp = Math.Round(Fight.Stands.MaxHp * .5);
+            if (about == Thorn && Worn != 2) Lacks(size);
             Fight.Cast(size);
             // And shows it again in a while, if the pointer stays.
             if (script == null) return;
             beat = script.Length;
             clock = 0;
+        }
+
+        /// <summary>He lacks as much health as this block of Thorn's gives: the number over him is the one in its line.</summary>
+        void Lacks(int size)
+        {
+            var s = Fight.Stands;
+            s.Hp = Math.Max(.01, s.MaxHp - RoadFight.Heals(size, s.Might));
         }
 
         void StepShow(float dt)
@@ -289,7 +296,7 @@ namespace Drakepg
             {
                 var b = script[beat++];
                 if (b.Ring) Fight.Rears();
-                if (b.Hurt) Fight.Stands.Hp = Math.Round(Fight.Stands.MaxHp * .5);
+                if (b.Hurt > 0) Lacks(b.Hurt);
                 if (b.Cast > 0) Fight.Cast(b.Cast);
                 if (b.Come > 0) Fight.Come(b.Come);
             }

@@ -290,7 +290,7 @@ namespace Drakepg.Rules
                 // Where it ends, at the edge of the picture, it still strikes whoever has come into it.
                 double deep = s.T >= s.Time ? 1 : .5;
                 foreach (var f in Foes)
-                    if (!f.Down && !f.doomed && f.X - f.Wide * deep <= s.X && f.X > s.X0 && !s.hit.Contains(f.Id) && (next == null || f.X < next.X)) next = f;
+                    if (!f.Down && !f.doomed && f.X - f.Wide * deep <= s.X && f.X > s.X0 && !s.hit.Contains(f.Id) && (next == null || f.X < next.X) && (!Yard || f.X - f.Wide <= Line + YardSees)) next = f;
                 if (next == null) return false;
                 s.hit.Add(next.Id);
                 s.left--;

@@ -266,6 +266,33 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void AtTheFirstBlowOfAFightThePlaceStaysFreeButNotAtAGiants()
+        {
+            // For that blow any wall is in time, so the place is kept until it falls. A giant's no single block stops: the row fills up.
+            foreach (int kind in new[] { RoadKits.Mossling, RoadKits.Thornheart })
+            {
+                var f = Against(Stone, 1, 0, (kind, 1));
+                var big = f.Foes.Find(e => e.Of.HeavyEvery > 0);
+                big.Hp = big.MaxHp = Whole;
+                big.X = Line(f) + big.Wide + 40;
+                big.way = 1;
+                Until(f, () => f.Closing == big, "its ring closes");
+                f.Events.Clear();
+                f.Row.Clear();
+                var used = Put(f, Stone);
+                for (int i = 0; i < 4; i++) { Put(f, Fire); Put(f, Bow); }
+                Assert.AreEqual(1, f.Play(used.Id));
+                Run(f, 1.1);
+                Assert.AreEqual(0, f.Smashes, "it has not fallen yet");
+                bool giant = big.Of.Boss;
+                Assert.AreEqual(giant ? RoadFight.Places : RoadFight.Places - 1, f.Row.Count, "monster " + kind);
+                Until(f, () => f.Smashes == 1, "it falls");
+                Assert.AreEqual(giant ? 0 : 1, Many(f, RoadCue.Back), "monster " + kind);
+                RowIsRight(f);
+            }
+        }
+
+        [Test]
         public void NothingComesBackToAFallenStone()
         {
             var f = Against(Stone, 1, 0, (RoadKits.Thornheart, 1));
@@ -1515,6 +1542,56 @@ namespace Drakepg.Tests
             f.Cast(3);
             Run(f, .7);
             Assert.AreEqual(0, small.Count(e => !e.Down));
+        }
+
+        [Test]
+        public void WithAnotherWeaponTheBlowThatWasComingIsCalledOff()
+        {
+            foreach (int kind in new[] { Stone, Fire, Bow })
+            {
+                var f = Page(kind, 0);
+                Assert.IsTrue(f.Rears());
+                Run(f, .9);
+                f.Enter(kind, 2, 1, 0);
+                Assert.IsNull(f.Closing);
+                f.Events.Clear();
+                Run(f, 1.5);
+                Assert.AreEqual(0, f.Events.Count(e => e.Cue != RoadCue.Wake), "nothing falls on him");
+                Assert.AreEqual(1, Standing(f, false));
+                Assert.IsTrue(f.Rears(), "and it draws back when it is asked to");
+            }
+        }
+
+        [Test]
+        public void OnThePageNobodyIsStruckBeforeHeCanBeSeen()
+        {
+            const double sees = 560;
+            foreach (int kind in Six)
+                for (int arm = 0; arm < RoadKits.Of(kind).Arms; arm++)
+                {
+                    var f = Page(kind, 0, arm);
+                    // More of them than ever stand there: the last of them can still be reached.
+                    f.Come(9);
+                    Run(f, 4);
+                    foreach (var e in f.Foes) Assert.LessOrEqual(e.X - e.Wide - Line(f), sees, $"mask {kind}, weapon {arm}");
+                    // Ram runs on past the first one he meets. (And who stands beside the one a fire falls on burns too.)
+                    if (kind == Ram) continue;
+                    foreach (var e in f.Foes) { e.Hp = 0; e.Down = true; }
+                    f.Cast(1);
+                    Run(f, .85);
+                    Assert.IsTrue(f.Foes.Any(e => !e.Down), "the next ones come");
+                    for (int i = 0; i < 6 * 60; i++)
+                    {
+                        if (i % 24 == 0) f.Cast(3);
+                        f.Events.Clear();
+                        f.Step(Tick);
+                        foreach (var o in f.Events.Where(o => o.Cue == RoadCue.Hurt && o.By == f.Stands.Seat))
+                        {
+                            var e = f.Foes.Find(x => x.Id == o.Who);
+                            if (e != null && !e.Down) Assert.LessOrEqual(e.X - e.Wide - Line(f), sees + 100, $"mask {kind}, weapon {arm}");
+                        }
+                    }
+                }
         }
 
         [Test]

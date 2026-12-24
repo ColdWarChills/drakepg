@@ -769,6 +769,7 @@ namespace Drakepg.Rules
         /// <summary>The monster nearest to `x` that still stands, at most `reach` px ahead.</summary>
         RoadUnit Nearest(double x, double reach)
         {
+            if (Yard) reach = Math.Min(reach, YardSees);
             RoadUnit best = null;
             foreach (var f in Foes)
                 if (!f.Down && f.Rolls <= 0 && f.X - f.Wide - x <= reach && (best == null || f.X - f.Wide < best.X - best.Wide)) best = f;
@@ -778,6 +779,7 @@ namespace Drakepg.Rules
         /// <summary>All of them at most so far before the one in front, nearest first.</summary>
         List<RoadUnit> Within(double reach)
         {
+            if (Yard) reach = Math.Min(reach, YardSees);
             double line = Line;
             var r = Foes.FindAll(f => !f.Down && f.X - f.Wide - line <= reach);
             r.Sort((a, b) => a.X.CompareTo(b.X));

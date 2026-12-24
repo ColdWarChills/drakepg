@@ -24,7 +24,7 @@ namespace Drakepg
         readonly bool small;
         SpriteRenderer shade, round;
         MaskClimbScreen.Spring turn, squash, give;
-        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom, frost;
+        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom, frost, drawn;
         double walked;
         bool white, shook;
         readonly List<Material> kept = new List<Material>();
@@ -94,6 +94,8 @@ namespace Drakepg
             float g = (float)Of.Gather, s = (float)Of.Strike;
             // The heavy blow: up in no time, there he stands and shakes, and down in a tenth. One that charges leans into it.
             float low = Of.Big ? .94f : .78f, raise = rams ? 0 : Smooth(0, Of.Big ? .3f : .7f, g) * (1 - Smooth(low, 1, g)), hit = Of.Struck ? s * s * (3 - 2 * s) : rams ? 0 : Smooth(low, 1, g);
+            // Called off while it stood there drawn back (the heroes' page: another weapon): it comes down again, not from one picture to the next.
+            drawn = Of.Air > 0 || Of.Rolls > 0 ? 0 : Of.Big && !Of.Struck ? raise : Mathf.MoveTowards(drawn, 0, dt * 7);
             float x = (float)Of.X + give.Step(dt, 0, 26, .6f), angle = turn.Step(dt, 0, 26, .55f), up = bob, crouch = squash.Step(dt, 0, 30, .5f) * .05f, grow = 1;
             if (rams)
             {
@@ -102,8 +104,9 @@ namespace Drakepg
                 // Its hooves tear up the road.
                 if ((dusty += travel) > 74) { dusty = 0; fx.Dust(x + (float)Of.Wide, RoadStage.Y(Of.Lane), 3); }
             }
-            else if (Of.Big)
+            else if (Of.Big || drawn > 0 && Of.Doing == RoadAct.None)
             {
+                if (!Of.Big) raise = drawn;
                 float k = Of.Of.Boss ? 1 : .62f;
                 x += k * (64 * raise - 120 * hit) + Mathf.Sin(time * 58) * 4 * raise * g;
                 // Back as he rears up, forward as it comes down.

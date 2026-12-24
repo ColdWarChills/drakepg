@@ -73,8 +73,8 @@ namespace Drakepg.Rules
         int flung;
 
         /// <summary>A blow falls on the wall of one single block that may come back: its place in the row stays free for it. (The first blow of a fight
-        /// finds any wall in time.)</summary>
-        bool Awaits => alone && (wall > 0 || Smashes == 0 && waits != null) && Closing != null && Heroes[wallSeat].Kind == Stone && Heroes[wallSeat].Pick == 1;
+        /// finds any wall in time. A giant's no single block stops, so nothing comes back and the row fills up.)</summary>
+        bool Awaits => alone && Closing != null && !Closing.Of.Boss && (wall > 0 || Smashes == 0 && waits != null) && Heroes[wallSeat].Kind == Stone && Heroes[wallSeat].Pick == 1;
 
         /// <summary>His card is about blocks pressed one by one.</summary>
         static bool Singles(RoadUnit h) => h.Pick == 1 && (h.Kind == Stone || h.Kind == Ram || h.Kind == Fire);
