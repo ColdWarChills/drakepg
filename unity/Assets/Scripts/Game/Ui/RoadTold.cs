@@ -108,9 +108,9 @@ namespace Drakepg
             }
         }
 
-        /// <summary>One word for what one block of his does, for the change a level makes, and how much it is.</summary>
-        public static string Blow(int kind, int arm) =>
-            kind == Stone ? arm == 1 ? "Lightning" : "Counter" : kind == Fire ? arm == 1 ? "Flame" : "Fire" : kind == Ram ? arm == 1 ? "Hook" : "Horns" : kind == Thorn ? arm == 1 ? "Seed" : "Heal" : kind == Frost ? arm == 1 ? "Slam" : "Hit" : arm == 1 ? "Bolt" : "Arrow";
+        /// <summary>One word for what one block of his does, for the change a level makes, and how much it is. The same for all but the one who heals: "Counter 28" and
+        /// "Fire 28" were read as a riddle.</summary>
+        public static string Blow(int kind, int arm) => kind == Thorn && arm == 0 ? "Heal" : "Attack";
         public static int Much(int kind, int arm, double might) => (int)Math.Round(kind == Thorn && arm == 0 ? RoadFight.Heals(1, might) : RoadFight.Does(kind, 1, might, arm));
 
         /// <summary>It goes into several at once, each feels that much: not to be read beside the one big blow of his first weapon.</summary>

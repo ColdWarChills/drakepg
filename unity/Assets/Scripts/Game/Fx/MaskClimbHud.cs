@@ -530,7 +530,13 @@ namespace Drakepg
             // The thickness of the pile under it.
             p.fillColor = Color.Lerp(Fill(kind), Design.Hex(0x0c0812), .72f);
             p.BeginPath();
-            for (int i = 0; i < n; i++) { var v = cut[i] + new Vector2(0, 3.2f * u); if (i == 0) p.MoveTo(v); else p.LineTo(v); }
+            // At an open side it keeps back behind its own picture and comes out only under it: its soft edge drew a dark line on the next block's.
+            float own_ = b - 1.5f, low = h + .3f;
+            if (capL) { p.MoveTo(new Vector2(0, c + 3.2f * u)); p.LineTo(new Vector2(c, 3.2f * u)); } else p.MoveTo(new Vector2(-own_, 3.2f * u));
+            if (capR) { p.LineTo(new Vector2(w - c, 3.2f * u)); p.LineTo(new Vector2(w, c + 3.2f * u)); p.LineTo(new Vector2(w, h - c + 3.2f * u)); p.LineTo(new Vector2(w - c, h + 3.2f * u)); }
+            else { p.LineTo(new Vector2(w + own_, 3.2f * u)); p.LineTo(new Vector2(w + own_, low)); p.LineTo(new Vector2(w + b, low)); p.LineTo(new Vector2(w + b, h + 3.2f * u)); }
+            if (capL) { p.LineTo(new Vector2(c, h + 3.2f * u)); p.LineTo(new Vector2(0, h - c + 3.2f * u)); }
+            else { p.LineTo(new Vector2(-b, h + 3.2f * u)); p.LineTo(new Vector2(-b, low)); p.LineTo(new Vector2(-own_, low)); }
             p.ClosePath();
             p.Fill();
             var two = Pair;

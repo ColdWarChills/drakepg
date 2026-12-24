@@ -218,7 +218,9 @@ namespace Drakepg
             if (body == null) return;
             var at = Design.FromWorld(body.transform.position);
             var k = body.transform.lossyScale * Design.PixelsPerUnit;
-            MaskClimbScreen.LayShade(shade, body.sprite, Feet, Feet.y - at.y, k.x, k.y, Tall, .62f * strength, RoadStage.Hard, RoadStage.Fall);
+            // It begins a little behind the feet, or whoever is tall hovers.
+            float back = Tall * .045f;
+            MaskClimbScreen.LayShade(shade, body.sprite, Feet - new Vector2(0, back), Feet.y - back - at.y, k.x, k.y, Tall, .62f * strength, RoadStage.Hard, RoadStage.Fall);
         }
 
         // The whole figure in the pale of the card's back for a blink.

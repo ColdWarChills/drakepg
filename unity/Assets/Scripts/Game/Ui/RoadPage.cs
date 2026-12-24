@@ -8,13 +8,13 @@ namespace Drakepg
     /// <summary>
     /// One hero's page, on the right of the road he stands on (2026-12-24, his "maybe have their trees and builds"): his name and what he is worth
     /// now; his tree with a knot for every level (RoadTree), which says under the pointer what that level makes of him. His round block hangs at the second
-    /// level and his two skills at the third: blank shapes that say nothing but "Level 3" until they come, then they turn over (RoadShape). Under it, if he rests,
+    /// level and his two skills at the third: they lie face down and say nothing but "Level 3" until they come, then they turn over (RoadShape). Under it, if he rests,
     /// "Put Frost in the team", and one gold button that is always in the same spot: the next level, taking him in, or the weapon he is trying.
     /// </summary>
     internal sealed class RoadPage
     {
         public const float X = 812, Top = 212, Wide = 440, High = 492;
-        const float TreeY = 84, In = 22, CardW = 182, CardH = 74, RowY = 413, GoldY = 436, GoldH = 44;
+        const float TreeY = 74, In = 22, CardW = 182, CardH = 74, RowY = 408, GoldY = 436, GoldH = 44;
         static readonly Color GoldRim = Design.Hex(0xe2a432), Better = RoadCut.Green;
 
         readonly RoadGains gains;
@@ -24,7 +24,6 @@ namespace Drakepg
         readonly Action<int, int> points;
         readonly VisualElement root;
         VisualElement body, goldHit, gold, goldRow, goes, twigs, fruit, hangs, plate;
-        Label wants;
         Numbers numbers;
         RoadTree tree;
         readonly Card[] cards = new Card[2];
@@ -69,7 +68,6 @@ namespace Drakepg
             shake = shine = hop = 0;
             steps = StepsNow;
             RoadCut.Word(body, In, 29, ClimbBook.MaskNames[kind], 34, RoadCut.Of(kind), 0, true);
-            wants = RoadCut.Word(body, In + 1, 57, "", 16, RoadCut.Under, 0, false, true);
             numbers = new Numbers(body, 214);
             Twigs();
             tree = new RoadTree(body, 0, TreeY, kind, steps + 1, gains.Next);
@@ -97,11 +95,13 @@ namespace Drakepg
         /// <summary>How often he was made stronger; who is not his yet comes as strong as the weakest of the three.</summary>
         int StepsNow => gains.Owns(kind) ? gains.StepsOf(kind) : Math.Max(gains.StepsOf(kind), gains.Weakest);
 
-        /// <summary>What the two cards hang on.</summary>
-        void Twigs() => twigs = RoadCut.Part(body, 0, TreeY + RoadTree.Y[RoadGains.PickAt] - 20, Wide, 40, ctx =>
+        /// <summary>What the two cards and his round block hang on, behind the trunk.</summary>
+        void Twigs() => twigs = RoadCut.Part(body, 0, TreeY + RoadTree.Y[RoadGains.PickAt] - 20, Wide, 110, ctx =>
         {
-            bool has = steps >= RoadGains.PickAt;
-            var c = has ? Color.Lerp(RoadCut.Of(kind), Design.Hex(0x3b2417), .52f) : RoadTree.Pale;
+            bool has = steps >= RoadGains.PickAt, own = steps > 0;
+            Color bark = Color.Lerp(RoadCut.Of(kind), Design.Hex(0x3b2417), .52f), c = has ? bark : RoadTree.Pale;
+            float low = RoadTree.Y[1] - RoadTree.Y[RoadGains.PickAt] + 21;
+            RoadCut.Line(ctx, own ? bark : RoadTree.Pale, own ? 4 : 3.4f, new Vector2(RoadTree.Mid, low - 2), new Vector2(RoadTree.Mid - 20, low), new Vector2(RoadTree.Mid - FruitX + FruitW * .5f - 3, low));
             foreach (float to in new[] { 14 + CardW - 4, Wide - 14 - CardW + 4 }) RoadCut.Line(ctx, c, has ? 5 : 4, new Vector2(RoadTree.Mid, 22), new Vector2(Mathf.Lerp(RoadTree.Mid, to, .6f), 18), new Vector2(to, 17));
         });
 
@@ -134,20 +134,25 @@ namespace Drakepg
         /// <summary>So long after the gold was pressed the tree has grown to what the new level brings, seconds: then it turns over.</summary>
         internal const float Grows = .32f;
 
+        /// <summary>His round block hangs so far left of the trunk, and is so wide.</summary>
+        const float FruitX = 58, FruitW = 42;
+
         /// <summary>His round block hangs left of the second level, the one that brings it. `came`: just now.</summary>
         void Fruit(bool came)
         {
             fruit.Clear();
-            const float side = 42;
-            float y = TreeY + RoadTree.Y[1], x = RoadTree.Mid - 58;
+            const float side = FruitW;
+            float y = TreeY + RoadTree.Y[1], x = RoadTree.Mid - FruitX;
             bool has = steps > 0;
-            RoadCut.Part(fruit, 0, y - 30, Wide, 60, ctx => RoadCut.Line(ctx, has ? Color.Lerp(RoadCut.Of(kind), Design.Hex(0x3b2417), .52f) : RoadTree.Pale, has ? 4 : 3.4f,
-                new Vector2(RoadTree.Mid - 9, 30), new Vector2(RoadTree.Mid - 20, 31), new Vector2(x + side * .5f - 3, 31)));
             hangs = RoadCut.Part(fruit, 0, 0, Wide, High);
             hangs.usageHints = UsageHints.DynamicTransform;
             var disc = RoadCut.Part(hangs, x - side * .5f, y - side * .5f + 1, side, side);
             VisualElement dark = null, bright = null;
-            if (!has || came) dark = RoadCut.Part(disc, 0, 0, side, side, ctx => RoadShape.Round(ctx, new Vector2(side * .5f, side * .5f), side * .5f - 1));
+            if (!has || came)
+            {
+                dark = RoadCut.Part(disc, 0, 0, side, side, ctx => RoadShape.Round(ctx, new Vector2(side * .5f, side * .5f), side * .5f - 1));
+                RoadShape.Face(dark, side * .5f, side * .5f, side * .54f, kind);
+            }
             if (has) bright = new RoadRound(disc, 0, 0, side, side, kind, true);
             var word = RoadCut.Word(hangs, x - side * .5f - 9, y + 1, has && !came ? "Round block" : "Level 2", 16, RoadCut.Ink, 1, false, true);
             if (has && came) RoadShape.Turn(disc, dark, bright, Grows, "equip", 1, () => word.text = "Round block");
@@ -214,7 +219,7 @@ namespace Drakepg
             bool over;
             // `hush`: seconds until both of them have turned over; only then is there gold round them.
             float lift, drawn = -1, hush;
-            /// <summary>0 his level is not there yet: a blank shape, 1 one of the two is waited for, 2 he wears it, 3 he wears the other one.</summary>
+            /// <summary>0 his level is not there yet: it lies face down, 1 one of the two is waited for, 2 he wears it, 3 he wears the other one.</summary>
             int state = -1;
 
             public Card(RoadPage page, int pick, float x, float y)
@@ -232,7 +237,7 @@ namespace Drakepg
                 seen = RoadCut.Part(page.body, x, y, CardW, CardH + 6);
                 seen.usageHints = UsageHints.DynamicTransform;
                 turns = RoadCut.Part(seen, 0, 0, CardW, CardH + 6);
-                blank = RoadCut.Part(turns, 0, 0, CardW, CardH, ctx => RoadShape.Card(ctx, CardW, CardH, 0));
+                blank = RoadShape.Back(turns, CardW, CardH, page.kind);
                 front = RoadCut.Part(turns, 0, 0, CardW, CardH + 6);
                 light = RoadCut.Part(front, 0, 0, CardW, CardH, ctx => RoadCut.Fill(ctx, RoadCut.Box(-4, -4, CardW + 8, CardH + 11, 9), RoadCut.Gold));
                 paint = RoadCut.Part(front, 0, 0, CardW, CardH + 6, Draw);
@@ -381,11 +386,6 @@ namespace Drakepg
             bool next = over && gains.Owns(kind) && !gains.Full(kind) && (arm == 0 || gains.Arms[kind] > 0);
             int to = under > steps ? under : steps + 1;
             numbers.Say(RoadTold.Blow(kind, arm), HealthAt(steps), BlowAt(steps), HealthAt(to), BlowAt(to), next || under > steps, RoadTold.Each(kind, arm));
-            // What the flag in his tree means, while the pointer is on its knot.
-            int fight = gains.Next;
-            bool ready = steps >= fight;
-            wants.text = under != fight ? "" : ready ? $"Ready for fight {fight + 1}" : $"Fight {fight + 1} is for level {fight + 1}";
-            wants.style.color = ready ? RoadCut.Green : RoadCut.Under;
         }
 
         /// <summary>There is not enough paper for it.</summary>

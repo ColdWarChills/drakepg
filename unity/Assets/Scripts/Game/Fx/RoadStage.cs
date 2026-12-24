@@ -50,9 +50,9 @@ namespace Drakepg
         // Every row is cut from one sheet more than the one behind it, and darker (scripts/climb_wood.py): the road is the brightest thing there.
         static Line[] Wood() => new[]
         {
-            new Line { By = .20f, Y = 392, Every = 170, Low = 330, High = 400, Salt = 53, Keys = new[] { "cut_wood_far_1", "cut_wood_far_2", "cut_wood_far_3" }, Wide = true },
-            new Line { By = .36f, Y = 404, Every = 250, Low = 340, High = 440, Salt = 11, Keys = new[] { "cut_wood_mid_1", "cut_wood_mid_2", "cut_wood_mid_3" } },
-            new Line { By = .60f, Y = 430, Every = 430, Low = 390, High = 510, Salt = 23, Keys = new[] { "cut_wood_near_1", "cut_wood_near_2", "cut_wood_near_3" }, Miss = .12f },
+            new Line { By = .20f, Y = 392, Every = 170, Low = 330, High = 400, Salt = 53, Keys = new[] { "cut_wood_far_1", "cut_wood_far_2", "cut_wood_far_3", "cut_wood_far_4", "cut_wood_far_5" }, Wide = true },
+            new Line { By = .36f, Y = 404, Every = 250, Low = 340, High = 440, Salt = 11, Keys = new[] { "cut_wood_mid_1", "cut_wood_mid_2", "cut_wood_mid_3", "cut_wood_mid_4", "cut_wood_mid_5" } },
+            new Line { By = .60f, Y = 430, Every = 430, Low = 390, High = 510, Salt = 23, Keys = new[] { "cut_wood_near_1", "cut_wood_near_2", "cut_wood_near_3", "cut_wood_near_4", "cut_wood_near_5" }, Miss = .12f },
             // No toadstools beside the road: they look like the monsters.
             new Line { By = .88f, Y = 447, Every = 205, Low = 58, High = 96, Salt = 37, Keys = new[] { "cut_wood_fern_1", "cut_wood_bush_1", "cut_wood_fern_2", "cut_wood_bush_2" }, Miss = .25f }
         };
@@ -238,7 +238,9 @@ namespace Drakepg
                     s.Y = l.Y + (Chance(i, l.Salt + 1) - .5f) * 14;
                     s.High = Mathf.Lerp(l.Low, l.High, Chance(i, l.Salt + 2));
                     s.Flip = Chance(i, l.Salt + 3) < .5f;
-                    l.Here[i] = Make(s, l.Keys[Mathf.Min(l.Keys.Length - 1, (int)(Chance(i, l.Salt + 4) * l.Keys.Length))]) ? s : null;
+                    // Never the same one twice in a row: each is the golden share of the list further on.
+                    float next = Mathf.Repeat(i * .618034f + l.Salt * .137f, 1);
+                    l.Here[i] = Make(s, l.Keys[Mathf.Min(l.Keys.Length - 1, (int)(next * l.Keys.Length))]) ? s : null;
                 }
                 foreach (var kv in l.Here) if (kv.Value != null) Place(kv.Value, l.By);
             }

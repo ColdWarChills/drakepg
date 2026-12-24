@@ -112,7 +112,7 @@ namespace Drakepg
             f.Box.usageHints = UsageHints.DynamicTransform;
             f.Box.style.transformOrigin = new TransformOrigin(f.Feet.x, f.Feet.y);
             var feet = f.Feet;
-            RoadCut.Part(f.Box, 0, 0, w, h, ctx => RoadCut.Oval(ctx, feet + new Vector2(-6, 0), 40, 5.5f, new Color(.24f, .14f, .10f, .42f)));
+            RoadCut.Part(f.Box, 0, 0, w, h, ctx => RoadCut.Oval(ctx, feet + new Vector2(-6, 2.6f), 40, 4.2f, new Color(.24f, .14f, .10f, .42f)));
             if (still == null) { new ClimbMask(f.Box, 48, 52, 82, kind).style.opacity = his ? 1 : .4f; Put(f); return; }
             // The box is moved in every frame; what turns over lies in it.
             var on = RoadCut.Part(f.Box, 0, 0, w, h);

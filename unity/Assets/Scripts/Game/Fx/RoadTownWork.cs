@@ -48,7 +48,7 @@ namespace Drakepg
             /// <summary>Paper that lies beside it: what the rock is good for.</summary>
             public readonly List<VisualElement> Heap = new List<VisualElement>();
             public VisualElement Hit, Gain;
-            /// <summary>Who he is and what he brings in a fight, at his feet while the pointer is on him, and how far it is there.</summary>
+            /// <summary>Who he is and what he brings in a fight, over his head while the pointer is on him, and how far it is there.</summary>
             public Label Earns;
             public float Told;
             public bool Over;
@@ -190,8 +190,9 @@ namespace Drakepg
                     w.Heap.Add(scrap);
                 }
             w.Hit = RoadCut.Feels(layer, feet.x - 48, feet.y - 118, 96, 134, "road-hero-" + kind, on => { w.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
-            // At his feet, as every word of the town: over his head is the tree's. Right of the trunk a little aside of who waits on the road.
-            w.Earns = RoadCut.Strip(layer, feet.x - (place == 2 ? 38 : 0), feet.y + 20, "", 20, RoadCut.Cream, out w.Gain);
+            // Over his head: at his feet it lay on what he works at. At the trunk hangs the tree's word, right of it that one and the shop's roof are near.
+            var says = feet + (place == 1 ? new Vector2(0, 22) : new Vector2(place == 2 ? 92 : 0, -146));
+            w.Earns = RoadCut.Strip(layer, says.x, says.y, "", 20, RoadCut.Cream, out w.Gain);
             w.Gain.style.opacity = 0;
             all.Add(w);
             return w;

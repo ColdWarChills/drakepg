@@ -23,6 +23,8 @@ namespace Drakepg
         public static readonly Color Calls = Design.Hex(0x9a5d00);
         /// <summary>A level under the next fight's, on his page and in his tree. No red: that read as an error.</summary>
         public static readonly Color Under = Design.Hex(0xb2440c);
+        /// <summary>A price one can pay, on the darker card of something not his yet: Calls was too weak there.</summary>
+        public static readonly Color Dear = Design.Hex(0x6b3d00);
 
         /// <summary>A mask's colour for its name on cream card.</summary>
         public static Color Of(int kind) => kind == 0 ? Design.Hex(0x1c7cad) : kind == 1 ? Design.Hex(0xc23f1c) : kind == 3 ? Design.Hex(0x3f7a22) : kind == 5 ? Design.Hex(0x2a6fa6) :
@@ -191,13 +193,23 @@ namespace Drakepg
                 Fill(ctx, Box(x, y, to, h, cut), FloorGold);
                 if (part < 1) Line(ctx, new Color(1, .97f, .85f, .75f), 1.4f, new Vector2(x + to - .4f, y + cut), new Vector2(x + to - .4f, y + h - cut));
             }
-            // The sheet's own shade falls into it from above and from the left; its lower edge catches the light.
-            Color shade = new Color(.20f, .12f, .05f, .52f), none = new Color(.20f, .12f, .05f, 0);
-            ClimbSkin.Quad(ctx, new Rect(x + cut * .6f, y + .6f, w - 1.2f * cut, 9), shade, shade, none, none);
-            shade.a = .30f;
-            ClimbSkin.Quad(ctx, new Rect(x + .6f, y + cut * .6f, 5, h - 1.2f * cut), shade, none, none, shade);
+            // The sheet's own shade falls into it, hard, from where the lamp hangs: from above and from the right.
+            float deep = Mathf.Min(3.4f, h * .16f), side = deep * .55f, in_ = cut * .5f;
+            Fill(ctx, new[]
+            {
+                new Vector2(x + cut, y), new Vector2(x + w - cut, y), new Vector2(x + w, y + cut), new Vector2(x + w, y + h - cut), new Vector2(x + w - in_, y + h - in_),
+                new Vector2(x + w - side, y + h - cut), new Vector2(x + w - side, y + cut + deep * .6f), new Vector2(x + w - cut - side * .4f, y + deep), new Vector2(x + cut * .6f, y + deep), new Vector2(x + in_, y + in_)
+            }, new Color(.25f, .15f, .07f, .42f));
             Rim(ctx, slot, new Color(.42f, .32f, .20f, .55f), 1);
-            Line(ctx, new Color(Light.r, Light.g, Light.b, .95f), 1.6f, new Vector2(x + cut, y + h + .4f), new Vector2(x + w - cut, y + h + .4f));
+        }
+
+        /// <summary>A small piece of night paper with its thickness: one can press it, and nothing says that it is the one to press.</summary>
+        public static void NightPiece(MeshGenerationContext ctx, float x, float y, float w, float h, float cut, float lit)
+        {
+            var box = Box(x, y, w, h, cut);
+            Cast(ctx, box, 5);
+            Fill(ctx, Moved(box, 0, 2.5f), PlateSide);
+            Fill(ctx, box, Color.Lerp(PlateTop, PlateLit, lit));
         }
 
         /// <summary>Two sheets of night paper come in from one side, under the last words, and leave the other side to be seen, a little darker.</summary>
@@ -372,13 +384,7 @@ namespace Drakepg
             hit.name = id;
             hit.pickingMode = PickingMode.Position;
             float lit = 0;
-            hit.generateVisualContent += ctx =>
-            {
-                var box = Box(0, 0, w, h - 2, 5);
-                Cast(ctx, box, 5);
-                Fill(ctx, Moved(box, 0, 2.5f), PlateSide);
-                Fill(ctx, box, Color.Lerp(PlateTop, PlateLit, lit));
-            };
+            hit.generateVisualContent += ctx => NightPiece(ctx, 0, 0, w, h - 2, 5, lit);
             var l = word = Word(hit, w * .5f, h * .5f, text, size, Cream, .5f, false, true);
             void Over(bool on) { lit = on ? 1 : 0; l.style.color = on ? Color.white : Cream; hit.MarkDirtyRepaint(); }
             hit.RegisterCallback<PointerEnterEvent>(_ => Over(true));

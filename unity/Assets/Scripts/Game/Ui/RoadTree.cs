@@ -8,8 +8,8 @@ namespace Drakepg
     /// <summary>
     /// A hero's tree (2026-12-24, his "maybe have their trees and builds ... I'd make like 5-10 levels"): ten levels, one over the other
     /// along its trunk. What he has reached is cut out of paper in his colour, with a pair of boughs more for every level; what is
-    /// still to come is its pale shape behind. It grows by one when he is given a level. Only three of the ten have their number: his own level, the next
-    /// one, and the one the next fight is made for, at which a small flag says "Fight 5"; all others are knots, whose number is there under the pointer.
+    /// still to come is its pale shape behind. It grows by one when he is given a level. Only his own level and the next one have their number, and as long as
+    /// he is under it the one the next fight is made for, at which a small flag says "Enough for fight 5"; all others are knots, whose number is there under the pointer.
     /// </summary>
     internal sealed class RoadTree : VisualElement
     {
@@ -31,8 +31,10 @@ namespace Drakepg
         float drawn = -1;
         /// <summary>The level the pointer is on, from 0 (-1: none).</summary>
         int under = -1;
-        /// <summary>The words of the flag at the fight's level.</summary>
-        readonly Label fight;
+        /// <summary>The flag at the fight's level.</summary>
+        readonly VisualElement flag;
+        /// <summary>He is not there yet.</summary>
+        bool Wants => flag != null && aim <= mark;
         bool blank;
         /// <summary>His two skills have not come yet: the plate that says when lies on that knot (RoadPage).</summary>
         public bool Blank { set { if (blank == value) return; blank = value; Say(); MarkDirtyRepaint(); } }
@@ -60,13 +62,13 @@ namespace Drakepg
             if (mark >= 0 && mark < Levels)
             {
                 var at = Flag(mark);
-                var flag = RoadCut.Part(this, at.x, at.y - FlagHigh * .5f, FlagWide, FlagHigh + 4, ctx => RoadCut.Sheet(ctx, RoadCut.Box(0, 0, FlagWide, FlagHigh, 4), 2, .4f));
-                fight = RoadCut.Fit(RoadCut.Word(flag, FlagWide * .5f, FlagHigh * .5f - .5f, $"Fight {mark + 1}", 15, RoadCut.Under, .5f, false, true), FlagWide - 6, 15);
+                flag = RoadCut.Part(this, at.x, at.y - FlagHigh * .5f, FlagWide, FlagHigh + 4, ctx => RoadCut.Sheet(ctx, RoadCut.Box(0, 0, FlagWide, FlagHigh, 4), 2, .4f));
+                RoadCut.Fit(RoadCut.Word(flag, FlagWide * .5f, FlagHigh * .5f - .5f, $"Enough for fight {mark + 1}", 15, RoadCut.Under, .5f, false, true), FlagWide - 6, 15);
             }
             Say();
         }
 
-        const float FlagWide = 66, FlagHigh = 21;
+        const float FlagWide = 138, FlagHigh = 21;
         /// <summary>The middle of the flag's left edge: right of its knot, clear of the two cards that hang at the third level, and at the fourth as well.</summary>
         static Vector2 Flag(int i) => i == 2 ? new Vector2(Mid + 18, 237) : i == 3 ? new Vector2(Mid + 25, 134) : new Vector2(Bend(Y[i]) + 24, Y[i]);
 
@@ -74,7 +76,7 @@ namespace Drakepg
         /// <summary>The pointer is on this level's number (-1: on none).</summary>
         public void Point(int i) { if (under == i) return; under = i; Say(); MarkDirtyRepaint(); }
         /// <summary>He has this level now: it grows to it.</summary>
-        public void Grow(int level) => aim = level;
+        public void Grow(int level) { aim = level; Say(); }
 
         /// <summary>The trunk sways a little.</summary>
         public static float Bend(float y) => Mid + 3.4f * Mathf.Sin((Root - y) * .031f);
@@ -84,7 +86,7 @@ namespace Drakepg
         static float Over(float u) { const float s = 1.9f; u -= 1; return u * u * ((s + 1) * u + s) + 1; }
 
         /// <summary>This level has its number.</summary>
-        bool Told(int i) => (i == aim - 1 || i == aim || i == mark || i == under) && !(blank && i == Drakepg.Rules.RoadGains.PickAt);
+        bool Told(int i) => (i == aim - 1 || i == aim || i == mark && Wants || i == under) && !(blank && i == Drakepg.Rules.RoadGains.PickAt);
 
         void Say()
         {
@@ -95,7 +97,7 @@ namespace Drakepg
                 numbers[i].style.color = has ? RoadCut.Cream : i == mark ? RoadCut.Under : RoadCut.Faint;
                 numbers[i].style.fontSize = now || i == under ? 16 : 13;
             }
-            if (fight != null) fight.style.color = aim > mark ? RoadCut.Green : RoadCut.Under;
+            if (flag != null) flag.style.display = Wants ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         public void Step(float dt)
@@ -120,8 +122,9 @@ namespace Drakepg
                 float up, lon;
                 // Over the left one hangs his round block.
                 if (i == 0) { up = side < 0 ? 6 : 24; lon = 44; b.Leaves = 1; b.Size = 24; }
-                else if (i == 1) { up = 28; lon = 52; b.Leaves = 2; b.Size = 23; }
-                else if (i == Levels - 1) { up = 66; lon = 12; b.Leaves = 1; b.Size = 19; }
+                // Clear of the card over it.
+                else if (i == 1) { up = 9; lon = 52; b.Leaves = 2; b.Size = 22; }
+                else if (i == Levels - 1) { up = 36; lon = 14; b.Leaves = 1; b.Size = 18; }
                 else
                 {
                     // The crown: widest at its foot, over the two cards, round at the top.
@@ -258,11 +261,7 @@ namespace Drakepg
             }
             p.Stroke();
 
-            if (fight != null)
-            {
-                Vector2 knot = new Vector2(Bend(Y[mark]), Y[mark]), flag = Flag(mark);
-                RoadCut.Line(ctx, PaleRim, 2, knot, flag + new Vector2(3, 0));
-            }
+            if (Wants) RoadCut.Line(ctx, PaleRim, 2, new Vector2(Bend(Y[mark]), Y[mark]), Flag(mark) + new Vector2(3, 0));
             for (int i = 0; i < Levels; i++) Knot(ctx, i);
         }
 

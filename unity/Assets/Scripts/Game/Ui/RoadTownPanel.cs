@@ -8,8 +8,8 @@ namespace Drakepg
     /// <summary>
     /// The one kind of page the town has (2026-12-24, his "I still feel like I see too much info in city ... choose one chain hook or paper? why is that?"):
     /// the town goes dim, a title says what is chosen here, and the cards lie in a row, all of one kind, each with one gold button. The heroes the
-    /// tree brings, who of the three stays home for one of them (RoadStay), the shop's weapons and the fights he has won are shown on it, each only
-    /// when he asks for it. "Back" is where "Menu" was.
+    /// tree brings, who of the four stays home (RoadStay), the shop's weapons and the fights he has won are shown on it, each only when he asks for
+    /// it. "Back" is where "Menu" was.
     /// </summary>
     internal sealed class RoadTownPanel : VisualElement
     {
@@ -17,6 +17,10 @@ namespace Drakepg
         public sealed class Card
         {
             public string Id, Name, Whose, Does, Button;
+            /// <summary>One word on a small green card at its upper corner.</summary>
+            public string Mark;
+            /// <summary>Its button is of night paper: a question has no gold answer (three gold ones read as "yes, him").</summary>
+            public bool Even;
             public Color Ink = RoadCut.Ink;
             /// <summary>There is enough paper for it (null: it costs none).</summary>
             public Func<bool> Can;
@@ -43,9 +47,8 @@ namespace Drakepg
         public readonly Action Back;
 
         /// <summary>`small`: fights, five in a row; else big cards. `quiet`: so long a press on a button counts for nothing, seconds: another button may have been there a
-        /// moment ago. `turned`: it follows another page and the town is dim already. `plain`: one more way out, a cream button under the cards
-        /// that does what "Back" does.</summary>
-        public RoadTownPanel(VisualElement parent, string title, string line, List<Card> cards, bool small, Action back, float quiet = .5f, bool turned = false, string plain = null, string plainId = null)
+        /// moment ago. `turned`: it follows another page and the town is dim already.</summary>
+        public RoadTownPanel(VisualElement parent, string title, string line, List<Card> cards, bool small, Action back, float quiet = .5f, bool turned = false)
         {
             this.cards = cards;
             this.small = small;
@@ -68,7 +71,6 @@ namespace Drakepg
                 int r = i / row, n = Mathf.Min(row, cards.Count - r * row);
                 Make(cards[i], new Rect(640 - (n * w + (n - 1) * Gap) * .5f + (i % row) * (w + Gap), (small && rows == 1 ? 244 : 168) + r * (h + Gap), w, h));
             }
-            if (plain != null) RoadCut.Button(this, 640, 622, 290, 46, plain, 23, false, back, plainId);
             RoadCut.Plate(this, 1221, 36, 80, 35, "Back", 18.7f, back, "road-leave", out _);
             Fresh();
             Step(0);
@@ -98,11 +100,24 @@ namespace Drakepg
             c.Gold = RoadCut.Part(c.Lifts, Rim, by, bw, bh + 4, ctx =>
             {
                 if (c.Had) return;
-                if (c.Able) RoadCut.GoldPiece(ctx, 0, 0, bw, bh, 6, c.Lift);
+                if (c.Even) RoadCut.NightPiece(ctx, 0, 0, bw, bh, 6, c.Lift);
+                else if (c.Able) RoadCut.GoldPiece(ctx, 0, 0, bw, bh, 6, c.Lift);
                 else RoadCut.Slot(ctx, 0, 0, bw, bh, 6);
             });
             c.Gold.usageHints = UsageHints.DynamicTransform;
             c.Says = RoadCut.Word(c.Gold, bw * .5f, bh * .5f - 1, c.Button, 24, RoadCut.Brown, .5f, true);
+            if (c.Mark != null)
+            {
+                const float mw = 92, mh = 28;
+                var chip = RoadCut.Part(c.Lifts, w - mw - 12, -12, mw, mh, ctx =>
+                {
+                    var box = RoadCut.Box(0, 0, mw, mh, 4);
+                    RoadCut.Cast(ctx, box, 4);
+                    RoadCut.Fill(ctx, RoadCut.Moved(box, 0, 2.5f), Design.Hex(0x1c4f1b));
+                    RoadCut.Fill(ctx, box, RoadCut.Green);
+                });
+                RoadCut.Word(chip, mw * .5f, mh * .5f - .5f, c.Mark, 18, RoadCut.Cream, .5f, true);
+            }
             // What feels the pointer lies still over what moves. A press beside the button makes it hop: here.
             RoadCut.Feels(this, at.x, at.y, w, h, "", null, () => { if (c.Had || time < .4f) return; c.Hop = 1; Sfx.Play("tap", .9f); });
             RoadCut.Feels(this, at.x + Rim, at.y + by, bw, bh, c.Id, on => { c.Over = on; if (on && !c.Had) Sfx.Once("tap", 1.2f, .05f); }, () =>
@@ -119,7 +134,7 @@ namespace Drakepg
             {
                 c.Able = c.Can == null || c.Can();
                 if (c.Had) continue;
-                c.Says.style.color = c.Able ? RoadCut.Brown : RoadCut.Faint;
+                c.Says.style.color = c.Even ? RoadCut.Cream : c.Able ? RoadCut.Brown : RoadCut.Faint;
                 c.Drawn = -1;
             }
         }

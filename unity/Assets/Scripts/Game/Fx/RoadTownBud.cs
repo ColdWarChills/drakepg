@@ -15,7 +15,7 @@ namespace Drakepg
     internal sealed class RoadTownBud
     {
         /// <summary>The heart of the crown, and the strip right under it.</summary>
-        static readonly Vector2 At = new Vector2(740, 190), Foot = new Vector2(740, 288);
+        static readonly Vector2 At = new Vector2(740, 190), Foot = new Vector2(740, 293);
         const float Half = 74, Shake = .42f, Told = 2.4f, Folds = .24f;
         /// <summary>Nothing is said of it before his second fight.</summary>
         const int From = 2;

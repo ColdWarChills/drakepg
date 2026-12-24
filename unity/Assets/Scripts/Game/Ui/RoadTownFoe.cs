@@ -5,12 +5,14 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    /// <summary>A monster cut out of paper, in the town: it stands on its feet at a place; what lies under it is its shade.</summary>
+    /// <summary>A monster cut out of paper, in the town: it stands on its feet at a place, and its own shape lies on the ground beside it, as everybody's does
+    /// there (RoadStage.Fall).</summary>
     internal sealed class RoadTownFoe
     {
         public readonly VisualElement Box;
         public readonly float Wide, Tall;
         const float Air = RoadBody.CutAir;
+        static readonly Color Shade = new Color(.07f, .04f, .14f, .46f);
 
         public RoadTownFoe(VisualElement parent, string key, float tall, bool turned)
         {
@@ -23,7 +25,22 @@ namespace Drakepg
             Box = RoadCut.Part(parent, 0, 0, w, h);
             Box.usageHints = UsageHints.DynamicTransform;
             Box.style.transformOrigin = new TransformOrigin(w * .5f, tall + Air);
-            RoadCut.Part(Box, 0, 0, w, h, ctx => RoadCut.Oval(ctx, new Vector2(w * .5f - .22f * rx, tall + Air - 1), rx, Mathf.Min(9, .16f * rx + 2), new Color(.12f, .06f, .16f, .5f)));
+            RoadCut.Part(Box, 0, 0, w, h, ctx =>
+            {
+                if (tex == null) { RoadCut.Oval(ctx, new Vector2(w * .5f - .22f * rx, tall + Air - 1), rx, Mathf.Min(9, .16f * rx + 2), Shade); return; }
+                // Laid down: every px of its height goes that far to the left and a little to the front.
+                float floor = h - Air - .035f * tall, down = Mathf.Min(RoadStage.Fall.y, 24 / tall);
+                var mesh = ctx.Allocate(4, 6, tex);
+                var uv = mesh.uvRegion;
+                foreach (var (x, y) in new[] { (0f, 0f), (1f, 0f), (1f, 1f), (0f, 1f) })
+                {
+                    // `y` px of the picture over that line.
+                    float over = floor - y * h;
+                    mesh.SetNextVertex(new Vertex { position = new Vector3(x * w + RoadStage.Fall.x * over, floor + down * over, Vertex.nearZ), uv = uv.min + Vector2.Scale(new Vector2(x, 1 - y), uv.size), tint = Shade });
+                }
+                // Laid down it is seen from behind, so round the other way.
+                foreach (int i in new[] { 0, 2, 1, 0, 3, 2 }) mesh.SetNextIndex((ushort)i);
+            });
             // The card's thickness under it, then its face.
             Face(tex, key, turned, w, h, 2.6f, new Color(.36f, .30f, .27f));
             Face(tex, key, turned, w, h, 0, Color.white);

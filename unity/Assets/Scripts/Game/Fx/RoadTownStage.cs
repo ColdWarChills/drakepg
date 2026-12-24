@@ -15,7 +15,7 @@ namespace Drakepg
     {
         /// <summary>Where the three stand on the road, by their number in the team, the one in front on the right; and how big they are.</summary>
         public const float Big = .86f;
-        public static readonly float[] Stand = { 412, 252, 104 };
+        public static readonly float[] Stand = { 422, 250, 100 };
         /// <summary>Where the great tree stands: the middle of its trunk on the ground.</summary>
         public static readonly Vector2 Tree = new Vector2(740, 402);
         /// <summary>The middle of the road at its foot (as in the shader).</summary>

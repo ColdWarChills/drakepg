@@ -8,7 +8,7 @@ the two gates the giants come out of, and the rock Stone breaks at home. Drawn b
   python scripts/climb_wood.py look <folder>   everything side by side
 
 What it makes (Game/Fx/RoadStage.cs has the rows):
-  cut_wood_far_1 to 3, _mid_, _near_   the bare trees          cut_wood_fern_1, _2, cut_wood_bush_1, _2   at the road's edge
+  cut_wood_far_1 to 5, _mid_, _near_   the bare trees          cut_wood_fern_1, _2, cut_wood_bush_1, _2   at the road's edge
   cut_fen_far_1, _2, _mid_, _near_     the willows             cut_fen_reeds_1, _2                        at the road's edge
   cut_wood_gate, cut_fen_gate          the gates               cut_stone (at home, Game/Fx/RoadTownWork.cs)
 """
@@ -70,6 +70,20 @@ def tree(kind, tones, w=300, h=420):
             + limb([(.14, 0), (.05, .08), (.02, .2)], [.05, .09, .06]), 0)
         lay(limb([(.05, 0), (.045, .16), (.075, .36), (.035, .56), (-.01, .72)], [.09, .055, .05, .032, tip]), 1)
         lay(limb([(-.10, 0), (-.02, .12), (.02, .28), (.02, .42)], [.05, .05, .03, tip]), 2)
+    elif kind == 3:     # two slender ones out of one root
+        lay(limb([(-.06, 0), (-.08, .20), (-.16, .44), (-.21, .68), (-.31, .90)], [.15, .085, .066, .046, tip],
+                 (.46, -1, .20, .036, .25), (.62, 1, .17, .032, .2), (.80, -1, .12, .024, .2))
+            + limb([(.09, 0), (.07, .18), (.13, .42), (.24, .66), (.22, .97)], [.15, .09, .07, .048, tip],
+                   (.50, 1, .20, .036, .22), (.66, -1, .19, .034, .2), (.82, 1, .12, .024, .2)), 0)
+        lay(limb([(.12, 0), (.095, .16), (.155, .40), (.25, .61)], [.07, .045, .034, tip]), 1)
+        lay(limb([(-.10, 0), (-.065, .14), (-.13, .38)], [.05, .036, tip]), 2)
+    elif kind == 4:     # broken off long ago, two boughs are left
+        stump = [(x + a * w, b - c * h) for a, c in ((-.20, -.04), (-.13, .10), (-.105, .30), (-.13, .52), (-.075, .455), (-.045, .60), (.0, .48), (.05, .555), (.085, .46), (.105, .30), (.13, .10), (.20, -.04))]
+        lay([np.array(stump)] + limb([(.05, .16), (.12, .33), (.25, .47), (.38, .55), (.45, .73)], [.11, .09, .062, .042, tip],
+                                     (.42, -1, .20, .036, .2), (.60, 1, .16, .032, .2), (.78, -1, .12, .024, .2))
+            + limb([(-.04, .12), (-.12, .27), (-.25, .37), (-.33, .52)], [.09, .066, .042, tip], (.55, -1, .14, .03, .2), (.74, 1, .12, .024, .2)), 0)
+        lay(limb([(.17, 0), (.085, .12), (.045, .28), (.055, .47)], [.05, .085, .066, tip]), 1)
+        lay(limb([(-.17, 0), (-.085, .10), (-.05, .24), (-.075, .40)], [.045, .055, .04, tip]), 2)
     else:               # an old thick one with a hole
         lay(limb([(-.16, 0), (-.10, .14), (-.09, .32), (-.20, .50), (-.36, .60), (-.47, .72)], [.16, .16, .17, .11, .06, tip],
                  (.62, 1, .26, .05, .22), (.80, 1, .16, .035, .2))
@@ -78,7 +92,7 @@ def tree(kind, tones, w=300, h=420):
             + limb([(0, 0), (0, .24), (-.03, .46), (.03, .70), (0, .94)], [.26, .22, .13, .07, tip], (.62, -1, .18, .04, .2), (.74, 1, .16, .034, .2)), 0)
         lay(limb([(.20, 0), (.10, .12), (.02, .32), (-.09, .48), (-.22, .57)], [.05, .10, .085, .055, tip]), 1)
         lay(limb([(-.20, 0), (-.10, .10), (-.02, .24), (.06, .40), (.14, .52)], [.04, .065, .055, .036, tip]), 2)
-        if len(tones) > 1:
+        if len(tones) > 2:
             t.lay(oval(x + w * .055, b - h * .235, w * .045, w * .062, n=40), hexed(mix(ink(tones[0]), ink("0c1424"), .6)), shade=0, lip=0, under=0)
     return t
 
@@ -232,7 +246,7 @@ def stone(w=228, h=240):
 
 def everything():
     for row in ("far", "mid", "near"):
-        for i in range(3):
+        for i in range(5):
             yield f"cut_wood_{row}_{i + 1}", lambda row=row, i=i: tree(i, WOOD[row])
         for i in range(2):
             yield f"cut_fen_{row}_{i + 1}", lambda row=row, i=i: willow(i, FEN[row])
@@ -247,9 +261,11 @@ def everything():
     yield "cut_stone", stone
 
 
-def standing(im):
-    """Without its empty border at the sides and over it; the foot line and the middle stay where they are."""
+def standing(im, key=""):
+    """Without its empty border at the sides and over it; the foot line and the middle stay where they are. The broken tree keeps the room over it: the
+    game makes a tree by its height, and this one must not grow thicker than the others."""
     x0, y0, x1, y1 = im.getbbox()
+    y0 = 0 if key.startswith("cut_wood_") and key.endswith("_5") else y0
     half = max(im.width / 2 - x0, x1 - im.width / 2)
     x0, x1 = int(im.width / 2 - half), int(im.width / 2 + half)
     return im.crop((x0, y0 - y0 % 2, x1 + (x1 - x0) % 2, y1 + (y1 - y0 + y0 % 2) % 2))
@@ -268,7 +284,7 @@ def main():
         s.crop((0, 0, 2400, y + row + 10)).save(Path(sys.argv[2]) / "wood.jpg", quality=93)
         return
     for key, make in everything():
-        im = standing(make().picture())
+        im = standing(make().picture(), key)
         im.save(ART / f"{key}@2x.webp", lossless=True, quality=80, method=5)
         print(key, im.size)
 

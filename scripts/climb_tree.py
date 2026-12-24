@@ -56,6 +56,8 @@ def bare():
     ):
         far += bough(pts, w, twigs)
     lay(far, 0, shade=0, drop=1)
+    # The foot of the trunk is whole: between the roots, where the door is, one looks at wood and not through the tree.
+    lay([curve([(-86, 24, 1), (-60, 4), (-40, -34), (-26, -84), (0, -104), (28, -84), (44, -34), (66, 4), (92, 24, 1)], 10)], 1, shade=.3, drop=1.4)
     near = []
     for pts, w, twigs in (
         ([(-292, 22), (-150, 10), (-58, -30), (-22, -100), (-60, -178), (-150, -246), (-262, -292)], [3, 22, 50, 46, 32, 17, 3],
@@ -73,14 +75,14 @@ def bare():
     # What the lamp catches.
     lay(bough([(-128, 26), (-66, 10), (-30, -30), (-20, -84), (-50, -146), (-88, -190), (-120, -236)], [3, 16, 26, 25, 17, 9, 2]), 3, drop=2.6)
     lay(bough([(140, 26), (74, 12), (38, -26), (24, -76), (46, -134), (84, -178), (120, -226)], [3, 16, 26, 24, 16, 9, 2]), 3, drop=2.6)
-    lay(bough([(30, 24), (12, -10), (4, -56), (-14, -104), (-34, -138)], [24, 20, 17, 11, 2]), 4, drop=2.2)
+    lay(bough([(78, 26), (40, 14), (16, -14), (4, -56), (-14, -104), (-34, -138)], [3, 13, 18, 17, 11, 2]), 4, drop=2.2)
     # Somebody lives in it: a door, two small windows.
     plain = dict(shade=0, lip=0, under=0)
     foot = np.array([FX - 4, FY + 20])
     t.lay(arch(36, 46) + foot, BARK[0], shade=.4, drop=2)
     t.lay(arch(26, 38) + foot, "ffcf74", **plain)
     t.lay(np.array([(0, 0), (13, 0), (13, -25), (9.2, -34), (0, -38)]) + foot, "e79a4a", **plain)
-    for x, y in ((-38, -62), (33, -98)):
+    for x, y in ((-38, -50), (33, -55)):
         t.lay(arch(13, 18) + (FX + x, FY + y), BARK[0], shade=.36, drop=1.6)
         t.lay(arch(8.4, 13) + (FX + x, FY + y - 2), "ffcf74", **plain)
         t.lay(np.array([(-.7, -2), (.7, -2), (.7, -15), (-.7, -15)]) + (FX + x, FY + y), BARK[0], **plain)

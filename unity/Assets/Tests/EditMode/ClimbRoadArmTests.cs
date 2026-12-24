@@ -433,7 +433,8 @@ namespace Drakepg.Tests
                 Assert.AreEqual(70, kit.ArmPrice);
                 Assert.AreNotEqual(RoadTold.Weapon(kind, 0), RoadTold.Weapon(kind, 1));
                 Assert.AreNotEqual(RoadTold.WeaponArt(kind, 0), RoadTold.WeaponArt(kind, 1));
-                Assert.AreNotEqual(RoadTold.Blow(kind, 0), RoadTold.Blow(kind, 1));
+                Assert.AreEqual(kind == Thorn ? "Heal" : "Attack", RoadTold.Blow(kind, 0), "one word everybody knows beside his number");
+                Assert.AreEqual("Attack", RoadTold.Blow(kind, 1));
                 foreach (double might in new[] { kit.Might, kit.Might * RoadGains.Power(10) })
                 {
                     var said = new List<string>();

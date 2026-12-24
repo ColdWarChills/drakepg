@@ -1,28 +1,31 @@
 #!/usr/bin/env python3
-"""The row's blocks as small paper light boxes (2026-12-22): three cut sheets in the mask's own inks, each with its mask's own
-cut (feathers, flames, lace, thorns, a tear, crystals, bricks, scallops, waves, teeth), light coming up from under them, and
-the cut-paper mask (scripts/climb_papercut.py) standing in the opening. Drawn here line by line, nothing generated.
+"""The row's blocks as small paper boxes (2026-12-22): a plain frame and in it a sheet with the mask's own cut (feathers,
+flames, lace, thorns, a tear, crystals, bricks, scallops, waves, teeth), light under them, and the mask standing in the opening. Drawn here
+line by line, nothing generated. Since 2026-12-24, night, they are the same flat paper as everything on the road (scripts/climb_cut.py): one
+colour a sheet, hard shades, the light in rings; they glowed before, and that looked made by a machine.
 
 Each block has four pictures, so two or three of a mask side by side are one long box: ui_block_<mask> closed on both sides,
 _l open to the right, _m open on both, _r open to the left. unity/.../Fx/MaskClimbHud.cs (PaperPiece.Lit) lays them down and
 draws the state (pointed at, best size, a charge) over them.
 
-  python scripts/climb_paperblocks.py [mask ...]       art/raw/ui_block_*.png, then prepare_art.py and unity_art.py
+  python scripts/climb_paperblocks.py [mask ...]       src/assets/art/ui_block_*@2x.webp (then run unity_art.py)
   python scripts/climb_paperblocks.py sheet out.jpg    all of them on one picture, closed and as a triple
 """
-import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-RAW = ROOT / "art" / "raw"
+sys.path.insert(0, str(HERE))
+from climb_cut import Table, ink, mix  # noqa: E402
+
+ART = HERE.parent / "src" / "assets" / "art"
 # A block is 87 x 114 px of the game's 1280 x 720, 93 from the next one. The picture shows a little more on every side (the
 # game draws its middle .91 x .95), so an open side runs on under the gap.
 W, H, PITCH, PW, PH, OVER = 87.0, 114.0, 93.0, 448, 576, 2
+PAD = 64
 # The five inks of each mask (MaskClimbCuts.cs Reams), outermost first, and its cut.
 MASKS = {
     "ranger": ((0x0d2c4a, 0x1a74ac, 0x3cc0f0, 0x9fe8ff, 0xf4fdff), "feather"),
@@ -39,14 +42,15 @@ MASKS = {
 }
 # How wide the mask stands in its box, and how far its middle is under the box's.
 STAND = {"ranger": (74, 0), "fire": (66, 0), "necro": (68, -1), "thorn": (64, 0), "storm": (72, 0), "frost": (58, 0), "stone": (58, 1), "shell": (68, 0), "ram": (76, 3), "fang": (62, 0)}
-INSET = (4.6, 10.6, 17.0)
+# A plain frame, and in it the sheet with the mask's own cut: how far in each begins. (Three jagged ones were too much to look at.)
+INSET = (4.4, 9.6)
 # Each cut: how long one of its teeth is, and how far it reaches in at the top, at the sides and at the foot.
 CUTS = {"flame": (15.5, 3, 5, 15), "feather": (13.3, 4, 8, 7), "lace": (15.5, 6.5, 5.5, 6.5), "thorn": (18.6, 8, 8, 11), "tear": (18.6, 7, 7, 10),
         "crystal": (15.5, 11, 7, 14), "brick": (18.6, 5, 5, 8), "scallop": (18.6, 6, 5, 8), "wave": (18.6, 6, 6, 10), "tooth": (15.5, 12, 3, 13)}
 
 
-def rgb(h):
-    return np.array([h >> 16 & 255, h >> 8 & 255, h & 255], np.float32) / 255
+def tone(h):
+    return f"{h:06x}"
 
 
 def rnd(i, row):
@@ -135,21 +139,13 @@ def depth(x, y, left, right):
     return r - np.where((dx > 0) & (dy > 0), out, np.maximum(dx, dy))
 
 
-def soft(mask, px):
-    """A cut shape blurred, as its shade is."""
-    im = Image.fromarray((np.clip(mask, 0, 1) * 255 + .5).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(px))
-    return np.asarray(im, np.float32) / 255
-
-
 def block(name, left, right, bare=False):
     inks, kind = MASKS[name]
-    inks = [rgb(c) for c in inks]
     w, h = PW * OVER, PH * OVER
     px, py = np.meshgrid((np.arange(w) + .5) / w, (np.arange(h) + .5) / h)
     x, y = ((px - .5) / .91 + .5) * W, ((py - .5) / .95 + .5) * H
     unit = w * .91 / W                                 # picture px to a px of the game
     x, y = x.astype(np.float32), y.astype(np.float32)
-    joined = not (left and right)
     deep = depth(x, y, left, right)
     long, top, side, foot = CUTS[kind]
     # How much a spot belongs to the sides, and to the foot rather than the top.
@@ -161,56 +157,43 @@ def block(name, left, right, bare=False):
         s, total = walk(x, y, inset, left, right)
         n = max(3, round(total / long))
         at = s / total * n
-        if k % 2 and not joined:
-            at = np.mod(at + .5, n)                    # every other sheet's teeth stand between the ones above it
-        f = deep - inset - cut(kind, at, k) * tall * (.62 + .19 * k)
+        f = deep - inset - (cut(kind, at, k) * tall if k else 0)
         gy, gx = np.gradient(f)
         d = f / np.maximum(np.hypot(gx, gy) * unit, .8) # px of the game into the hole
-        if kind == "lace":
+        if kind == "lace" and k:
             t = (at - np.floor(at) - .5) * total / n
             d = np.maximum(d, 1.9 - np.sqrt(t * t + (deep - inset - tall * .38) ** 2))
         holes.append(d)
-    # The light under everything: nearly white in the middle, the mask's own toward the edge. Joined blocks share one.
+    # The light under everything: flat rings, nearly white in the middle. Joined blocks share one.
     cx = np.where(x < W / 2, (W / 2 - x) * left, (x - W / 2) * right) / (W * .54)
-    far = np.sqrt(cx ** 2 + (np.abs(y - H * .50) / (H * .50)) ** 2)[..., None]
-    col = inks[4] + (inks[3] - inks[4]) * np.clip(far * 1.9 - .15, 0, 1)
-    col = col + (inks[2] - col) * np.clip(far * 1.7 - .95, 0, 1)
-    for k in (2, 1, 0):
-        d = holes[k]
-        lies = np.clip(.5 - d * unit, 0, 1)             # 1: here is card
-        # What lies under it is in its shade: close and dark, wide and faint, in the sheet's own deep colour.
-        shade = np.maximum(soft(lies, 1.5 * unit) * .78, soft(np.roll(lies, round(2.5 * unit), 0), 4.2 * unit) * .62)
-        dark = inks[max(0, k - 1)] * (.62 if k else .30)
-        col = col + (dark - col) * np.clip(shade * 1.15, 0, .85)[..., None]
-        ink = inks[k] * (.80 if k == 0 else 1)
-        # The light comes over its edge a little way, and catches the cut itself.
-        e = np.maximum(0, -d)[..., None]
-        sheet = ink + (inks[k + 1] - ink) * .42 * np.exp(-e / 3.6)
-        sheet = sheet + (inks[min(4, k + 2)] - sheet) * .85 * np.clip((.62 - e) * unit * .5, 0, 1)
-        col = col + (sheet - col) * lies[..., None]
-    if bare:
-        return Image.fromarray((np.clip(col, 0, 1) * 255 + .5).astype(np.uint8), "RGB").resize((PW, PH), Image.LANCZOS)
-    # The mask standing in it, with its shade on the light behind.
-    face = Image.open(RAW / f"climb_mask_{name}.png").convert("RGBA")
-    face = face.crop(face.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
-    wide, down = STAND[name]
-    tallest = 84 * h * .95 / H
-    fw = wide * unit
-    fh = fw * face.height / face.width * ((h * .95 / H) / unit)
-    if fh > tallest:
-        fw, fh = fw * tallest / fh, tallest
-    face = face.resize((round(fw), round(fh)), Image.LANCZOS)
-    full = Image.new("RGBA", (w, h))
-    full.paste(face, ((w - face.width) // 2, round(h / 2 + down * h * .95 / H - face.height / 2)))
-    f = np.asarray(full, np.float32) / 255
-    a = f[..., 3]
-    dark = inks[0] * .45
-    for blur, drop, much in ((7, 6, .50), (2.0, 2.4, .70)):
-        shade = soft(np.roll(a, round(drop * unit), 0), blur * unit) * much
-        col = col + (dark - col) * shade[..., None]
-    col = col * (1 - a[..., None]) + f[..., :3] * a[..., None]
-    out = Image.fromarray((np.clip(col, 0, 1) * 255 + .5).astype(np.uint8), "RGB")
-    return out.resize((PW, PH), Image.LANCZOS)
+    far = np.sqrt(cx ** 2 + (np.abs(y - H * .50) / (H * .50)) ** 2)
+    # The table is a little bigger than the picture, so that no shade ends at the edge where the next block goes on.
+    table = Table((w + 2 * PAD) / unit, (h + 2 * PAD) / unit, unit, ground=ink(tone(inks[2])))
+    whole = lambda m: (np.pad(np.clip(m, 0, 1).astype(np.float32), PAD, mode="edge")[:table.H, :table.W], 0, 0)
+    for edge, c in ((.86, ink(tone(inks[3]))), (.56, mix(tone(inks[4]), tone(inks[3]), .38))):
+        table.lay(None, c, shade=0, lip=0, under=0, ready=whole((edge - far) * H * .5 * unit + .5))
+    # Two sheets of one flat colour each, both throwing their hard shade on what lies under them (scripts/climb_cut.py).
+    for k in (1, 0):
+        table.lay(None, ink(tone(inks[k])) * (1 if k else .80), shade=.40, drop=3.2, lip=.18, ready=whole(.5 - holes[k] * unit))
+    if not bare:
+        # The mask standing in it, a card of its own.
+        face = Image.open(ART / f"climb_mask_{name}@2x.webp").convert("RGBA")
+        face = face.crop(face.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
+        wide, down = STAND[name]
+        tallest = 84 * h * .95 / H
+        fw = wide * unit
+        fh = fw * face.height / face.width * ((h * .95 / H) / unit)
+        if fh > tallest:
+            fw, fh = fw * tallest / fh, tallest
+        face = face.resize((round(fw), round(fh)), Image.LANCZOS)
+        full = Image.new("RGBA", (w, h))
+        full.paste(face, ((w - face.width) // 2, round(h / 2 + down * h * .95 / H - face.height / 2)))
+        f = np.asarray(full, np.float32) / 255
+        a = f[..., 3]
+        table.lay(None, "f6ead3", shade=.46, drop=4.4, lip=0, under=0, ready=whole(a))
+        own = table.c[PAD:PAD + h, PAD:PAD + w]
+        own[:] = own * (1 - a[..., None]) + f[..., :3] * a[..., None]
+    return table.picture().convert("RGB").crop((PAD, PAD, PAD + w, PAD + h)).resize((PW, PH), Image.LANCZOS)
 
 
 ENDS = {"": (True, True), "_l": (True, False), "_m": (False, False), "_r": (False, True)}
@@ -220,7 +203,7 @@ def make(job):
     # The box alone too, for two masks worn as one: the game puts their joined face into it (Game/Fx/FusedFace.cs).
     name, end = job
     for bare in ("", "_bare"):
-        block(name, *ENDS[end], bare != "").save(RAW / f"ui_block_{name}{bare}{end}.png")
+        block(name, *ENDS[end], bare != "").save(ART / f"ui_block_{name}{bare}{end}@2x.webp", lossless=True, quality=80, method=6)
     return [f"ui_block_{name}{end}", f"ui_block_{name}_bare{end}"]
 
 
@@ -235,7 +218,7 @@ def sheet(names, out):
     for i, n in enumerate(names):
         x, y = i % cols * cell + 10, i // cols * (bh + 40) + 20
         def put(end, at, l, r):
-            p = Image.open(RAW / f"ui_block_{n}{end}.png")
+            p = Image.open(ART / f"ui_block_{n}{end}@2x.webp")
             b = 3 / W * .91
             x0, x1 = (.045 if l else .045 - b), (.955 if r else .955 + b)
             p = p.crop((round(x0 * PW), round(.025 * PH), round(x1 * PW), round(.975 * PH)))
@@ -255,14 +238,12 @@ def main():
     out = None
     if args[:1] == ["sheet"]:
         out, args = args[1], args[2:]
-    names = args or [n for n in MASKS if (RAW / f"climb_mask_{n}.png").exists()]
+    names = args or list(MASKS)
     with ProcessPoolExecutor(8) as pool:
         keys = [k for made in pool.map(make, [(n, e) for n in names for e in ENDS]) for k in made]
     if out:
         sheet(names, out)
-        return
-    subprocess.run([sys.executable, str(HERE / "prepare_art.py"), *keys], check=True, stdout=subprocess.DEVNULL)
-    subprocess.run([sys.executable, str(HERE / "unity_art.py")], check=True)
+    print(len(keys), "pictures")
 
 
 if __name__ == "__main__":

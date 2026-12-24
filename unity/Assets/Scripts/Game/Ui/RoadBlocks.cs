@@ -13,7 +13,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadBlocks
     {
-        const float In = 40, Head = 560, BlocksY = 576, PieceW = 46, PieceH = 58, Apart = 18, SaysY = 665, TileX = 470, TileW = 150, TileH = 98, Between = 12;
+        const float In = 40, Head = 565, BlocksY = 576, PieceW = 46, PieceH = 58, Apart = 18, SaysY = 665, TileX = 470, TileW = 150, TileH = 98, Between = 12;
 
         readonly RoadGains gains;
         readonly Action<int> points, press, weapon;
@@ -108,6 +108,7 @@ namespace Drakepg
             var disc = RoadCut.Part(Lies(RoadFight.Round, x, PieceH), 0, 0, PieceH, PieceH);
             VisualElement dark = null, bright = null;
             if (steps <= 0 || came) dark = RoadCut.Part(disc, 0, 0, PieceH, PieceH, ctx => RoadShape.Round(ctx, new Vector2(PieceH * .5f, PieceH * .5f), PieceH * .5f - 1));
+            if (dark != null) RoadShape.Face(dark, PieceH * .5f, PieceH * .5f, PieceH * .56f, kind);
             if (steps > 0) bright = new RoadRound(disc, 0, 0, PieceH, PieceH, kind);
             if (steps > 0 && came) RoadShape.Turn(disc, dark, bright, RoadPage.Grows);
         }
@@ -196,7 +197,7 @@ namespace Drakepg
                 int cost = RoadKits.Of(of.kind).ArmPrice;
                 price.text = his || !sold ? "" : $"{cost} paper";
                 bool can = !his && sold && of.gains.Paper >= cost;
-                price.style.color = can ? RoadCut.Calls : RoadCut.Faint;
+                price.style.color = can ? RoadCut.Dear : RoadCut.Faint;
                 name.style.display = named ? DisplayStyle.Flex : DisplayStyle.None;
                 bool both = named && price.text != "";
                 float foot = both ? TileH - 29 : TileH - 15;
@@ -216,8 +217,8 @@ namespace Drakepg
                 }
                 if (art != null)
                 {
-                    // It has the room over its name: with a price there is less.
-                    float room = foot - 14;
+                    // It has the room over its name: with a price there is less, and all of it as long as nothing is said.
+                    float room = named || price.text != "" ? foot - 14 : TileH - 6;
                     art.style.top = 3 + room * .5f - high * .5f - RoadBody.CutAir;
                     art.style.scale = new Scale(Vector3.one * Mathf.Min(1, (room - 3) / high));
                 }

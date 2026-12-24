@@ -2,6 +2,9 @@
 """The city under the tower, as one big paper light box (2026-12-22): hundreds of small folded houses round a lit square, and on
 it a landmark for each mask and each thing ink buys, every one on its own round court with paper streets between them.
 
+For the Old climb only: since 2026-12-24, night, the heroes' road has its village from scripts/climb_village.py and its things from climb_things.py,
+drawn by hand; the steps `village`, `rebuild`, `stage`, `widen` and `work` below, and `bring` of what they made, would paint over those.
+
 Local ComfyUI + Qwen-Image 2.1, as scripts/climb_papercut.py (port 8188; not while Unity is in Play). Tries go to
 art/redo/town_paper/ (git-ignored); `bring` makes the game's pictures from the picked ones (then run unity_art.py).
 
@@ -20,7 +23,7 @@ art/redo/town_paper/ (git-ignored); `bring` makes the game's pictures from the p
      bg_climb_town        the city with every light on
      bg_climb_town_night  the same city as bare card, made from it, so both lie on each other to the pixel. No picture to look
                           at: red says how light the card is, green where a window is, blue its glow (Fx/TownCity.shader)
-     bg_road_city, bg_road_city_night   (`bring plain`) the empty city and its dark twin, for the heroes' road (Fx/RoadTown.shader)
+     bg_road_city, bg_road_city_night   (`bring plain`) the empty city and its dark twin, the road's first town (gone from the repo)
      bg_road_village, bg_road_village_night   (`bring village`) the village without its tree, and its dark twin
      ui_work_<thing>      (`bring work`) one thing of the masks' work, with its pale border
      ui_town_<place>      a landmark alive (left) and as the uncoloured paper model it is before it is lit (right), 8 px between

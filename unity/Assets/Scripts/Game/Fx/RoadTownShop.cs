@@ -95,7 +95,9 @@ namespace Drakepg
             stall.transform.localScale = new Vector3(wide * (1 + .04f * jump), 1 + .06f * jump, 1) * Size;
             stall.transform.position = Design.World(Feet.x, Feet.y - Middle * (1 + .06f * jump));
             float unit = Design.PixelsPerUnit * Size;
-            MaskClimbScreen.LayShade(shade, stall.sprite, Feet, Middle, unit * wide, unit, High, .55f, RoadStage.Hard, RoadStage.Fall);
+            // It begins a little behind the stall's foot, or the stall hovers.
+            const float back = 11;
+            MaskClimbScreen.LayShade(shade, stall.sprite, Feet - new Vector2(0, back), Middle - back, unit * wide, unit, High, .55f, RoadStage.Hard, RoadStage.Fall);
             strip.Over = over;
             strip.Say("Shop", calls);
             strip.Step(dt);

@@ -2707,3 +2707,33 @@ His words (10:40): "Build the city. Fusing mask is unintuitive currently. Waitin
 - **Mended on the way:** a file from before the tree keeps Stone's hammer and what was paid, also when nothing else is left in it; with more heroes than blossoms the bar to the next one moves at once; the shop calls only for what can be paid.
 - **Checked:** 935 tests in the editor, 932 passed, none failed, 3 skipped (they need moves baked on his PC); the town looked at page by page with a copy of his file, as a new player, after the first fight and with all six heroes; both of his files as they were; no fight was simulated.
 - **Where:** `Rules/RoadGainsTree.cs` (`Ripe`, `Open`, `Away`, `Take`, `Goods`, `Offers`, `MendTree`, `MendBar`); `Screens/RoadTown.cs` (`Now`, `Join`, `Goods`, `Earlier`); new `Ui/RoadTownStrip.cs`, `Ui/RoadTownPanel.cs`, `Ui/RoadTownFoe.cs`; `Ui/RoadTownWay.cs`, `RoadTownThing.cs`, `Fx/RoadTownBud.cs`, `RoadTownShop.cs`, `RoadTownWork.cs`, `RoadTownStage.cs`, `Resources/Fx/RoadTown.shader`; `Ui/RoadPage.cs` (`Calls`); `Resources/Data/tree.json` and `scripts/climb_tree.py` (what hangs behind the wood comes only when something green lies before it); tests `ClimbRoadTownTests.cs`, `ClimbRoadStoreTests.cs`. Gone: `Ui/RoadTownCard.cs`, the ten lanterns, the tags on the bud, prices in the street.
+
+## 2026-12-24  •  The heroes' road: one hand for every picture, "Who stays home?", dark shapes that turn over
+
+- **His words** (about 22:42, after 18 seconds in the simple town, with a picture of Frost's page): "uh, I just pressed swap now, don't know what I did even. I'd say early on we have locked stuff behind shiloutte and when unlocked it appears something like that. ALso art direction needs a little help looks a bit AI ish"
+- **What his own file said** (read, not touched): Frost taken in at 7.8 s, "Swap with Fire" at 11.7 s, Frost to level 3 at 16.3 s, 293 paper left. The gold button had sent Fire home, and nothing showed it but two small figures at the top.
+- **His three points, and what became of them:**
+
+  | He said | It was | Now |
+  |---|---|---|
+  | "I just pressed swap now, don't know what I did even" | a gold button "Swap with Fire", for the one Claude had picked | a question with four faces, "Who stays home?"; no gold, no pick; then one sees it: he leaps to his work by the tree, "Fire stays home: 4 paper a fight" over his head, and the new one flies out of the flower into his place |
+  | "locked stuff behind shiloutte and when unlocked it appears" | grey pictures with words, or nothing | a dark shape without a word (heroes, second weapons, the round block, the shop; the two skills lie face down with his mask on their backs), and it turns over before his eyes when it is his |
+  | "looks a bit AI ish" | painted by a machine, each picture with its own light, rim and amount of detail | everything cut from a few sheets of flat paper, one lamp, one shadow, one rim |
+
+- **What made it look made by a machine** (three fresh AI viewers and Claude's own eye agreed): a thousand small leaves, hairs and twigs that lead nowhere; soft airbrushed light beside flat drawn blocks; a rim of another width on each figure; the lamp in another place in each picture; every monster with other eyes.
+- **The one rule since** (CLAUDE.md, "One hand for all pictures"): at most four flat tones of a colour with hard steps, no gloss, fur, grain or glow, nothing smaller than a hero's eye; a cream rim only on who acts or can be pressed; scenery darker, bluer and with fewer sheets the farther back; the lamp at the upper right, every shadow hard and violet to the lower left.
+- **Drawn anew, by scripts, no picture out of a machine:** the great tree and its flower, the village, wood and fen (five kinds of bare tree, never the same one twice in a row), the gates, the shop, the things they work with at home, eight of the ten monsters with their moving parts, all blocks. **Pressed flat from the old paintings:** the six heroes with all twelve weapons and the ten masks (shape and size as they were, so nothing had to be measured again). The two smallest monsters only got the common rim.
+- **Asked fresh eyes** (AI helpers; old and new pictures mixed and numbered, nobody told them which is which; 10 = surely made by a machine, three viewers each):
+
+  | | before | flat paper | heroes and blocks too | on a store page, before | after |
+  |---|---|---|---|---|---|
+  | town | 9 | 5 | 4 | 6 | 7.5 |
+  | a fight | 8 | 4 | 3.7 | 4.5 | 6 |
+  | the giant | 8.3 | 4 | 4 | 5 | 6.7 |
+  | heroes' screen | 6.7 | 5 | 3.7 | 4 | 5 |
+
+  All three still said "the heroes are more painted than the rest", two "the same tree again and again" and "the boar is from another set": after that the heroes were pressed into fewer tones, the wood got two more kinds of tree, the boar his fur. Not asked again.
+- **Clear or not** (two who had never seen the game, 0 to 10): the new player's town 8 and 9, "New hero" 8 and 8, the choice 9 and 9, "Who stays home?" 7 and 6, right after it 8 and 7 (both sure who fights now and where Fire is), the heroes' screen 5 and 5, that of a new player 5 and 4. What they still ask: what each of the four is good for, what the paper bar under "Next hero" counts.
+- **Smaller things put right on the way:** words of the town have a card of their own; shadows begin at the feet (they fell beside them); no thin line between joined blocks any more; the giant in the town has a shadow; Frost's sword is clear of Ram's horn; on a hero's page nothing lies on anything else, and "Ready for fight 5" (read as "ready now") says "Enough for fight 5".
+- **Checked:** 941 tests in the editor, 938 passed, none failed, 3 skipped (they need moves baked on his PC); the town page by page with a copy of his file and as a new player, one fight with the boar and one with the giant looked at; both of his files as they were; no fight was simulated.
+- **Where:** new `Ui/RoadShape.cs`, `Ui/RoadStay.cs`, `Fx/RoadTownFlight.cs`, `World/PaperMonster.CutRigs.cs`, `Resources/Data/foes.json`; `Screens/RoadTown.cs`, `RoadHeroes.cs`, `Ui/RoadPage.cs`, `RoadTree.cs`, `RoadBlocks.cs`, `RoadShelf.cs`, `RoadCut.cs` (`Cast`, `Plate`, `Slot`), `RoadTownPanel.cs`, `RoadTownStrip.cs`, `RoadRound.cs`, `Fx/RoadStage.cs` (`Hard`, `Fall`, the rows of trees), `RoadBody.cs` (`Shape`, `Cut`), `RoadHero.cs`, `RoadFoe.cs`, `RoadTownWork.cs`, `RoadTownShop.cs`, `RoadTownBud.cs`, `Fx/MaskClimbHud.cs`; shaders `PaperRoad`, `RoadTown`, `PaperGold`, `PaperShade`, `PaperStack`; scripts `climb_cut.py` (the paper kit), `climb_tree.py`, `climb_village.py`, `climb_wood.py`, `climb_things.py`, `climb_foes.py`, `climb_flat.py`, `climb_paperblocks.py`. Gone: "Swap with", the painted empty city (`bg_road_city`, `bg_road_city_night`).
