@@ -279,7 +279,7 @@ namespace Drakepg
                     Torso(0,0, 100,0, 100,51, 80,66, 44,63, 0,55);
                     break;
                 default:
-                    if (!ClimbRig()) Torso(0,0, 100,0, 100,100, 0,100);
+                    if (!CutRig() && !ClimbRig()) Torso(0,0, 100,0, 100,100, 0,100);
                     break;
             }
         }

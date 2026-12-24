@@ -13,8 +13,9 @@ namespace Drakepg
     {
         public static readonly Color Ink = Design.Hex(0x2b2033), Brown = Design.Hex(0x2b1c10), Cream = Design.Hex(0xf6ead3), Night = Design.Hex(0x070b16),
             Deep = Design.Hex(0x150e1d), Dim = Design.Hex(0xa99bab), Quiet = Design.Hex(0x5a4d5c), Green = Design.Hex(0x2f7d2b), Red = Design.Hex(0xe8593c), Gold = Design.Hex(0xf0bf55);
-        static readonly Color SheetTop = Design.Hex(0xf3e6ca), SheetFoot = Design.Hex(0xdcc79c), SheetSide = Design.Hex(0x8f7750), Light = Design.Hex(0xfffaf0),
-            GoldTop = Design.Hex(0xffdc85), GoldFoot = Design.Hex(0xe6ab3f), GoldSide = Design.Hex(0xa87526), GoldGlow = Design.Hex(0xffb02a), SlotInk = Design.Hex(0x1a1222),
+        static readonly Color SheetTop = Design.Hex(0xf3e6ca), SheetFoot = Design.Hex(0xe8d7b1), SheetSide = Design.Hex(0x8f7750), Light = Design.Hex(0xfffaf0),
+            GoldTop = Design.Hex(0xffdc85), GoldFoot = Design.Hex(0xf0bb52), GoldSide = Design.Hex(0xa87526),
+            PlateTop = Design.Hex(0x40376b), PlateLit = Design.Hex(0x584c8e), PlateSide = Design.Hex(0x221b3f),
             Floor = Design.Hex(0xcbb68c), FloorGold = Design.Hex(0xe9b94f);
         /// <summary>Words on what is pressed into the card: not to be had yet.</summary>
         public static readonly Color Faint = Design.Hex(0x503f2d);
@@ -100,6 +101,18 @@ namespace Drakepg
             p.Stroke();
         }
 
+        /// <summary>The hard shade a card throws, `far` px down and to the left: the lamp hangs up on the right, here as on the road (RoadStage.Fall).</summary>
+        public static void Cast(MeshGenerationContext ctx, Vector2[] pts, float far) => Soft(ctx, pts, -.55f * far, far, 1.8f, Shade);
+        static readonly Color Shade = new Color(.055f, .035f, .13f, .52f);
+
+        /// <summary>A flat oval, `rx` px to each side of `at`: the shade of what stands there.</summary>
+        public static void Oval(MeshGenerationContext ctx, Vector2 at, float rx, float ry, Color c)
+        {
+            var pts = new Vector2[40];
+            for (int i = 0; i < pts.Length; i++) { float t = i * 2 * Mathf.PI / pts.Length; pts[i] = at + new Vector2(rx * Mathf.Cos(t), ry * Mathf.Sin(t)); }
+            Fill(ctx, pts, c);
+        }
+
         /// <summary>The shape as a soft spot of shade or light: full `spread` px inside its edge, gone `spread` px outside.</summary>
         public static void Soft(MeshGenerationContext ctx, Vector2[] pts, float x, float y, float spread, Color c) => Spread(ctx, pts, x, y, spread, 9, _ => c);
 
@@ -150,19 +163,17 @@ namespace Drakepg
         /// lying on another sheet, close to it, with little shade.</summary>
         public static void Sheet(MeshGenerationContext ctx, Vector2[] pts, float thick = 4, float lit = 0, bool piece = false)
         {
-            if (piece) Soft(ctx, pts, .7f, 3 + thick, 5, new Color(0, 0, 0, .34f));
-            else Soft(ctx, pts, 2, 7, 12, new Color(0, 0, 0, .62f));
+            Cast(ctx, pts, piece ? 3 + thick : 5 + thick);
             Fill(ctx, Moved(pts, 0, thick), SheetSide);
             Fill(ctx, pts, Color.Lerp(SheetTop, Color.white, .45f * lit), Color.Lerp(SheetFoot, SheetTop, .7f * lit));
             Rim(ctx, pts, new Color(Light.r, Light.g, Light.b, .7f), 1.4f);
         }
 
-        /// <summary>A gold piece in a slot: it can be pressed now. `lit`: the pointer is on it. `glow`: how much light it throws on the card.</summary>
-        public static void GoldPiece(MeshGenerationContext ctx, float x, float y, float w, float h, float cut, float lit, float glow = .8f)
+        /// <summary>A piece of gold card: it can be pressed now. `lit`: the pointer is on it.</summary>
+        public static void GoldPiece(MeshGenerationContext ctx, float x, float y, float w, float h, float cut, float lit)
         {
             var slot = Box(x, y, w, h, cut);
-            Fill(ctx, slot, SlotInk);
-            Soft(ctx, slot, 0, 0, 10 + 3 * lit, new Color(GoldGlow.r, GoldGlow.g, GoldGlow.b, glow));
+            Cast(ctx, slot, 4);
             Fill(ctx, slot, GoldSide);
             var top = Box(x, y - 1.4f, w, h - 1.6f, cut);
             Fill(ctx, top, Color.Lerp(GoldTop, Color.white, .5f * lit), Color.Lerp(GoldFoot, GoldTop, .75f * lit));
@@ -189,27 +200,35 @@ namespace Drakepg
             Line(ctx, new Color(Light.r, Light.g, Light.b, .95f), 1.6f, new Vector2(x + cut, y + h + .4f), new Vector2(x + w - cut, y + h + .4f));
         }
 
-        /// <summary>The dark falls in from the top of the picture, under the words that stand there.</summary>
-        public static void Dusk(MeshGenerationContext ctx, float high)
-        {
-            Color a = Night, b = Night, c = Night;
-            a.a = .92f; b.a = .66f; c.a = 0;
-            ClimbSkin.Quad(ctx, new Rect(-4, -4, 1288, high * .55f + 4), a, a, b, b);
-            ClimbSkin.Quad(ctx, new Rect(-4, high * .55f, 1288, high * .45f), b, b, c, c);
-        }
-
-        /// <summary>The dark comes in from one side, under the last words, and leaves the other side to be seen.</summary>
+        /// <summary>Two sheets of night paper come in from one side, under the last words, and leave the other side to be seen, a little darker.</summary>
         public static void Side(MeshGenerationContext ctx, bool left)
         {
-            float[] at = { -4, 400, 660, 1284 }, much = { .86f, .74f, .34f, .28f };
-            for (int i = 0; i < 3; i++)
+            Vector2[] Sheet(float top, float foot)
             {
-                Color a = Night, b = Night;
-                a.a = much[i]; b.a = much[i + 1];
-                if (left) ClimbSkin.Quad(ctx, new Rect(at[i], -4, at[i + 1] - at[i], 728), a, b, b, a);
-                else ClimbSkin.Quad(ctx, new Rect(1280 - at[i + 1], -4, at[i + 1] - at[i], 728), b, a, a, b);
+                // Clockwise with y down, as Soft wants it.
+                if (left) return new[] { new Vector2(-30, -30), new Vector2(top, -30), new Vector2(foot, 750), new Vector2(-30, 750) };
+                return new[] { new Vector2(1280 - top, -30), new Vector2(1310, -30), new Vector2(1310, 750), new Vector2(1280 - foot, 750) };
             }
+            Fill(ctx, new[] { new Vector2(-4, -4), new Vector2(1284, -4), new Vector2(1284, 724), new Vector2(-4, 724) }, new Color(Night.r, Night.g, Night.b, .30f));
+            var under = Sheet(640, 560);
+            Fill(ctx, Moved(under, left ? 9 : -9, 0), Shade);
+            Fill(ctx, under, NightEdge);
+            var over = Sheet(588, 520);
+            Fill(ctx, Moved(over, left ? 8 : -8, 0), Shade);
+            Fill(ctx, over, NightSheet);
         }
+
+        /// <summary>Two sheets of the same night paper right across the picture, from y0 to y1: what is written on them stands clear of the road. `down`:
+        /// they hang from the top (else they rise from the foot).</summary>
+        public static void Sheets(MeshGenerationContext ctx, float y0, float y1, bool down)
+        {
+            void Lay(float a, float b, Color c) => Fill(ctx, new[] { new Vector2(-4, a), new Vector2(1284, a), new Vector2(1284, b), new Vector2(-4, b) }, c);
+            if (down) Lay(y0, y1 + 7, Shade);
+            Lay(y0, y1, NightEdge);
+            if (down) Lay(y0, y1 - 2, Shade);
+            Lay(down ? y0 : y0 + 7, down ? y1 - 7 : y1, NightSheet);
+        }
+        static readonly Color NightSheet = Design.Hex(0x1d1a3d), NightEdge = Design.Hex(0x352d63);
 
         // --- Pieces of a sheet ---
 
@@ -326,7 +345,7 @@ namespace Drakepg
             return l;
         }
 
-        /// <summary>The same with a soft dark strip behind the whole line, where leaves and lights lie under it. `all`: the strip with its words.</summary>
+        /// <summary>The same on a small card of night paper, where leaves and lights lie under it. `all`: the card with its words.</summary>
         public static Label Strip(VisualElement parent, float x, float y, string text, float size, Color c, out VisualElement all, bool title = false)
         {
             const float wide = 420;
@@ -335,14 +354,18 @@ namespace Drakepg
             var strip = all = Part(parent, x - wide * .5f, y - high * .5f, wide, high, ctx =>
             {
                 float w = l == null ? 0 : l.layout.width;
-                if (w > 1) Soft(ctx, Box((wide - w) * .5f - 4, (high - size) * .5f, w + 8, size, 5), 0, 0, 10, new Color(Night.r, Night.g, Night.b, .62f));
+                if (w <= 1) return;
+                var card = Box((wide - w) * .5f - 11, (high - size) * .5f - 4, w + 22, size + 10, 5);
+                Cast(ctx, card, 4);
+                Fill(ctx, Moved(card, 0, 2), PlateSide);
+                Fill(ctx, card, PlateTop);
             });
             l = Lamp(all, wide * .5f, high * .5f, text, size, c, .5f, title);
             l.RegisterCallback<GeometryChangedEvent>(_ => strip.MarkDirtyRepaint());
             return l;
         }
 
-        /// <summary>A small dark plate with a thin line, for what is always there and seldom pressed. `word`: what stands on it.</summary>
+        /// <summary>A small card of night paper, for what is always there and seldom pressed. `word`: what stands on it.</summary>
         public static VisualElement Plate(VisualElement parent, float cx, float cy, float w, float h, string text, float size, Action act, string id, out Label word)
         {
             var hit = Ui.Rect(parent, cx - w * .5f, cy - h * .5f, w, h, Color.clear);
@@ -351,9 +374,10 @@ namespace Drakepg
             float lit = 0;
             hit.generateVisualContent += ctx =>
             {
-                var box = Box(1, 1, w - 2, h - 2, 4);
-                Fill(ctx, box, new Color(Night.r, Night.g, Night.b, .78f));
-                Rim(ctx, box, new Color(Cream.r, Cream.g, Cream.b, .45f + .5f * lit), 1.4f);
+                var box = Box(0, 0, w, h - 2, 5);
+                Cast(ctx, box, 5);
+                Fill(ctx, Moved(box, 0, 2.5f), PlateSide);
+                Fill(ctx, box, Color.Lerp(PlateTop, PlateLit, lit));
             };
             var l = word = Word(hit, w * .5f, h * .5f, text, size, Cream, .5f, false, true);
             void Over(bool on) { lit = on ? 1 : 0; l.style.color = on ? Color.white : Cream; hit.MarkDirtyRepaint(); }
@@ -379,7 +403,7 @@ namespace Drakepg
             Ui.Size(seen, w, h);
             hit.Add(seen);
             float lit = 0;
-            seen.generateVisualContent += ctx => { if (gold) GoldPiece(ctx, 0, 0, w, h, 6, lit, .5f); else Sheet(ctx, Box(0, 0, w, h, 6), 3, lit, true); };
+            seen.generateVisualContent += ctx => { if (gold) GoldPiece(ctx, 0, 0, w, h, 6, lit); else Sheet(ctx, Box(0, 0, w, h, 6), 3, lit, true); };
             Word(seen, w * .5f, h * .5f - 1, text, size, gold ? Brown : Ink, .5f, true);
             void Over(bool on) { lit = on ? 1 : 0; seen.style.translate = new Translate(0, on ? -2 : 0); seen.MarkDirtyRepaint(); if (on) Sfx.Once("tap", 1.2f, .05f); }
             hit.RegisterCallback<PointerEnterEvent>(_ => Over(true));

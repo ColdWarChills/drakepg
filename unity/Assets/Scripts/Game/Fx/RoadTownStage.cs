@@ -6,9 +6,9 @@ namespace Drakepg
 {
     /// <summary>
     /// The picture of the town between two fights (2026-12-24, his "a better menu, maybe a city like we used to, but everything
-    /// must be clear", then "the city could use some overhaul"): a village of paper houses by night round one square, whose rings of
-    /// sky and houses light up from the great tree outward as it grows (RoadTownTree), and at its foot the road the three stand on
-    /// (Resources/Fx/RoadTown.shader). The sign on the road and who waits behind it is RoadTownWay, the stall RoadTownShop, who works by
+    /// must be clear", then "the city could use some overhaul"): a village of paper houses by night round one square (scripts/climb_village.py),
+    /// whose rings of sky and houses light up one by one from the great tree outward as it grows (RoadTownTree), and at its foot the road the
+    /// three stand on (Resources/Fx/RoadTown.shader). The sign on the road and who waits behind it is RoadTownWay, the stall RoadTownShop, who works by
     /// the tree RoadTownWork.
     /// </summary>
     internal sealed class RoadTownStage
@@ -25,30 +25,25 @@ namespace Drakepg
         public float Grown, Seam;
         /// <summary>Light that runs once through the rings of the sky, 1 to 0 (the blossom opens).</summary>
         public float Beat;
-        /// <summary>The one thing that is gold just now: its middle and half its size; and how much light it throws.</summary>
-        public Vector4 Sign;
-        public float SignGlow;
 
         static readonly int WayId = Shader.PropertyToID("_TownWay"), BeatId = Shader.PropertyToID("_TownBeat"),
-            SignId = Shader.PropertyToID("_TownSign"), GlowId = Shader.PropertyToID("_TownGlow"), PartId = Shader.PropertyToID("_Part"), CardId = Shader.PropertyToID("_Card");
+            PartId = Shader.PropertyToID("_Part"), CardId = Shader.PropertyToID("_Card");
         readonly Material[] materials = new Material[2];
         readonly Mesh[] sheets = new Mesh[2];
         float clock;
 
         public RoadTownStage(Transform world)
         {
-            // Warm light from the tree, on whoever stands there.
-            PaperLight.Place(new Vector2(Tree.x - 60, 330), 900, .6f, Design.Hex(0xfff0d2), .9f, new Color(.80f, .72f, .78f));
-            PaperLight.Dark(Vector2.zero, 0, Color.white, 1, Vector4.zero);
+            // The same lamp as on the road.
+            RoadStage.Light(640);
             Shader.SetGlobalVector("_PaperFigure", new Vector4(1.1f, 1.05f, .97f, 1));
             var shader = Resources.Load<Shader>("Fx/RoadTown");
-            string key = Art.Has("bg_road_village") ? "bg_road_village" : "bg_road_city";
-            var day = Art.Get(key);
-            var night = Art.Get(key + "_night");
+            var day = Art.Get("bg_road_village");
+            var night = Art.Get("bg_road_village_night");
             if (shader == null || !shader.isSupported || day == null || night == null)
             {
-                // The painting as it is, with every light on.
-                Debug.LogWarning("The city's picture or its shader is missing.");
+                // The picture as it is, with every light on.
+                Debug.LogWarning("The village's picture or its shader is missing.");
                 if (day == null) return;
                 var plain = new GameObject("city").AddComponent<SpriteRenderer>();
                 plain.transform.SetParent(world, false);
@@ -108,8 +103,6 @@ namespace Drakepg
                 if (m == null) continue;
                 m.SetFloat(BeatId, Beat);
                 m.SetVector(WayId, new Vector4(Grown, clock, Seam, 0));
-                m.SetVector(SignId, Sign);
-                m.SetFloat(GlowId, SignGlow);
             }
         }
     }

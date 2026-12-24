@@ -7,9 +7,9 @@ namespace Drakepg
 {
     /// <summary>
     /// All six heroes in one row along the top of their page (2026-12-24, his "a more general interface to see all the unlocked heroes and
-    /// locked ones"): on the left the three who go, as they walk, on the right the others. Under each his name and the one thing to
-    /// know of him: his level, or that the tree brings him. Who is not his yet is a dark shape with a rim in
-    /// his colour. A line in his own colour lies under the one the page is about.
+    /// locked ones"): on the left the three who go, as they walk, on the right those at home. Under each his name and the one thing to
+    /// know of him, his level. Who is not his yet is a shape of dark paper without a name (RoadShape), only that the tree brings him is said there; the
+    /// moment he joins he turns over. A line in his own colour lies under the one the page is about.
     /// </summary>
     internal sealed class RoadShelf
     {
@@ -17,7 +17,8 @@ namespace Drakepg
         /// <summary>The line under all of it.</summary>
         public const float Foot = Top + High + 5;
         const int N = 6;
-        const float LeapTime = .5f;
+        /// <summary>Slow enough to see who goes where.</summary>
+        const float LeapTime = .9f;
 
         /// <summary>One of the six places: what is written there, and what feels the pointer.</summary>
         sealed class Place
@@ -25,7 +26,7 @@ namespace Drakepg
             public float X;
             public VisualElement Mark;
             public Label Name, Says;
-            /// <summary>Seconds he still says that he keeps up; what stands there after it.</summary>
+            /// <summary>Seconds he still says what has just become of him; what stands there after it.</summary>
             public float Rose;
             public string Line;
             public Color Ink;
@@ -38,11 +39,13 @@ namespace Drakepg
             public int Kind, At;
             public VisualElement Box;
             public Vector2 Feet;
-            /// <summary>Where he leaps from (a place), and how far he is; under 0: he stands.</summary>
+            /// <summary>Where he leaps from (a place), how high, and how far he is; under 0: he stands.</summary>
             public int From;
-            public float T = -1, Pop;
+            public float High, T = -1, Pop;
         }
 
+        /// <summary>What stands over the three on the right.</summary>
+        readonly Label others;
         readonly RoadGains gains;
         readonly Func<bool> ready;
         readonly Action<int> press;
@@ -61,7 +64,7 @@ namespace Drakepg
             {
                 for (int side = 0; side < 2; side++) RoadCut.Sheet(ctx, RoadCut.Box(Edge(side), Top, Wide, High, 6), 4);
             });
-            for (int side = 0; side < 2; side++) RoadCut.Lamp(parent, Edge(side) + Wide * .5f, 15, side == 0 ? "Team" : "Others", 17, new Color(RoadCut.Cream.r, RoadCut.Cream.g, RoadCut.Cream.b, .86f), .5f);
+            for (int side = 0; side < 2; side++) others = RoadCut.Lamp(parent, Edge(side) + Wide * .5f, 15, side == 0 ? "Team" : "", 17, new Color(RoadCut.Cream.r, RoadCut.Cream.g, RoadCut.Cream.b, .86f), .5f);
             for (int i = 0; i < N; i++)
             {
                 int at = i;
@@ -94,30 +97,42 @@ namespace Drakepg
             return 0;
         }
 
-        /// <summary>His picture at this place.</summary>
-        void Stand(int at, int kind)
+        /// <summary>His picture at this place. `turns`: his dark shape stood there until now, and turns over.</summary>
+        void Stand(int at, int kind, bool turns = false)
         {
             var f = figures[at];
             f?.Box.RemoveFromHierarchy();
             figures[at] = f = new Figure { Kind = kind, At = at, From = at };
             bool his = gains.Owns(kind);
-            var still = RoadBody.Portrait(kind, his ? gains.Holds[kind] : 0, Tall, !his);
+            int arm = his ? gains.Holds[kind] : 0;
+            var still = RoadBody.Portrait(kind, arm, Tall, !his);
             float w = still?.Wide ?? 96, h = still?.High ?? 96;
             f.Feet = still?.Feet ?? new Vector2(48, 96);
             f.Box = RoadCut.Part(bodies, 0, 0, w, h);
             f.Box.usageHints = UsageHints.DynamicTransform;
             f.Box.style.transformOrigin = new TransformOrigin(f.Feet.x, f.Feet.y);
             var feet = f.Feet;
-            RoadCut.Part(f.Box, 0, 0, w, h, ctx => ClimbRack.Glow(ctx, feet + new Vector2(2, 0), 46, 8, new Color(.03f, .02f, .09f, .55f)));
+            RoadCut.Part(f.Box, 0, 0, w, h, ctx => RoadCut.Oval(ctx, feet + new Vector2(-6, 0), 40, 5.5f, new Color(.24f, .14f, .10f, .42f)));
             if (still == null) { new ClimbMask(f.Box, 48, 52, 82, kind).style.opacity = his ? 1 : .4f; Put(f); return; }
-            // The card's thickness, then he.
-            foreach (var (down, ink) in new[] { (2.4f, his ? new Color(.36f, .30f, .27f) : new Color(.05f, .05f, .12f)), (0f, Color.white) })
+            // The box is moved in every frame; what turns over lies in it.
+            var on = RoadCut.Part(f.Box, 0, 0, w, h);
+            on.style.transformOrigin = new TransformOrigin(f.Feet.x, f.Feet.y);
+            var face = Face(on, still, !his);
+            if (turns && his) RoadShape.Turn(on, Face(on, RoadBody.Portrait(kind, arm, Tall, true), true), face);
+            Put(f);
+        }
+
+        /// <summary>The card's thickness, then he.</summary>
+        static VisualElement Face(VisualElement on, RoadBody.Still still, bool dark)
+        {
+            var face = RoadCut.Part(on, 0, 0, still.Wide, still.High);
+            foreach (var (down, ink) in new[] { (2.4f, dark ? new Color(.05f, .05f, .12f) : new Color(.36f, .30f, .27f)), (0f, Color.white) })
             {
-                var e = RoadCut.Part(f.Box, 0, down, w, h);
+                var e = RoadCut.Part(face, 0, down, still.Wide, still.High);
                 e.style.backgroundImage = still.Picture;
                 e.style.unityBackgroundImageTintColor = ink;
             }
-            Put(f);
+            return face;
         }
 
         /// <summary>What has to be known of him, in one line. `calls`: something waits there for a press.</summary>
@@ -138,13 +153,17 @@ namespace Drakepg
         public void Say(int kind)
         {
             chosen = kind;
+            // Whoever of them is his stays at home. With none of them his nobody does: the tree has one for him, or not yet.
+            others.text = Array.Exists(gains.Rest, gains.Owns) ? "At home" : gains.Open ? "Choose one" : "";
             for (int i = 0; i < N; i++)
             {
                 int k = KindAt(i);
                 var p = places[i];
                 bool his = gains.Owns(k);
-                p.Name.text = ClimbBook.MaskNames[k];
-                p.Name.style.color = his ? RoadCut.Of(k) : Color.Lerp(RoadCut.Of(k), RoadCut.Quiet, .6f);
+                // Who is not his yet has no name: the one line stands in the middle.
+                p.Name.text = his ? ClimbBook.MaskNames[k] : "";
+                p.Name.style.color = RoadCut.Of(k);
+                p.Says.style.top = Top + (his ? 36.5f : High * .5f);
                 p.Line = Line(gains, k, out bool calls);
                 p.Ink = calls ? RoadCut.Calls : his ? RoadCut.Ink : RoadCut.Faint;
                 p.Rose = 0;
@@ -164,25 +183,30 @@ namespace Drakepg
         /// <summary>He rests and has a level more for nothing, as strong as the weakest of the three: for a moment his line says why.</summary>
         public void Keeps(int kind, int level)
         {
-            int at = PlaceOf(kind);
-            var p = places[at];
-            p.Says.text = $"Keeps up: level {level}";
-            p.Says.style.color = RoadCut.Green;
-            p.Rose = 2.8f;
-            figures[at].Pop = 1;
+            Tells(kind, $"Keeps up: level {level}", 2.8f);
+            figures[PlaceOf(kind)].Pop = 1;
         }
 
-        /// <summary>He is his now, or holds another weapon.</summary>
-        public void Anew(int kind)
+        /// <summary>His line says this in green for so many seconds.</summary>
+        public void Tells(int kind, string what, float time)
+        {
+            var p = places[PlaceOf(kind)];
+            p.Says.text = what;
+            p.Says.style.color = RoadCut.Green;
+            p.Rose = time;
+        }
+
+        /// <summary>He holds another weapon, or he is his now (`turns`: he turns over).</summary>
+        public void Anew(int kind, bool turns = false)
         {
             int at = PlaceOf(kind);
-            Stand(at, kind);
-            figures[at].Pop = 1;
+            Stand(at, kind, turns);
+            if (!turns) figures[at].Pop = 1;
         }
 
-        /// <summary>These two have changed places (RoadGains.Swap): they leap past each other. Who goes stands where his way of walking puts him, so
-        /// the others of the three may move too.</summary>
-        public void Changed()
+        /// <summary>`goes` has taken the place of `stays` (RoadGains.Swap): they leap past each other, he high over the other one. Who goes stands where his
+        /// way of walking puts him, so the others of the three may move too.</summary>
+        public void Change(int goes, int stays)
         {
             var were = (Figure[])figures.Clone();
             for (int i = 0; i < N; i++)
@@ -194,8 +218,10 @@ namespace Drakepg
                 f.From = f.At;
                 f.At = i;
                 f.T = 0;
+                f.High = k == goes ? 58 : k == stays ? 26 : 12;
                 f.Box.BringToFront();
             }
+            figures[PlaceOf(goes)].Box.BringToFront();
         }
 
         static void Mark(MeshGenerationContext ctx, Place p, int kind)
@@ -211,9 +237,11 @@ namespace Drakepg
             float x = p.X, up = 4 * p.Lift, size = 1 + .10f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(f.Pop)) + .035f * p.Lift;
             if (f.T >= 0)
             {
-                float u = MaskClimbScreen.Smooth(0, 1, f.T / LeapTime), far = Mathf.Abs(places[f.From].X - x);
+                float u = MaskClimbScreen.Smooth(0, 1, f.T / LeapTime), arc = 4 * u * (1 - u);
                 x = Mathf.Lerp(places[f.From].X, x, u);
-                up += 4 * Mathf.Min(34, 12 + far * .08f) * u * (1 - u);
+                up += f.High * arc;
+                // Up there he is a little smaller: his head stays in the picture.
+                size *= 1 - .0036f * f.High * arc;
             }
             f.Box.style.translate = new Translate(x - f.Feet.x, Top + 2 - f.Feet.y - up);
             f.Box.style.scale = new Scale(new Vector3(size, size, 1));
@@ -230,7 +258,7 @@ namespace Drakepg
             }
             foreach (var f in figures)
             {
-                if (f.T >= 0 && (f.T += dt) >= LeapTime) { f.T = -1; Sfx.Once("paper_land", .9f, .08f); }
+                if (f.T >= 0 && (f.T += dt) >= LeapTime) { f.T = -1; f.Pop = 1; Sfx.Once("paper_land", .9f, .08f); }
                 f.Pop = Mathf.Max(0, f.Pop - dt * 2.6f);
                 Put(f);
             }

@@ -124,7 +124,8 @@ namespace Drakepg.EditorTools
         /// <summary>The town and the heroes' screen as he would use them, step by step, with pictures: `start` is what is won, `brought` what the last fight brought. A line of
         /// `script` is "wait 60" (frames), "press road-hero-6", "point road-block-3", "off road-block-3", "keep name" (a picture), or
         /// "strip name 4 20" (a sheet of 20 small pictures, one every 4 frames; "strip name 4 20 0 100 640 360" only this part). "title" as the first line: the
-        /// game has just been started, its name stands there.</summary>
+        /// game has just been started, its name stands there. "Who stays home?" is road-stay-[kind], and in the town road-stay-self as well; it comes after
+        /// road-take-[kind] there, on the heroes' screen after road-team or taking somebody with road-pay. A page takes no press for half a second.</summary>
         public static string Town(string folder, RoadGains start, int brought, params string[] script)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
@@ -229,17 +230,20 @@ namespace Drakepg.EditorTools
             return g;
         }
 
+        /// <summary>The thing with this name; of two the one on top: a page over the heroes' screen has a "Back" of its own.</summary>
+        static UnityEngine.UIElements.VisualElement Thing(GameScreen s, string name) => UnityEngine.UIElements.UQueryExtensions.Query(s.Root, name).Last();
+
         /// <summary>The pointer comes onto the thing with this name.</summary>
         static void Point(GameScreen s, string name)
         {
-            var e = UnityEngine.UIElements.UQueryExtensions.Q(s.Root, name);
+            var e = Thing(s, name);
             if (e == null) { Debug.LogWarning("RoadDrive: nothing is called " + name); return; }
             using (var on = UnityEngine.UIElements.PointerEnterEvent.GetPooled()) { on.target = e; e.SendEvent(on); }
         }
 
         static void Leave(GameScreen s, string name)
         {
-            var e = UnityEngine.UIElements.UQueryExtensions.Q(s.Root, name);
+            var e = Thing(s, name);
             if (e == null) return;
             using (var off = UnityEngine.UIElements.PointerLeaveEvent.GetPooled()) { off.target = e; e.SendEvent(off); }
         }
@@ -247,7 +251,7 @@ namespace Drakepg.EditorTools
         /// <summary>A press on the thing with this name, as the mouse would do it.</summary>
         static void Press(GameScreen s, string name)
         {
-            var e = UnityEngine.UIElements.UQueryExtensions.Q(s.Root, name);
+            var e = Thing(s, name);
             if (e == null) { Debug.LogWarning("RoadDrive: nothing is called " + name); return; }
             var how = new Event { type = EventType.MouseDown, button = 0, mousePosition = e.worldBound.center };
             using (var down = UnityEngine.UIElements.PointerDownEvent.GetPooled(how)) { down.target = e; e.SendEvent(down); }

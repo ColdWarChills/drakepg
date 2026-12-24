@@ -188,7 +188,7 @@ namespace Drakepg
                 pivot.localRotation = Quaternion.Euler(0, 0, angle);
                 pivot.localScale = new Vector3(start.x * size * (Mathf.Abs(over) < .12f ? .12f : over), start.y * size, 1);
                 MaskClimbScreen.CardOn(body, at.x, floor, dark: Smooth(floor + 20, floor + 190, at.y) * .92f);
-                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - at.y), unit, unit * .6f, tall, .5f * (1 - Smooth(.12f, .5f, u)));
+                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - at.y), unit, unit * .6f, tall, .5f * (1 - Smooth(.12f, .5f, u)), RoadStage.Hard, RoadStage.Fall);
             }, Ease.Linear).OnComplete(() =>
             {
                 fx.Flung--;

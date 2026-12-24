@@ -78,8 +78,8 @@ namespace Drakepg
         public sealed class Still { public Texture2D Picture; public float Wide, High; public Vector2 Feet; }
         static readonly Dictionary<string, Still> stills = new Dictionary<string, Still>();
 
-        /// <summary>`tall`: how high he would stand on the road's own measure of 200. `dark`: only his shape, with a rim in his colour: he is not
-        /// his yet. Null where this machine cannot make it, or he has no body.</summary>
+        /// <summary>`tall`: how high he would stand on the road's own measure of 200. `dark`: only his shape (RoadShape): he is not his yet. Null
+        /// where this machine cannot make it, or he has no body.</summary>
         public static Still Portrait(int kind, int arm, float tall, bool dark = false)
         {
             if (!Drawn(kind, arm, out string name, out var doll, out var sheet)) return null;
@@ -104,7 +104,7 @@ namespace Drakepg
                 material.mainTexture = sheet.texture;
                 material.SetPass(0);
                 GL.Begin(GL.QUADS);
-                GL.Color(dark ? Unmet : Color.white);
+                GL.Color(dark ? RoadShape.Dark : Color.white);
                 for (int i = 0; i < RoadDoll.Parts; i++)
                 {
                     if (doll.Of[i] == null) continue;
@@ -118,7 +118,7 @@ namespace Drakepg
                     }
                 }
                 GL.End();
-            }, (dark ? 1.9f : 3.2f) * fine, dark ? Color.Lerp(Dusky, MaskClimbScreen.Light(kind), .55f) : Cream);
+            }, (dark ? RoadShape.Edge : 3.2f) * fine, dark ? RoadShape.Rim : Cream);
             return stills[key] = still;
         }
 
@@ -133,15 +133,15 @@ namespace Drakepg
         }
 
         static readonly Dictionary<string, Texture2D> cuts = new Dictionary<string, Texture2D>();
-        static readonly Color Unmet = Design.Hex(0x1b1f3d), Dusky = Design.Hex(0x7f7a9c);
         /// <summary>px of air round a cut-out.</summary>
         public const float CutAir = 7;
 
         /// <summary>A picture of the art, `tall` px high and CutAir px round it, with the pale border of everything on the road. `turned`: it
-        /// looks the other way; `rimmed`: the art has that border already. Null where this machine cannot make it.</summary>
-        public static Texture2D Cut(string key, float tall, bool turned = false, bool rimmed = false)
+        /// looks the other way; `rimmed`: the art has that border already; `dark`: only its shape (RoadShape). Null where this machine cannot
+        /// make it.</summary>
+        public static Texture2D Cut(string key, float tall, bool turned = false, bool rimmed = false, bool dark = false)
         {
-            string name = $"{key} {Mathf.RoundToInt(tall)}{(turned ? " turned" : "")}{(rimmed ? " rimmed" : "")}";
+            string name = $"{key} {Mathf.RoundToInt(tall)}{(turned ? " turned" : "")}{(rimmed ? " rimmed" : "")}{(dark ? " dark" : "")}";
             if (cuts.TryGetValue(name, out var had) && had != null) return had;
             var art = Art.Has(key) ? Art.Get(key) : null;
             if (art == null || (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0 || !Ready()) return null;
@@ -155,7 +155,7 @@ namespace Drakepg
                 material.mainTexture = art.texture;
                 material.SetPass(0);
                 GL.Begin(GL.QUADS);
-                GL.Color(Color.white);
+                GL.Color(dark ? RoadShape.Dark : Color.white);
                 var r = art.rect;
                 float tw = art.texture.width, th = art.texture.height;
                 foreach (var (x, y) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
@@ -164,8 +164,59 @@ namespace Drakepg
                     GL.Vertex3(air + x * (w - 2 * air), air + y * high, 0);
                 }
                 GL.End();
-            }, (rimmed ? .5f : 3.4f) * fine, Cream);
+            }, (dark ? RoadShape.Edge : rimmed ? .5f : 3.4f) * fine, dark ? RoadShape.Rim : Cream);
             return cuts[name] = made;
+        }
+
+        static readonly Dictionary<Sprite, Sprite> shapes = new Dictionary<Sprite, Sprite>();
+        static Material cutter;
+
+        /// <summary>The dark shape (RoadShape) of a picture that stands in the town, `size` times as big as it is made: as big as that and standing on the same
+        /// spot, so one takes the other's place. The soft shade such a picture is painted with is cut away. Null where this machine cannot make it.</summary>
+        public static Sprite Shape(Sprite art, float size)
+        {
+            if (art == null || Fx.AlphaMaterial == null || (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0 || !Ready()) return null;
+            if (shapes.TryGetValue(art, out var had) && had != null) return had;
+            if (cutter == null)
+            {
+                // It lays no ink down, it takes away: what is there stays as far as the picture is solid.
+                cutter = new Material(Fx.AlphaMaterial) { name = "cutter", hideFlags = HideFlags.DontSave };
+                cutter.SetFloat("_SrcBlend", (float)BlendMode.Zero);
+                cutter.SetFloat("_DstBlend", (float)BlendMode.SrcAlpha);
+            }
+            var r = art.rect;
+            float tw = art.texture.width, th = art.texture.height;
+            // Its own px for one of the stage's.
+            float unit = art.pixelsPerUnit / Design.PixelsPerUnit / size;
+            int air = Mathf.CeilToInt(RoadShape.Edge * unit) + 2, w = Mathf.RoundToInt(r.width) + 2 * air, h = Mathf.RoundToInt(r.height) + 2 * air;
+            var made = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = art.name + " dark", filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            made.Apply(false, true);
+            void Lay()
+            {
+                foreach (var (x, y) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
+                {
+                    GL.TexCoord2((r.x + x * r.width) / tw, (r.y + y * r.height) / th);
+                    GL.Vertex3(air + x * r.width, air + y * r.height, 0);
+                }
+            }
+            Paint(w, h, made, () =>
+            {
+                material.mainTexture = cutter.mainTexture = art.texture;
+                material.SetPass(0);
+                GL.Begin(GL.QUADS);
+                GL.Color(RoadShape.Dark);
+                Lay();
+                GL.End();
+                cutter.SetPass(0);
+                GL.Begin(GL.QUADS);
+                GL.Color(Color.white);
+                for (int i = 0; i < 5; i++) Lay();
+                GL.End();
+            }, RoadShape.Edge * unit, RoadShape.Rim);
+            var pin = art.pivot + new Vector2(air, air);
+            var shape = Sprite.Create(made, new Rect(0, 0, w, h), new Vector2(pin.x / w, pin.y / h), art.pixelsPerUnit, 0, SpriteMeshType.FullRect, Vector4.zero, false);
+            shape.hideFlags = HideFlags.DontSave;
+            return shapes[art] = shape;
         }
 
         // The picture goes when the hero does.
@@ -202,8 +253,12 @@ namespace Drakepg
             if (still && Pose.Lies) return;
             still = Pose.Lies;
             draw ??= Pieces;
-            Paint(w, h, live, draw, Border * fine, Cream);
+            Paint(w, h, live, draw, (Dark ? RoadShape.Edge / Mathf.Max(.4f, Seen) : Border) * fine, Dark ? RoadShape.Rim : Cream);
         }
+
+        /// <summary>He is only a shape of dark paper (RoadShape): not his yet. How big he is seen: the rim stays as thin as everywhere.</summary>
+        public bool Dark;
+        public float Seen = 1;
 
         /// <summary>What draws the gold edge of a mask that was made stronger: his own picture once more, right behind him, pushed out
         /// and filled with a flat gold no light changes (Resources/Fx/PaperGold.shader). Null where this machine cannot draw it.</summary>
@@ -248,7 +303,7 @@ namespace Drakepg
             material.mainTexture = sheet.texture;
             material.SetPass(0);
             GL.Begin(GL.QUADS);
-            GL.Color(Color.white);
+            GL.Color(Dark ? RoadShape.Dark : Color.white);
             for (int i = 0; i < RoadDoll.Parts; i++) if (doll.Of[i] != null) Piece(i);
             GL.End();
         }

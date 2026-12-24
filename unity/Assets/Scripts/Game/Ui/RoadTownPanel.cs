@@ -8,7 +8,8 @@ namespace Drakepg
     /// <summary>
     /// The one kind of page the town has (2026-12-24, his "I still feel like I see too much info in city ... choose one chain hook or paper? why is that?"):
     /// the town goes dim, a title says what is chosen here, and the cards lie in a row, all of one kind, each with one gold button. The heroes the
-    /// tree brings, the shop's weapons and the fights he has won are shown on it, each only when he asks for it. "Back" is where "Menu" was.
+    /// tree brings, who of the three stays home for one of them (RoadStay), the shop's weapons and the fights he has won are shown on it, each only
+    /// when he asks for it. "Back" is where "Menu" was.
     /// </summary>
     internal sealed class RoadTownPanel : VisualElement
     {
@@ -34,14 +35,23 @@ namespace Drakepg
 
         const float Most = 252, High = 400, SmallW = 214, SmallH = 224, Gap = 18, Rim = 16;
         readonly List<Card> cards;
-        readonly bool small;
+        readonly bool small, turned;
+        readonly float quiet;
         float time;
 
-        /// <summary>`small`: fights, five in a row; else big cards.</summary>
-        public RoadTownPanel(VisualElement parent, string title, string line, List<Card> cards, bool small, Action back)
+        /// <summary>What "Back" does, and the right button, and Escape.</summary>
+        public readonly Action Back;
+
+        /// <summary>`small`: fights, five in a row; else big cards. `quiet`: so long a press on a button counts for nothing, seconds: another button may have been there a
+        /// moment ago. `turned`: it follows another page and the town is dim already. `plain`: one more way out, a cream button under the cards
+        /// that does what "Back" does.</summary>
+        public RoadTownPanel(VisualElement parent, string title, string line, List<Card> cards, bool small, Action back, float quiet = .5f, bool turned = false, string plain = null, string plainId = null)
         {
             this.cards = cards;
             this.small = small;
+            this.quiet = quiet;
+            this.turned = turned;
+            Back = back;
             name = "road-page";
             pickingMode = PickingMode.Position;
             Ui.Place(this, 0, 0);
@@ -58,6 +68,7 @@ namespace Drakepg
                 int r = i / row, n = Mathf.Min(row, cards.Count - r * row);
                 Make(cards[i], new Rect(640 - (n * w + (n - 1) * Gap) * .5f + (i % row) * (w + Gap), (small && rows == 1 ? 244 : 168) + r * (h + Gap), w, h));
             }
+            if (plain != null) RoadCut.Button(this, 640, 622, 290, 46, plain, 23, false, back, plainId);
             RoadCut.Plate(this, 1221, 36, 80, 35, "Back", 18.7f, back, "road-leave", out _);
             Fresh();
             Step(0);
@@ -87,7 +98,7 @@ namespace Drakepg
             c.Gold = RoadCut.Part(c.Lifts, Rim, by, bw, bh + 4, ctx =>
             {
                 if (c.Had) return;
-                if (c.Able) RoadCut.GoldPiece(ctx, 0, 0, bw, bh, 6, c.Lift, .5f);
+                if (c.Able) RoadCut.GoldPiece(ctx, 0, 0, bw, bh, 6, c.Lift);
                 else RoadCut.Slot(ctx, 0, 0, bw, bh, 6);
             });
             c.Gold.usageHints = UsageHints.DynamicTransform;
@@ -97,7 +108,7 @@ namespace Drakepg
             RoadCut.Feels(this, at.x + Rim, at.y + by, bw, bh, c.Id, on => { c.Over = on; if (on && !c.Had) Sfx.Once("tap", 1.2f, .05f); }, () =>
             {
                 // What was there a moment ago is not meant for this, nor the second half of a slow double click.
-                if (time > .5f && !c.Had) c.Press(c);
+                if (time >= quiet && !c.Had) c.Press(c);
             });
         }
 
@@ -132,7 +143,7 @@ namespace Drakepg
         public void Step(float dt)
         {
             time += dt;
-            style.opacity = Mathf.Clamp01(time / .14f + .15f);
+            style.opacity = turned ? 1 : Mathf.Clamp01(time / .14f + .15f);
             for (int i = 0; i < cards.Count; i++)
             {
                 var c = cards[i];

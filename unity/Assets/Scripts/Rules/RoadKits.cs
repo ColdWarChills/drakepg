@@ -110,17 +110,17 @@ namespace Drakepg.Rules
         public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4, Tadpole = 5, Toad = 6, Lurker = 7, Revenant = 8, Bogmother = 9;
         public static readonly RoadFoeKind[] Foes =
         {
-            new RoadFoeKind { Art = "mini_climb_sprout", Tall = 96, Hp = 20, Might = 4, Every = 1.2, Reach = 16, Speed = 270, Wide = 33 },
-            new RoadFoeKind { Art = "mon_climb_mossling", Tall = 162, Hp = 240, Reach = 20, Speed = 150, Wide = 66, Weight = 1.7, Paper = 3, Heavy = 45, HeavyEvery = 4, HeavyWind = 1.3, Charge = 700 },
-            new RoadFoeKind { Art = "mon_climb_bramble_bandit", Tall = 178, Hp = 60, Might = 8, Every = 1.1, Reach = 24, Speed = 330, Wide = 52, Weight = 1.3, Paper = 1 },
-            new RoadFoeKind { Art = "mon_climb_thornback_boar", Tall = 186, Hp = 240, Reach = 22, Speed = 170, Wide = 104, Weight = 2.4, Paper = 7, Heavy = 55, HeavyEvery = 4.5, Charge = 860 },
-            new RoadFoeKind { Art = "mon_climb_thornheart", Tall = 470, Hp = 2300, Might = 20, Every = 2.4, Reach = 46, Speed = 210, Wide = 215, Weight = 6, Boss = true, Wind = .7, Paper = 60, Heavy = 65,
+            new RoadFoeKind { Art = "mini_cut_sprout", Tall = 96, Hp = 20, Might = 4, Every = 1.2, Reach = 16, Speed = 270, Wide = 33 },
+            new RoadFoeKind { Art = "mon_cut_mossling", Tall = 162, Hp = 240, Reach = 20, Speed = 150, Wide = 66, Weight = 1.7, Paper = 3, Heavy = 45, HeavyEvery = 4, HeavyWind = 1.3, Charge = 700 },
+            new RoadFoeKind { Art = "mon_cut_bramble_bandit", Tall = 178, Hp = 60, Might = 8, Every = 1.1, Reach = 24, Speed = 330, Wide = 52, Weight = 1.3, Paper = 1 },
+            new RoadFoeKind { Art = "mon_cut_thornback_boar", Tall = 186, Hp = 240, Reach = 22, Speed = 170, Wide = 104, Weight = 2.4, Paper = 7, Heavy = 55, HeavyEvery = 4.5, Charge = 860 },
+            new RoadFoeKind { Art = "mon_cut_thornheart", Tall = 470, Hp = 2300, Might = 20, Every = 2.4, Reach = 46, Speed = 210, Wide = 215, Weight = 6, Boss = true, Wind = .7, Paper = 60, Heavy = 65,
                 HeavyEvery = 8, HeavyWind = 2 },
-            new RoadFoeKind { Art = "mini_climb_tadpole", Tall = 92, Hp = 20, Might = 6, Every = 1.1, Reach = 16, Speed = 300, Wide = 40 },
-            new RoadFoeKind { Art = "mon_climb_mire_toad", Tall = 158, Hp = 220, Reach = 26, Speed = 190, Wide = 84, Weight = 1.8, Paper = 5, Heavy = 48, HeavyEvery = 3.8 },
-            new RoadFoeKind { Art = "mon_climb_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 910 },
-            new RoadFoeKind { Art = "mon_climb_sunken_revenant", Tall = 208, Hp = 380, Reach = 28, Speed = 150, Wide = 96, Weight = 2.8, Paper = 12, Heavy = 62, HeavyEvery = 4 },
-            new RoadFoeKind { Art = "mon_climb_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
+            new RoadFoeKind { Art = "mini_cut_tadpole", Tall = 92, Hp = 20, Might = 6, Every = 1.1, Reach = 16, Speed = 300, Wide = 40 },
+            new RoadFoeKind { Art = "mon_cut_mire_toad", Tall = 158, Hp = 220, Reach = 26, Speed = 190, Wide = 84, Weight = 1.8, Paper = 5, Heavy = 48, HeavyEvery = 3.8 },
+            new RoadFoeKind { Art = "mon_cut_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 910 },
+            new RoadFoeKind { Art = "mon_cut_sunken_revenant", Tall = 208, Hp = 380, Reach = 28, Speed = 150, Wide = 96, Weight = 2.8, Paper = 12, Heavy = 62, HeavyEvery = 4 },
+            new RoadFoeKind { Art = "mon_cut_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
                 HeavyEvery = 7.5, HeavyWind = 1.9 }
         };
 

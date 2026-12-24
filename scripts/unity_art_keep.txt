@@ -208,8 +208,6 @@ bg_climb_gate
 # The paper city under the tower, lit and with its lights out, its landmarks and its people (scripts/climb_town.py)
 bg_climb_town
 bg_climb_town_night
-bg_road_city
-bg_road_city_night
 ui_town_ranger
 ui_town_fire
 ui_town_necro
@@ -286,6 +284,8 @@ ui_tree_leaf_5
 ui_tree_leaf_6
 ui_tree_leaf_7
 ui_tree_leaf_8
+ui_tree_leaf_9
+ui_tree_leaf_10
 ui_tree_bud
 ui_tree_bud_open
 ui_work_ice
@@ -304,3 +304,49 @@ weapon_seeds
 weapon_axe
 weapon_sword
 weapon_staff
+# the heroes' road, cut from flat card (climb_wood.py, climb_things.py)
+cut_wood_far_1
+cut_wood_far_2
+cut_wood_far_3
+cut_wood_mid_1
+cut_wood_mid_2
+cut_wood_mid_3
+cut_wood_near_1
+cut_wood_near_2
+cut_wood_near_3
+cut_fen_far_1
+cut_fen_far_2
+cut_fen_mid_1
+cut_fen_mid_2
+cut_fen_near_1
+cut_fen_near_2
+cut_wood_fern_1
+cut_wood_fern_2
+cut_wood_bush_1
+cut_wood_bush_2
+cut_fen_reeds_1
+cut_fen_reeds_2
+cut_wood_gate
+cut_fen_gate
+cut_stone
+cut_shop
+cut_shop_shut
+# the road's monsters, cut from the same paper (scripts/climb_foes.py): each whole, and the sheet its loose pieces lie on
+mon_cut_mossling
+mon_cut_mossling_parts
+mon_cut_bramble_bandit
+mon_cut_bramble_bandit_parts
+mon_cut_thornback_boar
+mon_cut_thornback_boar_parts
+mon_cut_thornheart
+mon_cut_thornheart_parts
+mon_cut_mire_toad
+mon_cut_mire_toad_parts
+mon_cut_bog_lurker
+mon_cut_bog_lurker_parts
+mon_cut_sunken_revenant
+mon_cut_sunken_revenant_parts
+mon_cut_bogmother
+mon_cut_bogmother_parts
+mini_cut_sprout
+mini_cut_tadpole

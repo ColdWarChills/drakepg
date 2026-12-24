@@ -23,7 +23,7 @@ namespace Drakepg
         public float Floor { get; private set; }
         public readonly float Side;
         readonly Transform root;
-        readonly SpriteRenderer face, shade, sole, edge;
+        readonly SpriteRenderer face, shade, edge;
         readonly RoadBody body;
         readonly float lane, phase, breath;
         MaskClimbScreen.Spring push, tilt, pop;
@@ -43,7 +43,7 @@ namespace Drakepg
             face = root.gameObject.AddComponent<SpriteRenderer>();
             shade = MaskClimbScreen.MakeShade(world, "hero");
             body = RoadBody.Make(of.Kind, of.Arm, of.Seat, root.gameObject);
-            if (body != null) { sole = MaskClimbScreen.MakeShade(world, "hero sole"); edge = body.Edge(root); }
+            if (body != null) edge = body.Edge(root);
             Side = body != null ? body.Pose.Tall : of.Kind == Stone ? 172 : 146;
         }
 
@@ -56,6 +56,39 @@ namespace Drakepg
         public int? Layer;
         /// <summary>In the town: how big he is (who works by the tree stands farther back).</summary>
         public float Big = 1;
+        /// <summary>On his way to another place in the town (RoadTownFlight): px beside his own place and under its line, px up in the air.</summary>
+        public Vector2 Off;
+        public float Air;
+
+        bool dark;
+        /// <summary>He is not his yet: whatever he does, he is only a shape of dark paper (RoadShape).</summary>
+        public bool Dark { get => dark; set { dark = value; if (body != null) body.Dark = value; } }
+        // Seconds since he began to turn over (under 0: he will), and how wide that leaves him.
+        float turned = 99, wide = 1;
+        string turnSound;
+
+        /// <summary>He becomes his: `wait` seconds from now he turns over and is himself.</summary>
+        public void TurnsOver(float wait = 0, string sound = null)
+        {
+            Dark = true;
+            turned = -wait;
+            turnSound = sound;
+        }
+
+        void Turns(float dt)
+        {
+            if (turned > RoadShape.Time) return;
+            turned += dt;
+            if (turned < 0) return;
+            if (turnSound != null) { Sfx.Play(turnSound); turnSound = null; }
+            float u = turned / RoadShape.Time;
+            wide = RoadShape.Wide(u);
+            if (!dark || !RoadShape.Up(u)) return;
+            Dark = false;
+            flash = .06f;
+            PaperLight.Flash(new Vector2(X, Floor), MaskClimbScreen.Light(Of.Kind), 1, 380, .7f, 110);
+        }
+
         const float WinkTime = .34f;
         float wink = -9;
         /// <summary>He gives a hop.</summary>
@@ -64,14 +97,14 @@ namespace Drakepg
         /// <summary>He is gone from the picture.</summary>
         public void Drop()
         {
-            foreach (var o in new Component[] { root, shade, sole }) if (o != null) Object.Destroy(o.gameObject);
+            foreach (var o in new Component[] { root, shade }) if (o != null) Object.Destroy(o.gameObject);
         }
 
         /// <summary>He has a body: what he does starts at his weapon, not at a mask's middle.</summary>
         public bool Bodied => body != null;
 
         /// <summary>Where he stands, or where Ram is out on the road.</summary>
-        float X => (float)(Of.X + Of.Out);
+        float X => (float)(Of.X + Of.Out) + Off.x;
         // Ram: where he was a frame ago, px he ran out there, how high he leaps on his way back.
         double wasOut, ran;
         float leap, arc, falls;
@@ -93,8 +126,8 @@ namespace Drakepg
         /// <summary>Ram is furious (RoadFx.StepRage), 0 to 1: the edge round him is red-hot.</summary>
         public float Heat;
         bool hot;
-        static readonly int InkId = Shader.PropertyToID("_Ink"), GlowId = Shader.PropertyToID("_Glow");
-        static readonly Color Gold = new Color(1, .812f, .369f), GoldGlow = new Color(1, .69f, .165f, .55f), Red = new Color(1, .42f, .10f), RedGlow = new Color(1, .30f, .05f, .95f);
+        static readonly int InkId = Shader.PropertyToID("_Ink");
+        static readonly Color Gold = new Color(1, .812f, .369f), Red = new Color(1, .42f, .10f);
         static MaterialPropertyBlock heatBlock;
 
         void Heats()
@@ -104,7 +137,6 @@ namespace Drakepg
             heatBlock ??= new MaterialPropertyBlock();
             edge.GetPropertyBlock(heatBlock);
             heatBlock.SetColor(InkId, Color.Lerp(Gold, Red, Heat * 1.4f));
-            heatBlock.SetColor(GlowId, Color.Lerp(GoldGlow, RedGlow, Heat * 1.4f));
             edge.SetPropertyBlock(heatBlock);
         }
 
@@ -120,7 +152,7 @@ namespace Drakepg
             t.localRotation = root.localRotation;
             t.localScale = root.localScale * size;
             r.sortingOrder = order;
-            MaskClimbScreen.CardOn(r, at.x, Floor + off.y, 3, 5, .12f);
+            MaskClimbScreen.CardOn(r, at.x, Floor + off.y, dark ? 0 : 3, dark ? 2 : 5, .12f);
         }
 
         /// <summary>Out along the road and back again: how far this frame. True: he was put somewhere else, his feet begin anew.</summary>
@@ -194,6 +226,7 @@ namespace Drakepg
         public void Step(float dt, bool lit)
         {
             if (wink > -5) wink = wink > WinkTime ? -9 : wink + dt;
+            Turns(dt);
             if (body != null) { StepBody(dt, lit); return; }
             if (face.sprite == null)
             {
@@ -202,7 +235,7 @@ namespace Drakepg
                 Fx.BindTexture(face);
             }
             time += dt;
-            Floor = Stands ?? RoadStage.Y(lane);
+            Floor = (Stands ?? RoadStage.Y(lane)) + Off.y;
             if (fallen > 0) { Lie(dt); return; }
             walk = Mathf.MoveTowards(walk, Of.Walking ? 1 : 0, dt * 4.5f);
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
@@ -212,7 +245,7 @@ namespace Drakepg
             float x = X + push.Step(dt, 0, 17, .55f);
             float up = leap + High + Mathf.Sin(time * breath + phase) * 4.5f * (1 - .5f * go) + Mathf.Abs(Mathf.Sin(stride)) * 15 * go;
             float turn = -7 * go + Mathf.Sin(stride) * 3.4f * go + Mathf.Sin(time * 1.45f + phase) * 1.8f * (1 - go) + tilt.Step(dt, 0, 17, .42f);
-            float size = 1 + pop.Step(dt, 0, 24, .42f) * .06f + .06f * Smooth(0, 1, lift), wide = 1, tall = 1;
+            float size = 1 + pop.Step(dt, 0, 24, .42f) * .06f + .06f * Smooth(0, 1, lift), wide = this.wide, tall = 1;
             up += 13 * Smooth(0, 1, lift);
 
             // He raises it, and the last third of that is the blow: it lands as the rules count it, then he comes back.
@@ -241,7 +274,7 @@ namespace Drakepg
             }
             if (cheer > 0) { cheer += dt; up += Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 40 * Smooth(0, .4f, cheer); turn += Mathf.Sin(cheer * 6.5f + phase) * 7; }
 
-            up *= Big;
+            up = up * Big + Air;
             At = new Vector2(x, Floor - up);
             float k = Side * size * Big / Design.PixelsPerUnit;
             root.position = Design.World(At.x, At.y);
@@ -256,10 +289,10 @@ namespace Drakepg
             }
             else
             {
-                face.color = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
-                MaskClimbScreen.CardOn(face, At.x, Floor, 3.5f, 6, 0, 1, .25f);
+                face.color = dark ? RoadShape.Dark : Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
+                MaskClimbScreen.CardOn(face, At.x, Floor, dark ? 0 : 3.5f, dark ? 2 : 6, 0, 1, .25f);
             }
-            Shade(up, k * Design.PixelsPerUnit, 1);
+            Shade(up, k * Design.PixelsPerUnit, 1 - .8f * Mathf.Clamp01(Air / 150));
         }
 
         // --- With a body ---
@@ -267,25 +300,26 @@ namespace Drakepg
         void StepBody(float dt, bool lit)
         {
             time += dt;
-            Floor = Stands ?? RoadStage.Y(lane);
+            Floor = (Stands ?? RoadStage.Y(lane)) + Off.y;
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             if (cheer > 0) cheer += dt;
             // A mask made stronger wears a gold edge, wider with every step; it grows on him when the paper comes, and goes when he falls.
-            float made = Plain ? 0 : Waits ? Of.Steps - 1 : Of.Steps;
+            float made = Plain || dark ? 0 : Waits ? Of.Steps - 1 : Of.Steps;
             gold = gold < 0 ? made : Mathf.MoveTowards(gold, made, dt * 1.8f);
             body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8) + (4 + 1.2f * Mathf.Sin(time * 16)) * Heat, Mathf.Max(Heat, Smooth(0, 1, gold)) * (1 - Mathf.Clamp01(fallen * 3)));
             Heats();
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
             bool put = Storm(dt);
-            pose.Step(dt, Of, X / Big, (Of.Walked + ran) / Big, put, leap / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
+            pose.Step(dt, Of, X / Big, (Of.Walked + ran) / Big, put, (leap + Air) / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
+            body.Seen = Big;
             body.Paint();
             if (face.sprite != body.Picture) { face.sprite = body.Picture; Fx.BindTexture(face); }
             float x = X;
             At = new Vector2(x + shoved, Floor - (pose.Up + Side * .5f) * Big);
             root.position = Design.World(x + pose.Pan.x * Big, Floor + pose.Pan.y * Big);
-            root.localScale = new Vector3(Big, Big, 1);
+            root.localScale = new Vector3(Big * wide, Big, 1);
             face.sortingOrder = fallen > 0 ? Design.Depth(Floor) - 400 : Order;
             if (edge != null) edge.sortingOrder = face.sortingOrder - 1;
             var tint = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
@@ -304,26 +338,25 @@ namespace Drakepg
             else
             {
                 face.color = tint;
-                MaskClimbScreen.CardOn(face, x, Floor, 3, 5);
+                // A dark shape has no pale cut side, and only a thin edge of light.
+                MaskClimbScreen.CardOn(face, x, Floor, dark ? 0 : 3, dark ? 2 : 5);
             }
-            // It begins a little under his soles, and right under them it is darkest, or he seems to hover.
+            // Flat, with a hard edge, all of them the same way. It begins a little behind his soles, or a gap shows under them and he seems to hover.
             float unit = Design.PixelsPerUnit * Big;
-            MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x * Big, Floor - 6 * Big), -pose.Pan.y * Big, unit, unit, Side * Big, .8f);
-            float on = (1 - Mathf.Clamp01(pose.Up / 26)) * (1 - Mathf.Clamp01(fallen * 4));
-            MaskClimbScreen.LayShade(sole, Spot(), new Vector2(x + pose.Pan.x * Big, Floor), 0, 112 * Big, 26 * Big, 26 * Big, .85f * on, 1.5f, new Vector2(0, 1));
+            MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x * Big, Floor - 13 * Big), -pose.Pan.y * Big, unit * wide, unit, Side * Big, .62f * (1 - .8f * Mathf.Clamp01(Air / 150)), RoadStage.Hard, RoadStage.Fall);
         }
 
         static Sprite spot;
-        /// <summary>A soft round spot one unit across.</summary>
+        /// <summary>A flat round spot one unit across.</summary>
         internal static Sprite Spot()
         {
             if (spot != null) return spot;
             const int n = 64;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true, true) { name = "soft spot", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true, true) { name = "flat spot", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             var ink = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
-                    ink[y * n + x] = new Color(1, 1, 1, Smooth(1, .12f, new Vector2(x + .5f - n * .5f, y + .5f - n * .5f).magnitude / (n * .5f)));
+                    ink[y * n + x] = new Color(1, 1, 1, Smooth(1, .94f, new Vector2(x + .5f - n * .5f, y + .5f - n * .5f).magnitude / (n * .5f)));
             tex.SetPixels32(ink);
             tex.Apply(true, true);
             spot = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), n, 0, SpriteMeshType.FullRect);
@@ -334,7 +367,7 @@ namespace Drakepg
         // --- A floating mask ---
 
         void Shade(float up, float side, float strength) =>
-            MaskClimbScreen.LayShade(shade, face.sprite, new Vector2(At.x, Floor), Mathf.Max(20, up), side, side, up + side * .5f, .5f * strength, 14, new Vector2(0, .34f));
+            MaskClimbScreen.LayShade(shade, face.sprite, new Vector2(At.x, Floor), Mathf.Max(20, up), side, side, up + side * .5f, .5f * strength, RoadStage.Hard, RoadStage.Fall);
 
         // It drops, bounces once and stays lying on the road, grey.
         void Lie(float dt)

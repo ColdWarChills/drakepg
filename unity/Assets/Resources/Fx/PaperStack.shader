@@ -736,11 +736,12 @@ Shader "Drakepg/PaperStack"
                 float px = max(1e-3, length(float2(ddx(i.b.x), ddy(i.b.x))));
 
                 float d[SHEETS], s[SHEETS];
-                // Raised: the sheet's shadow falls down and to the right. Cut in: the far wall of the hole, seen from the front.
+                // Raised: the sheet's shadow falls down and to the right (on the heroes' road, where the lamp hangs far off on the right, to the left).
+                // Cut in: the far wall of the hole, seen from the front.
             #if defined(CUT_SET)
                 float2 off = float2(0, thick / _How.w);
             #else
-                float2 off = float2(-.45, .9) * thick * 1.7;
+                float2 off = float2(_PaperMid.x - i.at.x > 1500 ? .45 : -.45, .9) * thick * 1.7;
             #endif
                 if (_Go.w != 0) off = rot(off, -_Go.w);
                 [unroll] for (int z = 0; z < SHEETS; z++) d[z] = s[z] = -1000;

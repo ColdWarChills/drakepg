@@ -97,15 +97,15 @@ namespace Drakepg
         {
             if (Taught < 0) return;
             var p = ctx.painter2D;
-            Color pale = Now ? Design.Hex(0xffd24a) : Design.Hex(0xfff6e2), dark = Design.Hex(0x1a0f18);
+            Color face = Now ? Design.Hex(0xffd24a) : Design.Hex(0xfbf1dc), side = Now ? Design.Hex(0xb8832a) : Design.Hex(0xb9a077), shade = new Color(.055f, .035f, .13f, .6f);
             void Ring(Vector2 at, float r, float width)
             {
-                foreach (var (c, w) in new[] { (dark, width + 4), (pale, width) })
+                foreach (var (c, off) in new[] { (shade, new Vector2(-2.6f, 4.6f)), (side, new Vector2(0, 1.8f)), (face, Vector2.zero) })
                 {
                     p.strokeColor = c;
-                    p.lineWidth = w;
+                    p.lineWidth = width;
                     p.BeginPath();
-                    p.Arc(at, r, 0, 360);
+                    p.Arc(at + off, r, 0, 360);
                     p.ClosePath();
                     p.Stroke();
                 }
@@ -117,7 +117,6 @@ namespace Drakepg
                 if (tiles[i].Seat == Taught && tiles[i].X < Pitch * RoadFight.Places)
                 {
                     var at = new Vector2(Left + (tiles[i].X + tiles[i + n - 1].X) * .5f + W * .5f, Top + H * .5f + tiles[i].Lift);
-                    if (Now) ClimbRack.Glow(ctx, at, 84, 84, new Color(1, .80f, .25f, .55f));
                     Ring(at, 45, 3.6f);
                     Ring(at, Mathf.Lerp(98, 45, Closes), Now ? 6 : 5);
                 }

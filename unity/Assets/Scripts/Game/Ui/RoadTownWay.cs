@@ -35,8 +35,6 @@ namespace Drakepg
 
         /// <summary>Going is the next thing to do.</summary>
         public bool Calls;
-        /// <summary>The light it throws on what is behind it, when it is gold: its middle, half its size.</summary>
-        public Vector4 Light { get; private set; }
 
         /// <summary>`before`: how many fights were won when he last saw it, `won`: now. `go`: he goes to the next one.</summary>
         public RoadTownWay(VisualElement parent, RoadTownStage stage, int before, int won, Action go)
@@ -99,13 +97,13 @@ namespace Drakepg
             Color wood = Design.Hex(0x7d4f37), deep = Design.Hex(0x5c3826);
             foreach (float x in new[] { 40f, SignW - Tip - 28 })
             {
-                ClimbRack.Glow(ctx, new Vector2(x + 3, SignUp + 1), 19, 5, new Color(.03f, .02f, .09f, .65f));
+                RoadCut.Oval(ctx, new Vector2(x - 5, SignUp + 1), 15, 3.4f, new Color(.12f, .06f, .16f, .5f));
                 RoadCut.Fill(ctx, RoadCut.Box(x - 4.6f, SignH - 4, 9.2f, SignUp - SignH + 5, 1.2f), wood);
                 RoadCut.Fill(ctx, RoadCut.Box(x + 1.4f, SignH - 4, 3.2f, SignUp - SignH + 5, 1), deep);
             }
             var b = Board();
-            Color top = Color.Lerp(Design.Hex(0xfcf1d6), Design.Hex(0xffe290), gold), foot = Color.Lerp(Design.Hex(0xefd7a4), Design.Hex(0xefb646), gold);
-            RoadCut.Soft(ctx, b, 1.5f, 11, 10, new Color(.03f, .02f, .09f, .6f));
+            Color top = Color.Lerp(Design.Hex(0xfcf1d6), Design.Hex(0xffe290), gold), foot = Color.Lerp(Design.Hex(0xf4e2b8), Design.Hex(0xf2bf55), gold);
+            RoadCut.Cast(ctx, b, 13);
             RoadCut.Fill(ctx, RoadCut.Moved(b, 0, 7), Color.Lerp(Design.Hex(0x8f7750), Design.Hex(0xa06c20), gold));
             RoadCut.Fill(ctx, b, Color.Lerp(top, Color.white, .45f * over), Color.Lerp(foot, top, .7f * over));
             RoadCut.Rim(ctx, b, Color.Lerp(Design.Hex(0xe3a63a), new Color(1, .96f, .80f, .8f), gold), Mathf.Lerp(3, 1.6f, gold));
@@ -133,7 +131,6 @@ namespace Drakepg
             sign.style.rotate = new Rotate(new Angle(5 * hop));
             lifts.style.translate = new Translate(0, -3 * over);
             if (Mathf.Abs(over + 2 * gold - drawn) > .01f) { drawn = over + 2 * gold; board.MarkDirtyRepaint(); }
-            Light = new Vector4(SignX + SignW * .47f, stand - SignUp + SignH * .5f - 46 * hop, SignW * .42f, SignH * .40f);
 
             // Who waits there stands up when the sign has come.
             if (time > Lands) foeUp = Mathf.MoveTowards(foeUp, 1, dt / .32f);

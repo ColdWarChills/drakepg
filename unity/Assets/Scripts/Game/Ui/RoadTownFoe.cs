@@ -23,7 +23,7 @@ namespace Drakepg
             Box = RoadCut.Part(parent, 0, 0, w, h);
             Box.usageHints = UsageHints.DynamicTransform;
             Box.style.transformOrigin = new TransformOrigin(w * .5f, tall + Air);
-            RoadCut.Part(Box, 0, 0, w, h, ctx => ClimbRack.Glow(ctx, new Vector2(w * .5f + 4, tall + Air), rx, 11, new Color(.03f, .02f, .09f, .62f)));
+            RoadCut.Part(Box, 0, 0, w, h, ctx => RoadCut.Oval(ctx, new Vector2(w * .5f - .22f * rx, tall + Air - 1), rx, Mathf.Min(9, .16f * rx + 2), new Color(.12f, .06f, .16f, .5f)));
             // The card's thickness under it, then its face.
             Face(tex, key, turned, w, h, 2.6f, new Color(.36f, .30f, .27f));
             Face(tex, key, turned, w, h, 0, Color.white);

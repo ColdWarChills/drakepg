@@ -68,7 +68,7 @@ namespace Drakepg
 
         PaperMonster(string id, Sprite original) : this(id, original.rect.width / original.rect.height, Source(original))
         {
-            texture = original.texture;
+            texture = loose != null ? loose.texture : original.texture;
             PrintSize = original.rect.size / original.pixelsPerUnit;
             // The free margin holds the outstretched hand, raised club, and the back foot in flight.
             pixels = (card ? 4.8f : 3.65f) / Mathf.Max(1, aspect);

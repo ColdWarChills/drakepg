@@ -4,9 +4,8 @@ using UnityEngine;
 namespace Drakepg
 {
     /// <summary>
-    /// The road the heroes walk (2026-12-23, his "followed crusaders quest and build from it"): sheets of cut paper seen from the
-    /// side (Resources/Fx/PaperRoad.shader), trees that go by slower the farther off they stand, a light that walks along with
-    /// the team, and the camera. Places on it are stage px: x along the road as in the rules (RoadFight), y down. The first five
+    /// The road the heroes walk (2026-12-23, his "followed crusaders quest and build from it"): flat sheets of card seen from the
+    /// side (Resources/Fx/PaperRoad.shader), trees that go by slower the farther off they stand, one lamp for everything, and the camera. Places on it are stage px: x along the road as in the rules (RoadFight), y down. The first five
     /// fights are in the wood, the fen lies behind the thorn giant's gate.
     /// </summary>
     internal sealed class RoadStage
@@ -33,14 +32,14 @@ namespace Drakepg
         {
             public Transform At;
             public SpriteRenderer R;
-            public float Home, Y, High, Scale, Dark;
+            public float Home, Y, High, Scale;
             public bool Flip;
         }
 
         /// <summary>One line of trees or plants: how fast it goes by (1: as the road), where it stands, how close together, how high.</summary>
         sealed class Line
         {
-            public float By, Y, Every, Low, High, Dark, Miss;
+            public float By, Y, Every, Low, High, Miss;
             public int Salt;
             /// <summary>Only where one sees far: the last row, up against the sky.</summary>
             public bool Wide;
@@ -48,20 +47,21 @@ namespace Drakepg
             public readonly Dictionary<int, Stand> Here = new Dictionary<int, Stand>();
         }
 
+        // Every row is cut from one sheet more than the one behind it, and darker (scripts/climb_wood.py): the road is the brightest thing there.
         static Line[] Wood() => new[]
         {
-            new Line { By = .20f, Y = 392, Every = 170, Low = 330, High = 400, Dark = .62f, Salt = 53, Keys = new[] { "stand_wood_tree1", "stand_wood_tree2" }, Wide = true },
-            new Line { By = .36f, Y = 404, Every = 150, Low = 210, High = 290, Dark = .42f, Salt = 11, Keys = new[] { "stand_wood_tree2", "stand_wood_tree1" } },
-            new Line { By = .60f, Y = 424, Every = 290, Low = 330, High = 450, Dark = .27f, Salt = 23, Keys = new[] { "stand_wood_tree1", "stand_wood_tree2" }, Miss = .12f },
+            new Line { By = .20f, Y = 392, Every = 170, Low = 330, High = 400, Salt = 53, Keys = new[] { "cut_wood_far_1", "cut_wood_far_2", "cut_wood_far_3" }, Wide = true },
+            new Line { By = .36f, Y = 404, Every = 250, Low = 340, High = 440, Salt = 11, Keys = new[] { "cut_wood_mid_1", "cut_wood_mid_2", "cut_wood_mid_3" } },
+            new Line { By = .60f, Y = 430, Every = 430, Low = 390, High = 510, Salt = 23, Keys = new[] { "cut_wood_near_1", "cut_wood_near_2", "cut_wood_near_3" }, Miss = .12f },
             // No toadstools beside the road: they look like the monsters.
-            new Line { By = .88f, Y = 446, Every = 205, Low = 62, High = 112, Dark = .05f, Salt = 37, Keys = new[] { "stand_wood_fern", "stand_wood_bramble", "stand_wood_fern" }, Miss = .25f }
+            new Line { By = .88f, Y = 447, Every = 205, Low = 58, High = 96, Salt = 37, Keys = new[] { "cut_wood_fern_1", "cut_wood_bush_1", "cut_wood_fern_2", "cut_wood_bush_2" }, Miss = .25f }
         };
         static Line[] Fen() => new[]
         {
-            new Line { By = .20f, Y = 392, Every = 210, Low = 300, High = 380, Dark = .60f, Salt = 59, Keys = new[] { "stand_fen_willow" }, Wide = true },
-            new Line { By = .36f, Y = 404, Every = 190, Low = 200, High = 280, Dark = .40f, Salt = 13, Keys = new[] { "stand_fen_willow" } },
-            new Line { By = .60f, Y = 424, Every = 340, Low = 320, High = 430, Dark = .18f, Salt = 29, Keys = new[] { "stand_fen_willow" }, Miss = .15f },
-            new Line { By = .88f, Y = 446, Every = 190, Low = 84, High = 138, Dark = .05f, Salt = 41, Keys = new[] { "stand_fen_reeds" }, Miss = .25f }
+            new Line { By = .20f, Y = 392, Every = 230, Low = 310, High = 380, Salt = 59, Keys = new[] { "cut_fen_far_1", "cut_fen_far_2" }, Wide = true },
+            new Line { By = .36f, Y = 404, Every = 330, Low = 320, High = 410, Salt = 13, Keys = new[] { "cut_fen_mid_1", "cut_fen_mid_2" } },
+            new Line { By = .60f, Y = 430, Every = 560, Low = 370, High = 470, Salt = 29, Keys = new[] { "cut_fen_near_1", "cut_fen_near_2" }, Miss = .15f },
+            new Line { By = .88f, Y = 447, Every = 190, Low = 80, High = 128, Salt = 41, Keys = new[] { "cut_fen_reeds_1", "cut_fen_reeds_2" }, Miss = .25f }
         };
         readonly Line[] lines;
         readonly Stack<Stand> free = new Stack<Stand>();
@@ -84,6 +84,18 @@ namespace Drakepg
 
         /// <summary>The colours of a place (RoadStop.Place: 0 the wood, 1 the fen).</summary>
         public static FieldLook Look(int place) => place > 0 ? PaperField.Fen : PaperField.Wood;
+        public static long RoadFace(int place) => place > 0 ? 0x6caa7e : 0xd98a4c;
+
+        /// <summary>One lamp for everything on the road and in the town, far up on the right: all of it is lit evenly, and every shadow falls the same
+        /// way. Where one px of height falls on the floor (MaskClimbScreen.LayShade), and how soft its edge is.</summary>
+        public static readonly Vector2 Fall = new Vector2(-.50f, .20f);
+        public const float Hard = 2.4f;
+        static readonly Vector2 Lamp = new Vector2(2600, -1800);
+        public static void Light(float x)
+        {
+            PaperLight.Place(new Vector2(x, Floor) + Lamp, 20000, Flat, Design.Hex(0xfff0d2), .92f, new Color(.80f, .72f, .78f));
+            PaperLight.Dark(Vector2.zero, 0, Color.white, 1, Vector4.zero);
+        }
         readonly bool fen;
 
         /// <summary>One notch of the wheel: nearer (1) or farther off (-1).</summary>
@@ -102,28 +114,25 @@ namespace Drakepg
             fen = place > 0;
             // Seen from farther off the wood stands higher: the three go small under its trees, and no empty sky is left over them.
             lines = System.Array.FindAll(fen ? Fen() : Wood(), l => !page || !l.Wide);
-            if (!page) foreach (var l in lines) { float more = l.By < .8f ? 1.5f : 1.2f; l.Low *= more; l.High *= more; l.Every *= more; }
+            if (!page) foreach (var l in lines) { float more = l.By < .8f ? 1.45f : 1.2f; l.Low *= more; l.High *= more; l.Every *= more; }
             root = new GameObject("road").transform;
             root.SetParent(world, false);
-            PaperLight.Place(new Vector2(lead, Floor - 30), page ? 800 : 720 / Far, Flat, Design.Hex(look.Sun), .92f, look.Dusk);
-            PaperLight.Dark(Vector2.zero, 0, Color.white, 1, Vector4.zero);
+            Light(lead);
             Shader.SetGlobalVector("_PaperFigure", new Vector4(look.Figure.r, look.Figure.g, look.Figure.b, 1));
             var shader = Resources.Load<Shader>("Fx/PaperRoad");
             if (shader != null && shader.isSupported)
             {
                 material = new Material(shader) { name = "paper road", hideFlags = HideFlags.DontSave };
-                Vector4 Of(long hex, float a) { Vector4 c = Design.Hex(hex); c.w = a; return c; }
-                material.SetVectorArray("_Back", fen ? new[] { Of(0x153242, .10f), Of(0x1b4553, .22f), Of(0x275f63, .46f), Of(0x3f7c69, .78f) }
-                    : new[] { Of(0x1f3c4c, .10f), Of(0x274f4c, .22f), Of(0x3a6243, .46f), Of(0x66753c, .78f) });
-                material.SetVectorArray("_BackAt", new[] { new Vector4(196, 44, 420, .15f), new Vector4(272, 40, 330, 1), new Vector4(344, 30, 260, .1f), new Vector4(408, 16, 210, 1) });
-                material.SetVector("_Sky", Design.Hex(fen ? 0x0b1a26 : 0x101c30));
-                material.SetVector("_Glow", Design.Hex(fen ? 0x3f6f74 : 0x4b6a5e));
-                material.SetVector("_Face", Design.Hex(look.Road));
-                material.SetVector("_Edge", Design.Hex(look.Edge));
-                material.SetVector("_Dark", Design.Hex(look.Dark));
-                material.SetVector("_Under", Design.Hex(look.Under));
-                material.SetVectorArray("_Front", fen ? new Vector4[] { Design.Hex(0x44806f), Design.Hex(0x276163), Design.Hex(0x184853) }
-                    : new Vector4[] { Design.Hex(0x84803f), Design.Hex(0x466040), Design.Hex(0x27463f) });
+                Vector4 Of(long hex, float a = 1) { Vector4 c = Design.Hex(hex); c.w = a; return c; }
+                material.SetVectorArray("_Sky", fen ? new[] { Of(0x0a1826), Of(0x0d2533, 1190), Of(0x113444, 940), Of(0x184854, 710), Of(0x245f66, 510), Of(0x3a7f7c, 320) }
+                    : new[] { Of(0x0e1a33), Of(0x122242, 1190), Of(0x172c50, 940), Of(0x1d3a5f, 710), Of(0x28506e, 510), Of(0x3a6a7c, 320) });
+                material.SetVectorArray("_Back", fen ? new[] { Of(0x174352, .20f), Of(0x1a3f4b, .36f), Of(0x1f5350, .60f) } : new[] { Of(0x1f4560, .20f), Of(0x1f3f55, .36f), Of(0x24554f, .60f) });
+                material.SetVectorArray("_BackAt", new[] { new Vector4(348, 15, 380), new Vector4(374, 14, 330), new Vector4(408, 12, 290) });
+                material.SetVector("_Face", Of(RoadFace(fen ? 1 : 0)));
+                material.SetVector("_Side", Of(fen ? 0x3f7a68 : 0x9c5a45));
+                material.SetVectorArray("_Front", fen ? new[] { Of(0x3b7466), Of(0x245a5c), Of(0x174450) } : new[] { Of(0x6d6a3c), Of(0x2f4f45), Of(0x24454a) });
+                material.SetVector("_Deep", Of(fen ? 0x07141d : 0x0a1120));
+                material.SetVector("_Edge", Of(0xfbf1dc));
                 var go = new GameObject("ground");
                 go.transform.SetParent(root, false);
                 ground = go.transform;
@@ -151,10 +160,10 @@ namespace Drakepg
         readonly List<Stand> fixedOnes = new List<Stand>();
 
         /// <summary>The gate a giant stands before, on the road's own x.</summary>
-        public void Gate(float x) => Put(new Stand { Home = x, Y = Back + 4, High = 400, Dark = .06f }, GateArt(fen ? 1 : 0));
+        public void Gate(float x) => Put(new Stand { Home = x, Y = Back + 4, High = 600 }, GateArt(fen ? 1 : 0));
 
         /// <summary>The picture of that place's gate: read in before the fight, or the picture stands still as he comes.</summary>
-        public static string GateArt(int place) => place == 1 ? "stand_fen_gate" : "stand_wood_gate";
+        public static string GateArt(int place) => place == 1 ? "cut_fen_gate" : "cut_wood_gate";
 
         void Put(Stand s, string key)
         {
@@ -198,7 +207,7 @@ namespace Drakepg
             cam += Ahead - was;
             cam = Mathf.Lerp(lead + Ahead, cam, Mathf.Exp(-dt * Quick));
             GameRoot.I.ViewNow(cam, Middle, Zoom);
-            PaperLight.Follow(new Vector2(cam - 130, Floor - 30));
+            PaperLight.Follow(new Vector2(cam, Floor) + Lamp);
             PaperLight.Step(dt);
             if (ground != null && material != null)
             {
@@ -229,7 +238,6 @@ namespace Drakepg
                     s.Y = l.Y + (Chance(i, l.Salt + 1) - .5f) * 14;
                     s.High = Mathf.Lerp(l.Low, l.High, Chance(i, l.Salt + 2));
                     s.Flip = Chance(i, l.Salt + 3) < .5f;
-                    s.Dark = l.Dark;
                     l.Here[i] = Make(s, l.Keys[Mathf.Min(l.Keys.Length - 1, (int)(Chance(i, l.Salt + 4) * l.Keys.Length))]) ? s : null;
                 }
                 foreach (var kv in l.Here) if (kv.Value != null) Place(kv.Value, l.By);
@@ -242,7 +250,8 @@ namespace Drakepg
             float x = s.Home + cam * (1 - by);
             s.At.position = Design.World(x, s.Y - s.High * .5f);
             s.At.localScale = new Vector3(s.Flip ? -s.Scale : s.Scale, s.Scale, 1);
-            MaskClimbScreen.CardOn(s.R, x, s.Y, 4, 8, s.Dark, 1, 0, .55f);
+            // Its light is cut into it already; of what a spell throws it takes a little.
+            MaskClimbScreen.CardOn(s.R, x, s.Y, 0, 3, 0, .3f, 0, .55f);
         }
     }
 }

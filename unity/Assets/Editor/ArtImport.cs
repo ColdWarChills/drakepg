@@ -39,6 +39,8 @@ namespace Drakepg.EditorTools
             return index.TryGetValue(key, out var e) ? e : null;
         }
 
+        static readonly string[] Smooth = { "ui_block_", "bg_climb_town", "bg_road_village", "ui_town_", "cut_", "mon_cut_", "mini_cut_", "ui_tree_", "ui_work_" };
+
         void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith(Folder)) return;
@@ -54,8 +56,8 @@ namespace Drakepg.EditorTools
             importer.alphaIsTransparency = true;
             importer.maxTextureSize = key.StartsWith("icon_") ? 256 : key.StartsWith("wpn_") ? 512 : 4096;
             // A block's soft light steps in crunched DXT, and it is on the screen all the time: BC7, uncrunched. So does the
-            // city's (the ground in two lights, its houses' pale borders).
-            var smooth = key.StartsWith("ui_block_") || key.StartsWith("bg_climb_town") || key.StartsWith("bg_road_city") || key.StartsWith("ui_town_");
+            // city's (the ground in two lights, its houses' pale borders), and the flat colours and hard edges of what is cut from card.
+            var smooth = System.Array.Exists(Smooth, key.StartsWith);
             importer.textureCompression = smooth ? TextureImporterCompression.CompressedHQ : TextureImporterCompression.Compressed;
             importer.crunchedCompression = !smooth;
             importer.compressionQuality = Quality;

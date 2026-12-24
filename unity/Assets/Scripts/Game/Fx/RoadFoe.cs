@@ -39,6 +39,14 @@ namespace Drakepg
             Feet = new Vector2((float)of.X, RoadStage.Y(of.Lane));
         }
 
+        /// <summary>Its picture is loaded before it comes, and the sheet its loose pieces lie on, if it has one (PaperMonster.CutRigs.cs).</summary>
+        public static void Preload(int kind)
+        {
+            string key = RoadKits.Foes[kind].Art;
+            Art.Preload(key);
+            Art.Preload(key + "_parts");
+        }
+
         /// <summary>Its figure is made while it is still far off.</summary>
         public bool Made => Fig != null;
         public void Make()
@@ -210,7 +218,7 @@ namespace Drakepg
             if (body == null) return;
             var at = Design.FromWorld(body.transform.position);
             var k = body.transform.lossyScale * Design.PixelsPerUnit;
-            MaskClimbScreen.LayShade(shade, body.sprite, Feet, Feet.y - at.y, k.x, k.y, Tall, .84f * strength);
+            MaskClimbScreen.LayShade(shade, body.sprite, Feet, Feet.y - at.y, k.x, k.y, Tall, .62f * strength, RoadStage.Hard, RoadStage.Fall);
         }
 
         // The whole figure in the pale of the card's back for a blink.

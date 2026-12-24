@@ -9,11 +9,12 @@ namespace Drakepg
 {
     /// <summary>
     /// The heroes (2026-12-24, his "I'd hope a more general interface to see all the unlocked heroes and locked ones. Maybe have their
-    /// trees and builds if it fits"): all six in a row along the top, the three who go and the others (RoadShelf). Whoever is pressed there
+    /// trees and builds if it fits"): all six in a row along the top, the three who go and those at home (RoadShelf). Whoever is pressed there
     /// stands on the fight's own road below, a crowd before him, and shows what is pointed at: a block, a card, a weapon. It is the
     /// fight's rules and the fight's picture (RoadFight.ForYard, RoadScene), so what is seen here is what it does there. Beside him his
     /// page with his tree (RoadPage), under him his blocks and weapons (RoadBlocks). Everything of a hero is done here: a level, a
-    /// card, a weapon, taking him in, letting him go along. Another one stands a little farther along the road, and the view runs there.
+    /// card, a weapon, taking him in, letting him go along (for whom, is asked on a page over this one: RoadStay). Another one stands a little farther along
+    /// the road, and the view runs there. Who is not his yet is a dark shape there too, and turns over when he is taken in.
     /// </summary>
     public sealed class RoadHeroes : GameScreen
     {
@@ -30,11 +31,14 @@ namespace Drakepg
         RoadPage page;
         RoadBlocks blocks;
         RoadPaper paper;
+        /// <summary>"Who stays home?", over this screen.</summary>
+        RoadTownPanel panel;
         int about;
         /// <summary>The weapon that is not his and that he only tries (-1: none, he holds his own).</summary>
         int tries = -1;
-        // `quiet`: until then no press counts; `again`: the gold takes none, the second half of a double click would pay twice.
-        float at = (float)RoadFight.Start, time, quiet = .3f, again, greets = -1, comes = -1;
+        // `quiet`: until then no press counts; `again`: the gold takes none, the second half of a double click would pay twice; `stay`: "Back" takes none, it was
+        // the page's own. `asks`: so long until it is asked who stays at home for him (under 0: it is not).
+        float at = (float)RoadFight.Start, time, quiet = .3f, again, stay, greets = -1, comes = -1, asks = -1;
         int priorRate;
         bool priorLook, leaving;
 
@@ -49,11 +53,8 @@ namespace Drakepg
             return three[RoadKits.Leader(three)].Kind;
         }
 
-        /// <summary>He joined him just now, at the tree: letting him go along is the gold thing on his page.</summary>
-        public bool New;
-
         /// <summary>A press means something here now.</summary>
-        bool Ready => !leaving && InputEnabled && time > quiet;
+        bool Ready => !leaving && panel == null && InputEnabled && time > quiet;
         /// <summary>The weapon in his hand: his own, or the one he only tries.</summary>
         int Arm => tries >= 0 ? tries : gains.Holds[about];
         int Steps => gains.Owns(about) ? gains.StepsOf(about) : Math.Max(gains.StepsOf(about), gains.Weakest);
@@ -84,30 +85,23 @@ namespace Drakepg
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             ground.name = "road-ground";
             ground.pickingMode = PickingMode.Position;
-            Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1) Back(); }, TrickleDown.TrickleDown);
+            // While a page lies over all this it is that page's.
+            Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && panel == null) Leave(); }, TrickleDown.TrickleDown);
             var bars = RoadCut.Part(Root, 0, 0, 1280, 720);
-            // A dark curtain over the road, down to the six: whoever is thrown up flies behind it, not between them.
-            RoadCut.Part(Root, 0, 0, 1280, 246, ctx =>
-            {
-                Color full = RoadCut.Night, none = RoadCut.Night;
-                full.a = .96f;
-                none.a = 0;
-                ClimbSkin.Quad(ctx, new Rect(-4, -4, 1288, 180), full, full, full, full);
-                ClimbSkin.Quad(ctx, new Rect(-4, 176, 1288, 70), full, full, none, none);
-            });
+            // Night paper over the road, down to the six: whoever is thrown up flies behind it, not between them.
+            RoadCut.Part(Root, 0, 0, 1280, 246, ctx => RoadCut.Sheets(ctx, -10, 214, true));
             var layer = RoadCut.Part(Root, 0, 0, 1280, 720);
             scene.Write(bars, layer);
             scene.Numbers.Least = RoadShelf.Foot + 24;
             Bring();
             shelf = new RoadShelf(Root, gains, () => Ready, Choose);
-            blocks = new RoadBlocks(Root, gains, size => Points(size, 0), Press, Weapon);
-            page = new RoadPage(Root, gains, () => Ready, Pay, Pick, Swap, Points);
+            blocks = new RoadBlocks(Root, gains, size => Points(size, 0), Press, Weapon, () => page.Hint(true));
+            page = new RoadPage(Root, gains, () => Ready, Pay, Pick, Team, Points);
             paper = new RoadPaper(Root, null, gains.Paper);
-            RoadCut.Plate(Root, 1221, 36, 80, 35, "Back", 18.7f, Back, "road-leave", out _);
+            RoadCut.Plate(Root, 1221, 36, 80, 35, "Back", 18.7f, Leave, "road-leave", out _);
             Turn(0);
-            if (New) page.Calls();
-            // The town calls him here once after every fight. Somebody new is another reason.
-            else RoadTown.Looked = gains.Fights;
+            // The town calls him here once after every fight.
+            RoadTown.Looked = gains.Fights;
             Looked();
             Step(0);
         }
@@ -135,6 +129,7 @@ namespace Drakepg
         {
             hero = scene.Bring(Fight.Stands);
             hero.Stands = RoadStage.Y(Lane);
+            hero.Dark = !gains.Owns(about);
             // He is there in this very picture: a press comes after the frame's own step.
             hero.Step(0, false);
             scene.Numbers.Most = at + Shift + (RoadPage.X - 8 - 640) / scene.Stage.Zoom;
@@ -158,7 +153,7 @@ namespace Drakepg
             if (kind == about) { blocks.Tell(3); Show(3, 0, false); return; }
             int from = shelf.PlaceOf(kind) > shelf.PlaceOf(about) ? 1 : -1;
             Sfx.Play("page");
-            comes = -1;
+            comes = asks = -1;
             script = null;
             tries = -1;
             about = kind;
@@ -329,11 +324,13 @@ namespace Drakepg
                 cost = weapon ? RoadKits.Of(kind).ArmPrice : 0;
                 if (weapon ? !gains.Buy(kind) : !gains.Take(kind)) { No(); return; }
                 tries = -1;
-                Done(weapon ? "bought" : "took_in", cost, () => { if (weapon) Sfx.Play("rare", 1.1f); else Sfx.Play("levelup"); });
-                shelf.Anew(kind);
-                if (!weapon) page.Calls();
+                // He turns over, on the road and in the row of the six. As soon as that is seen it is asked who stays at home for him.
+                if (!weapon) hero.TurnsOver(0, "rare");
+                Done(weapon ? "bought" : "took_in", cost, () => { if (weapon) Sfx.Play("rare", 1.1f); });
+                shelf.Anew(kind, !weapon);
+                if (!weapon) asks = .8f;
                 // The next press there is for something else.
-                again = time + .45f;
+                again = time + (weapon ? .45f : asks);
             }
             else
             {
@@ -357,10 +354,10 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Who rests is as strong as the weakest of the three now: he says so.</summary>
-        void Keep(int[] were)
+        /// <summary>Who rests is as strong as the weakest of the three now: he says so (`but`: he has something else to say).</summary>
+        void Keep(int[] were, int but = -1)
         {
-            foreach (int k in gains.Rest) if (gains.Owns(k) && gains.StepsOf(k) > were[k]) shelf.Keeps(k, gains.StepsOf(k) + 1);
+            foreach (int k in gains.Rest) if (k != but && gains.Owns(k) && gains.StepsOf(k) > were[k]) shelf.Keeps(k, gains.StepsOf(k) + 1);
         }
 
         /// <summary>It is his: saved, written down, and the paper flies to him.</summary>
@@ -373,7 +370,7 @@ namespace Drakepg
             page.Shine();
             Said();
             var to = hero;
-            void There() { if (to == hero) hero.Paid(); there(); }
+            void There() { if (to == hero && !hero.Dark) hero.Paid(); there(); }
             if (cost <= 0) { There(); return; }
             paper.Pay(cost, () => scene.Stage.Hud(hero.At.x, hero.At.y), There);
         }
@@ -407,18 +404,52 @@ namespace Drakepg
             Show(blocks.Told, 0, false);
         }
 
-        /// <summary>He goes along, and this one stays at home.</summary>
-        void Swap(int stays)
+        // --- Who goes along ---
+
+        /// <summary>He is to go along.</summary>
+        void Team() { if (Ready) Ask(); }
+
+        /// <summary>Three fight: who stays at home for him?</summary>
+        void Ask()
         {
+            asks = -1;
+            if (leaving || !gains.Owns(about) || gains.Goes(about)) return;
+            Sfx.Play("page");
+            panel = RoadStay.Page(Root, gains, about, false, false, Stays, Shut);
+            paper.Front();
+        }
+
+        /// <summary>This one does, and he goes along. It is to be seen in the row of the six: the two leap past each other, and under each stands where he is now.</summary>
+        void Stays(int kind)
+        {
+            if (leaving || panel == null) return;
             var were = (int[])gains.Steps.Clone();
-            if (!Ready || !gains.Swap(about, stays)) return;
+            Off();
+            if (!gains.Swap(about, kind)) return;
             RoadStore.Save();
             PlayLog.RoadDeed("took_along", about, gains);
             Sfx.Play("whoosh", 1.1f);
-            shelf.Changed();
+            shelf.Change(about, kind);
             Said();
-            Keep(were);
+            shelf.Tells(about, "In the team", 3);
+            shelf.Tells(kind, "At home", 3);
+            Keep(were, kind);
             hero.Wink();
+        }
+
+        /// <summary>"Back" on that page: nothing changes.</summary>
+        void Shut()
+        {
+            if (leaving || panel == null) return;
+            Sfx.Play("page");
+            Off();
+        }
+
+        void Off()
+        {
+            panel.RemoveFromHierarchy();
+            panel = null;
+            quiet = stay = time + .3f;
         }
 
         // --- Every frame ---
@@ -426,7 +457,10 @@ namespace Drakepg
         public override void Tick(float dt)
         {
             var keys = InputEnabled && !leaving && !NoteBox.Busy ? Keyboard.current : null;
-            if (keys != null && (keys.escapeKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame)) Back();
+            if (keys != null && (keys.escapeKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame))
+            {
+                if (panel != null) panel.Back(); else Back();
+            }
             Step(Mathf.Min(dt, .05f));
         }
 
@@ -434,6 +468,7 @@ namespace Drakepg
         {
             time += dt;
             StepShow(dt);
+            if (asks >= 0 && (asks -= dt) < 0) Ask();
             if (comes >= 0 && (comes -= dt) < 0) blocks.Lands();
             scene.Play(dt);
             scene.Draw(dt, -1, at + Shift);
@@ -441,7 +476,11 @@ namespace Drakepg
             page.Step(dt);
             blocks.Step(dt);
             paper.Step(dt);
+            panel?.Step(dt);
         }
+
+        /// <summary>"Back" or the right button. Right after a page was closed with the same press it is not meant.</summary>
+        void Leave() { if (time >= stay) Back(); }
 
         void Back()
         {

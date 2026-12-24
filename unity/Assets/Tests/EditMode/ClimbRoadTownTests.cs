@@ -746,6 +746,19 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TheShopOpensBehindTheThirdFight()
+        {
+            // Until then its stall and every second weapon are dark shapes nothing is said of; what lies there is the same all the time.
+            var g = new RoadGains { Paper = 70 };
+            for (int fights = 0; fights < 6; fights++)
+            {
+                g.Fights = fights;
+                Assert.AreEqual(fights >= 3, g.Shops, fights + " fights");
+                Assert.IsTrue(g.Sells(Stone));
+            }
+        }
+
+        [Test]
         public void AFightSaysWhatFallsThere()
         {
             // What "Earlier fights" promises is what he finds: everybody felled, nobody's helper counted.
@@ -871,6 +884,28 @@ namespace Drakepg.Tests
             g.Home = 205;
             g.Take(Ram);
             Assert.AreEqual(.5, g.Swells(g.Home), 1e-9);
+        }
+
+        [Test]
+        public void EverybodyAtHomeHasAPlaceOfHisOwnAndKeepsIt([Values(1, 2, 3, 4)] int seed)
+        {
+            // His or not, all three stand round the tree. Whoever comes home takes the place of the one who goes along for him, or Ram's at the trunk: nobody else moves.
+            var g = new RoadGains { Home = 5000 };
+            var dice = new System.Random(seed);
+            int[] Places() => g.Rest.Select((kind, i) => RoadTownWork.PlaceOf(kind, i)).ToArray();
+            for (int turn = 0; turn < 60; turn++)
+            {
+                var were = g.Rest.ToArray();
+                var at = Places();
+                Assert.AreEqual(3, at.Distinct().Count(), "nobody stands in anybody");
+                CollectionAssert.IsSubsetOf(at, new[] { 0, 1, 2, 3 });
+                if (turn % 5 == 0 && g.Away.Count > 0) { g.Take(g.Away[dice.Next(g.Away.Count)]); CollectionAssert.AreEqual(at, Places(), "who becomes his stands where his shape was"); }
+                int comes = g.Rest[dice.Next(3)], stays = g.Team[dice.Next(3)];
+                if (!g.Swap(comes, stays)) continue;
+                var now = Places();
+                for (int i = 0; i < 3; i++) if (g.Rest[i] == were[i]) Assert.AreEqual(at[i], now[i], "he has not moved");
+            }
+            Assert.AreEqual(0, g.Away.Count);
         }
 
         [Test]

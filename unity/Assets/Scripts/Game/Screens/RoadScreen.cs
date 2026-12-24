@@ -34,7 +34,7 @@ namespace Drakepg
         RoadMenu menu;
         ClimbSettingsPanel settings;
         readonly RoadGains gains;
-        VisualElement hud, veil, dusk, plateBox;
+        VisualElement hud, veil, plateBox;
         int priorRate;
         float over, lead;
         bool leaving, ended, kept, priorLook, focused = true, held;
@@ -77,16 +77,12 @@ namespace Drakepg
             var kinds = new HashSet<int>();
             foreach (var w in Fight.Stop.Waves) foreach (var (kind, _) in w) kinds.Add(kind);
             if (Fight.Stop.Help != null) foreach (var (kind, _) in Fight.Stop.Help) kinds.Add(kind);
-            foreach (int k in kinds) Art.Preload(RoadKits.Foes[k].Art);
+            foreach (int k in kinds) RoadFoe.Preload(k);
             if (RoadKits.Foes[Fight.Stop.Face].Boss) Art.Preload(RoadStage.GateArt(Fight.Stop.Place));
             lead = (float)Fight.Heroes[0].X;
             scene = new RoadScene(World, Fight, lead, Fight.Stop.Place) { Told = Tell };
             hud = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             hud.pickingMode = PickingMode.Ignore;
-            // The night falls in from the top, under everything that is written there.
-            dusk = Ui.Rect(Root, 0, 0, 1280, 180, Color.clear);
-            dusk.pickingMode = PickingMode.Ignore;
-            dusk.generateVisualContent += ctx => RoadCut.Dusk(ctx, 180);
             way = new RoadWay(Root, Fight, Number);
             paper = new RoadPaper(Root, Stage, -1);
             var layer = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);

@@ -72,18 +72,27 @@ def main() -> None:
     (OUT / "index.json").write_text(json.dumps(index, indent=1), encoding="utf-8")
     written = 0
     for key, f in sorted(best.items()):
-        ext = ".jpg" if key.startswith("bg_") else ".png"
+        # Flat sheets with hard edges, and the second one is data, not a picture: no JPG for those.
+        flat = key.startswith("bg_road_village")
+        ext = ".jpg" if key.startswith("bg_") and not flat else ".png"
         out = OUT / f"{key}{ext}"
         if force or not out.exists() or out.stat().st_mtime < f.stat().st_mtime:
             im = Image.open(f)
             if ext == ".jpg":
                 im.convert("RGB").save(out, "JPEG", **({"quality": 95, "subsampling": 0} if key.startswith("bg_climb_town") else {"quality": 88}))
+            elif flat:
+                im.convert("RGB").save(out, "PNG", optimize=True)
             else:
                 im = im.convert("RGBA")
                 canvas = Image.new("RGBA", (pow2(im.width), pow2(im.height)), (0, 0, 0, 0))
                 canvas.paste(im, (0, 0))
                 canvas.save(out, "PNG", optimize=True)
             written += 1
+        # Unity finds a picture by its name alone: never two of one name.
+        other = out.with_suffix(".png" if ext == ".jpg" else ".jpg")
+        for old in (other, other.with_suffix(other.suffix + ".meta")):
+            if old.exists():
+                old.unlink()
     # Stale copies of art that was removed.
     for old in OUT.glob("*.*"):
         if old.suffix in (".png", ".jpg") and old.stem not in best:

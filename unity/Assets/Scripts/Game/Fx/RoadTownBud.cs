@@ -9,36 +9,37 @@ namespace Drakepg
     /// The blossom in the heart of the great tree (2026-12-24, his "some other meta loop", then "Choose one chain hook or paper? why is that?"): it
     /// brings a new hero, and nothing else. Closed, it stands in the fork of the tree and swells with every scrap that comes home, and the strip that
     /// hangs under it says "Next hero" over a bar (pointed at: how much paper it still takes). Open, the strip is gold, "New hero", and he chooses whom
-    /// on a page of its own (RoadTownPanel). When all of them are here it stays open and says nothing: the tree is whole.
+    /// on a page of its own (RoadTownPanel). Whom he has chosen comes out of it (Taken), and it closes for the next one. When all of them are here it
+    /// stays open and says nothing: the tree is whole.
     /// </summary>
     internal sealed class RoadTownBud
     {
         /// <summary>The heart of the crown, and the strip right under it.</summary>
         static readonly Vector2 At = new Vector2(740, 190), Foot = new Vector2(740, 288);
-        /// <summary>The closed one is painted hanging, in yellow: it stands, and is as rosy as the petals that will come out of it.</summary>
-        static readonly Color Rosy = new Color(1, .84f, .86f);
-        const float Half = 74, Shake = .42f, Told = 2.4f;
+        const float Half = 74, Shake = .42f, Told = 2.4f, Folds = .24f;
         /// <summary>Nothing is said of it before his second fight.</summary>
         const int From = 2;
 
-        enum Is { None, Shut, Bursts, Open, Whole }
+        enum Is { None, Shut, Bursts, Open, Folds, Whole }
 
         readonly VisualElement layer;
         readonly RoadGains gains;
         readonly RoadTownStage stage;
         readonly RoadTownTree tree;
         readonly Action choose;
-        readonly RoadTownStrip strip;
-        VisualElement shut, blossom;
+        RoadTownStrip strip;
+        VisualElement shut, blossom, feels;
         Is state;
-        float t = 9, time, full, goal, drawn = -1, grows = 1, poke, wait, stays;
+        // `leaves`: seconds until he who was chosen is out of it, and it goes on.
+        float t = 9, time, full, goal, grows = 1, poke, wait, stays, leaves;
         bool over;
 
         /// <summary>He has been told of it.</summary>
         public bool There => strip != null;
         /// <summary>A new hero waits to be chosen.</summary>
-        public bool Open => state == Is.Open;
-        public Vector4 Light => strip?.Light ?? Vector4.zero;
+        public bool Open => state == Is.Open && leaves <= 0;
+        /// <summary>The middle of the blossom: there a new one comes out.</summary>
+        public static Vector2 Heart => At;
         /// <summary>How much of its word is to be seen.</summary>
         public float Seen { set { if (strip != null) strip.Seen = value; } }
 
@@ -70,25 +71,21 @@ namespace Drakepg
             shut = RoadCut.Part(layer, At.x - Half, At.y - Half, 2 * Half, 2 * Half);
             shut.usageHints = UsageHints.DynamicTransform;
             shut.style.transformOrigin = new TransformOrigin(Half, Half + 52);
-            var mid = new Vector2(Half, Half);
-            RoadCut.Part(shut, 0, 0, 2 * Half, 2 * Half, ctx => ClimbRack.Glow(ctx, mid, Half, Half, new Color(1, .72f, .42f, .22f + .45f * full)));
             const string key = "ui_tree_bud";
             if (Art.Has(key))
             {
                 var size = Art.Size(Art.Get(key));
                 float k = 114 / size.y;
-                var bud = Ui.Image(shut, Half - size.x * k * .5f, Half - size.y * k * .5f + 1, size.x * k, size.y * k, key);
-                bud.style.scale = new Scale(new Vector3(1, -1, 1));
-                bud.style.unityBackgroundImageTintColor = Rosy;
+                Ui.Image(shut, Half - size.x * k * .5f, Half - size.y * k * .5f + 1, size.x * k, size.y * k, key);
             }
-            else RoadCut.Part(shut, 0, 0, 2 * Half, 2 * Half, ctx => RoadCut.Fill(ctx, RoadCut.Circle(mid, 34), Design.Hex(0xf08a5c), Design.Hex(0xffc27a)));
+            else RoadCut.Part(shut, 0, 0, 2 * Half, 2 * Half, ctx => RoadCut.Fill(ctx, RoadCut.Circle(new Vector2(Half, Half), 34), Design.Hex(0xf08a5c), Design.Hex(0xffc27a)));
             Feels(shut, Half, 52);
         }
 
         void Blooms()
         {
             const string key = "ui_tree_bud_open";
-            blossom = RoadCut.Part(layer, At.x - 110, At.y - 110, 220, 220, ctx => ClimbRack.Glow(ctx, new Vector2(110, 110), 110, 104, new Color(1, .80f, .46f, .62f)));
+            blossom = RoadCut.Part(layer, At.x - 110, At.y - 110, 220, 220);
             blossom.usageHints = UsageHints.DynamicTransform;
             blossom.style.transformOrigin = new TransformOrigin(110, 110);
             if (Art.Has(key))
@@ -103,12 +100,34 @@ namespace Drakepg
         void Feels(VisualElement on, float mid, float far)
         {
             over = false;
-            RoadCut.Feels(on, mid - far, mid - far, 2 * far, 2 * far, "road-bud", o => { over = o; if (o) Sfx.Once("tap", 1.2f, .05f); }, Press);
+            feels = RoadCut.Feels(on, mid - far, mid - far, 2 * far, 2 * far, "road-bud", o => { over = o; if (o) Sfx.Once("tap", 1.2f, .05f); }, Press);
+        }
+
+        /// <summary>He has chosen one, who comes out of it now: then it closes, and what the next one takes begins to fill up. It stays open if there is paper
+        /// enough for that one too, and for good when this was the last.</summary>
+        public void Taken()
+        {
+            if (state != Is.Open || strip == null) return;
+            feels?.RemoveFromHierarchy();
+            feels = null;
+            over = false;
+            leaves = .5f;
+            full = goal = (float)gains.Swells(gains.Home);
+            if (gains.Away.Count > 0) return;
+            strip.There = false;
+            strip = null;
+        }
+
+        void Goes()
+        {
+            if (gains.Away.Count == 0) state = Is.Whole;
+            else if (full >= 1) Feels(blossom, 110, 68);
+            else { state = Is.Folds; t = 0; }
         }
 
         void Press()
         {
-            if (state == Is.Open) { choose(); return; }
+            if (Open) { choose(); return; }
             poke = 1;
             stays = Told;
             Sfx.Play("tap", .9f);
@@ -134,10 +153,20 @@ namespace Drakepg
             }
             if (wait > 0) wait -= dt;
             else if (full < goal) full = Mathf.MoveTowards(full, goal, dt * Mathf.Max(.22f, (goal - full) * 2.4f));
+            if (leaves > 0 && (leaves -= dt) <= 0) Goes();
+            if (state == Is.Folds && t >= Folds)
+            {
+                // Its petals are in: the bud of the next one grows there.
+                blossom.RemoveFromHierarchy();
+                blossom = null;
+                state = Is.Shut;
+                grows = .01f;
+                Closed();
+            }
             if (state == Is.Shut || state == Is.Bursts) StepShut(dt);
             if (blossom != null)
             {
-                float size = Over(Mathf.Clamp01(t / .42f)) * (1 + .015f * Mathf.Sin(time * 1.9f)) * (over ? 1.03f : 1);
+                float size = (state == Is.Folds ? 1 - MaskClimbScreen.Smooth(0, 1, t / Folds) : Over(Mathf.Clamp01(t / .42f))) * (1 + .015f * Mathf.Sin(time * 1.9f)) * (over ? 1.03f : 1);
                 blossom.style.scale = new Scale(new Vector3(size, size, 1));
                 blossom.style.opacity = Mathf.Clamp01(size * 2);
                 blossom.style.rotate = new Rotate(new Angle(6 * poke * Mathf.Sin(time * 26)));
@@ -158,7 +187,6 @@ namespace Drakepg
             float turn = 1.6f * Mathf.Sin(time * .9f) + 7 * poke * Mathf.Sin(time * 26) * (1 - burst) + 9 * burst * Mathf.Sin(t * 60);
             shut.style.scale = new Scale(new Vector3(size, size, 1));
             shut.style.rotate = new Rotate(new Angle(turn));
-            if (Mathf.Abs(full - drawn) > .002f) { drawn = full; shut[0].MarkDirtyRepaint(); }
             if (burst < 1) return;
             state = Is.Open;
             t = 0;

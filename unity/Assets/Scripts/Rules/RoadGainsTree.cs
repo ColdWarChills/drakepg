@@ -68,6 +68,10 @@ namespace Drakepg.Rules
 
         // --- The shop ---
 
+        /// <summary>It opens behind this fight. Until then nothing is said of the other weapons.</summary>
+        public const int ShopFrom = 3;
+        public bool Shops => Fights >= ShopFrom;
+
         /// <summary>His other weapon lies in the shop: he is here, and has not got it.</summary>
         public bool Sells(int kind) => Owns(kind) && RoadKits.Of(kind).Arms > 1 && Arms[kind] == 0;
 

@@ -542,14 +542,9 @@ namespace Drakepg
 
         sealed class Ring { public RoadFoe Of; public CutPiece Far, Shut; public int Knocks; }
         readonly Dictionary<int, Ring> rings = new Dictionary<int, Ring>();
-        // Pale with a dark edge: the road, the trees and Fire are red already.
-        static readonly Color[] RingInk = Inked(0xfff6e2), RingLit = Inked(0xffd24a);
-        static Color[] Inked(long c)
-        {
-            Color dark = Design.Hex(0x1a0f18), pale = Design.Hex(c);
-            dark.a = pale.a = 0;
-            return new[] { dark, dark, pale };
-        }
+        // One ring of pale card, with its cut side and its shade.
+        static readonly Color[] RingInk = Inked(0xfbf1dc, 0xb9a077), RingLit = Inked(0xffd24a, 0xb8832a);
+        static Color[] Inked(long face, long side) => new[] { Design.Hex(side), Design.Hex(face), Design.Hex(face) };
         /// <summary>The last half second is the moment for Stone's shortest wall: the ring turns gold.</summary>
         const float Now = .5f;
         /// <summary>So many knocks climb while a ring closes, faster and faster; he hears it while he looks at his blocks.</summary>

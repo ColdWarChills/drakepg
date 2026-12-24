@@ -27,6 +27,21 @@ namespace Drakepg.Tests
                 }
         }
 
+        /// <summary>The road's own monsters, cut from flat paper: each has its picture, and the big ones the sheet their loose pieces lie on.</summary>
+        [Test]
+        public void EveryRoadMonsterHasItsPictureAndPieces()
+        {
+            foreach (var kind in RoadKits.Foes)
+            {
+                Assert.That(Art.Has(kind.Art), Is.True, kind.Art);
+                if (!kind.Art.StartsWith("mon_")) continue;
+                Assert.That(Art.Has(kind.Art + "_parts"), Is.True, kind.Art);
+                var sprite = Art.Get(kind.Art);
+                using var rig = new PaperMonster(kind.Art.Substring(4), sprite.rect.width / sprite.rect.height, sprite.rect);
+                Assert.That(rig.HasJoints, Is.True, kind.Art);
+            }
+        }
+
         [TestCase("bramble_bandit", 2)]
         [TestCase("thornback_boar", 4)]
         [TestCase("barkshell_beetle", 6)]

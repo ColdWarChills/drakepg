@@ -73,8 +73,8 @@ Shader "Drakepg/PaperShade"
                     a += Ink(i.uv + (dx * cos(t) + dy * sin(t)) * q, gx, gy);
                 }
                 a /= 18;
-                // Gone where no light comes from the middle anyway, and thinner toward the far end.
-                a *= _ShadeOf.w * (1 - .45 * far) * saturate(PaperFall(i.at) * 2.4);
+                // Gone where no light comes from the middle anyway, and thinner toward the far end; a hard one (the road's) is one flat tone.
+                a *= _ShadeOf.w * (1 - .45 * far * saturate((_ShadeAt.w - 3) / 5)) * saturate(PaperFall(i.at) * 2.4);
                 return fixed4(lerp(1, _ShadeTint.rgb, a), 1);
             }
         ENDCG

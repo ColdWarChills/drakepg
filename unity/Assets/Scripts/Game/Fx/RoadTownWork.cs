@@ -14,6 +14,8 @@ namespace Drakepg
     /// flowers, Stone breaks a rock, Fire keeps the lanterns, Ranger shoots fruit into his basket. What they brought in while the others fought flies to
     /// the count when he comes back. Nothing is written on them (his "too much info in city"): under the pointer one says who he is and what he
     /// brings in a fight. No clock runs and there is nothing to tend. A press on one leads to his page.
+    /// Whoever is not his yet stands there from the first minute, a shape of dark paper that does nothing (his "early on we have locked stuff behind
+    /// shiloutte"). Whoever has just been left at home comes through the air to his place, and only then is there what he works at.
     /// </summary>
     internal sealed class RoadTownWork
     {
@@ -28,24 +30,20 @@ namespace Drakepg
         const float IceSize = .76f;
         static readonly Vector2 Hole = new Vector2(-35, -34) * IceSize;
 
-        /// <summary>How gladly he works there, 0 best: Ram needs the trunk, the ice and the rock lie best at the left; the far left is for a third one.</summary>
-        static int Fits(int kind, int place)
-        {
-            if (kind == Ram || place == 1) return kind == Ram && place == 1 ? 0 : 50;
-            if (place == 3) return 9;
-            return kind == Frost ? place : kind == Stone ? place / 2 : 1 - place / 2;
-        }
+        /// <summary>The place of whoever is the `slot`th of those at home (RoadGains.Rest), his or not: Ram needs the trunk, the others have the place their
+        /// number in that row gives them. Who goes home gets the number of the one who goes along for him, so everybody else stays where he is.</summary>
+        internal static int PlaceOf(int kind, int slot) => kind == Ram ? 1 : slot == 0 ? 3 : slot == 1 ? 0 : 2;
 
         /// <summary>What he works at. Ram has the trunk.</summary>
-        static string Prop(int kind) => kind == Frost ? "ui_work_ice" : kind == Thorn ? "ui_work_bed" : kind == Fire ? "ui_work_lamps" : kind == Bow ? "ui_work_basket" : kind == Stone ? "ui_climb_shot_stone" : null;
-        /// <summary>The rock is a picture of its own, far bigger than it lies here: how wide it is made, and how high its foot is in it.</summary>
-        const float Rock = 74, RockFoot = .925f;
+        static string Prop(int kind) => kind == Frost ? "ui_work_ice" : kind == Thorn ? "ui_work_bed" : kind == Fire ? "ui_work_lamps" : kind == Bow ? "ui_work_basket" : kind == Stone ? "cut_stone" : null;
+        /// <summary>The rock's picture is far bigger than it lies here: how wide it is made.</summary>
+        const float Rock = 74;
 
         sealed class Worker
         {
             public int Kind, Place;
             public RoadHero Hero;
-            /// <summary>What he works at, and the shade right under it.</summary>
+            /// <summary>What he works at, and its shade.</summary>
             public SpriteRenderer Prop, Sole;
             /// <summary>Paper that lies beside it: what the rock is good for.</summary>
             public readonly List<VisualElement> Heap = new List<VisualElement>();
@@ -57,6 +55,11 @@ namespace Drakepg
             public float Next, Beat;
             /// <summary>Where what he works at stands.</summary>
             public Vector2 Spot;
+            /// <summary>He is his (else he is a dark shape, and does nothing: painted once, he stays as he is).</summary>
+            public bool His, Painted;
+            /// <summary>He is on his way here; how far what he works at has come up since; so long yet his words say that he stays at home now.</summary>
+            public RoadTownFlight Flight;
+            public float Up = 1, Says;
         }
 
         /// <summary>Something they have brought to light: up and over in an arc, then gone.</summary>
@@ -88,31 +91,7 @@ namespace Drakepg
             this.make = make;
             this.ready = ready;
             this.look = look;
-            foreach (var (kind, place) in Laid()) Stand(kind, place);
-        }
-
-        /// <summary>Who works where: whoever is his and rests, all of them as gladly as can be.</summary>
-        List<(int kind, int place)> Laid()
-        {
-            var who = new List<int>();
-            foreach (int k in gains.Rest) if (gains.Owns(k) && who.Count < 3) who.Add(k);
-            var best = new List<(int, int)>();
-            int least = int.MaxValue;
-            void Lay(List<(int kind, int place)> laid, int cost)
-            {
-                if (cost >= least) return;
-                if (laid.Count == who.Count) { least = cost; best = new List<(int, int)>(laid); return; }
-                int kind = who[laid.Count];
-                for (int place = 0; place < Places.Length; place++)
-                {
-                    if (laid.Exists(one => one.place == place)) continue;
-                    laid.Add((kind, place));
-                    Lay(laid, cost + Fits(kind, place));
-                    laid.RemoveAt(laid.Count - 1);
-                }
-            }
-            Lay(new List<(int, int)>(), 0);
-            return best;
+            for (int i = 0; i < gains.Rest.Length; i++) Stand(gains.Rest[i], PlaceOf(gains.Rest[i], i));
         }
 
         /// <summary>He holds another weapon now.</summary>
@@ -120,13 +99,51 @@ namespace Drakepg
         {
             var w = all.Find(one => one.Kind == kind);
             if (w == null) return;
-            Drop(w);
-            all.Remove(w);
-            Stand(kind, w.Place);
+            Gone(kind);
             // He has a place and a picture first: the light falls on where he stands.
-            var now = all.Find(one => one.Kind == kind).Hero;
+            var now = Stand(kind, w.Place).Hero;
             now.Step(0, false);
             now.Paid();
+        }
+
+        /// <summary>He does not stand here any more: he goes along, or his dark shape makes room for himself.</summary>
+        public void Gone(int kind)
+        {
+            var w = all.Find(one => one.Kind == kind);
+            if (w == null) return;
+            Drop(w);
+            all.Remove(w);
+        }
+
+        /// <summary>He stays at home from now on (the rules know it already) and comes here through the air: from `feet`, `air` px over that line, `small`
+        /// as big; `high` and `wait`: his way (RoadTownFlight). `anew`: he has just come out of the tree, a dark shape that turns over on its way.</summary>
+        public void Comes(int kind, Vector2 feet, float air, float small, float high, float wait, bool anew)
+        {
+            Gone(kind);
+            var w = Stand(kind, PlaceOf(kind, Array.IndexOf(gains.Rest, kind)));
+            w.Up = 0;
+            Rests(w);
+            w.Flight = new RoadTownFlight(w.Hero, feet, air, small, high, wait, anew ? 1 : .9f, () =>
+            {
+                w.Up = .001f;
+                w.Says = Says;
+                w.Hero.Paid();
+                Rests(w);
+            });
+            if (anew) w.Hero.TurnsOver(wait + .45f, "rare");
+            w.Hero.Step(0, false);
+        }
+
+        /// <summary>So long his words stand there when he has come, seconds.</summary>
+        const float Says = 3.5f;
+
+        /// <summary>What he works at is there, or not yet.</summary>
+        static void Rests(Worker w)
+        {
+            bool there = w.Up > 0;
+            if (w.Prop != null) w.Prop.enabled = there;
+            if (w.Sole != null) w.Sole.enabled = there;
+            foreach (var e in w.Heap) e.style.display = there ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         void Drop(Worker w)
@@ -139,7 +156,7 @@ namespace Drakepg
             w.Gain.RemoveFromHierarchy();
         }
 
-        void Stand(int kind, int place)
+        Worker Stand(int kind, int place)
         {
             var feet = Places[place];
             var hero = make(kind);
@@ -147,23 +164,25 @@ namespace Drakepg
             hero.Stands = feet.y;
             hero.Big = Big;
             hero.Layer = Order + 100 * place + 10;
-            var w = new Worker { Kind = kind, Place = place, Hero = hero, Next = 1.2f + .9f * place };
-            string key = Prop(kind);
+            var w = new Worker { Kind = kind, Place = place, Hero = hero, Next = 1.2f + .9f * place, His = gains.Owns(kind) };
+            hero.Dark = !w.His;
+            string key = w.His ? Prop(kind) : null;
             if (key != null && Art.Has(key))
             {
                 var art = Art.Get(key);
                 var size = Art.Size(art);
                 if (kind == Frost) size *= IceSize;
                 if (kind == Stone) size *= Rock / size.x;
-                w.Prop = RoadTownTree.Put(world, art, Order + 100 * place + 20, size.x, size.y, new Vector2(size.x * (kind == Stone ? .445f : .5f), kind == Stone ? size.y * RockFoot : size.y - 3));
+                w.Prop = RoadTownTree.Put(world, art, Order + 100 * place + 20, size.x, size.y, new Vector2(size.x * .5f, size.y - 3));
                 // The torch stands free of the lanterns' post.
                 w.Spot = Props[place] + new Vector2(kind == Fire ? 16 : 0, 0);
                 w.Prop.transform.parent.position = Design.World(w.Spot.x, w.Spot.y);
                 // The ice lies in the ground.
-                if (kind != Frost) MaskClimbScreen.LayShade(w.Sole = MaskClimbScreen.MakeShade(world, "work"), RoadHero.Spot(), w.Spot, 0, size.x * 1.05f, 18, 18, .8f, 1.5f, new Vector2(0, 1));
+                float k = size.x / art.bounds.size.x;
+                if (kind != Frost) MaskClimbScreen.LayShade(w.Sole = MaskClimbScreen.MakeShade(world, "work"), art, w.Spot, size.y * .5f - 3, k, k, size.y, .55f, RoadStage.Hard, RoadStage.Fall);
             }
             else w.Spot = Props[place];
-            if (kind == Stone)
+            if (kind == Stone && w.His)
                 foreach (var (x, y, turn) in new[] { (39f, -5f, -24f), (54f, -1f, 38f), (45f, 3f, 8f) })
                 {
                     var scrap = new PaperScrap(layer, w.Spot.x + x, w.Spot.y + y, 17);
@@ -175,6 +194,7 @@ namespace Drakepg
             w.Earns = RoadCut.Strip(layer, feet.x - (place == 2 ? 38 : 0), feet.y + 20, "", 20, RoadCut.Cream, out w.Gain);
             w.Gain.style.opacity = 0;
             all.Add(w);
+            return w;
         }
 
         /// <summary>What they caught while the others fought, each from his own place, and how much it was over his head.</summary>
@@ -318,16 +338,23 @@ namespace Drakepg
         {
             foreach (var w in all)
             {
-                Swing(w, dt);
                 bool lit = live && w.Over;
-                w.Hero.Step(dt, lit);
-                if (lit && w.Told <= 0) w.Earns.text = $"{ClimbBook.MaskNames[w.Kind]}: {gains.Earns(w.Kind)} paper a fight";
-                w.Told = Mathf.MoveTowards(w.Told, lit ? 1 : 0, dt * 6);
+                if (w.Flight != null) { if (w.Flight.Step(dt)) w.Flight = null; }
+                else if (w.His) Swing(w, dt);
+                if (w.His || !w.Painted) w.Hero.Step(w.His ? dt : 0, lit);
+                w.Painted = true;
+                // Under a page nobody reads it.
+                if (live) w.Says = Mathf.Max(0, w.Says - dt);
+                bool says = w.Says > 0;
+                if ((lit || says) && w.Told <= 0)
+                    w.Earns.text = !w.His ? "From the tree" : $"{ClimbBook.MaskNames[w.Kind]}{(says ? " stays home" : "")}: {gains.Earns(w.Kind)} paper a fight";
+                w.Told = Mathf.MoveTowards(w.Told, lit || says ? 1 : 0, dt * 6);
                 w.Gain.style.opacity = w.Told;
                 w.Beat = Mathf.Max(0, w.Beat - dt * 3);
+                if (w.Up > 0 && w.Up < 1) w.Up = Mathf.Min(1, w.Up + dt * 3.6f);
                 if (w.Prop == null) continue;
-                float jolt = Mathf.Sin(w.Beat * Mathf.PI) * w.Beat;
-                w.Prop.transform.parent.localScale = new Vector3(1 + .05f * jolt, 1 - .07f * jolt, 1);
+                float jolt = Mathf.Sin(w.Beat * Mathf.PI) * w.Beat, up = w.Up >= 1 ? 1 : 1 + 2.7f * Mathf.Pow(w.Up - 1, 3) + 1.7f * Mathf.Pow(w.Up - 1, 2);
+                w.Prop.transform.parent.localScale = new Vector3(up * (1 + .05f * jolt), Mathf.Max(.01f, up) * (1 - .07f * jolt), 1);
             }
             foreach (var t in tosses) Move(t, dt);
         }

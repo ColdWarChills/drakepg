@@ -16,18 +16,15 @@ namespace Drakepg
         readonly VisualElement hit, lifts, card;
         readonly PaperScrap scrap;
         readonly Label word;
-        readonly Vector2 at;
         readonly float w, h;
         readonly bool bar;
         float over, drawn = -1, hop = 9, comes = 1, part, seen = 1;
-        bool on, gold;
+        bool on, gold, green;
 
         /// <summary>The place itself is under the pointer.</summary>
         public bool Over;
         /// <summary>It is under the pointer.</summary>
         public bool On => on;
-        /// <summary>The light it throws when it is gold: its middle, half its size.</summary>
-        public Vector4 Light => new Vector4(at.x, at.y, w * .44f, h * .40f);
         /// <summary>How much of it is to be seen: something else has been opened over the town.</summary>
         public float Seen { set { if (!Mathf.Approximately(seen, value)) hit.style.opacity = seen = value; } }
 
@@ -37,7 +34,6 @@ namespace Drakepg
             this.w = w;
             this.bar = bar;
             h = bar ? Barred : High;
-            at = new Vector2(cx, cy);
             hit = RoadCut.Feels(parent, cx - w * .5f, cy - h * .5f, w, h, id, o => { on = o; if (o) Sfx.Once("tap", 1.2f, .05f); }, press);
             lifts = RoadCut.Part(hit, 0, 0, w, h);
             lifts.usageHints = UsageHints.DynamicTransform;
@@ -47,15 +43,16 @@ namespace Drakepg
             if (bar) scrap = new PaperScrap(lifts, 23, h - 15, 19);
         }
 
-        /// <summary>What it says; `part`: how full its bar is.</summary>
-        public void Say(string text, bool gold = false, float part = 0)
+        /// <summary>What it says; `part`: how full its bar is; `green`: it tells what has just happened, it asks for nothing.</summary>
+        public void Say(string text, bool gold = false, float part = 0, bool green = false)
         {
             if (word.text != text) word.text = text;
-            if (this.gold == gold && Mathf.Abs(this.part - part) < .002f) return;
-            if (gold && !this.gold) hop = 0;
+            if (this.gold == gold && this.green == green && Mathf.Abs(this.part - part) < .002f) return;
+            if (gold && !this.gold || green && !this.green) hop = 0;
             this.gold = gold;
+            this.green = green;
             this.part = part;
-            word.style.color = gold ? RoadCut.Brown : RoadCut.Ink;
+            word.style.color = green ? RoadCut.Green : gold ? RoadCut.Brown : RoadCut.Ink;
             if (bar)
             {
                 // Gold, the tree's has no bar: it is full.
@@ -89,8 +86,7 @@ namespace Drakepg
                     RoadCut.Line(ctx, new Color(.03f, .02f, .09f, .5f), 3.4f, up + new Vector2(1, 2), down + new Vector2(1, 2));
                     RoadCut.Line(ctx, Design.Hex(0xead9b2), 1.9f, up, down);
                 }
-            RoadCut.Soft(ctx, box, 1, 6, 8, new Color(.03f, .02f, .09f, .55f));
-            if (gold) RoadCut.GoldPiece(ctx, 0, 0, w, h, 6, over, .55f);
+            if (gold) RoadCut.GoldPiece(ctx, 0, 0, w, h, 6, over);
             else RoadCut.Sheet(ctx, box, 4, .7f * over, true);
             if (bar && !gold) RoadCut.Slot(ctx, 38, h - 21, w - 54, 11, 3, part);
         }

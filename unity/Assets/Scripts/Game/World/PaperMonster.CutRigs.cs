@@ -1,0 +1,55 @@
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+namespace Drakepg
+{
+    // The road's big monsters, cut from few sheets of flat paper (scripts/climb_foes.py, 2026-12-24, his "looks a bit AI ish"). Every piece of one is
+    // drawn whole, also where another lies over it, and the pieces lie side by side on a sheet of their own (`mon_cut_<id>_parts`): no gap opens as they
+    // swing. Where each stands, about which pin it turns and how far says Resources/Data/foes.json, which the script writes.
+    public sealed partial class PaperMonster
+    {
+        static JObject sheets;
+        // The sheet its pieces lie on, if it has one.
+        Sprite loose;
+
+        static JToken Sheet(string id)
+        {
+            if (sheets == null)
+            {
+                var file = Resources.Load<TextAsset>("Data/foes");
+                sheets = file != null ? JObject.Parse(file.text) : new JObject();
+            }
+            return sheets["mon_" + id];
+        }
+
+        /// <summary>Its pieces from their own sheet. False: this one has none.</summary>
+        bool CutRig()
+        {
+            if (!key.StartsWith("cut_", System.StringComparison.Ordinal)) return false;
+            string name = "mon_" + key + "_parts";
+            var of = Sheet(key);
+            if (of == null || !Art.Has(name)) return false;
+            loose = Art.Get(name);
+            var on = Source(loose);
+            stride = (float)of["stride"];
+            reach = (float)of["reach"];
+            ArmReach = (float)of["armReach"];
+            floating = (bool)of["floating"];
+            foreach (var p in of["parts"])
+            {
+                JToken at = p["at"], from = p["uv"], pin = p["pivot"];
+                float x0 = (float)at[0], y0 = (float)at[1], x1 = (float)at[2], y1 = (float)at[3];
+                float u0 = on.x + (float)from[0] * on.width, u1 = on.x + (float)from[2] * on.width, v0 = on.yMax - (float)from[1] * on.height, v1 = on.yMax - (float)from[3] * on.height;
+                parts.Add(new Part
+                {
+                    Joint = (Joint)System.Enum.Parse(typeof(Joint), (string)p["joint"]), Pivot = At((float)pin[0], (float)pin[1]),
+                    Pull = (float)p["pull"], Strike = (float)p["strike"], Sway = (float)p["sway"],
+                    Points = new[] { At(x0, y0), At(x1, y0), At(x1, y1), At(x0, y1) }, UV = new[] { V(u0, v0), V(u1, v0), V(u1, v1), V(u0, v1) },
+                    Triangles = new[] { 0, 1, 2, 2, 3, 0 }
+                });
+            }
+            return true;
+        }
+    }
+}

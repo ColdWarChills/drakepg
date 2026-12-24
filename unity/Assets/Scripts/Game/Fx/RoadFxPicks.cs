@@ -803,7 +803,7 @@ namespace Drakepg
                 pivot.localRotation = Quaternion.Euler(0, 0, -104 * (1 - (1 - hop) * (1 - hop)) + 9 * Mathf.Sin(u * 40 + seed) * hop * (1 - lie));
                 pivot.localScale = size * (1 - go);
                 MaskClimbScreen.CardOn(body, at.x, floor);
-                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - tall * .42f - at.y), unit, unit * .6f, tall, .5f * (1 - go));
+                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - tall * .42f - at.y), unit, unit * .6f, tall, .5f * (1 - go), RoadStage.Hard, RoadStage.Fall);
                 if (hit || u < Down) return;
                 hit = true;
                 fx.Slipped(at.x, floor);
@@ -854,7 +854,7 @@ namespace Drakepg
                 // Flat against it for a blink.
                 pivot.localScale = new Vector3(start.x * over * (1 + .15f * Mathf.Sin(s * Mathf.PI)) * (1 + .3f * after), start.y * (1 + .15f * Mathf.Sin(s * Mathf.PI)) * (1 - .45f * after), 1);
                 MaskClimbScreen.CardOn(body, at.x, floor);
-                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - at.y), unit, unit * .6f, tall, .5f * (1 - .6f * Mathf.Sin(s * Mathf.PI)));
+                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - at.y), unit, unit * .6f, tall, .5f * (1 - .6f * Mathf.Sin(s * Mathf.PI)), RoadStage.Hard, RoadStage.Fall);
             }, Ease.Linear).OnComplete(() =>
             {
                 if (pivot != null) Object.Destroy(pivot.gameObject);

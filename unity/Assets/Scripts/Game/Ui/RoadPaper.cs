@@ -12,8 +12,10 @@ namespace Drakepg
         // Its outline, the lit upper part and the fold, 44 px high, from its middle.
         static readonly float[] Sheet = { -17, -21, 7, -21, 18, -10, 18, 18, 12, 21, 6, 17, 0, 22, -6, 18, -12, 22, -17, 18 },
             Upper = { -17, -21, 7, -21, 7, -10, 18, -10, 18, -4, -17, 6 }, Fold = { 7, -21, 18, -10, 7, -10 };
-        static readonly Color[] Bright = { Design.Hex(0xf2bf55), Design.Hex(0xffdd8c), Design.Hex(0xfff3cd), Design.Hex(0x4a3216) },
-            Faint = { Design.Hex(0x8d8371), Design.Hex(0xa89d88), Design.Hex(0xcfc6b2), Design.Hex(0x2a2230) };
+        // Lower and lit part, the fold, its pale border as round everybody who counts, and its shade.
+        static readonly Color[] Bright = { Design.Hex(0xf0b84a), Design.Hex(0xffd67c), Design.Hex(0xc98f2e), Design.Hex(0xfff4d6) },
+            Faint = { Design.Hex(0x8d8371), Design.Hex(0xa89d88), Design.Hex(0x756b5c), Design.Hex(0xcfc6b2) };
+        static readonly Color Shade = new Color(.055f, .035f, .13f, .5f);
         const float Turned = -9 * Mathf.Deg2Rad;
         bool dim;
 
@@ -43,11 +45,14 @@ namespace Drakepg
             }
             var sheet = At(Sheet);
             var fold = At(Fold);
+            float rim = Mathf.Max(1.2f, 3 * s);
+            var under = RoadCut.Moved(sheet, -2.4f * s, 3.6f * s);
+            RoadCut.Fill(ctx, under, Shade);
+            RoadCut.Rim(ctx, under, Shade, rim);
+            RoadCut.Rim(ctx, sheet, ink[3], rim);
             RoadCut.Fill(ctx, sheet, ink[0]);
             RoadCut.Fill(ctx, At(Upper), ink[1]);
-            RoadCut.Rim(ctx, sheet, ink[3], Mathf.Max(1, 2.6f * s));
             RoadCut.Fill(ctx, fold, ink[2]);
-            RoadCut.Rim(ctx, fold, ink[3], Mathf.Max(.8f, 1.8f * s));
         }
     }
 
