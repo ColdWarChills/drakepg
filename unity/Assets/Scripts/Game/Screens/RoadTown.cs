@@ -31,7 +31,11 @@ namespace Drakepg
         ClimbSettingsPanel settings;
         int priorRate;
         bool priorLook, leaving;
-        float going, time;
+        // `quiet`: until then no press counts. It was meant for what stood there before, a block of the fight or the menu's button.
+        float going, time, quiet = .45f, goal;
+
+        /// <summary>A press means something here now.</summary>
+        bool Ready => !leaving && menu == null && settings == null && InputEnabled && time > quiet;
 
         public override void Enter()
         {
@@ -63,7 +67,7 @@ namespace Drakepg
                 int steps = gains.StepsOf(kit.Kind);
                 double hp = Math.Round(kit.Hp * RoadGains.Power(steps));
                 var hero = new RoadHero(World, new RoadUnit { Id = i, Seat = i, Kind = kit.Kind, Kit = kit, X = RoadTownStage.Stand[i], Wide = kit.Wide, Hp = hp, MaxHp = hp, Steps = steps }) { Stands = RoadTownStage.Feet };
-                cards.Add(new RoadTownCard(hud, hero, gains, paper, stage, first));
+                cards.Add(new RoadTownCard(hud, hero, gains, paper, stage, first, () => Ready));
             }
             // They bring it up from the road, where they fought.
             paper.Bring(brought, new Vector2(300, 640), .4f);
@@ -137,7 +141,7 @@ namespace Drakepg
             if (going <= 0) return;
             going += dt;
             // The view sinks to the road they go along.
-            float u = MaskClimbScreen.Smooth(0, 1, going / .55f), zoom = 1 + .42f * u, x = Mathf.Lerp(640, Mathf.Clamp(way.Next, 460, 820), u), y = Mathf.Lerp(360, 560, u);
+            float u = MaskClimbScreen.Smooth(0, 1, going / .55f), zoom = 1 + .42f * u, x = Mathf.Lerp(640, Mathf.Clamp(goal, 460, 820), u), y = Mathf.Lerp(360, 560, u);
             GameRoot.I.ViewNow(x, y, zoom);
             way.Zoom(zoom, x, y);
             hud.style.opacity = 1 - MaskClimbScreen.Smooth(0, .16f, going);
@@ -149,9 +153,10 @@ namespace Drakepg
         /// <summary>To this fight of the road.</summary>
         void Go(int fight)
         {
-            if (leaving || menu != null || !InputEnabled) return;
+            if (!Ready) return;
             leaving = true;
             going = .001f;
+            goal = way.At(fight);
             Sfx.Play("click");
             foreach (var c in cards) c.Hero.Cheer();
             Anim.After(.26f, () => GameRoot.I.Go(new RoadScreen(fight), .24f));
@@ -170,9 +175,9 @@ namespace Drakepg
         {
             if (leaving || menu != null) return;
             Sfx.Play("page");
-            menu = new RoadMenu(Root, "Menu", ("Back", "road-back", true, Back), ("Settings", "road-settings", false, Settings),
-                ("Old climb", "road-old", false, () => Leave(new MaskClimbTitle())), ("Quit", "road-quit", false, Quit));
+            menu = new RoadMenu(Root, "Menu", ("Back", "road-back", true, Back), ("Settings", "road-settings", false, Settings), ("Quit", "road-quit", false, Quit));
             if (!ClimbDev.On) return;
+            menu.Small("The old climb", "road-old", () => { Leave(new MaskClimbTitle()); return ""; });
             float asked = -1;
             menu.Small("Start over", "road-reset", () =>
             {
@@ -191,6 +196,7 @@ namespace Drakepg
             if (leaving) return;
             menu?.RemoveFromHierarchy();
             menu = null;
+            quiet = time + .4f;
         }
 
         void Settings()

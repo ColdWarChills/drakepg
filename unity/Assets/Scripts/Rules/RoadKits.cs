@@ -37,6 +37,8 @@ namespace Drakepg.Rules
         public double Charge;
         /// <summary>One of the crowd: a block of Fire's fells it, and there it bursts.</summary>
         public bool Small => Hp < 40;
+        /// <summary>How much of a fight it is beside one of the crowd.</summary>
+        public int Share => Boss ? 0 : HeavyEvery > 0 ? 10 : Small ? 1 : 3;
     }
 
     /// <summary>One fight of the road: who comes, wave after wave, and how strong they are.</summary>

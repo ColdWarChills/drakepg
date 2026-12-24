@@ -19,6 +19,8 @@ namespace Drakepg.Rules
         public int Giants;
         /// <summary>How often each mask was made stronger, by its number (MaskClimb.Bow 0 ... Fang 9).</summary>
         public int[] Steps = new int[MaskClimb.Kinds];
+        /// <summary>Heavy blows each mask has stopped so far, by its number: what the first rings teach ends with it.</summary>
+        public int[] Stops = new int[MaskClimb.Kinds];
 
         /// <summary>His blows and his health are so many times what they were; from the first step on he has his round block.</summary>
         public static double Power(int steps) => 1 + .35 * steps;
@@ -46,6 +48,7 @@ namespace Drakepg.Rules
         {
             Paper += fight.Paper;
             Fights++;
+            for (int i = 0; i < Stops.Length; i++) Stops[i] += fight.Stops[i];
             if (stop < Won) return;
             Best = fight.Won ? 0 : Math.Max(Best, fight.Done);
             if (fight.Won) Won = stop + 1;
@@ -61,7 +64,8 @@ namespace Drakepg.Rules
             Giants = 0;
             Best = Math.Max(0, Math.Min(1, Best));
             Array.Resize(ref Steps, MaskClimb.Kinds);
-            for (int i = 0; i < Steps.Length; i++) Steps[i] = Math.Max(0, Steps[i]);
+            Array.Resize(ref Stops, MaskClimb.Kinds);
+            for (int i = 0; i < Steps.Length; i++) { Steps[i] = Math.Max(0, Steps[i]); Stops[i] = Math.Max(0, Stops[i]); }
         }
     }
 }

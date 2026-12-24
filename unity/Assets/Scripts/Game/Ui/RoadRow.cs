@@ -50,6 +50,14 @@ namespace Drakepg
         public readonly int[] Pressed = new int[RoadFight.Round + 1];
         /// <summary>Every press for the play record: when, whose, how many.</summary>
         public readonly List<string> Casts = new List<string>();
+        /// <summary>The first rings (2026-12-24, three fresh players did not know what a ring wants): whose blocks wear the same ring as
+        /// the monster, closing with it and gold in the same moment (his number in the team, -1: nobody's), how far it has closed, 0 to
+        /// 1, and whether it is gold.</summary>
+        public int Taught = -1;
+        public float Closes;
+        public bool Now;
+        readonly VisualElement teach;
+        bool taught;
         /// <summary>No fight, or it is over: the row goes down.</summary>
         public bool Down;
         public bool Still;
@@ -76,7 +84,45 @@ namespace Drakepg
             Ui.Size(light, 1280, 180);
             light.generateVisualContent += Shining;
             Add(light);
+            teach = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Place(teach, 0, 0);
+            Ui.Size(teach, 1280, 180);
+            teach.generateVisualContent += Teach;
+            Add(teach);
             Step(0);
+        }
+
+        /// <summary>One ring for every piece of his: as round the monster, a fixed one and one that closes on it.</summary>
+        void Teach(MeshGenerationContext ctx)
+        {
+            if (Taught < 0) return;
+            var p = ctx.painter2D;
+            Color pale = Now ? Design.Hex(0xffd24a) : Design.Hex(0xfff6e2), dark = Design.Hex(0x1a0f18);
+            void Ring(Vector2 at, float r, float width)
+            {
+                foreach (var (c, w) in new[] { (dark, width + 4), (pale, width) })
+                {
+                    p.strokeColor = c;
+                    p.lineWidth = w;
+                    p.BeginPath();
+                    p.Arc(at, r, 0, 360);
+                    p.ClosePath();
+                    p.Stroke();
+                }
+            }
+            for (int i = 0; i < tiles.Count;)
+            {
+                int n = fight.PieceAt(i).size;
+                if (n <= 0) break;
+                if (tiles[i].Seat == Taught && tiles[i].X < Pitch * RoadFight.Places)
+                {
+                    var at = new Vector2(Left + (tiles[i].X + tiles[i + n - 1].X) * .5f + W * .5f, Top + H * .5f + tiles[i].Lift);
+                    if (Now) ClimbRack.Glow(ctx, at, 84, 84, new Color(1, .80f, .25f, .55f));
+                    Ring(at, 45, 3.6f);
+                    Ring(at, Mathf.Lerp(98, 45, Closes), Now ? 6 : 5);
+                }
+                i += n;
+            }
         }
 
         static void Rack(MeshGenerationContext ctx)
@@ -374,6 +420,12 @@ namespace Drakepg
                 foreach (var s in shines) s.T += dt;
                 shines.RemoveAll(s => s.T >= s.Last);
                 light.MarkDirtyRepaint();
+            }
+            if (Taught >= 0 || taught)
+            {
+                taught = Taught >= 0;
+                if (taught) teach.BringToFront();
+                teach.MarkDirtyRepaint();
             }
             sunk = Mathf.MoveTowards(sunk, Down ? 1 : 0, dt / .5f);
             style.translate = new Translate(0, 210 * sunk * sunk * (3 - 2 * sunk));

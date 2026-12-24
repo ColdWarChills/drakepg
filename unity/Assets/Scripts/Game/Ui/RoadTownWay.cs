@@ -126,11 +126,13 @@ namespace Drakepg
 
         static bool Turned(int face) => RoadKits.Foes[face].Tall >= 100;
 
-        /// <summary>The ones who wait at a fight: a big one alone, of the small ones three.</summary>
+        /// <summary>The ones who wait at a fight: of the small ones three, of those who come in numbers two, a big one alone.</summary>
         sealed class Party
         {
             public readonly List<(Cutout of, float x, float y, float phase)> All = new List<(Cutout, float, float, float)>();
             readonly bool small;
+            /// <summary>How high the tallest of them stands.</summary>
+            public float Tall { get { float t = 0; foreach (var (of, _, _, _) in All) t = Mathf.Max(t, of.Tall); return t; } }
             public Party(VisualElement parent, int face, float wide, float high)
             {
                 var kind = RoadKits.Foes[face];
@@ -138,6 +140,12 @@ namespace Drakepg
                 float slim = art != null ? art.rect.width / art.rect.height : 1;
                 small = kind.Small;
                 float tall = Mathf.Min(high, wide / slim);
+                if (face == RoadKits.Mossling || face == RoadKits.Bandit || face == RoadKits.Toad || face == RoadKits.Lurker)
+                {
+                    All.Add((new Cutout(parent, kind.Art, tall * .72f, Turned(face)), wide * .20f, -13, 1.9f));
+                    All.Add((new Cutout(parent, kind.Art, tall * .84f, Turned(face)), -wide * .13f, 3, 0));
+                    return;
+                }
                 if (!small) { All.Add((new Cutout(parent, kind.Art, tall, Turned(face)), 0, 0, 0)); return; }
                 All.Add((new Cutout(parent, kind.Art, tall * .60f, Turned(face)), -wide * .19f, -13, 1.1f));
                 All.Add((new Cutout(parent, kind.Art, tall * .66f, Turned(face)), wide * .27f, -9, 2.3f));
@@ -162,7 +170,8 @@ namespace Drakepg
         sealed class Lantern
         {
             public const float W = 46, H = 84, Foot = 80;
-            public VisualElement Box, Seen;
+            /// <summary>What feels the pointer, and stays; what lifts in it; its picture.</summary>
+            public VisualElement Box, Moves, Seen;
             public Label Number;
             public int Of;
             /// <summary>How brightly it burns, 0 to 1; as it was drawn last; how far it has come up; how far the pointer lifts it.</summary>
@@ -217,13 +226,17 @@ namespace Drakepg
         readonly Map from, to;
         readonly Lantern[] lanterns = new Lantern[N];
         readonly Party[] seen = new Party[N];
-        readonly VisualElement back, front, sign, board;
-        readonly Label which, again;
+        readonly VisualElement back, front, sign, lifts, board, again;
+        readonly Label which, name5, name10;
         readonly Party party;
         readonly Cutout thornDark, thorn, bogDark, bog;
         readonly VisualElement thornEyes, bogEyes;
-        float time, over, signDrawn = -1, foeUp, called;
-        bool signOver, foeOver;
+        float time, over, signDrawn = -1, foeUp, called, poke;
+        bool signOver, foeOver, againOver, over5, over10;
+        /// <summary>The won fight he has pressed (-1: none), how far its button has come up, and how long it stays without the pointer.</summary>
+        int picked = -1;
+        float pop, stays;
+        const float Stays = 2.6f;
 
         /// <summary>`before`: how many fights were won when he last saw it, `won`: now. `go`: he goes to this one.</summary>
         public RoadTownWay(VisualElement parent, RoadTownStage stage, int before, int won, Action<int> go)
@@ -235,6 +248,8 @@ namespace Drakepg
             next = Mathf.Min(won, N - 1);
             from = Lay(Mathf.Min(before, N - 1));
             to = Lay(next);
+            // All ten are won: the last lantern burns beside the sign's tip.
+            if (won > next) { from.X[Bog] += 26; to.X[Bog] += 26; }
             name = "road-way";
             pickingMode = PickingMode.Ignore;
             Ui.Place(this, 0, 0);
@@ -250,11 +265,12 @@ namespace Drakepg
                 (thornDark, thorn, thornEyes) = Giant(Thorn, 228, new Vector2(.555f, .186f), new Vector2(.467f, .190f), next == Thorn);
                 (bogDark, bog, bogEyes) = Giant(Bog, 218, new Vector2(.345f, .307f), new Vector2(.141f, .321f), false);
             }
-            else (bogDark, bog, bogEyes) = Giant(Bog, 218, new Vector2(.345f, .307f), new Vector2(.141f, .321f), next == Bog);
+            else if (won <= Bog) (bogDark, bog, bogEyes) = Giant(Bog, 218, new Vector2(.345f, .307f), new Vector2(.141f, .321f), next == Bog);
 
             for (int i = 0; i < N; i++) lanterns[i] = Make(i);
-            again = RoadCut.Lamp(front, 0, 0, "Fight again", 18, RoadCut.Cream, .5f);
-            again.style.opacity = 0;
+            // The dark ones tell their names.
+            if (won < Thorn) name5 = Far(Thorn, to.ThornX, 130, 220, on => over5 = on);
+            if (won < Bog) name10 = Far(Bog, to.BogX, to.BogTall * .7f, to.BogTall, on => over10 = on);
             if (next != Thorn && next != Bog) party = new Party(front, RoadKits.Road[next].Face, 156, 116);
 
             // The sign, over everything that stands there.
@@ -263,24 +279,46 @@ namespace Drakepg
             sign.usageHints = UsageHints.DynamicTransform;
             sign.pickingMode = PickingMode.Position;
             sign.style.transformOrigin = new TransformOrigin(SignW * .45f, SignUp);
+            lifts = Ui.Rect(sign, 0, 0, SignW, SignUp, Color.clear);
+            lifts.pickingMode = PickingMode.Ignore;
+            lifts.usageHints = UsageHints.DynamicTransform;
             board = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(board, 0, 0);
             Ui.Size(board, SignW, SignUp + 12);
             board.generateVisualContent += DrawSign;
-            sign.Add(board);
-            which = RoadCut.Word(sign, (SignW - Tip) * .5f + 3, 23, Says(before == won ? next : Mathf.Min(before, N - 1)), 20, RoadCut.Brown, .5f, false, true);
-            RoadCut.Word(sign, (SignW - Tip) * .5f + 3, 60, "Go", 63, RoadCut.Brown, .5f, true);
-            Press(sign, next, on => signOver = on);
-            // The one who waits beside it is as good as the sign.
-            if (party != null) foreach (var (of, _, _, _) in party.All) Press(of.Box, next, on => foeOver = on);
-            if (next == Thorn && thorn != null) Press(thorn.Box, next, on => foeOver = on);
-            if (next == Bog) Press(bog.Box, next, on => foeOver = on);
+            lifts.Add(board);
+            which = RoadCut.Word(lifts, (SignW - Tip) * .5f + 3, 23, Says(before == won ? next : Mathf.Min(before, N - 1), before), 20, RoadCut.Brown, .5f, false, true);
+            RoadCut.Word(lifts, (SignW - Tip) * .5f + 3, 60, "Go", 63, RoadCut.Brown, .5f, true);
+            Press(sign, () => go(next), on => signOver = on);
+            // The one who waits beside it answers.
+            if (won == next)
+            {
+                float w = next == Thorn ? 170 : next == Bog ? 200 : 150, h = next == Thorn ? 220 : next == Bog ? 210 : 112;
+                Press(Ui.Rect(front, to.Foe - w * .5f, Line(to.Foe) + 6 - h, w, h, Color.clear), Poke, on => foeOver = on);
+            }
+            again = RoadCut.Button(front, 0, 0, 132, 36, "Fight again", 20, true, () => { if (picked >= 0) go(picked); }, "road-again");
+            again.RegisterCallback<PointerEnterEvent>(_ => againOver = true);
+            again.RegisterCallback<PointerLeaveEvent>(_ => againOver = false);
+            again.style.display = DisplayStyle.None;
             time = before == won ? 9 : 0;
-            foeUp = before == won ? 1 : 0;
+            foeUp = before == won || next == before ? 1 : 0;
             Step(0);
         }
 
-        static string Says(int fight) => $"Fight {fight + 1}: {Names[RoadKits.Road[fight].Face]}";
+        /// <summary>What stands on the sign over "Go", with so many fights won.</summary>
+        static string Says(int fight, int won) => won > fight ? $"Fight {fight + 1} again" : $"Fight {fight + 1}: {Names[RoadKits.Road[fight].Face]}";
+
+        /// <summary>A giant whose turn has not come: under the pointer he says who he is and which fight is his.</summary>
+        Label Far(int fight, float x, float w, float h, Action<bool> on)
+        {
+            float foot = Line(x);
+            var hit = Ui.Rect(back, x - w * .5f, foot - h, w, h, Color.clear);
+            hit.name = "road-far-" + (fight + 1);
+            Press(hit, () => Sfx.Once("boss_call", 1, .1f), on);
+            var l = RoadCut.Lamp(front, Mathf.Min(x, 1176), foot - h - 16, $"Fight {fight + 1}: {Names[RoadKits.Road[fight].Face]}", 20, RoadCut.Cream, .5f);
+            l.style.opacity = 0;
+            return l;
+        }
 
         (Cutout, Cutout, VisualElement) Giant(int fight, float tall, Vector2 eye, Vector2 other, bool his)
         {
@@ -312,18 +350,37 @@ namespace Drakepg
             l.Box.name = "road-fight-" + (i + 1);
             l.Box.usageHints = UsageHints.DynamicTransform;
             l.Box.style.transformOrigin = new TransformOrigin(Lantern.W * .5f, Lantern.Foot);
+            l.Moves = Ui.Rect(l.Box, 0, 0, Lantern.W, Lantern.H, Color.clear);
+            l.Moves.pickingMode = PickingMode.Ignore;
+            l.Moves.usageHints = UsageHints.DynamicTransform;
+            l.Moves.style.transformOrigin = new TransformOrigin(Lantern.W * .5f, Lantern.Foot);
             l.Seen = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(l.Seen, 0, 0);
             Ui.Size(l.Seen, Lantern.W, Lantern.H);
             l.Seen.generateVisualContent += ctx => DrawLantern(ctx, l.On, l.Rise);
-            l.Box.Add(l.Seen);
-            l.Number = RoadCut.Word(l.Box, Lantern.W * .5f, 45.5f, (i + 1).ToString(), i == N - 1 ? 25 : 27, DarkInk, .5f, true);
-            // He may go back to those he has won.
-            if (i < won) Press(l.Box, i, on => l.Over = on);
+            l.Moves.Add(l.Seen);
+            l.Number = RoadCut.Word(l.Moves, Lantern.W * .5f, 45.5f, (i + 1).ToString(), i == N - 1 ? 25 : 27, DarkInk, .5f, true);
+            // He may go back to those he has won: the first press asks, the gold button over it goes.
+            if (i < won) Press(l.Box, () => Pick(l.Of), on => l.Over = on);
             return l;
         }
 
-        void Press(VisualElement e, int fight, Action<bool> on)
+        void Pick(int fight)
+        {
+            Sfx.Play("click");
+            if (picked != fight) pop = 0;
+            picked = fight;
+            stays = Stays;
+        }
+
+        /// <summary>The one who waits beside the sign is pressed: he answers, and the sign jumps. It alone sends them off.</summary>
+        void Poke()
+        {
+            poke = 1;
+            Sfx.Once("boss_call", next == Thorn || next == Bog ? 1 : 1.9f, .1f);
+        }
+
+        void Press(VisualElement e, Action act, Action<bool> on)
         {
             e.pickingMode = PickingMode.Position;
             e.RegisterCallback<PointerEnterEvent>(_ => { on(true); Sfx.Once("tap", 1.2f, .05f); });
@@ -332,7 +389,7 @@ namespace Drakepg
             {
                 if (ev.button != 0) return;
                 ev.StopPropagation();
-                go(fight);
+                act();
             });
         }
 
@@ -377,30 +434,35 @@ namespace Drakepg
             stage.Won = moves ? Mathf.Lerp(before, won, Smooth(.55f, 2.1f, time)) : won;
             stage.Lit = moves ? Mathf.Lerp(from.Lit, to.Lit, Smooth(.5f, 1.25f, time)) : to.Lit;
             stage.Seam = Mix(from.Seam, to.Seam);
+            if (moves && Past(Leaves, dt)) which.text = Says(next, won);
             if (moves && next == won)
             {
-                if (Past(Leaves, dt)) { which.text = Says(next); Sfx.Once("tap", .8f, .05f); }
+                if (Past(Leaves, dt)) Sfx.Once("tap", .8f, .05f);
                 if (Past(Lands, dt)) Sfx.Once("tap", .62f, .05f);
             }
             if (moves && Past(.6f, dt)) Sfx.Play("glint");
 
-            // The lanterns.
-            Lantern shown = null;
+            // The lanterns. The pressed one's button stays while he is there, and a little longer.
+            if (picked >= 0) stays = lanterns[picked].Over || againOver ? Stays : stays - dt;
+            pop = Mathf.MoveTowards(pop, picked >= 0 && stays > 0 ? 1 : 0, dt * 8);
+            if (picked >= 0 && stays <= 0 && pop <= 0) picked = -1;
             for (int i = 0; i < N; i++)
             {
                 var l = lanterns[i];
                 // Where the sign stands there is none: it comes when the sign has left, and goes when the sign comes.
-                bool here = moves && i == before && next != before ? time > .55f : i == next ? moves && next != before && time < Lands - .12f : true;
+                bool here = moves && i == before && next != before ? time > .55f : i == next ? won > next || moves && next != before && time < Lands - .12f : true;
                 l.Up = Mathf.MoveTowards(l.Up, here ? 1 : 0, dt <= 0 ? 1 : dt * 6);
                 float burn = i < won && !(moves && i >= before && time < .6f) ? 1 : 0;
                 l.On = dt <= 0 ? burn : Mathf.MoveTowards(l.On, burn, dt * 3);
-                float lift = l.Over ? 1 : 0;
+                float lift = l.Over || i == picked && stays > 0 ? 1 : 0;
                 if (dt > 0) l.Rise = Mathf.MoveTowards(l.Rise, lift, dt * 8);
                 float x = Mix(from.X[i], to.X[i]), size = Mix(from.Size[i], to.Size[i]), y = Line(x) - 17;
                 float up = l.Up <= 0 ? 0 : 1 + .25f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(l.Up)) - (1 - l.Up);
                 l.Box.style.display = l.Up > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                l.Box.style.translate = new Translate(x - Lantern.W * .5f, y - Lantern.Foot - 4 * l.Rise);
-                l.Box.style.scale = new Scale(Vector3.one * (size * up * (1 + .06f * l.Rise)));
+                l.Box.style.translate = new Translate(x - Lantern.W * .5f, y - Lantern.Foot);
+                l.Box.style.scale = new Scale(Vector3.one * (size * up));
+                l.Moves.style.translate = new Translate(0, -4 * l.Rise);
+                l.Moves.style.scale = new Scale(Vector3.one * (1 + .06f * l.Rise));
                 float ink = l.On + 2 * Mathf.Round(l.Rise * 6) / 6;
                 if (Mathf.Abs(ink - l.Drawn) > .01f)
                 {
@@ -412,25 +474,32 @@ namespace Drakepg
                 // Behind the one under the pointer stands who fought there.
                 if (l.Rise > 0 && seen[i] == null)
                 {
-                    seen[i] = new Party(back, RoadKits.Road[i].Face, 120, i == Thorn || i == Bog ? 150 : 92);
+                    seen[i] = new Party(back, RoadKits.Road[i].Face, 104, i == Thorn || i == Bog ? 104 : 72);
                     foreach (var (of, _, _, _) in seen[i].All) of.Box.pickingMode = PickingMode.Ignore;
                 }
-                seen[i]?.Step(x, y - 2 - 44 * size, l.Rise, time, 0);
-                if (l.Rise > 0 && (shown == null || l.Over)) shown = l;
+                // Over its button they stand higher, and look over it.
+                seen[i]?.Step(x, y - 2 - 44 * size - (i == picked ? Mathf.Max(34, 78 - seen[i].Tall) * pop : 0), l.Rise, time, 0);
             }
-            again.style.opacity = shown != null ? shown.Rise : 0;
-            if (shown != null)
+            again.style.display = pop > 0 && picked >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (picked >= 0)
             {
-                float x = Mix(from.X[shown.Of], to.X[shown.Of]), size = Mix(from.Size[shown.Of], to.Size[shown.Of]);
-                again.style.left = Mathf.Max(58, x);
-                again.style.top = Line(x) - 36 - 44 * size - (shown.Of == Thorn || shown.Of == Bog ? 150 : 92);
+                float x = Mix(from.X[picked], to.X[picked]), size = Mix(from.Size[picked], to.Size[picked]);
+                again.style.translate = new Translate(Mathf.Clamp(x, 74, 1206), Line(x) - 17 - 58 * size - 24);
+                again.style.scale = new Scale(Vector3.one * (.7f + .3f * pop + .12f * Mathf.Sin(Mathf.PI * pop)));
+                again.style.opacity = pop;
             }
+            void Name(Label l, bool on) { if (l != null && dt > 0) l.style.opacity = Mathf.MoveTowards(l.resolvedStyle.opacity, on ? 1 : 0, dt * 7); }
+            Name(name5, over5);
+            Name(name10, over10);
 
             // The sign hops on.
             float hop = moves && next != before ? Mathf.Sin(Mathf.PI * Mathf.Clamp01((time - Leaves) / (Lands - Leaves))) : 0;
-            over = dt <= 0 ? 0 : Mathf.MoveTowards(over, signOver || foeOver ? 1 : 0, dt * 8);
+            over = dt <= 0 ? 0 : Mathf.MoveTowards(over, signOver ? 1 : 0, dt * 8);
+            poke = Mathf.Max(0, poke - dt * 2.4f);
+            hop += .3f * Mathf.Sin(Mathf.PI * poke);
             float left = Mix(from.Sign, to.Sign), stand = Line(left + SignW * .45f) + 3;
-            sign.style.translate = new Translate(left, stand - SignUp - 46 * hop - 3 * over);
+            sign.style.translate = new Translate(left, stand - SignUp - 46 * hop);
+            lifts.style.translate = new Translate(0, -3 * over);
             sign.style.rotate = new Rotate(new Angle(5 * hop));
             if (Mathf.Abs(over - signDrawn) > .01f) { signDrawn = over; board.MarkDirtyRepaint(); }
             stage.Sign = new Vector4(left + SignW * .47f, stand - SignUp + SignH * .5f - 46 * hop, SignW * .42f, SignH * .40f);
@@ -441,7 +510,8 @@ namespace Drakepg
             if (moves && Past(Lands + .02f, dt) && next != before) Sfx.Once("page", 1.2f, .05f);
             float rises = foeUp >= 1 ? 1 : foeUp <= 0 ? 0 : 1 + 2.2f * Mathf.Pow(foeUp - 1, 3) + 1.2f * Mathf.Pow(foeUp - 1, 2);
             float foeX = to.Foe;
-            party?.Step(foeX, Line(foeX) + 9, rises, time, over);
+            float grow = 1 + .10f * Mathf.Sin(Mathf.PI * poke), nod = (foeOver ? .6f : 0) + poke;
+            party?.Step(foeX, Line(foeX) + 9, rises * grow, time, nod);
             float breath = .008f * Mathf.Sin(time * 1.5f);
             float turned = next == won || moves ? Smooth(0, 1, foeUp) : 1;
             if (thornDark != null)
@@ -450,16 +520,17 @@ namespace Drakepg
                 bool his = next == Thorn;
                 thornDark.At(x, Line(x) + 4, 1, breath);
                 thornDark.Much = his ? 1 - turned : 1;
-                thorn?.At(x, Line(x) + 4 - 4 * over, 1 + .05f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(turned)) * (moves ? 1 : 0), breath);
+                thorn?.At(x, Line(x) + 4 - 4 * nod, grow + .05f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(turned)) * (moves ? 1 : 0), breath);
                 if (thorn != null) thorn.Much = turned;
                 Blink(thornEyes, 0);
             }
+            if (bogDark != null)
             {
                 float x = Mix(from.BogX, to.BogX), size = Mix(from.BogTall, to.BogTall) / 218, far = 1 - Mathf.InverseLerp(118, 218, Mix(from.BogTall, to.BogTall));
                 bool his = next == Bog;
                 bogDark.At(x, Line(x) + 4 - 20 * far, size, breath);
                 bogDark.Much = his ? 1 - turned : 1;
-                bog?.At(x, Line(x) + 4 - 4 * over, 1, breath);
+                bog?.At(x, Line(x) + 4 - 4 * nod, grow, breath);
                 if (bog != null) bog.Much = turned;
                 Blink(bogEyes, 2.4f);
             }
@@ -480,7 +551,7 @@ namespace Drakepg
             style.translate = new Translate(640 - zoom * x, 360 - zoom * y);
         }
 
-        /// <summary>The middle of the next fight's place on the road.</summary>
-        public float Next => to.Foe;
+        /// <summary>The middle of a fight's place on the road.</summary>
+        public float At(int fight) => fight == next && won == next ? to.Foe : to.X[fight];
     }
 }

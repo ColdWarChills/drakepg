@@ -122,7 +122,10 @@ namespace Drakepg
         readonly List<Stand> fixedOnes = new List<Stand>();
 
         /// <summary>The gate a giant stands before, on the road's own x.</summary>
-        public void Gate(float x) => Put(new Stand { Home = x, Y = Back + 4, High = 400, Dark = .06f }, fen ? "stand_fen_gate" : "stand_wood_gate");
+        public void Gate(float x) => Put(new Stand { Home = x, Y = Back + 4, High = 400, Dark = .06f }, GateArt(fen ? 1 : 0));
+
+        /// <summary>The picture of that place's gate: read in before the fight, or the picture stands still as he comes.</summary>
+        public static string GateArt(int place) => place == 1 ? "stand_fen_gate" : "stand_wood_gate";
 
         void Put(Stand s, string key)
         {

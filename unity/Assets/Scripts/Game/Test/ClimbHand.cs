@@ -20,7 +20,7 @@ namespace Drakepg
     /// The built game played one step at a time by someone who can only write files and look at pictures (2026-12-22,
     /// scripts/climb_hand.md): `MaskClimb.exe -hand &lt;folder&gt;` waits for `in/001.txt`, does its lines with a mouse and a
     /// keyboard of its own, writes `out/001.jpg`, `out/001_strip.jpg` and last `out/001.txt`, and stands still until
-    /// `in/002.txt` is there. On a progress file of its own in the folder (-handsave &lt;file&gt; begins from a copy of that one).
+    /// `in/002.txt` is there. On progress files of its own in the folder (-handsave &lt;file&gt; and -roadsave &lt;file&gt; begin from a copy of those).
     /// </summary>
     public sealed class ClimbHand : MonoBehaviour
     {
@@ -111,9 +111,11 @@ namespace Drakepg
             if (!string.IsNullOrEmpty(from)) File.Copy(from, save, true);
             else if (File.Exists(save)) File.Delete(save);
             ClimbStore.Use(save);
-            // The road's own file too: a new player's.
+            // The road's own file too: a new player's, or a copy of the one after -roadsave.
             var road = Path.Combine(folder, "progress-road.json");
-            if (File.Exists(road)) File.Delete(road);
+            var begun = ClimbDev.Has("-roadsave") ? ClimbDev.After("-roadsave") : null;
+            if (!string.IsNullOrEmpty(begun)) File.Copy(begun, road, true);
+            else if (File.Exists(road)) File.Delete(road);
             RoadStore.Use(road);
         }
 

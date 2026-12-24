@@ -20,6 +20,8 @@ namespace Drakepg
             internal Action<float> Update;
             internal Ease Ease;
             internal int Repeat;
+            /// <summary>It goes on while everything else stands still or runs faster: the black between two screens.</summary>
+            internal bool Real;
             internal bool Yoyo, Forward = true, Done, Cancelled;
             internal object Owner;
             internal TaskCompletionSource<bool> Tcs;
@@ -124,11 +126,12 @@ namespace Drakepg
         {
             active.AddRange(adding);
             adding.Clear();
-            dt *= TimeScale * Speed;
+            float real = dt, scaled = dt * TimeScale * Speed;
             for (int i = 0; i < active.Count; i++)
             {
                 var h = active[i];
                 if (h.Done) continue;
+                dt = h.Real ? real : scaled;
                 if (h.Delay > 0)
                 {
                     h.Delay -= dt;

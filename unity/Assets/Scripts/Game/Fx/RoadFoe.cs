@@ -22,7 +22,7 @@ namespace Drakepg
         readonly Transform world;
         readonly RoadFx fx;
         readonly bool small;
-        SpriteRenderer shade;
+        SpriteRenderer shade, round;
         MaskClimbScreen.Spring turn, squash, give;
         float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom;
         double walked;
@@ -49,7 +49,7 @@ namespace Drakepg
             Fig.SetScale((float)Of.Of.Tall / Mathf.Max(1, Fig.TopY));
             Fig.SetLight(Color.white);
             // It throws its own shape as a shadow, not the soft round one.
-            foreach (var r in Fig.Renderers) if (r != null && r.name == "shadow") r.enabled = false;
+            foreach (var r in Fig.Renderers) if (r != null && r.name == "shadow") { r.enabled = false; round = r; }
             shade = MaskClimbScreen.MakeShade(world, "foe");
             Step(0, true);
         }
@@ -68,6 +68,12 @@ namespace Drakepg
         }
 
         static float Smooth(float a, float b, float x) => MaskClimbScreen.Smooth(a, b, x);
+
+        /// <summary>Figure.SetTint without asking every part for its name: that leaves a string behind each time.</summary>
+        void Tint(Color c)
+        {
+            foreach (var r in Fig.Renderers) if (r != null && r != round) r.color = new Color(c.r, c.g, c.b, r.color.a);
+        }
 
         public void Step(float dt, bool seen)
         {
@@ -106,13 +112,11 @@ namespace Drakepg
             }
             else if (Of.Doing == RoadAct.Blow)
             {
-                // The giant takes all of himself up and comes down with it.
+                // The giant only snaps at him: rearing up is for the blow with the ring.
                 bool boss = Of.Of.Boss;
-                x += (boss ? 34 : 20) * raise - (boss ? 80 : 46) * hit;
-                angle += (boss ? 13 : 15) * hit - (boss ? 17 : 9) * raise;
-                grow += boss ? .08f * raise : 0;
-                up += boss ? 26 * raise : 0;
-                crouch += .07f * raise + (boss ? .10f * hit : 0);
+                x += (boss ? 10 : 20) * raise - (boss ? 64 : 46) * hit;
+                angle += (boss ? 9 : 15) * hit - (boss ? 4 : 9) * raise;
+                crouch += (boss ? .05f : .07f) * raise + (boss ? .06f * hit : 0);
             }
             else if (!Of.Walking && Of.Air <= 0) angle += Mathf.Sin(time * 2.1f + Of.Id * 1.7f) * 2.4f * (1 - walk);
 
@@ -166,8 +170,8 @@ namespace Drakepg
                 var tint = Color.white * (1 + (.34f + .26f * Mathf.Sin(Time.unscaledTime * 9)) * lit + .55f * bright);
                 // While its ring closes it stands out white-hot, faster and faster.
                 if (Of.Big) tint = Color.Lerp(tint, new Color(1.9f, 1.55f, 1.2f, 1), (rams ? 1 : raise) * (.35f + .25f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
-                Fig.SetTint(tint);
-                foreach (var r in Fig.Renderers) if (r != null && r.name != "shadow") MaskClimbScreen.CardOn(r, x, floor);
+                Tint(tint);
+                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, x, floor);
             }
             Shade(1);
         }
@@ -191,7 +195,7 @@ namespace Drakepg
             {
                 var r = Fig.Renderers[i];
                 if (on) kept.Add(r != null ? r.sharedMaterial : null);
-                if (r == null || r.name == "shadow") continue;
+                if (r == null || r == round) continue;
                 if (on) { r.sharedMaterial = Fx.FillMaterial; r.color = Color.white; }
                 else if (i < kept.Count && kept[i] != null) r.sharedMaterial = kept[i];
             }

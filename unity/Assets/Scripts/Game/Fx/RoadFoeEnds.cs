@@ -16,9 +16,10 @@ namespace Drakepg
         {
             if (!Made) return;
             White(false);
-            Fig.SetTint(Color.white);
+            Tint(Color.white);
             if (Of.Of.Boss) GoOver();
-            else if (by == Fire && size > 0 && size < RoadFight.Round) Burst();
+            else if (by == Fire && size > 0 && size < RoadFight.Round && small) Burst();
+            else if (by == Fire && size > 0) { fx.Blast(this); Burn(); }
             else if (by == Fire) Burn();
             else if (by == Bow) Halve(size);
             else if (by == Stone || small) Fling(by == Stone ? 1 + .25f * Mathf.Min(3, size) : .8f);
@@ -44,8 +45,8 @@ namespace Drakepg
                 if (Fig == null) return;
                 art.localScale = from * (1 + .34f * u * u);
                 art.localPosition = at + new Vector3(0, lift * u, 0);
-                Fig.SetTint(Color.Lerp(Color.white, new Color(3.4f, 2.1f, .9f, 1), u));
-                foreach (var r in Fig.Renderers) if (r != null && r.name != "shadow") MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
+                Tint(Color.Lerp(Color.white, new Color(3.4f, 2.1f, .9f, 1), u));
+                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
                 Shade(1 - .5f * u);
             }, Ease.Linear).OnComplete(Drop);
         }
@@ -63,7 +64,7 @@ namespace Drakepg
                 if (Fig == null || body == null) return;
                 foreach (var r in Fig.Renderers)
                 {
-                    if (r == null || r.name == "shadow") continue;
+                    if (r == null || r == round) continue;
                     MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
                     MaskClimbScreen.GoneOn(r, 1, u, seed, 0, mid);
                 }
@@ -77,7 +78,7 @@ namespace Drakepg
         void Halve(int size)
         {
             var body = Fig.Body;
-            if (body == null || fx.Flung > MostFlung) { Drop(); return; }
+            if (body == null || small && fx.Flung > MostFlung) { Drop(); return; }
             fx.Flung++;
             var mid = Mid(body, out _);
             var heart = Design.FromWorld(body.transform.TransformPoint(new Vector3(mid.x, mid.y, 0)));
@@ -104,7 +105,9 @@ namespace Drakepg
                 h.Speed = i == 0 ? new Vector2(Random.Range(300f, 520f) * hard, -Random.Range(420f, 640f) * hard) : new Vector2(Random.Range(60f, 170f) * hard, -Random.Range(120f, 240f));
                 h.Spin = i == 0 ? -Random.Range(320f, 620f) : Random.Range(60f, 190f);
             }
-            Drop();
+            // The halves show the figure's own picture, and that goes with the figure: it stays, unseen, until they are gone.
+            foreach (var r in Fig.Renderers) if (r != null) r.enabled = false;
+            if (shade != null) shade.enabled = false;
             const float life = .95f;
             float last = 0;
             Anim.Float(0, 1, life, u =>
@@ -133,6 +136,7 @@ namespace Drakepg
             {
                 fx.Flung--;
                 foreach (var h in halves) if (h.Pivot != null) Object.Destroy(h.Pivot.gameObject);
+                Drop();
             });
         }
 
@@ -211,7 +215,7 @@ namespace Drakepg
                 float gone = Smooth(down + .2f, 1, u);
                 foreach (var r in Fig.Renderers)
                 {
-                    if (r == null || r.name == "shadow") continue;
+                    if (r == null || r == round) continue;
                     MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
                     if (gone > 0) MaskClimbScreen.GoneOn(r, 4, gone, seed, 0, mid);
                 }

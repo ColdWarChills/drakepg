@@ -29,6 +29,8 @@ namespace Drakepg
         float time;
         /// <summary>How many monsters fly through the air right now.</summary>
         public int Flung;
+        // Bursts in this frame: they shake the picture once, together.
+        int bursts;
 
         public RoadFx(Transform world, RoadFight fight, FieldLook look)
         {
@@ -177,7 +179,19 @@ namespace Drakepg
             PaperLight.Flash(at, Light(Fire), .9f, 230, .3f, 80);
             Shed(x, at.y - 60, 5, 220, 640, Embers);
             Sfx.Once("explode", Mathf.Min(2, 1.25f + .09f * link), .025f);
-            GameRoot.I.Kick(1.5f, 2.5f);
+            bursts++;
+        }
+
+        /// <summary>A big one goes up in Fire's skill.</summary>
+        public void Blast(RoadFoe f)
+        {
+            var at = f.Heart;
+            float wide = Mathf.Clamp(f.Tall * 1.5f, 200, 330);
+            Raise(PaperShape.Burst, at.x, at.y, wide, Ream(Fire), .36f, Over + 1, 13, Random.Range(0, 60f), thick: 4, more: new Vector4(0, .58f), up: .04f, glow: 1);
+            PaperLight.Flash(f.Feet, Light(Fire), 1.2f, 360, .4f, 100);
+            Shed(at.x, at.y, 14, 320, 700, Embers);
+            Sfx.Once("explode", 1.05f, .04f);
+            bursts += 2;
         }
 
         /// <summary>A monster strikes.</summary>
@@ -415,7 +429,7 @@ namespace Drakepg
         int wallOf;
 
         /// <summary>The middle of the wall, to write what it held.</summary>
-        public Vector2 WallHeart => new Vector2(wallAt - 40, RoadStage.Floor - 262);
+        public Vector2 WallHeart => new Vector2(wallAt - 40, RoadStage.Floor - 276);
 
         void StepWall(float dt)
         {
@@ -442,12 +456,13 @@ namespace Drakepg
                 else
                 {
                     // One slab that hides nobody, then a taller one before it, then a rampart.
-                    if (wallOf == 3) Stand(PaperShape.Slabs, 40, -1.2f, 262, 5, 0);
-                    if (wallOf >= 2) Stand(PaperShape.Slabs, 24, -.4f, wallOf == 3 ? 232 : 212, 4, 0);
-                    Stand(PaperShape.Slabs, 36, .7f, 150 + 14 * wallOf, 3, wallOf > 1 ? .03f : 0);
+                    if (wallOf == 3) Stand(PaperShape.Slabs, 40, -1.2f, 218, 5, 0);
+                    if (wallOf >= 2) Stand(PaperShape.Slabs, 24, -.4f, wallOf == 3 ? 196 : 184, 4, 0);
+                    Stand(PaperShape.Slabs, 36, .7f, 146 + 8 * wallOf, 3, wallOf > 1 ? .03f : 0);
                 }
             }
-            if (wall.Count == 0) return;
+            // While none stands its place goes with the one in front: a blow may break on the next one before it is drawn.
+            if (wall.Count == 0) { wallAt = line; jolt = 0; return; }
             wallAt = Mathf.Lerp(line, wallAt, Mathf.Exp(-dt * 12));
             jolt = Mathf.Max(0, jolt - dt * 6);
             // A blow drives it back for a moment; before the great one comes down it trembles.
@@ -636,6 +651,12 @@ namespace Drakepg
         public void Step(float dt, IEnumerable<RoadHero> heroes)
         {
             time += dt;
+            if (bursts > 0)
+            {
+                float hard = Mathf.Min(3.4f, 1 + .35f * (bursts - 1));
+                GameRoot.I.Kick(1.5f * hard, 2.5f * hard);
+                bursts = 0;
+            }
             StepShots(heroes);
             StepWall(dt);
             StepDread();

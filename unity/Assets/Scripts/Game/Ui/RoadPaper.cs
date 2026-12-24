@@ -134,6 +134,19 @@ namespace Drakepg
             }
         }
 
+        /// <summary>What is still on its way to the count is there at once: he spends it already.</summary>
+        public void Settle()
+        {
+            foreach (var s in all)
+            {
+                if (!s.Live || !s.Brought) continue;
+                s.Live = false;
+                s.E.style.display = DisplayStyle.None;
+                shown += s.Worth;
+            }
+            Say();
+        }
+
         /// <summary>The last words say it themselves: the count makes room for them.</summary>
         public void Away() => off = true;
 

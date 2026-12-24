@@ -419,7 +419,7 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void HisArrowsGoToTheOneWhoDrawsBackElseToTheBiggest()
+        public void HisArrowsGoToTheOneWhoDrawsBackElseToTheNearestBigOne()
         {
             var f = Against(null, (RoadKits.Mossling, 2), (RoadKits.Sprout, 4));
             f.Safe = true;
@@ -430,8 +430,130 @@ namespace Drakepg.Tests
             CollectionAssert.AreEqual(new[] { f.Closing.Id }, f.Aim(9000), "though the other one has more");
             var other = f.Foes.First(e => !e.Of.Small && e != f.Closing);
             other.X = Line(f) + 500;
+            var near = f.Closing;
             for (int i = 0; i < 1200 && f.Closing != null; i++) f.Step(Tick);
-            CollectionAssert.AreEqual(new[] { other.Id }, f.Aim(9000));
+            other.X = near.X + 300;
+            CollectionAssert.AreEqual(new[] { near.Id }, f.Aim(9000), "the wounded one before him, not the whole one behind it");
+            near.meant = 999;
+            CollectionAssert.AreEqual(new[] { other.Id }, f.Aim(9000), "what flies already fells that one");
+        }
+
+        [Test]
+        public void ThreeOfHisShowEverybodyTheyWillHit()
+        {
+            var f = Against(null, (RoadKits.Sprout, 12));
+            f.Safe = true;
+            for (int i = 0; i < 12; i++) f.Foes[i].X = Line(f) + 200 + 40 * i;
+            f.Row.Clear();
+            for (int i = 0; i < 3; i++) f.Row.Add(new RoadBlock { Id = 9000 + i, Seat = 2 });
+            var shown = f.Aim(9000);
+            Assert.AreEqual(8, shown.Count, "eight arrows, eight small ones");
+            CollectionAssert.AreEqual(shown, f.Aim(9000), "looking changes nothing");
+            f.Play(9000);
+            Run(f, 1);
+            CollectionAssert.AreEquivalent(shown, f.Foes.Where(e => e.Down).Select(e => e.Id));
+        }
+
+        [Test]
+        public void ArrowsAreNotLostOnOneWhoFliesToHisEnd()
+        {
+            var f = Against(null, (RoadKits.Mossling, 1), (RoadKits.Sprout, 8));
+            f.Safe = true;
+            var big = f.Foes[0];
+            for (int i = 0; i < 1200 && !(big.Big && big.Wind * (1 - big.Gather) <= .2); i++) f.Step(Tick);
+            // Too far for him to fly into them.
+            for (int i = 1; i < f.Foes.Count; i++) f.Foes[i].X = Line(f) + 700 + 12 * i;
+            Use(f, 0, 1);
+            Use(f, 2, 3);
+            Run(f, .25);
+            Assert.AreEqual(1, f.Sent);
+            Assert.IsFalse(big.Down, "he still flies");
+            Run(f, 1);
+            Assert.IsTrue(big.Down);
+            Assert.GreaterOrEqual(f.Foes.Count(e => e.Of.Small && e.Down), 4, "the arrows went on to the others");
+        }
+
+        [Test]
+        public void ARingAlwaysTakesLongEnoughToBeAnswered()
+        {
+            foreach (int kind in new[] { RoadKits.Mossling, RoadKits.Boar, RoadKits.Lurker })
+            {
+                var f = Against(null, (kind, 1));
+                f.Safe = true;
+                f.Foes[0].X = Line(f) + f.Foes[0].Wide + 90;
+                for (int i = 0; i < 600 && f.Closing == null; i++) f.Step(Tick);
+                Assert.IsNotNull(f.Closing, "it draws back from near by too");
+                double from = f.Time;
+                while (f.Smashes == 0 && f.Time < from + 5) f.Step(Tick);
+                Assert.GreaterOrEqual(f.Time - from, 1.15, "kind " + kind);
+            }
+        }
+
+        [Test]
+        public void NobodyStandsThereWithEmptyHandsWhenARingCloses()
+        {
+            foreach (int only in new[] { -1, 1 })
+            {
+                var f = Against(null, (RoadKits.Mossling, 1));
+                f.Safe = true;
+                for (int i = 0; i < 1200 && f.Closing == null; i++)
+                {
+                    f.Row.Clear();
+                    if (only >= 0) f.Row.Add(new RoadBlock { Id = 9000, Seat = only });
+                    f.Step(Tick);
+                }
+                Run(f, .3);
+                Assert.IsTrue(f.Row.Exists(b => f.Heroes[b.Seat].Kind == Stone), "a block of Stone's is there at once");
+                Assert.Less(f.Closing.Gather, .5);
+            }
+        }
+
+        [Test]
+        public void TwoBigOnesDoNotStandInEachOther()
+        {
+            var f = Against(null, (RoadKits.Toad, 2));
+            f.Safe = true;
+            foreach (var e in f.Foes) { e.X = Line(f) + 150; e.HeavyIn = 99; }
+            Run(f, 2);
+            Assert.Greater(System.Math.Abs(f.Foes[0].X - f.Foes[1].X), 60);
+        }
+
+        [Test]
+        public void EveryFightButTheFirstDealsItsOwnRow()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            for (int seed = 1; seed <= 12; seed++)
+            {
+                var f = new RoadFight(stop: RoadKits.Road[1], seed: seed);
+                Assert.AreEqual(7, f.Row.Count);
+                for (int s = 0; s < 3; s++) Assert.IsTrue(f.Row.Exists(b => b.Seat == s), "somebody of each");
+                seen.Add(string.Join("", f.Row.Select(b => b.Seat)));
+            }
+            Assert.Greater(seen.Count, 6);
+        }
+
+        [Test]
+        public void WhoFellLastStillBursts()
+        {
+            var f = Against(null, (RoadKits.Sprout, 1));
+            f.Foes[0].X = Line(f) + 200;
+            Use(f, 1, 1);
+            int pops = 0;
+            for (int i = 0; i < 60; i++) { f.Step(Tick); pops += f.Events.Count(e => e.Cue == RoadCue.Pop); f.Events.Clear(); }
+            Assert.IsTrue(f.Won);
+            Assert.AreEqual(1, pops);
+        }
+
+        [Test]
+        public void HisRoundBlockComesWithHisOwnBlocks()
+        {
+            var f = Against(Made(1, 0, 0), (RoadKits.Mossling, 1));
+            f.Safe = true;
+            var bow = f.Heroes[2];
+            Assert.AreEqual(3 / 4.0, f.Near(bow), .01, "the first one is nearly there");
+            Assert.AreEqual(0, f.Near(f.Heroes[1]), "no step, no round block");
+            Use(f, 2, 1);
+            Assert.AreEqual(1, f.Near(bow), "it is on its way");
         }
 
         [Test]

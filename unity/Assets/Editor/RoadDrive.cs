@@ -61,7 +61,7 @@ namespace Drakepg.EditorTools
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(RestLoop(folder, which.Length > 0 ? which : new[] { "first", "after", "given", "opened", "later", "poor", "giant", "fen", "all", "over", "again", "menu", "settings", "go" }));
+            GameRoot.I.StartCoroutine(RestLoop(folder, which.Length > 0 ? which : new[] { "first", "after", "given", "opened", "later", "poor", "giant", "fen", "all", "last", "over", "again", "again4", "again8", "far", "menu", "settings", "go" }));
             return Status;
         }
 
@@ -82,10 +82,11 @@ namespace Drakepg.EditorTools
                 foreach (string name in which)
                 {
                     Won(folder, name == "first" ? null : name == "after" || name == "given" ? Has(58, 1, 0, .6, 0, 0, 0) : name == "opened" ? Has(97, 4, 1, 0, 1, 1, 0) : name == "later" ? Has(96, 7, 3, .4, 2, 3, 2)
-                        : name == "poor" ? Has(11, 2, 0, .8, 0, 1, 0) : name == "giant" ? Has(64, 9, 4, .45, 2, 3, 2) : name == "fen" ? Has(130, 11, 5, 0, 3, 3, 3) : name == "all" ? Has(240, 30, 10, 0, 6, 7, 6) : name == "over" ? Has(96, 7, 3, .4, 2, 3, 0) : name == "again" ? Has(96, 7, 3, .4, 2, 3, 2) : Has(38, 3, 0, .4, 1, 1, 0));
+                        : name == "poor" ? Has(11, 2, 0, .8, 0, 1, 0) : name == "giant" ? Has(64, 9, 4, .45, 2, 3, 2) : name == "fen" ? Has(130, 11, 5, 0, 3, 3, 3) : name == "all" ? Has(240, 30, 10, 0, 6, 7, 6) : name == "over" ? Has(96, 7, 3, .4, 2, 3, 0) : name == "again" ? Has(96, 7, 3, .4, 2, 3, 2)
+                        : name == "again4" ? Has(64, 9, 4, .45, 2, 3, 2) : name == "again8" ? Has(130, 20, 9, .3, 5, 5, 5) : name == "last" ? Has(320, 24, 10, 0, 5, 6, 5) : name == "far" ? Has(38, 4, 1, .4, 1, 1, 0) : Has(38, 3, 0, .4, 1, 1, 0));
                     UnityEngine.Random.InitState(7);
-                    RoadTown.Brought = name == "after" ? 58 : name == "opened" ? 61 : 0;
-                    RoadTown.Opened = name == "opened" ? 1 : name == "fen" ? 5 : -1;
+                    RoadTown.Brought = name == "after" ? 58 : name == "opened" ? 61 : name == "last" ? 170 : 0;
+                    RoadTown.Opened = name == "opened" ? 1 : name == "fen" ? 5 : name == "last" ? 10 : -1;
                     RoadTown.Named = name != "first";
                     var s = new RoadTown();
                     GameRoot.I.Go(s, 0);
@@ -93,7 +94,7 @@ namespace Drakepg.EditorTools
                     int frame = 0;
                     IEnumerator Until(int f) { while (frame < f) { frame++; yield return wait; } }
                     void Keep(string to) { File.WriteAllBytes(Path.Combine(folder, to + ".jpg"), Grab(rt, buffer)); made++; Status = $"rests: {made}, {to}"; }
-                    if (name == "after" || name == "opened") foreach (int i in new[] { 30, 60, 90, 120 }) { yield return Until(i); Keep($"{name}_{i:000}"); }
+                    if (name == "after" || name == "opened" || name == "last") foreach (int i in new[] { 30, 60, 90, 120 }) { yield return Until(i); Keep($"{name}_{i:000}"); }
                     yield return Until(150);
                     if (name == "given") Press(s, "road-gift-6");
                     if (name == "menu" || name == "settings") Press(s, "road-menu");
@@ -101,7 +102,10 @@ namespace Drakepg.EditorTools
                     if (name == "go") Press(s, "road-go");
                     // The pointer on a mask, and on a fight he has won.
                     if (name == "over") Point(s, "road-gift-1");
-                    if (name == "again") Point(s, "road-fight-2");
+                    if (name == "again") Press(s, "road-fight-2");
+                    if (name == "again4") Press(s, "road-fight-4");
+                    if (name == "again8") Press(s, "road-fight-8");
+                    if (name == "far") Point(s, "road-far-5");
                     int[] at = name == "given" ? new[] { 162, 176, 186, 194, 204, 240 } : name == "go" ? new[] { 156, 164, 174, 190 } : new[] { 175 };
                     for (int i = 0; i < at.Length; i++) { yield return Until(at[i]); Keep(at.Length > 1 ? $"{name}_{at[i] - 150:000}" : name); }
                     if (name == "go") for (int i = 0; i < 90 && !(GameRoot.I.Screen is RoadScreen); i++) yield return wait;

@@ -17,6 +17,8 @@ namespace Drakepg
         sealed class One
         {
             public Label Text;
+            /// <summary>Whom it stands over: thrown far back along the road he takes it along.</summary>
+            public RoadFoe Over;
             // On the road: where it began, where it is now, and how much room it takes.
             public Vector2 At, Now, Box;
             public float Age;
@@ -53,6 +55,7 @@ namespace Drakepg
                 n.Foe = id;
                 n.Kind = kind;
                 n.Size = size;
+                n.Over = foe;
             }
             n.Sum += amount;
             n.Age = 0;
@@ -93,6 +96,23 @@ namespace Drakepg
             held.Text.BringToFront();
         }
 
+        /// <summary>A word over a monster: what was just done to it.</summary>
+        public void Say(RoadFoe foe, string text, int kind)
+        {
+            One n = null;
+            foreach (var o in all) if (!o.Live) { n = o; break; }
+            if (n == null) all.Add(n = Make());
+            n.Sum = 0;
+            n.Foe = foe.Of.Id;
+            n.Kind = -3;
+            n.Size = 3;
+            n.Over = foe;
+            n.Age = 0;
+            n.Text.text = text;
+            Stand(n, text, 44, Design.Hex(Inks[kind]), foe.Of.Of.Boss ? new Vector2(foe.Heart.x - 60, foe.Heart.y - 110) : new Vector2(foe.Feet.x, foe.Feet.y - foe.Lift - foe.Tall - 62));
+            n.Text.BringToFront();
+        }
+
         /// <summary>What a heavy blow took from a hero, red, over him.</summary>
         public void Lose(RoadHero hero, double amount)
         {
@@ -112,6 +132,7 @@ namespace Drakepg
 
         void Stand(One n, string text, float letters, Color ink, Vector2 at)
         {
+            if (n.Kind == -1 || n.Kind == -2) n.Over = null;
             n.Text.style.fontSize = letters;
             n.Text.style.color = ink;
             n.Box = new Vector2(text.Length * letters * .54f + 8, letters * .8f) / RoadStage.Zoom;
@@ -159,6 +180,7 @@ namespace Drakepg
                 // Up in one beat, back to its size, then it only floats.
                 float peak = Jump[n.Size], pop = n.Age < .05f ? Mathf.Lerp(.7f, peak, n.Age / .05f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((n.Age - .05f) / .13f));
                 float rise = 1 - n.Age / life;
+                if (n.Over != null && n.Over.Of.Rolls > 0) n.At = new Vector2(n.Over.Feet.x, n.Over.Feet.y - n.Over.Lift - n.Over.Tall - 30);
                 n.Now = new Vector2(n.At.x, n.At.y - 38 * (1 - rise * rise));
                 var p = stage.Hud(n.Now.x, n.Now.y);
                 n.Text.style.translate = new Translate(p.x, Mathf.Max(84, p.y));

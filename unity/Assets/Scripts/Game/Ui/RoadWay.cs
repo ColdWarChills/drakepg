@@ -27,13 +27,13 @@ namespace Drakepg
             Ui.Size(this, 1280, 100);
             parent.Add(this);
             giant = RoadKits.Foes[fight.Stop.Face].Boss;
-            // Where each wave ends, by its monsters; a giant's fight fills up to him.
+            // Where each wave ends, a big one counted for ten small ones; a giant's fight fills up to him.
             var waves = fight.Stop.Waves;
             int n = waves.Length - (giant ? 1 : 0), sum = 0;
             marks = new float[Mathf.Max(0, n - 1)];
             for (int i = 0; i < n; i++)
             {
-                foreach (var (_, many) in waves[i]) sum += many;
+                foreach (var (kind, many) in waves[i]) sum += many * RoadKits.Foes[kind].Share;
                 if (i < n - 1) marks[i] = sum;
             }
             for (int i = 0; i < marks.Length; i++) marks[i] /= sum;
@@ -50,7 +50,8 @@ namespace Drakepg
                 var e = Ui.Image(this, From + Wide + 30, Y + 22, 62, 56, kind.Art, .5f, 1);
                 e.style.unityBackgroundImageTintColor = new Color(.32f, .34f, .46f, 1);
             }
-            Step(0, false);
+            all = 1;
+            line.MarkDirtyRepaint();
         }
 
         readonly int whole;
@@ -72,10 +73,10 @@ namespace Drakepg
         /// <summary>`hidden`: something else stands at the top now.</summary>
         public void Step(float dt, bool hidden)
         {
-            all = dt <= 0 ? 1 : Mathf.MoveTowards(all, hidden ? 0 : 1, dt * 3);
+            all = Mathf.MoveTowards(all, hidden ? 0 : 1, dt * 3);
             style.opacity = all;
-            float to = Mathf.Clamp01(fight.Fell / (float)whole);
-            at = dt <= 0 ? to : Mathf.MoveTowards(at, to, dt * Mathf.Max(.25f, (to - at) * 6));
+            float to = Mathf.Clamp01(fight.Felled / (float)whole);
+            at = Mathf.MoveTowards(at, to, dt * Mathf.Max(.25f, (to - at) * 6));
             if (Mathf.Abs(at - drawn) * Wide < .3f) return;
             drawn = at;
             line.MarkDirtyRepaint();

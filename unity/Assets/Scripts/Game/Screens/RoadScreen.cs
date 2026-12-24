@@ -32,13 +32,20 @@ namespace Drakepg
         RoadNumbers numbers;
         RoadPaper paper;
         RoadWay way;
+        RoadNeed need;
         RoadMenu menu;
         ClimbSettingsPanel settings;
         readonly RoadGains gains;
         VisualElement hud, veil, dusk, plateBox;
         int priorRate;
         float over, lead;
-        bool leaving, ended, kept, priorLook, focused;
+        bool leaving, ended, kept, priorLook, focused = true, held;
+        // The row as it lay when a number key was pressed last, and until when that counts.
+        readonly List<int> lay = new List<int>();
+        float layUntil;
+        // Which block the last aim was for, and how long ago it was worked out.
+        int aimFor;
+        float aimAge;
 
         public bool Paused { get; private set; }
         /// <summary>Won or lost; the last one has come.</summary>
@@ -73,6 +80,7 @@ namespace Drakepg
             foreach (var w in Fight.Stop.Waves) foreach (var (kind, _) in w) kinds.Add(kind);
             if (Fight.Stop.Help != null) foreach (var (kind, _) in Fight.Stop.Help) kinds.Add(kind);
             foreach (int k in kinds) Art.Preload(RoadKits.Foes[k].Art);
+            if (RoadKits.Foes[Fight.Stop.Face].Boss) Art.Preload(RoadStage.GateArt(Fight.Stop.Place));
             lead = (float)Fight.Heroes[0].X;
             Stage = new RoadStage(World, lead, Fight.Stop.Place);
             hud = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
@@ -131,10 +139,12 @@ namespace Drakepg
         {
             if (kept) return;
             kept = true;
-            opened = Fight.Won && Number == gains.Won && Number + 1 < RoadKits.Road.Length;
+            // The first time it is won the city shows it; behind the last one nothing opens.
+            bool first = Fight.Won && Number == gains.Won;
+            opened = first && Number + 1 < RoadKits.Road.Length;
             gains.Bank(Fight, Number);
             RoadTown.Brought += Fight.Paper;
-            if (opened) RoadTown.Opened = Number + 1;
+            if (first) RoadTown.Opened = Number + 1;
             RoadStore.Save();
         }
 
@@ -172,8 +182,18 @@ namespace Drakepg
             if (menu != null || settings != null) return;
             // Alt and Enter together are the window's, not his answer.
             if (!keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) { if (Read) Home(); return; }
+            // Two fingers at once: the second means the block that lay there before the first one's left the row.
             for (int i = 0; i < RoadFight.Places; i++)
-                if (keys[Key.Digit1 + i].wasPressedThisFrame || keys[Key.Numpad1 + i].wasPressedThisFrame) Row.PressPlace(i);
+            {
+                if (!keys[Key.Digit1 + i].wasPressedThisFrame && !keys[Key.Numpad1 + i].wasPressedThisFrame) continue;
+                if (Time.unscaledTime > layUntil)
+                {
+                    layUntil = Time.unscaledTime + .08f;
+                    lay.Clear();
+                    foreach (var b in Fight.Row) lay.Add(b.Id);
+                }
+                if (i < lay.Count && Fight.Row.Exists(b => b.Id == lay[i])) Row.Press(lay[i]);
+            }
         }
 
         /// <summary>One frame of it, `dt` seconds on.</summary>
@@ -185,8 +205,14 @@ namespace Drakepg
             Fight.Events.Clear();
             // What the block under the pointer would do: its hero lifts, those it will hit stand out.
             int seat = Row.HoveredSeat;
-            aimed.Clear();
-            if (Row.Hovered != 0) foreach (int id in Fight.Aim(Row.Hovered)) aimed.Add(id);
+            aimAge += dt;
+            if (Row.Hovered != aimFor || aimAge > .08f)
+            {
+                aimAge = 0;
+                aimFor = Row.Hovered;
+                aimed.Clear();
+                if (aimFor != 0) foreach (int id in Fight.Aim(aimFor)) aimed.Add(id);
+            }
             foreach (var h in Heroes) h.Step(dt, h.Of.Seat == seat);
             // All down: the view stays where the last one fell. Won: it runs a little ahead, so that they do not stand under the words.
             if (Fight.Front != null) lead = (float)Fight.Front.X;
@@ -210,13 +236,27 @@ namespace Drakepg
             paper.Step(dt);
             numbers.Step(dt, Stage);
             Row.Down = Over;
+            StepLesson();
             Row.Step(dt);
             StepHud(dt);
             if (!Over) return;
             // The last words wait for him while he is in another window.
             if (!ended || Application.isFocused || PlayLog.Driven) over += dt;
             if (over > (Fight.Won ? 1.7f : 1.4f) && !ended) End();
-            if (ended && over > endedAt + 3) Home();
+            if (ended && over > endedAt + 5) Home();
+        }
+
+        /// <summary>Until he has stopped two of them with Stone, his blocks wear the ring that closes round the monster.</summary>
+        void StepLesson()
+        {
+            var c = Fight.Closing;
+            const int stone = 6;
+            // A wall that stands already and holds until then needs no second one.
+            bool on = c != null && !c.Down && c.Big && !c.Struck && !Over && !c.Of.Boss && Fight.Wall < c.Wind * (1 - c.Gather) && gains.Stops[stone] + (kept ? 0 : Fight.Stops[stone]) < 2;
+            Row.Taught = on ? Fight.Heroes.FindIndex(h => h.Kind == stone && !h.Down) : -1;
+            if (!on) return;
+            Row.Closes = (float)c.Gather;
+            Row.Now = c.Wind * (1 - c.Gather) <= RoadFight.WallTime[0];
         }
 
         void Tell(RoadEvent e)
@@ -250,11 +290,13 @@ namespace Drakepg
                 case RoadCue.Smash: fx.Smash(foe, (float)e.X, e.Amount <= 0); break;
                 case RoadCue.Stopped:
                     fx.Stopped(e.Size > 0);
-                    if (e.Size > 0) numbers.Held(fx.WallHeart, e.Amount);
+                    // To the wall's left: over the one he throws back stands what that did to him.
+                    if (e.Size > 0) numbers.Held(fx.WallHeart + new Vector2(-96, -8), e.Amount);
+                    held |= e.Size > 0 && foe != null && foe.Of.Of.Boss && Fight.WallSize >= 3;
                     break;
                 case RoadCue.Crumbled: fx.Crumbled(); break;
                 case RoadCue.Sent: if (foe != null) fx.Sent(foe); break;
-                case RoadCue.Broken: if (foe != null) fx.RingBroken(foe); break;
+                case RoadCue.Broken: if (foe != null) { fx.RingBroken(foe); if (foe.Made) numbers.Say(foe, "Stopped!", 0); } break;
                 case RoadCue.Pop: fx.Pop((float)e.X, e.Size); break;
                 case RoadCue.Fall:
                     if (foe != null) LastBy[e.Who] = e.By >= 0 ? Fight.Heroes[e.By].Kind : -1;
@@ -319,10 +361,28 @@ namespace Drakepg
                 Fill.style.backgroundColor = c;
             }
             public void At(Vector2 p) => Box.style.translate = new Translate(p.x - Wide * .5f, p.y);
+            VisualElement shine;
+            float shone;
+            /// <summary>White over the full part, 0 to 1. (Not its colour: a box whose colour moves is drawn anew every frame.)</summary>
+            public float Shine
+            {
+                set
+                {
+                    if (value == shone) return;
+                    shone = value;
+                    if (shine == null)
+                    {
+                        shine = Ui.Rect(Box, 1.5f, 1.5f, Wide - 3, Box.style.height.value.value - 3, Color.white, 1);
+                        shine.pickingMode = PickingMode.Ignore;
+                    }
+                    shine.style.opacity = value;
+                }
+            }
             public bool On { set => Box.style.display = value ? DisplayStyle.Flex : DisplayStyle.None; }
         }
 
-        readonly List<Bar> heroBars = new List<Bar>(), spare = new List<Bar>();
+        // Under his health, thin and gold: how near his round block is, from the first time he was made stronger.
+        readonly List<Bar> heroBars = new List<Bar>(), nears = new List<Bar>(), spare = new List<Bar>();
         readonly Dictionary<int, Bar> foeBars = new Dictionary<int, Bar>();
         readonly List<int> gone = new List<int>();
         Bar bossBar;
@@ -333,7 +393,8 @@ namespace Drakepg
 
         void MakeHud()
         {
-            foreach (var h in Heroes) heroBars.Add(new Bar(hud, 92, 9));
+            foreach (var h in Heroes) { heroBars.Add(new Bar(hud, 92, 9)); nears.Add(new Bar(hud, 92, 6)); }
+            if (RoadKits.Foes[Fight.Stop.Face].Boss && Heroes.Exists(h => h.Of.Kind == 6)) need = new RoadNeed(Root, 6, gains.Steps[6] > 0);
             bossBar = new Bar(Root, 520, 15);
             bossBar.At(new Vector2(640, 40));
             bossName = Ui.Text(Root, 640, 26, Who[Fight.Stop.Face], 21, ClimbSkin.Words, false, .5f, .5f, stroke: true);
@@ -354,7 +415,20 @@ namespace Drakepg
                 float part = (float)(h.Of.Hp / h.Of.MaxHp);
                 b.Set(part, Color.Lerp(Weak, Well, Mathf.Clamp01((part - .2f) / .3f)), dt);
                 b.On = !h.Of.Down;
-                b.At(Stage.Hud(h.At.x, h.At.y - h.Side * .5f - 22));
+                var top = Stage.Hud(h.At.x, h.At.y - h.Side * .5f - 22);
+                b.At(top);
+                var n = nears[i];
+                n.On = !h.Of.Down && h.Of.Steps > 0;
+                float near = (float)Fight.Near(h.Of);
+                n.Set(near, RoadCut.Gold, 1);
+                n.Shine = near >= 1 ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 12) : 0;
+                n.At(top + new Vector2(0, 8));
+            }
+            if (need != null)
+            {
+                var stone = Heroes.Find(h => h.Of.Kind == 6);
+                bool asks = !held && !Over && !stone.Of.Down && Fight.Closing != null && Fight.Closing.Of.Boss && !Fight.Closing.Struck && !(Fight.Wall > 0 && Fight.WallSize >= 3);
+                need.Step(dt, asks, Stage.Hud((float)(stone.Of.X + stone.Of.Wide) + 40, RoadStage.Floor - 236));
             }
             gone.Clear();
             foreach (var kv in foeBars) if (foeOf[kv.Key].Of.Down) gone.Add(kv.Key);
@@ -472,9 +546,10 @@ namespace Drakepg
                 // Lost or won, it is his: said once, here. The count at the top is gone meanwhile.
                 const float y = 362;
                 var sign = new PaperScrap(veil, 0, y, 42);
-                var got = RoadCut.Lamp(veil, mid + 25, y, $"You keep {Fight.Paper} paper", 33, Design.Hex(0xffdc85), .5f, true);
+                var got = RoadCut.Lamp(veil, mid + 25, y, $"+{Fight.Paper} paper", 33, Design.Hex(0xffdc85), .5f, true);
                 got.RegisterCallback<GeometryChangedEvent>(e => sign.style.left = mid + 25 - e.newRect.width * .5f - 11 - 42);
             }
+            RoadCut.Button(veil, mid, 446, 190, 48, "To the city", 24, true, () => { if (Read) Home(); }, "road-home");
             paper.Away();
             plateBox.pickingMode = PickingMode.Ignore;
             veil.style.opacity = 0;

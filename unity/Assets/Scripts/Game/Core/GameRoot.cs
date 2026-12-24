@@ -210,7 +210,10 @@ namespace Drakepg
             if (fade.parent == null) DesignRoot.Add(fade);
             fade.BringToFront();
             fade.pickingMode = to > 0 ? PickingMode.Position : PickingMode.Ignore;
-            return Anim.Float(from, to, duration, v => fade.style.opacity = v, Ease.Linear, owner: this).Task;
+            // A stop in the first moment of a fight must not leave the black standing over its sheet.
+            var h = Anim.Float(from, to, duration, v => fade.style.opacity = v, Ease.Linear, owner: this);
+            h.Real = true;
+            return h.Task;
         }
 
         /// <summary>The camera size that fits the 1280x720 design area in the window (bars fill the rest).</summary>

@@ -323,3 +323,27 @@ A fight of two players against one late boss that he sent (1:23, the file is in 
 
 - **The trick on another one's three.** Verdict: the first thing to add once he says the bare fight is fun.
 - **A bar that fills until the boss's big blow, and a gauge the blocks fill for one big own strike.** Verdict: later, a boss's thing.
+
+## 2026-12-24: two towns, Crusaders Quest and Across the Obelisk
+
+After his "don't forget crusaders quest has a town, where we recruit, upgrade, equip, inspect things ... also could be something like across the obelisk". Two sessions read guides, reviews, store pages, clips and pictures; press counts are theirs.
+
+### Crusaders Quest
+
+- **One street from the side in the fight's own look,** the first thing after the start and the place between all fights. One fixed row of places with words at its foot, one far bigger gold button to the next fight, always in the same corner.
+- **The heart is the hero's own page,** not a house: he stands there with numbers, weapon and skills, and every upgrade begins there.
+- **The studio made the town again in 2026 as a small PC game** ("Hero Town"), the closest model for us: a house lights up under the mouse, one press opens a small card above it, the street stays visible. One hires by picking one of three shown people, who then comes by horse cart. One tent is one team of three beside the gate.
+- **Liked:** lively, quickly understood, every small hero can grow. **Hated:** heroes by chance for money, three moneys for one step, oven clocks, full bags, weapon changes by chance at a rising price. After nine years the icons were menus with menus in them.
+
+### Across the Obelisk
+
+- **Only what one puts on a hero is a house** (the armory). Looking at a hero and making him stronger hang on his picture and work everywhere.
+- **A level offers one of two traits side by side,** never a bare number.
+- **New heroes come from the road,** the team is chosen on a screen of its own; dark outlines show who is still missing.
+- **Few big places, each known by one big thing,** no name on them; name and one line come under the mouse. Houses have three looks and grow as one pays.
+- A new one is useful at once: he starts at the level of the weakest. A thing won twice becomes stronger.
+
+### For us
+
+- **Take:** few places with one job each; a hero's page with everything on it and no tabs; now and then side by side before one pays; three people shown and he picks; one sees the new one arrive; a weapon is interesting by what it changes, not by a number; one gold button to the next fight in the same corner; a stop in the town shorter than a fight.
+- **Leave:** chance for money, several moneys, clocks, bags that fill up, red dots, long lists of numbers.
