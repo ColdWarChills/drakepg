@@ -72,7 +72,7 @@ namespace Drakepg
             for (int i = 0; i < Levels; i++)
             {
                 bool has = Has(i) > .5f, now = i == aim - 1;
-                numbers[i].style.color = has ? RoadCut.Cream : i == mark ? RoadCut.Red : RoadCut.Faint;
+                numbers[i].style.color = has ? RoadCut.Cream : i == mark ? RoadCut.Under : RoadCut.Faint;
                 numbers[i].style.fontSize = now || i == under ? 16 : 13;
             }
         }
@@ -274,7 +274,7 @@ namespace Drakepg
             {
                 float big = i == under ? 13 : 10.5f;
                 RoadCut.Fill(ctx, RoadCut.Circle(at, big, 32), i == under ? Design.Hex(0xfdf4da) : Design.Hex(0xefe2c1));
-                RoadCut.Rim(ctx, RoadCut.Circle(at, big, 32), i == mark ? RoadCut.Red : PaleRim, i == mark ? 2 : 1.4f);
+                RoadCut.Rim(ctx, RoadCut.Circle(at, big, 32), i == mark ? RoadCut.Under : PaleRim, i == mark ? 2 : 1.4f);
                 return;
             }
             r *= Over(Mathf.Clamp01((has - .5f) * 2));

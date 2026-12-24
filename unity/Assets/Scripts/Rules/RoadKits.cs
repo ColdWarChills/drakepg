@@ -18,7 +18,7 @@ namespace Drakepg.Rules
         public int Calls = 5;
         /// <summary>Weapons there are for him (RoadGains.Holds).</summary>
         public int Arms = 1;
-        /// <summary>Paper it costs to take him in, and what his other weapon costs. Each has his own price, the same from the first day on.</summary>
+        /// <summary>Paper it costs in the shop to take him in, and what his other weapon costs there (RoadGainsTree.cs).</summary>
         public int Price, ArmPrice;
     }
 
@@ -70,12 +70,12 @@ namespace Drakepg.Rules
 
     public static class RoadKits
     {
-        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Leads = 1, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4, Arms = 2 };
+        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Leads = 1, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4, Arms = 2, ArmPrice = 70 };
         public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 3, Leads = 5, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8, Arms = 2, ArmPrice = 70 };
         public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 5, Leads = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4, Arms = 2, ArmPrice = 70 };
-        public static readonly RoadKit Ram = new RoadKit { Kind = 8, Place = 1, Leads = 4, Hp = 430, Might = 12, Every = .95, Reach = 60, Wide = 48, Calls = 5, Price = 90 };
-        public static readonly RoadKit Thorn = new RoadKit { Kind = 3, Place = 4, Leads = 0, Hp = 240, Might = 6, Every = .95, Reach = 380, Shoots = true, Calls = 5, Price = 140 };
-        public static readonly RoadKit Frost = new RoadKit { Kind = 5, Place = 2, Leads = 3, Hp = 240, Might = 8, Every = .85, Reach = 330, Shoots = true, Calls = 5, Price = 140 };
+        public static readonly RoadKit Ram = new RoadKit { Kind = 8, Place = 1, Leads = 4, Hp = 430, Might = 12, Every = .95, Reach = 60, Wide = 48, Calls = 5, Price = 90, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Thorn = new RoadKit { Kind = 3, Place = 4, Leads = 0, Hp = 240, Might = 6, Every = .95, Reach = 380, Shoots = true, Calls = 5, Price = 140, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Frost = new RoadKit { Kind = 5, Place = 2, Leads = 3, Hp = 240, Might = 8, Every = .85, Reach = 330, Shoots = true, Calls = 5, Price = 140, Arms = 2, ArmPrice = 70 };
 
         /// <summary>The first team; the ones he can take in; all of them.</summary>
         public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn };

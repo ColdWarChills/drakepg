@@ -8,18 +8,20 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The city between two fights, and where the game opens (2026-12-24, his "have a better menu, maybe a city like we used to,
+    /// The town between two fights, and where the game opens (2026-12-24, his "have a better menu, maybe a city like we used to,
     /// but everything must be clear ... need a clear way to progress"). The three stand on its square, each over his card: paper
     /// makes him stronger (RoadTownCard). At its foot lies the road with its ten fights, the next one under the gold sign "Go"
-    /// (RoadTownWay). What the last fight brought flies to the count; a fight won lights up houses of the city and the next place
-    /// of the road (RoadTownStage). "Go": they hop, the view sinks to the road, and they are on it (RoadScreen).
-    /// It grows into a town (his "a town, where we recruit, upgrade, equip, inspect things"): a smith with one weapon at a time, an
-    /// inn with who may come along (RoadTownPlaces). One rule for all of it: a picture is pressed to be looked at, gold to pay. Whoever
-    /// is pressed, the weapon too, leads to the heroes' own screen (RoadHeroes).
+    /// (RoadTownWay). "Go": they hop, the view sinks to the road, and they are on it (RoadScreen).
+    /// In its middle stands the great paper tree the monsters tore apart (his "some other meta loop ... rebuild the world tree ... just gotta have the
+    /// direction"): what the last fight brought, won or lost, flies to the count and up into its crown, leaf by leaf (RoadTownTree), and the
+    /// whole town lights up with it (RoadTownStage). Its buds open one after the other with two things in each: he takes one
+    /// (RoadTownBud), the other lies in the shop (RoadTownShop). Who stays at home works round the trunk (RoadTownWork).
+    /// One rule for all of it: a picture is pressed to be looked at, gold to have it. Whoever is pressed, a weapon too, leads to the heroes'
+    /// own screen (RoadHeroes).
     /// </summary>
     public sealed class RoadTown : GameScreen
     {
-        /// <summary>What the last fight brought, until the city has shown it; the fight that opened with it (-1: none).</summary>
+        /// <summary>What the last fight brought, until the town has shown it; the fight that opened with it (-1: none).</summary>
         internal static int Brought, Opened = -1;
         /// <summary>The game's name has hung here since it was started.</summary>
         internal static bool Named;
@@ -31,7 +33,10 @@ namespace Drakepg
         /// <summary>The three who go and the card under each, the one in front first.</summary>
         readonly RoadHero[] three = new RoadHero[3];
         readonly RoadTownCard[] cards = new RoadTownCard[3];
-        RoadTownPlaces places;
+        RoadTownTree tree;
+        RoadTownBud bud;
+        RoadTownShop shop;
+        RoadTownWork work;
         /// <summary>Nothing is won and there is nothing to buy yet.</summary>
         bool first;
         VisualElement hud, street, title;
@@ -60,22 +65,28 @@ namespace Drakepg
             Root.AddToClassList(FeltPass.Keep);
 
             int brought = Mathf.Clamp(Brought, 0, gains.Paper), before = Opened > 0 && Opened == gains.Won ? Opened - 1 : gains.Won;
+            // And what those at home have caught meanwhile.
+            var caught = (int[])gains.Caught.Clone();
+            Array.Clear(gains.Caught, 0, gains.Caught.Length);
+            int also = 0;
+            foreach (int n in caught) also += n;
+            also = Mathf.Clamp(also, 0, gains.Paper - brought);
             Brought = 0;
             Opened = -1;
-            // Then there are only the three, the road and "Go".
+            // Then there are only the three, the bare tree, the road and "Go".
             first = gains.Fights == 0 && gains.Paper == 0;
-            // He has fought enough for the town's next place: it stands up before him. It is written down with the next thing he does here.
-            bool opened = gains.Open();
-            // Far beyond both (a file from before the town): the two at once, or the inn's people would ask for fights he has fought.
-            if (opened && gains.Fights > RoadGains.InnAfter) gains.Open();
+            int home = Mathf.Max(0, gains.Home - brought - also);
             stage = new RoadTownStage(World);
+            tree = new RoadTownTree(World, (float)RoadGains.Grown(home));
+            stage.Grown = tree.Grown;
             Ground();
-            way = new RoadTownWay(Root, stage, before, gains.Won, Go);
+            way = new RoadTownWay(Root, stage, before, gains.Won, Go, first);
             hud = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             hud.style.transformOrigin = new TransformOrigin(0, 0);
             street = Ui.Rect(hud, 0, 0, 1280, 720, Color.clear);
-            paper = new RoadPaper(Root, null, gains.Paper - brought) { On = !first };
-            places = new RoadTownPlaces(World, street, gains, stage, opened ? gains.Town : 0, brought > 0 ? 1.5f : 1, kind => Make(kind, gains.Holds[kind], 0), () => Ready, AtSmith, Look);
+            paper = new RoadPaper(Root, null, gains.Paper - brought - also) { On = !first };
+            shop = new RoadTownShop(World, street, gains, () => Ready, Show);
+            work = new RoadTownWork(World, street, gains, stage, tree, kind => Make(kind, gains.Holds[kind], 0), () => Ready, Look);
             var kits = gains.Three();
             for (int i = kits.Length - 1; i >= 0; i--)
             {
@@ -83,9 +94,20 @@ namespace Drakepg
                 Stand(three[i], i);
                 cards[i] = Card(i);
             }
+            // Over everybody: while it is open it is what he looks at.
+            bud = new RoadTownBud(Ui.Rect(hud, 0, 0, 1280, 720, Color.clear), gains, stage, tree, home, first, () => Ready, Show, Took, Flies, Landed);
+            shop.Asked = bud.Wink;
             Ahead();
-            // They bring it up from the road, where they fought.
-            paper.Bring(brought, new Vector2(300, 640), .4f);
+            // They bring it up from the road, where they fought: to the count, and one scrap for every leaf that opens with it.
+            paper.Bring(brought, Road, .4f);
+            work.Give(caught, paper, 1.1f);
+            var leaves = tree.Grow((float)RoadGains.Grown(gains.Home));
+            for (int i = 0; i < leaves.Count; i++)
+            {
+                int leaf = leaves[i];
+                paper.Send(Road, tree.Where(leaf), .5f + Mathf.Min(.13f, 1.3f / leaves.Count) * i, () => tree.Open(leaf));
+            }
+            bud.Fill(home < gains.Home ? .95f : 0);
             if (!Named) MakeName();
             Named = true;
             RoadCut.Plate(Root, 1221, 36, 80, 35, "Menu", 18.7f, Menu, "road-menu", out _);
@@ -117,6 +139,7 @@ namespace Drakepg
             });
         }
         static bool ran;
+        static readonly Vector2 Road = new Vector2(300, 640);
 
         // --- Who stands here ---
 
@@ -147,7 +170,7 @@ namespace Drakepg
             hero.Of.Id = hero.Of.Seat = seat;
             hero.Of.X = RoadTownStage.Stand[seat];
             hero.Stands = RoadTownStage.Feet;
-            hero.Big = 1;
+            hero.Big = RoadTownStage.Big;
             hero.Hop = 0;
             hero.Layer = null;
         }
@@ -166,8 +189,10 @@ namespace Drakepg
             {
                 if (e.button != 0 || !Ready) return;
                 Sfx.Play("tap");
-                if (!first) places.Wink();
-                for (int i = 0; i < 3; i++) three[2 - i].Wink(.14f + .07f * i);
+                for (int i = 0; i < 3; i++) three[2 - i].Wink(.07f * i);
+                work.Wink(.1f);
+                bud.Wink();
+                shop.Wink(.3f);
             });
         }
 
@@ -181,30 +206,72 @@ namespace Drakepg
             GameRoot.I.Go(on, .12f);
         }
 
-        /// <summary>The smith's stall is pressed: the weapon he has now, in the hand it is for. While he works on the next one: whoever has two already.</summary>
-        void AtSmith()
+        /// <summary>Something in a bud or in the shop is pressed (RoadThing): the mask himself, or whose weapon it is with it in his hand.</summary>
+        void Show(int thing) { if (Ready) Open(new RoadHeroes(RoadThing.Kind(thing), RoadThing.IsArm(thing) ? 1 : -1)); }
+
+        // --- A gift of the tree ---
+
+        /// <summary>He has taken this one: it is his, and written down, before it has flown anywhere.</summary>
+        void Took(int thing)
         {
-            if (!Ready) return;
-            if (places.Offer >= 0) { Open(new RoadHeroes(places.Offer, 1)); return; }
-            if (gains.Look(1)) RoadStore.Save();
-            int has = Array.FindIndex(gains.Arms, a => a > 0);
-            foreach (var h in three) if (gains.Arms[h.Of.Kind] > 0) { has = h.Of.Kind; break; }
-            if (has >= 0) Open(new RoadHeroes(has)); else places.Wink();
+            RoadStore.Save();
+            int kind = RoadThing.Kind(thing);
+            PlayLog.RoadDeed(thing == RoadThing.Pile ? "took_paper" : RoadThing.IsArm(thing) ? "took_weapon" : "took_mask", Mathf.Max(0, kind), gains);
+            Sfx.Play("equip");
+            if (thing >= 0 && !RoadThing.IsArm(thing)) work.Expect(kind);
+            if (gains.Shop.Length > 0) shop.Expect(gains.Shop[gains.Shop.Length - 1]);
         }
 
-        /// <summary>Somebody has a level more: who rests keeps up, and there is less paper for the rest.</summary>
+        /// <summary>Where it flies: a weapon to whoever holds it, a mask to the place he works at, paper to the count; the other one into the shop.</summary>
+        Vector2 Flies(int thing, bool taken)
+        {
+            if (!taken) return RoadTownShop.Door;
+            if (thing == RoadThing.Pile) return RoadPaper.Home;
+            int kind = RoadThing.Kind(thing);
+            if (!RoadThing.IsArm(thing)) return work.Where(kind);
+            foreach (var h in three) if (h.Of.Kind == kind) return h.At;
+            return work.At(kind)?.At ?? RoadTownStage.Tree;
+        }
+
+        void Landed(int thing, bool taken)
+        {
+            if (leaving) return;
+            if (!taken) { shop.Arrive(thing); return; }
+            // What still flies to the count adds itself.
+            if (thing == RoadThing.Pile) { paper.Say(paper.Shown + RoadGains.PileIs); Sfx.Play("paper_light"); return; }
+            int kind = RoadThing.Kind(thing);
+            if (!RoadThing.IsArm(thing)) { work.Arrive(kind); return; }
+            int seat = Array.FindIndex(three, h => h.Of.Kind == kind);
+            // The paper for his next level is still on its way to him: he changes when it is there.
+            if (seat >= 0 && cards[seat].Busy) { Anim.After(.1f, () => Landed(thing, true)); return; }
+            Sfx.Play("levelup");
+            if (seat < 0) { work.Anew(kind); return; }
+            // With another weapon he is another body.
+            var had = cards[seat];
+            had.Drop();
+            three[seat].Drop();
+            three[seat] = Make(kind, gains.Holds[kind], seat);
+            Stand(three[seat], seat);
+            cards[seat] = Card(seat);
+            cards[seat].Follows(had);
+            three[seat].Step(0, cards[seat].Step(0, false));
+            three[seat].Paid();
+            stage.Discs[seat].Shone = 1;
+        }
+
+        /// <summary>Somebody has a level more: who rests keeps up.</summary>
         void Stronger(int kind)
         {
             foreach (var h in three) Fill(h);
-            var rose = new List<int>();
             foreach (int k in gains.Rest)
-                if (places.At(k) is RoadHero h)
+                if (work.At(k) is RoadHero h)
                 {
-                    if (gains.Owns(k) && gains.StepsOf(k) > h.Of.Steps) rose.Add(k);
+                    int was = h.Of.Steps;
                     Fill(h);
+                    if (h.Of.Steps <= was) continue;
+                    h.Wink();
+                    work.Rises(k, $"Level {h.Of.Steps + 1}", .15f);
                 }
-            places.Say();
-            foreach (int k in rose) places.Keeps(k);
         }
 
         /// <summary>How many frames a second it may draw, as he has set it.</summary>
@@ -216,21 +283,21 @@ namespace Drakepg
         public override void Exit()
         {
             ClimbSettings.Changed -= Cap;
-            places.Drop();
             stage.Drop();
             MaskClimbScreen.PaperLook = priorLook;
             Application.targetFrameRate = priorRate;
         }
 
-        /// <summary>The game's name in the night sky, only when it has just been started. Between the tower and what stands in the corner: "Menu", later "Heroes" too.</summary>
+        /// <summary>The game's name in the empty sky beside the tree, only when it has just been started. The count of his paper stands over it.</summary>
         void MakeName()
         {
-            float x = first ? 936 : 880, size = first ? 74 : 63;
+            const float x = 243, size = 64;
+            float y = first ? 82 : 118;
             title = Ui.Rect(Root, 0, 0, 1280, 200, Color.clear);
             title.usageHints = UsageHints.DynamicTransform;
             for (int i = 4; i >= 0; i--)
             {
-                var l = RoadCut.Word(title, x, 56 + i, MaskClimbTitle.GameName, size, i == 0 ? Design.Hex(0xfaf0da) : Design.Hex(0x8a6f56), .5f, true);
+                var l = RoadCut.Word(title, x, y + i, MaskClimbTitle.GameName, size, i == 0 ? Design.Hex(0xfaf0da) : Design.Hex(0x8a6f56), .5f, true);
                 l.style.letterSpacing = 2.4f;
                 if (i == 4) l.style.textShadow = new TextShadow { offset = new Vector2(0, 4), blurRadius = 7, color = new Color(.02f, .02f, .08f, .75f) };
             }
@@ -266,10 +333,21 @@ namespace Drakepg
         internal void Step(float dt)
         {
             time += dt;
+            way.Under = Array.Exists(three, h => gains.StepsOf(h.Of.Kind) < gains.Next);
             way.Step(dt);
             bool live = going <= 0 && menu == null;
+            // First of all: whoever comes out of it is stood up below in the same frame.
+            bud.Hush = work.Tells;
+            bud.Step(dt, live);
+            // While two things hang there to choose from, only their "Take" and the sign are gold.
+            shop.Rests = bud.Waits;
+            // What rises over the one in front keeps clear of the thing that hangs beside him, and what rises over the others of his.
+            foreach (var c in cards) { c.Quiet = bud.Waits; c.Aside = bud.Waits ? -84 : 0; }
             for (int i = 0; i < 3; i++) three[i].Step(dt, cards[i].Step(dt, live));
-            places.Step(dt, live);
+            tree.Step(dt);
+            work.Step(dt, live);
+            shop.Step(dt, live);
+            stage.Grown = tree.Grown;
             stage.Step(dt);
             paper.Step(dt);
             if (going <= 0) return;

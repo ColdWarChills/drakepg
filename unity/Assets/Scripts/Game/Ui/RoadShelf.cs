@@ -8,7 +8,7 @@ namespace Drakepg
     /// <summary>
     /// All six heroes in one row along the top of their page (2026-12-24, his "a more general interface to see all the unlocked heroes and
     /// locked ones"): on the left the three who go, as they walk, on the right the others. Under each his name and the one thing to
-    /// know of him: his level, what it costs to take him in, or what has to be won first. Who is not his yet is a dark shape with a rim in
+    /// know of him: his level, what he costs in the shop, or that he still grows on the tree. Who is not his yet is a dark shape with a rim in
     /// his colour. A line in his own colour lies under the one the page is about.
     /// </summary>
     internal sealed class RoadShelf
@@ -129,11 +129,11 @@ namespace Drakepg
                 calls = gains.Waits(kind);
                 return calls ? RoadTold.Choose : $"Level {gains.StepsOf(kind) + 1}";
             }
-            if (!gains.There(kind)) return $"After fight {RoadGains.ThirdAfter}";
-            if (!gains.Inn) return $"After {RoadGains.InnAfter} fights";
-            int cost = RoadGains.GuestPrice(kind);
+            var where = gains.Where(kind);
+            if (where == RoadWhere.Grows) return RoadTold.Grows(gains, kind);
+            int cost = where == RoadWhere.Bud ? 0 : RoadThing.Price(kind);
             calls = gains.Paper >= cost;
-            return $"{cost} paper";
+            return cost == 0 ? "Free" : $"{cost} paper";
         }
 
         /// <summary>Everything written there, as it is now. `kind`: whom the page is about.</summary>

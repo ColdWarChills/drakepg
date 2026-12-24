@@ -36,7 +36,7 @@ namespace Drakepg
         bool still;
 
         // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang; then with the other weapon in his hand (RoadGains.Holds).
-        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null }, Armed = { "ranger_crossbow", "fire_lantern", null, null, null, null, "stone_thunder", null, null, null };
+        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null }, Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null };
 
         /// <summary>The name of his sheet with this weapon in his hand; null: he has no body.</summary>
         public static string Name(int kind, int arm)
@@ -239,6 +239,9 @@ namespace Drakepg
             edge.SetPropertyBlock(block);
         }
 
+        /// <summary>What hangs from the end of his weapon is out on the road right now (Ram's hook on its chain): it is not in his hand as well.</summary>
+        public bool Thrown;
+
         System.Action draw;
         void Pieces()
         {
@@ -288,6 +291,18 @@ namespace Drakepg
         {
             var b = doll.Of[part].Box;
             float x0 = b.xMin - Air, x1 = b.xMax + Air, y0 = b.yMin - Air, y1 = b.yMax + Air;
+            if (Thrown && part == RoadDoll.Arm)
+            {
+                // The ring at the end of the handle stays, the chain that hangs from it is left out.
+                var ring = doll.Of[part].Tip + doll.Of[part].Pin;
+                x1 = ring.x + 13;
+                Box(part, x1, y0, ring.x + 36, ring.y + 24);
+            }
+            Box(part, x0, y0, x1, y1);
+        }
+
+        void Box(int part, float x0, float y0, float x1, float y1)
+        {
             Corner(part, x0, y0);
             Corner(part, x1, y0);
             Corner(part, x1, y1);

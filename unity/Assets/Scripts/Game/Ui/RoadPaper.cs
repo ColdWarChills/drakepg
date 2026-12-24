@@ -53,8 +53,8 @@ namespace Drakepg
 
     /// <summary>
     /// The paper that falls (2026-12-23, "Build the loop"): scraps jump out of a fallen monster, bounce on the road, lie there for
-    /// a moment and fly to the count at the top left. All of it is his, won or lost. In the city what they brought flies to the
-    /// count (Bring), and from it to the mask he gives it to (Pay).
+    /// a moment and fly to the count at the top left. All of it is his, won or lost. In the town what they brought flies to the
+    /// count (Bring) and up into the tree (Send), and from the count to the mask he gives it to (Pay).
     /// </summary>
     internal sealed class RoadPaper
     {
@@ -72,7 +72,7 @@ namespace Drakepg
         }
 
         const float Side = 22, HomeX = 42.5f, HomeY = 36;
-        static readonly Vector2 Home = new Vector2(HomeX, HomeY);
+        public static readonly Vector2 Home = new Vector2(HomeX, HomeY);
         readonly VisualElement layer, count;
         readonly Label words;
         readonly RoadStage stage;
@@ -83,11 +83,15 @@ namespace Drakepg
         /// <summary>The fight is over: nothing lies about any longer.</summary>
         public bool Hurry;
 
-        /// <summary>`have`: how much he has already.</summary>
+        /// <summary>It counts what this fight brings, "+84 paper", and is there as soon as the first scrap is: in the town that flies to what he has.</summary>
+        readonly bool brings;
+
+        /// <summary>`have`: how much he has already; under 0: only what comes now is counted.</summary>
         public RoadPaper(VisualElement root, RoadStage stage, int have)
         {
             this.stage = stage;
-            shown = have;
+            brings = have < 0;
+            shown = Mathf.Max(0, have);
             layer = Ui.Rect(root, 0, 0, 1280, 720, Color.clear);
             layer.pickingMode = PickingMode.Ignore;
             count = Ui.Rect(root, 0, 0, 220, 72, Color.clear);
@@ -99,7 +103,11 @@ namespace Drakepg
             Say();
         }
 
-        void Say() => words.text = $"{shown} paper";
+        void Say()
+        {
+            words.text = (brings ? "+" : "") + $"{Mathf.Max(0, shown)} paper";
+            if (brings) On = shown > 0;
+        }
 
         /// <summary>What the count says now: he comes back from a fight and sees it go up.</summary>
         public void Say(int now)
@@ -115,11 +123,11 @@ namespace Drakepg
         /// <summary>There is not enough of it: the count turns red for a moment.</summary>
         public void Short() { sore = 1; pop = 1; }
 
-        /// <summary>What they brought from the fight: it flies from there to the count, the first scraps after `wait` seconds.</summary>
-        public void Bring(int worth, Vector2 from, float wait)
+        /// <summary>What they brought from the fight: it flies from there to the count, the first scraps after `wait` seconds; at most so many of them.</summary>
+        public void Bring(int worth, Vector2 from, float wait, int most = 18)
         {
             if (worth <= 0) return;
-            int n = Mathf.Min(worth, 18);
+            int n = Mathf.Min(worth, most);
             for (int i = 0; i < n; i++)
             {
                 var s = Take();
@@ -127,6 +135,7 @@ namespace Drakepg
                 s.Worth = worth / n + (i < worth % n ? 1 : 0);
                 s.Rest = wait + .04f * i;
                 s.From = from + new Vector2(Random.Range(-46f, 46f), Random.Range(-20f, 20f));
+                s.To = Home;
                 s.Bend = Random.Range(-120f, -20f);
                 s.Turn = Random.Range(0, 360f);
                 s.Fly = 0;
@@ -134,12 +143,28 @@ namespace Drakepg
             }
         }
 
+        /// <summary>One scrap flies from here to there in `wait` seconds, and nobody counts it: the tree takes it. `landed`: it is there.</summary>
+        public void Send(Vector2 from, Vector2 to, float wait, Action landed)
+        {
+            var s = Take();
+            s.Live = s.Brought = true;
+            s.Worth = 0;
+            s.Rest = wait;
+            s.From = from;
+            s.To = to;
+            s.Bend = Random.Range(-90f, 90f);
+            s.Turn = Random.Range(0, 360f);
+            s.Fly = 0;
+            s.Landed = landed;
+            s.E.style.display = DisplayStyle.None;
+        }
+
         /// <summary>What is still on its way to the count is there at once: he spends it already.</summary>
         public void Settle()
         {
             foreach (var s in all)
             {
-                if (!s.Live || !s.Brought) continue;
+                if (!s.Live || !s.Brought || s.Worth == 0) continue;
                 s.Live = false;
                 s.E.style.display = DisplayStyle.None;
                 shown += s.Worth;
@@ -190,6 +215,7 @@ namespace Drakepg
             {
                 var s = Take();
                 s.Worth = worth / n + (i < worth % n ? 1 : 0);
+                s.To = Home;
                 s.At = from + new Vector2(Random.Range(-16f, 16f), Random.Range(-20f, 20f)) * (giant ? 4 : 1);
                 s.Speed = new Vector2(Random.Range(-170f, 210f), -Random.Range(360f, 640f)) * (giant ? 1.25f : 1);
                 s.Floor = RoadStage.Y(Random.Range(-1f, 1.5f)) - 6;
@@ -234,8 +260,10 @@ namespace Drakepg
 
         public void Step(float dt)
         {
-            foreach (var s in all)
+            // Whoever is told that it landed may send another one.
+            for (int i = 0; i < all.Count; i++)
             {
+                var s = all[i];
                 if (!s.Live) continue;
                 Vector2 at;
                 float size = 1;
@@ -269,13 +297,14 @@ namespace Drakepg
                 {
                     s.Fly += dt / .46f;
                     float u = Mathf.Clamp01(s.Fly), go = u * u * (2.2f - 1.2f * u);
-                    at = Vector2.LerpUnclamped(s.From, Home, go) + new Vector2(s.Bend, -Mathf.Abs(s.Bend) * .4f) * Mathf.Sin(u * Mathf.PI);
+                    at = Vector2.LerpUnclamped(s.From, s.To, go) + new Vector2(s.Bend, -Mathf.Abs(s.Bend) * .4f) * Mathf.Sin(u * Mathf.PI);
                     size = 1 + .35f * Mathf.Sin(u * Mathf.PI);
                     s.Turn += 520 * dt;
                     if (u >= 1)
                     {
                         s.Live = false;
                         s.E.style.display = DisplayStyle.None;
+                        if (s.Worth == 0) { s.Landed?.Invoke(); continue; }
                         shown += s.Worth;
                         pop = 1;
                         Say();

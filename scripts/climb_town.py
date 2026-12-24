@@ -10,11 +10,19 @@ art/redo/town_paper/ (git-ignored); `bring` makes the game's pictures from the p
   python scripts/climb_town.py house fire:43 fang:53   a landmark; fang, clock and storm on green, the rest on magenta
   python scripts/climb_town.py folk smith:71 ...       the people
   python scripts/climb_town.py plinth 53               what a worn mask hangs over
-  python scripts/climb_town.py bring [fire city plain folk]  everything picked (or only that) into src/assets/art, about a minute:
+  python scripts/climb_town.py village 11              the village round the great tree (2026-12-24) from words alone; not taken. The one taken
+                                                       was made in three steps, each from the picked try (PICK) of the one before:
+  python scripts/climb_town.py rebuild 11              the city changed: tower and stairs gone, a wide square, fewer and bigger houses
+  python scripts/climb_town.py stage 21                everything moved to its place on the screen, the sky's rings, the slopes full of houses
+  python scripts/climb_town.py widen 31                the halo at the tree's crown, a wider floor; `bring` does the rest (settled)
+  python scripts/climb_town.py work ice:15 lamps:12    the things the masks work with (WORK)
+  python scripts/climb_town.py bring [fire city plain folk village work]  everything picked (or only that) into src/assets/art, about a minute:
      bg_climb_town        the city with every light on
      bg_climb_town_night  the same city as bare card, made from it, so both lie on each other to the pixel. No picture to look
                           at: red says how light the card is, green where a window is, blue its glow (Fx/TownCity.shader)
      bg_road_city, bg_road_city_night   (`bring plain`) the empty city and its dark twin, for the heroes' road (Fx/RoadTown.shader)
+     bg_road_village, bg_road_village_night   (`bring village`) the village without its tree, and its dark twin
+     ui_work_<thing>      (`bring work`) one thing of the masks' work, with its pale border
      ui_town_<place>      a landmark alive (left) and as the uncoloured paper model it is before it is lit (right), 8 px between
      ui_town_folk_<who>, ui_town_plinth, ui_town_boss_<1 to 3> (a climb's boss with its pale border, for the bar)
 
@@ -63,7 +71,7 @@ LANES = [
     (["frost", (946, 520), (1004, 498), "school"], 16), (["school", (1086, 410), (1092, 340), "fortune"], 13),
     (["fortune", (1146, 316), (1178, 350), "bell"], 13),
 ]
-PICK = {"city": 52, "courts": 62, "folk": 71, "plinth": 53}
+PICK = {"city": 52, "rebuild": 11, "stage": 21, "widen": 31, "courts": 62, "folk": 71, "plinth": 53}
 
 # --- What the painter is told ---
 
@@ -120,6 +128,52 @@ PERSON = ("One {what}, made as a small layered cut-paper craft figure: it is bui
           "The whole figure from head to feet with a small empty margin. " + GREEN)
 PLINTH = ("One low round plinth made of two stacked thick discs of pale cream card, the upper one a little smaller, completely empty and flat on top. " + PLAIN +
           "Seen from the front and from high above at an angle, so its top is a wide flat oval, with clean cut card sides. The whole plinth visible with a small empty margin. " + GREEN)
+
+# --- The village round the great tree (2026-12-24): a stage, its middle left empty for the tree the game grows there ---
+
+VILLAGE = ("A breathtaking layered paper-cut light box, like the stage of a paper theatre, seen from the front and a little from above: a storybook village at night in a wide valley, made only of folded and stacked sheets of smooth plain card with crisp scissor-cut edges, lit from inside. "
+           "It has three clear planes. "
+           "Far behind: the night sky, cut in big wide rings of card one behind the other, from deep indigo at the rim through violet and dusky rose to a pale golden glow, the middle of the rings high up in the picture, a little right of the centre. Under the glow only low far hills of blue card with a few tiny roofs: in the middle of the picture stands nothing at all. "
+           "On the left side and on the right side: crowded paper houses with tall steep roofs climb two slopes in ranks, like the seats of a theatre round its stage. The nearest houses, at the edge of the square, are big and easy to read, with crooked chimneys, round doors and warm golden windows; higher up they grow smaller and bluer. The two slopes go down toward the middle, and between them it is open. "
+           "In front: a very wide open village square, one calm flat empty floor of pale cream card that reaches from the left edge of the picture almost to the right edge, with a clean curved edge toward the houses and one broad flat step; its middle glows warm amber, its ends lie in cool violet shade. Nothing at all stands on it. "
+           "Along the bottom edge of the picture the floor ends in a clean curved edge, and under it lie three quiet, plain, dark, smooth terraces of indigo card. "
+           "Houses of warm brown, plum and dusky violet card, their walls toward the square lit warm and golden. Deep soft shadows between the sheets, a thin pale cut rim on every sheet. Rich, warm and inviting, a place one would want to live in. "
+           "The town screen of a premium PC game. No tower, no castle, no moon, no trees, no stairs, no fountain, no fences, no carts, no people, no outlines, no brush strokes, no grain, no paper texture, no text, no letters, no frame.")
+REBUILD = ("Rebuild this picture of a paper-craft city at night into the stage of a paper theatre. "
+           "Take the big tower and both stairs away completely: behind the middle there is only the night sky with its rings of card and its pale golden glow, and under it low far roofs in blue shade. "
+           "Open a very wide, completely empty square of pale card in front: it reaches from the left edge of the picture to the right edge, one calm flat floor with a clean curved edge, lit softly amber in its middle and cool violet at its two ends. "
+           "The paper houses stand only on the left and on the right behind the square, in ranks up two slopes, and they are three times bigger than now and far fewer, with steep roofs and warm golden windows, each one easy to read. "
+           "Along the bottom edge of the picture lie three quiet plain dark terraces of smooth indigo card with no houses on them. "
+           "Keep the material, the cut card, the warm light and the deep indigo and violet colours. No tower, no stairs, no trees, no people, no text.")
+FINISH = ("Finish this picture of a paper-craft village at night, the stage of a paper theatre. The sky and the far roofs in the middle are only a rough mock-up. "
+          "Make the sky real: big wide rings of smooth card, cut out and laid one behind the other with soft deep shadows between them and a thin pale cut rim, exactly where and as wide as they are drawn, from deep indigo at the rim through violet and rose to a soft golden glow in the middle. It is a glow, not a moon: no sharp bright disc. "
+          "Make the low far roofs in the middle real: tiny paper houses in blue shade with a few lit windows, low hills of blue card behind them. "
+          "Fill the two slopes on the left and on the right with many more houses, rank above rank like the seats of a theatre, big and warm in front at the edge of the square, smaller and bluer the higher up, with crooked chimneys and steep roofs of plum, brick red, teal and brown card, their windows lit warm gold. "
+          "The front row of houses stands in one flat curve exactly where it stands now; also at the left edge and at the right edge of the picture the floor in front of it is wide and free. "
+          "The wide floor stays one calm, completely empty, flat sheet of card with a clean edge, softly amber in the middle, dusky violet at both ends. "
+          "The foot of the picture stays quiet: plain smooth dark terraces of indigo card, straight through from left to right, without a stair. "
+          "Keep the camera, the places of everything and the light. No tower, no trees, no people, no text, no grain.")
+WIDEN = ("Finish this picture of a paper-craft village at night. Keep everything exactly as it is and where it is: the sky of cut rings with its golden glow, the hills, every house, the light, the dark terraces along the foot. Only finish two rough places. "
+         "The lowest houses in the left corner and in the right corner are cut off at their feet: finish them as small complete paper houses with doors, standing exactly on the line where they are cut, and clean floor in front of them. "
+         "The curved line across the front of the floor becomes a real low step: the big pale floor sheet ends there in one clean cut edge, with a soft shadow on the next flat sheet of the same card just under it. "
+         "The floor is smooth plain card, completely empty. No people, no trees, no text, no grain.")
+# What the masks work with, each one piece: what it is, how wide (or, "h", how high) it stands in the town in design px, its ground.
+WORK = {
+    "ice": ("small frozen pond in the snow, seen from low down so that it is a very wide and flat oval: a sheet of pale icy blue card with two white cut cracks and a sheen of lighter blue, one dark navy fishing hole cut into it far on the left side, "
+            "and round the ice a ring of chunky low snow drifts, each one a smooth rounded mound of folded white and pale blue card, higher behind and lower in front, no cotton, no wool, no petals", (150, "w"), "magenta"),
+    "fish": ("simple fish folded from cream and blue card, hanging straight down on nothing with its head up and its tail down, seen from the side, with one round dark eye, a cream belly, a blue back, and two broad folded fins", (34, "h"), "magenta"),
+    "bed": ("low long wooden planter box of brown card, full of dark earth, with exactly three big simple paper flowers standing in it side by side, one red, one golden yellow, one white, each with a round middle, a short thick green stem and two broad leaves", (110, "w"), "magenta"),
+    "stones": ("low round well wall under construction, seen from low down, almost from the front, so that the ring is a very wide and flat oval: a ring of big square grey stone blocks lying on the ground, one block high in front, two blocks high on the left, "
+               "with a wide gap in front on the right where two blocks are still missing, plain smooth grey card blocks in three greys", (116, "w"), "magenta"),
+    "lamps": ("crooked wooden post with one crooked arm to the left and one to the right, from which hang exactly three small round paper lanterns, lit from inside, glowing cream and golden", (118, "h"), "green"),
+    "basket": ("round wicker basket of woven brown card strips with two small handles, heaped high with torn square scraps of cream white paper", (74, "w"), "magenta"),
+    "fruit": ("round golden-red fruit like a small apple with one short stem and one big green leaf, one big smooth golden shine on its side", (30, "w"), "magenta"),
+}
+WORK_PICK = {"ice": 15, "fish": 12, "bed": 12, "stones": 15, "lamps": 12, "basket": 12, "fruit": 12}
+FLATTER = {"ice": .84, "stones": .90, "fish": .76}      # lying things pressed to the square's own slant, the fish made fatter
+WORKED = ("One {what}. It is a small paper-craft model, built from few, big, simple " + CARD + ". " + PLAIN +
+          "Seen from the front and from above at an angle. A bold, chunky storybook shape that is still read when it is as small as a thumbnail. Lit warm from the front, clear strong colours, a thin pale cut rim on every piece. "
+          "The whole thing visible with a small empty margin. ")
 
 # --- Small helpers: pictures as numbers from 0 to 1 ---
 
@@ -181,11 +235,187 @@ def guide(city):
     return b.getvalue()
 
 
+def stage(path):
+    """A try of `rebuild` moved to where the game needs it: the houses lower, the floor from y 385, the rings round the tree's crown."""
+    im = Image.open(path).convert("RGB").resize((2048, 1152), Image.LANCZOS)
+    s = 1.6
+    cut, floor, foot = round(310 * s), round(382 * s), round(590 * s)
+    out = im.copy()
+    out.paste(im.crop((0, 0, 2048, cut)), (0, floor - cut))
+    out.paste(im.crop((0, cut, 2048, foot)).resize((2048, foot - floor), Image.LANCZOS), (0, floor))
+    sky = Image.new("RGB", (2048, 1152), (14, 13, 52))
+    d = ImageDraw.Draw(sky)
+    for r, c in ((560, (22, 19, 70)), (470, (36, 26, 92)), (385, (58, 36, 112)), (305, (92, 50, 124)), (232, (142, 74, 128)), (165, (196, 112, 122)), (102, (236, 168, 122))):
+        d.ellipse([(740 - r) * s, (150 - r * .86) * s, (740 + r) * s, (150 + r * .86) * s], fill=c)
+    # Low far roofs behind the tree's place.
+    for x in range(400, 920, 21):
+        h = 14 + 9 * ((x * 7919) % 5) / 4 + abs(x - 660) * .05
+        d.polygon([(v * s, w * s) for v, w in ((x, 384), (x, 384 - h), (x + 11, 374 - h), (x + 22, 384 - h), (x + 22, 384))], fill=(46, 40, 98))
+    mask = Image.new("L", (2048, 1152), 0)
+    ImageDraw.Draw(mask).polygon([(v * s, w * s) for v, w in (
+        (0, 0), (1280, 0), (1280, 205), (1232, 205), (1176, 150), (1130, 210), (1086, 172), (1046, 236), (980, 224), (930, 258), (880, 258), (868, 320), (800, 345), (790, 384),
+        (522, 384), (512, 344), (470, 338), (425, 300), (405, 262), (352, 275), (345, 250), (290, 212), (232, 232), (215, 246), (160, 236), (116, 168), (72, 232), (0, 230))], fill=255)
+    # The houses at both edges a little higher, so that the floor is as wide as the screen: every column pushed up by its own share.
+    a, m = np.asarray(out), np.asarray(mask)
+    up = np.interp(np.arange(2048) / s, (0, 200, 430, 800, 1000, 1180, 1280), (66, 34, 0, 0, 8, 44, 76)) * s
+    y = np.arange(1152)[:, None]
+    line = np.interp(np.arange(2048) / s, (0, 200, 430, 800, 1000, 1180, 1280), (500, 440, 385, 385, 400, 470, 515)) * s
+    low = foot - (foot - y) * (foot - line) / (foot - line + up)
+    src = np.clip(np.where(y < line - up, y + up, np.where(y < foot, low, y)), 0, 1151).round().astype(int)
+    col = np.broadcast_to(np.arange(2048), src.shape)
+    out, mask = Image.fromarray(a[src, col]), Image.fromarray(m[src, col])
+    out.paste(sky, (0, 0), mask)
+    b = io.BytesIO()
+    out.save(b, "PNG")
+    return b.getvalue()
+
+
+def widened(path):
+    """A try of `stage` with its halo's middle at the tree's crown (740, 160), the lowest houses at both edges cut short, one broad step in the floor."""
+    s, (w, h) = 1.6, (2048, 1152)
+    a = np.asarray(Image.open(path).convert("RGB"))
+    x, y = np.broadcast_to(np.arange(w)[None] / s, (h, w)), np.broadcast_to(np.arange(h)[:, None] / s, (h, w))
+    im = Image.fromarray(a).resize((round(w * 1.016), h), Image.LANCZOS).crop((0, 0, w, h))
+    up = im.crop((0, round(35 * s), w, 390 * s)).resize((w, round(390 * s)), Image.LANCZOS)
+    im.paste(up, (0, 0))
+    a = np.asarray(im)
+    # The floor's own colours, by how far from its lit middle, laid over the front row's feet.
+    far = np.hypot(x - 675, (y - 495) * 3.1)
+    line = np.interp(x, (0, 380, 640, 900, 1280), (590, 440, 400, 440, 610))
+    free = (y > line + 6) & (y < 606)
+    ring = np.arange(0, 760, 20)
+    cols = np.array([np.median(a[free & (np.abs(far - r) < 14)], 0) if (free & (np.abs(far - r) < 14)).any() else (0, 0, 0) for r in ring], np.float32)
+    for i in range(1, len(cols)):
+        cols[i] = cols[i] if cols[i].any() else cols[i - 1]
+    floor = Image.fromarray(np.dstack([np.interp(far, ring, cols[:, c]) for c in range(3)]).astype(np.uint8))
+    cut = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(cut)
+    d.polygon([(v * s, u * s) for v, u in ((0, 452), (100, 448), (190, 440), (262, 430), (300, 437), (240, 480), (170, 520), (0, 606))], fill=255)
+    d.polygon([(v * s, u * s) for v, u in ((1280, 456), (1180, 450), (1100, 442), (1035, 432), (1000, 432), (1040, 470), (1120, 510), (1280, 606))], fill=255)
+    im.paste(floor, (0, 0), cut)
+    # The step: the front of the floor lies one sheet lower.
+    d = ImageDraw.Draw(im)
+    line = [(v * s, (566 - 62 * abs((v - 640) / 640) ** 2.2) * s) for v in range(-10, 1300, 10)]
+    d.line([(v, u + 6 * s) for v, u in line], fill=(74, 58, 104), width=round(9 * s))
+    d.line(line, fill=(246, 220, 190), width=round(2 * s))
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
+
+
+# The lowest houses of the picked try, each cut out as one piece of card (design px) and set (dx, dy) higher up the street, so that the
+# square is free from y 445 on over the whole width. From the back to the front.
+HOUSES_UP = [
+    # The feet of those that stay: only so that all stand in the same shade.
+    ((0, 0), [(277, 432), (277, 441), (287, 442.5), (329, 434), (329, 429), (353, 430), (379, 424.5), (379, 417), (389, 419), (428, 411.5), (432, 409), (455, 407),
+              (457, 403), (470, 405), (487, 403), (487, 397), (455, 397), (428, 404), (379, 410), (329, 424)]),
+    ((0, 0), [(836, 395), (836.5, 402), (870, 407), (886, 407), (886, 403), (905, 406), (906, 417), (930, 419.5), (933, 425), (953, 429), (969, 429), (970.5, 434),
+              (993, 438), (1007, 437), (1007, 428), (970, 424), (933, 415), (886, 396)]),
+    ((0, -16), [(231, 393), (262, 393), (281.5, 419), (277, 417.5), (277, 446), (247, 453), (232, 452), (232, 430), (238, 429), (226, 410)]),
+    ((0, -32), [(165, 417), (170, 408), (206, 374), (214, 384), (219, 392), (238, 428), (232, 429), (232, 458), (190, 467), (165, 464)]),
+    ((0, -50), [(75, 422), (82, 400), (90, 390), (100, 373), (110, 371), (113, 362), (118, 358), (122, 362), (122, 371), (137, 374), (170, 419), (165, 420),
+                (164.5, 470), (111, 483.5), (100, 482), (100, 423)]),
+    ((-22, -82), [(5, 466), (38, 424), (46, 419), (57, 417), (77, 413), (80, 420), (102.5, 456), (100.5, 459), (100.5, 502), (62, 515), (26, 512), (26, 500), (15, 485), (5, 482)]),
+    ((0, -10), [(1003, 407), (1022, 388), (1046, 385), (1055, 408), (1057, 409), (1056, 448), (1035, 449), (1007, 443), (1007, 409)]),
+    ((0, -22), [(1055, 409), (1077, 390), (1091, 378), (1107, 379), (1112, 388), (1131, 413), (1114, 416), (1114, 461), (1089, 460), (1057, 452)]),
+    ((0, -42), [(1110, 433), (1142, 401), (1147, 393), (1149, 400), (1168, 398), (1180, 424), (1177, 428), (1169, 447), (1169, 480), (1156, 480), (1114.5, 467), (1114, 435)]),
+    ((0, -53), [(1167.5, 450), (1178, 424), (1199, 422), (1200, 491), (1190, 491), (1168.5, 484)]),
+    ((0, -96), [(1199, 442), (1221, 404), (1215, 394), (1258, 391), (1262, 396), (1270, 392), (1281, 405), (1281, 535), (1249, 537), (1200, 519)]),
+]
+# Where the floor begins in the picked try, under the feet of its lowest houses.
+FEET = [(0, 560), (62, 552), (104, 540), (140, 522), (190, 500), (240, 480), (285, 466), (340, 452), (430, 432), (560, 425), (760, 425), (880, 432), (960, 448), (1010, 466),
+        (1070, 484), (1120, 502), (1170, 526), (1215, 556), (1280, 572)]
+
+
+def filled(a, known):
+    """`a` where it is known, and its colours carried softly into every place where it is not."""
+    if min(known.shape) < 4:
+        return np.broadcast_to((a * known[..., None]).sum((0, 1)) / max(known.sum(), 1e-6), a.shape).astype(np.float32)
+    h, w = known.shape
+    small = lambda v: np.asarray(Image.fromarray(v.astype(np.float32)).resize(((w + 1) // 2, (h + 1) // 2), Image.BOX))  # noqa: E731
+    k = small(known)
+    c = np.dstack([small(a[..., i] * known) for i in range(3)]) / np.maximum(k, 1e-6)[..., None]
+    low = filled(c, np.clip(k * 4, 0, 1) * (k > .01))
+    low = np.dstack([np.asarray(Image.fromarray(low[..., i].astype(np.float32)).resize((w, h), Image.BILINEAR)) for i in range(3)])
+    return a * known[..., None] + low * (1 - known[..., None])
+
+
+def ironed(a, r=7, eps=.0011):
+    """Its grain out, its cuts kept (a guided filter on its own brightness)."""
+    def box(v):
+        for ax in (0, 1):
+            pad = [(r + 1, r) if i == ax else (0, 0) for i in range(v.ndim)]
+            c = np.cumsum(np.pad(v.astype(np.float64), pad, mode="edge"), ax)
+            v = (np.take(c, range(2 * r + 1, c.shape[ax]), ax) - np.take(c, range(0, c.shape[ax] - 2 * r - 1), ax)) / (2 * r + 1)
+        return v
+    g = a @ np.array([.30, .55, .15], np.float32)
+    mean, var = box(g), box(g * g)
+    var = np.maximum(var - mean * mean, 0)
+    out = np.empty_like(a)
+    for i in range(3):
+        m = box(a[..., i])
+        k = (box(g * a[..., i]) - mean * m) / (var + eps)
+        out[..., i] = box(k) * g + box(m - k * mean)
+    return np.clip(out * .85 + a * .15, 0, 1)
+
+
+def settled(path):
+    """The picked try of `widen`, 2560 x 1440: its lowest houses set higher, the floor one calm sheet with one step, no grain."""
+    s, (w, h) = 2, (2560, 1440)
+    a = ironed(num(Image.open(path).convert("RGB").resize((w, h), Image.LANCZOS)))
+    x, y = np.arange(w)[None] / s, np.arange(h)[:, None] / s
+    feet = np.interp(x, *zip(*FEET))
+    known = ((y > feet) & (y < 604)).astype(np.float32)
+    # Its light is a round one: what is known of it by its distance from the middle, and what is left over beside that.
+    far = np.hypot(x - 675, (y - 495) * 3.1)
+    ring = np.arange(0, 800, 20)
+    cols = [np.median(a[(known > 0) & (np.abs(far - q) < 12)], 0) if ((known > 0) & (np.abs(far - q) < 12)).any() else None for q in ring]
+    for i in range(1, len(cols)):
+        cols[i] = cols[i - 1] if cols[i] is None else cols[i]
+    round_ = np.dstack([np.interp(far, ring, [c[i] for c in cols]) for i in range(3)]).astype(np.float32)
+    near_ = blur(known, 60) * 2
+    floor = blur(np.clip(round_ + filled(a - round_, known) * np.clip(near_, 0, 1)[..., None], 0, 1), 10)
+
+    def shape(points, dx=0, dy=0):
+        im = Image.new("L", (w * 2, h * 2), 0)
+        ImageDraw.Draw(im).polygon([((u + dx) * s * 2, (v + dy) * s * 2) for u, v in points], fill=255)
+        return num(im.resize((w, h), Image.BOX))
+
+    pieces = [(np.roll(a, (dy * s, dx * s), (0, 1)), shape(points, dx, dy)) for (dx, dy), points in HOUSES_UP]
+    # The dark side wall of the third house, hidden behind the red one before.
+    wall = shape([(76, 391), (102.5, 392), (102.5, 432), (76, 430)])
+    stand = np.maximum(wall, np.max([m for _, m in pieces], 0))
+    low = np.where(stand.max(0) > .5, h - np.argmax(stand[::-1] > .5, 0), 0)[None] / s
+    back = np.interp(x, (470, 487, 505, 640, 815, 838, 850), (404, 403, 396, 391, 396, 402, 404))
+    low = np.where((x > 487) & (x < 836), back + 5, low)
+    free = (y > low - 5) & (y < 604)
+    bare = blur(free.astype(np.float32), .7)[..., None]
+    # Far back, at the hills' foot, it sinks into the blue.
+    dusk = np.clip(1 - (y - 392) / 46, 0, 1)
+    dusk = (dusk * dusk * (3 - 2 * dusk) * .92 * np.clip(1.25 - np.abs(x - 660) / 330, 0, 1))[..., None]
+    floor = floor * (1 - dusk) + np.array([.16, .16, .42], np.float32) * dusk
+    out = a * (1 - bare) + floor * bare
+    # The soft shade under their feet.
+    shade = blur(np.maximum(np.roll(stand, 5 * s, 0), stand), 5 * s) * free
+    out *= 1 - .75 * np.clip(shade, 0, 1)[..., None] * (1 - np.array([.30, .26, .52], np.float32))
+    out = out * (1 - wall[..., None]) + np.array([.115, .085, .125], np.float32) * wall[..., None]
+    for picture, m in pieces:
+        out = out * (1 - m[..., None]) + picture * m[..., None]
+    # The step: the big sheet ends in one cut edge, the next one lies a little lower.
+    d = y - (573 - 38 * np.abs((x - 640) / 640) ** 2.2)
+    under = np.clip(d * s, 0, 1) * (y < 615)
+    dim = (.17 + .45 * np.exp(-np.clip(d, 0, 99) / 6)) * under
+    out *= 1 - dim[..., None] * (1 - np.array([.42, .32, .55], np.float32))
+    edge = np.clip(1.3 - np.abs(d + .6) * 1.3, 0, 1)[..., None] * .55
+    out = out * (1 - edge) + np.clip(out * 1.25 + .10, 0, 1) * edge
+    return pic(out)
+
+
 # --- The city with its lights out ---
 
 
-def night(src):
-    """Made from the lit picture itself: its windows taken out, the big light on it divided away."""
+def night(src, homes=None):
+    """Made from the lit picture itself: its windows taken out, the big light on it divided away. `homes`: where a window can be at all (0 to 1)."""
     im = num(src)
     lum = im @ np.array([.30, .55, .15], np.float32)
     opened = pic(lum)
@@ -204,10 +434,26 @@ def night(src):
     flat = np.clip(base / (big + .10) / 1.55, 0, 1) ** 1.15
     y = np.linspace(0, 1, h)[:, None]
     # The windows proper: small, whole and bright; not a wall the square lights, nor the stairs or the sky.
-    win = win * np.clip((blur(win, 2) - .12) / .2, 0, 1) * (y > .11)
-    win = win * np.clip(1 - (blur(win, 16) - .15) / .10, 0, 1)
+    if homes is None:
+        win = win * np.clip((blur(win, 2) - .12) / .2, 0, 1) * (y > .11)
+        win = win * np.clip(1 - (blur(win, 16) - .15) / .10, 0, 1)
+    else:       # the village's are bigger, and nothing else on its slopes is as bright
+        yellow = np.clip((im[..., 0] - .64) / .14, 0, 1) * np.clip((im[..., 1] - .43) / .11, 0, 1) * np.clip((im[..., 0] - im[..., 2] - .29) / .15, 0, 1)
+        win = yellow * np.clip((blur(yellow, 3) - .22) / .2, 0, 1) * homes
     glow = np.clip(blur(win, 5) * 1.5 + blur(win, 13) * 1.9, 0, 1)
     return pic(np.dstack([flat * (1 - .35 * np.clip((y - .72) / .28, 0, 1)), win, glow]))
+
+
+def homes(size):
+    """Where the village's houses stand: the two slopes, not the sky, the hills or the square."""
+    s = size[0] / 1280
+    im = Image.new("L", size, 0)
+    d = ImageDraw.Draw(im)
+    for way in ([(0, 130), (90, 130), (130, 150), (200, 178), (270, 215), (330, 240), (390, 250), (440, 285), (500, 312), (560, 345), (650, 365), (650, 386), (560, 390), (487, 402),
+                 (430, 411), (379, 423), (329, 433), (287, 440), (200, 432), (0, 432)],
+                [(740, 375), (800, 340), (840, 308), (900, 280), (960, 258), (990, 232), (1060, 200), (1130, 178), (1190, 148), (1280, 128), (1280, 438), (1000, 436), (930, 420), (836, 400), (740, 390)]):
+        d.polygon([(x * s, y * s) for x, y in way], fill=255)
+    return blur(num(im), 2)
 
 
 # --- A model or a figure off its flat ground ---
@@ -358,6 +604,34 @@ def bake(key):
     return f'new Spot("{key}", {x}, {y}, {court}, {wide}, {1 - sx if flip else sx:.3f}f, {sy:.3f}f),   // {sheet.width} x {sheet.height}'
 
 
+def handy(key):
+    """One of the masks' things: off its ground, in twice its size in the town, a thin pale border round it."""
+    _, (size, side), ground = WORK[key]
+    path = OUT / f"work_{key}_{WORK_PICK[key]}.png"
+    im = off_green(path) if ground == "green" else off_magenta(path)
+    if key == "stones":     # the magenta it stood on has coloured its shaded sides
+        a = num(im).copy()
+        a[..., :3] = a[..., :3] * .25 + (a[..., :3] @ np.array([.30, .55, .15], np.float32))[..., None] * np.array([1.0, .97, .94], np.float32) * .78
+        im = pic(a)
+    im = im.resize((im.width, round(im.height * FLATTER.get(key, 1))), Image.LANCZOS)
+    rim, k = 3, 4        # drawn four times as big, so its edges come out soft
+    scale = (size * 2 - 2 * rim) / (im.width if side == "w" else im.height)
+    w, h = round(im.width * scale), round(im.height * scale)
+    big = Image.new("RGBA", ((w + 2 * rim + 2) * k, (h + 2 * rim + 2) * k), (0, 0, 0, 0))
+    # Its colour weighed by its cover while it is made bigger, or a dark edge comes in.
+    big.paste(im.convert("RGBa").resize((w * k, h * k), Image.LANCZOS).convert("RGBA"), ((rim + 1) * k, (rim + 1) * k))
+    a = num(big)
+    c = np.zeros_like(a)
+    over(c, (.97, .91, .80), np.clip(rim * k - near(a[..., 3] > .5, rim * k + 6).astype(np.float32) + .5, 0, 1))
+    over(c, a[..., :3], a[..., 3])
+    c[..., :3] *= c[..., 3:]
+    c = c.reshape(c.shape[0] // k, k, c.shape[1] // k, k, 4).mean((1, 3))
+    c[..., :3] = np.where(c[..., 3:] > .002, c[..., :3] / np.maximum(c[..., 3:], .002), 0)
+    out = pic(c)
+    out.save(ART / f"ui_work_{key}@2x.webp", quality=94, method=6, exact=True)
+    print(f"ui_work_{key}", out.size, flush=True)
+
+
 def bring(only):
     with Pool(6) as p:
         for line in p.imap(bake, [k for k in PLACES if not only or k in only]):
@@ -371,6 +645,17 @@ def bring(only):
         plain = Image.open(OUT / f"city_{PICK['city']}.png").convert("RGB")
         plain.save(ART / "bg_road_city@2x.webp", quality=95, method=6)
         night(plain).save(ART / "bg_road_city_night@2x.webp", quality=95, method=6)
+    if not only or "work" in only:
+        for key in WORK:
+            handy(key)
+    if not only or "village" in only:
+        day = settled(OUT / f"widen_{PICK['widen']}.png")
+        dark = night(day, homes(day.size))
+        # Its windows shine a little on the card round them.
+        glow = num(dark)[..., 2:] * np.array([1, .62, .24], np.float32) * .30
+        day = pic(1 - (1 - num(day)) * (1 - glow))
+        day.save(ART / "bg_road_village@2x.webp", quality=95, method=6)
+        dark.save(ART / "bg_road_village_night@2x.webp", quality=95, method=6)
     if only and "folk" not in only:
         return
     for who in FOLK:
@@ -415,6 +700,21 @@ def main():
             name, data = f"folk_{key}_{seed}", c.generate(PERSON.format(what=FOLK[key]), [], (832, 1024), seed, 30)
         elif what == "plinth":
             name, data = f"plinth_{seed}", c.generate(PLINTH, [], (1024, 768), seed, 30)
+        elif what == "village":
+            name, data = f"village_{seed}", c.generate(VILLAGE, [], (2048, 1152), seed, 30)
+        elif what == "rebuild":
+            at = c.upload("town_city.png", (OUT / f"city_{PICK['city']}.png").read_bytes())
+            name, data = f"rebuild_{seed}", c.generate(REBUILD, [at], (2048, 1152), seed, 30)
+        elif what == "stage":
+            at = c.upload("town_stage.png", stage(OUT / f"rebuild_{PICK['rebuild']}.png"))
+            name, data = f"stage_{seed}", c.generate(FINISH, [at], (2048, 1152), seed, 30)
+        elif what == "work":
+            words, _, ground = WORK[key]
+            words = WORKED.format(what=words) + (GREEN if ground == "green" else GROUND.format(gaps=""))
+            name, data = f"work_{key}_{seed}", c.generate(words, [], (1024, 1024), seed, 30)
+        elif what == "widen":
+            at = c.upload("town_widen.png", widened(OUT / f"stage_{PICK['stage']}.png"))
+            name, data = f"widen_{seed}", c.generate(WIDEN, [at], (2048, 1152), seed, 30)
         else:
             sys.exit(__doc__)
         (OUT / f"{name}.png").write_bytes(data)

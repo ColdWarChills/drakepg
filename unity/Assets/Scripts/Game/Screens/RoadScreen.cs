@@ -88,7 +88,7 @@ namespace Drakepg
             dusk.pickingMode = PickingMode.Ignore;
             dusk.generateVisualContent += ctx => RoadCut.Dusk(ctx, 180);
             way = new RoadWay(Root, Fight, Number);
-            paper = new RoadPaper(Root, Stage, gains.Paper);
+            paper = new RoadPaper(Root, Stage, -1);
             var layer = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             layer.pickingMode = PickingMode.Ignore;
             scene.Write(hud, layer);

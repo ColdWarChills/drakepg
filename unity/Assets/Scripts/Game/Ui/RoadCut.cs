@@ -20,6 +20,8 @@ namespace Drakepg
         public static readonly Color Faint = Design.Hex(0x503f2d);
         /// <summary>A small line that asks to be pressed: there is enough paper for it, or something waits to be chosen.</summary>
         public static readonly Color Calls = Design.Hex(0x9a5d00);
+        /// <summary>A level under the next fight's: the same on his card, on his page and on the sign that asks for it. No red: that read as an error.</summary>
+        public static readonly Color Under = Design.Hex(0xb2440c);
 
         /// <summary>A mask's colour for its name on cream card.</summary>
         public static Color Of(int kind) => kind == 0 ? Design.Hex(0x1c7cad) : kind == 1 ? Design.Hex(0xc23f1c) : kind == 3 ? Design.Hex(0x3f7a22) : kind == 5 ? Design.Hex(0x2a6fa6) :
@@ -302,15 +304,21 @@ namespace Drakepg
 
         // --- Words ---
 
-        /// <summary>Words that would run over their place are set a little smaller.</summary>
+        /// <summary>Words that would run over their place are set a little smaller. New words begin at the full size again; the same words only ever
+        /// become smaller: letters are cut to whole pixels, so a size that is a little too small and one a little too big would else take turns for ever.</summary>
         public static Label Fit(Label l, float wide, float size)
         {
+            string last = null;
             void Set()
             {
                 float w = l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x, now = l.resolvedStyle.fontSize;
                 if (w <= 0 || now <= 0) return;
-                float fits = Mathf.Min(size, Mathf.Floor(now * wide / w * 4) / 4);
-                if (Mathf.Abs(fits - now) > .3f) l.style.fontSize = fits;
+                if (l.text != last)
+                {
+                    last = l.text;
+                    if (now < size - .1f) { l.style.fontSize = size; return; }
+                }
+                if (w > wide && now > 6) l.style.fontSize = Mathf.Floor(Mathf.Min(now - .25f, now * wide / w) * 4) / 4;
             }
             l.RegisterCallback<GeometryChangedEvent>(_ => Set());
             return l;
@@ -373,6 +381,22 @@ namespace Drakepg
         {
             var l = Word(parent, x, y, text, size, c, ax, title, !title);
             l.style.textShadow = new TextShadow { offset = new Vector2(0, 1), blurRadius = 4, color = new Color(.02f, .03f, .06f, 1) };
+            return l;
+        }
+
+        /// <summary>The same with a soft dark strip behind the whole line, where leaves and lights lie under it. `all`: the strip with its words.</summary>
+        public static Label Strip(VisualElement parent, float x, float y, string text, float size, Color c, out VisualElement all, bool title = false)
+        {
+            const float wide = 420;
+            float high = size * 2.6f;
+            Label l = null;
+            var strip = all = Part(parent, x - wide * .5f, y - high * .5f, wide, high, ctx =>
+            {
+                float w = l == null ? 0 : l.layout.width;
+                if (w > 1) Soft(ctx, Box((wide - w) * .5f - 4, (high - size) * .5f, w + 8, size, 5), 0, 0, 10, new Color(Night.r, Night.g, Night.b, .62f));
+            });
+            l = Lamp(all, wide * .5f, high * .5f, text, size, c, .5f, title);
+            l.RegisterCallback<GeometryChangedEvent>(_ => strip.MarkDirtyRepaint());
             return l;
         }
 

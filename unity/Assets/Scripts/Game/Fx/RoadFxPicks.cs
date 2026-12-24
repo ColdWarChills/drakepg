@@ -630,6 +630,8 @@ namespace Drakepg
         Vector2 Way(Flying v, RoadShot s)
         {
             float u = Mathf.Clamp01((float)(s.T / s.Time));
+            // On to another one from where it is, not from the flower once more.
+            if (s.Look == RoadLook.Seed) { if (s.T < v.Was) v.Off = Vector2.zero; v.Was = s.T; }
             if (s.Look != RoadLook.RainArrow) return Place(s) + v.Off * Leaving(s);
             if (s.T < v.Was) { v.From = v.Last; v.Straight = true; }
             v.Was = s.T;

@@ -81,6 +81,12 @@ namespace Drakepg
         /// <summary>The middle of what he holds now (a mask: its own middle).</summary>
         public Vector2 Weapon => body != null ? new Vector2(X, Floor) + body.Pose.Middle * Big : At;
 
+        /// <summary>His hook is out on its chain: it does not hang from his hand as well.</summary>
+        public bool Thrown { set { if (body != null) body.Thrown = value; } }
+
+        /// <summary>The end of what he holds now: his chain and his line begin there.</summary>
+        public Vector2 Tip => body != null ? new Vector2(X, Floor) + body.Pose.Tip * Big : At;
+
         /// <summary>Where his weapon is when a blow of this size lands (0: his own): the hammer on the road, the flame, the bow.</summary>
         public Vector2 Lands(int size) => body != null ? new Vector2(X, Floor) + body.Pose.Lands(size) * Big : At;
 
@@ -126,7 +132,7 @@ namespace Drakepg
             wasOut = Of.Out;
             bool put = System.Math.Abs(way) > 420;
             if (way > 0 && !put) ran += way;
-            double u = Of.Kind == Ram && Of.Doing == RoadAct.Skill && Of.Size < RoadFight.Round ? Of.T / System.Math.Max(.001, Of.Tail) : 0;
+            double u = Of.Kind == Ram && Of.Arm == 0 && Of.Doing == RoadAct.Skill && Of.Size < RoadFight.Round ? Of.T / System.Math.Max(.001, Of.Tail) : 0;
             // His next block cuts his leap back short: he comes down in a tenth of a second, not at once.
             float was = arc;
             arc = u > .5 && u < 1 ? Mathf.Sin((float)(u - .5) * 2 * Mathf.PI) * (46 + 26 * Of.Size) : 0;

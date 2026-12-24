@@ -2,11 +2,14 @@
 """
 The heroes' weapons (2026-12-24, "recruit, upgrade, equip, inspect"). Two jobs:
 
-  python scripts/climb_weapons.py hand stone_thunder fire_lantern ranger_crossbow
+  python scripts/climb_weapons.py hand ram_hook frost_rod thorn_seeds ...
       a hero's own sheet with only the arm piece exchanged: the old arm with its weapon taken off, laid over a new one. Writes
       src/assets/art/hero_<name>@2x.webp and his entry in unity/Assets/Resources/Data/heroes.json. All other pieces stay to the pixel.
-  python scripts/climb_weapons.py alone
-      the six weapons by themselves, for the city: a hero's first one off his arm (the handle closed where the fist was, the
+  python scripts/climb_weapons.py draw hook 11
+      one try of a drawing (DRAWN) on the PC's ComfyUI with this seed, into art/redo/weapons; `pick` cuts the chosen ones (its seed there) off
+      their magenta into art/raw.
+  python scripts/climb_weapons.py alone [axe sword ...]
+      the twelve weapons by themselves, for the city: a hero's first one off his arm (the handle closed where the fist was, the
       bow's string straight), the second one from its drawing. Writes src/assets/art/weapon_<name>@2x.webp.
 
 The drawings of the second ones (Qwen, off their magenta) are art/raw/weapon_<name>.png. Points of OFF and `fist` are px inside the
@@ -39,13 +42,63 @@ OFF = {
              [(270, 454), (283, 446.5), (291, 439), (297, 432), (302, 426.5), (310, 423.5), (325, 421), (341, 420.5), (346, 424), (400, 493), (270, 493)]],
     "ranger": [[(222, 327.6), (242, 331), (250, 318), (345, 300), (368, 319), (382, 326), (382, 332.5), (419, 338.5), (425, 339), (450, 325), (450, -5), (150, -5), (150, 300)],
                [(222, 411.5), (242, 412.5), (300, 416), (366, 415.2), (406, 417), (411, 420), (450, 430), (450, 712), (150, 712), (150, 430)]],
+    "ram": [[(250, -5), (620, -5), (620, 310), (366, 310), (345, 305.5), (330, 301.5), (312, 296.5), (303, 293), (303, 284), (250, 284)],
+            [(264, 399), (266, 395.5), (275, 397), (290, 401), (310, 404), (325, 405.5), (337, 406.5), (339, 409), (345, 420), (345, 486), (240, 486), (240, 420)]],
+    "frost": [[(300, -5), (690, -5), (690, 445), (395, 445), (380, 425), (368.5, 420), (363, 415.5), (358, 411.5), (352, 407.5), (345, 403.5), (338.5, 400.5), (340.5, 384), (338, 380), (300, 375)],
+              [(275, 466.5), (277.5, 464.5), (285, 471.5), (293, 475.5), (302.5, 478.5), (306, 480.5), (306, 520), (255, 520), (255, 475)]],
+    "thorn": [[(327, -5), (530, -5), (530, 316), (371, 316.5), (362, 312), (350, 309), (330, 307.5), (312, 307.5), (318, 300), (325, 293), (327, 288)],
+              [(274, 394), (277, 393), (290, 396.5), (310, 399), (326, 399), (334, 398.5), (345, 410), (345, 470), (245, 470), (245, 405)]],
 }
 KIT = {
     # name: hero, drawing, scale, angle, the grip in the drawing, the fist in the arm piece, tip and middle in the drawing, its colours times this
     "stone_thunder": ("stone", "thunder", .60, 7, (446, 830), (485, 353), (430, 60), (430, 300), None),
     "fire_lantern": ("fire", "lantern", .6, 8, (446, 1040), (342, 379), (685, 535), (685, 535), (1.25, .95, .95)),
     "ranger_crossbow": ("ranger", "crossbow", .4, 0, (690, 640), (385, 370), (1480, 508), (1240, 515), (1.03, .93, .86)),
+    "ram_hook": ("ram", "hook", .56, 12, (303, 500), (322, 350), (322, 165), (600, 420), None),
+    "frost_rod": ("frost", "rod", .5, 20, (409, 1270), (322, 434), (788, 75), (690, 560), None),
+    "thorn_seeds": ("thorn", "seeds", .42, 5, (519, 478), (322, 352), (519, 300), (519, 300), None),
 }
+
+
+# The drawings made here: size, what it is. (The three older ones were made by hand of a chat.)
+DRAWN = {
+    "hook": ((1024, 1024), "grappling hook weapon: a short thick upright handle of dark brown wood with two iron bands stands at the left; from an iron ring at its top end hangs a short chain of "
+             "five big chunky flat grey card links that swings to the right in a loose curve, and on the chain's end hangs one big heavy hook of flat light grey card with a sharp curved point"),
+    "rod": ((1024, 1536), "simple wooden fishing rod: a long straight tapering pole of warm honey brown wood that leans to the right, with a thick dark blue wrapped grip at its lower end and three small pale "
+            "steel rings along it; from its upper tip hangs a short pale fishing line with a round red and white float and one small steel fish hook on its end"),
+    "seeds": ((1024, 1152), "bulging little seed bag of plain smooth sand-coloured card in three flat tones with one square green patch on it: a fat round belly below, above it a narrow neck tied round with a dark green cord, and above the neck "
+              "the open frilled mouth of the bag, out of which three big dark brown striped seeds and one fresh green sprout with two leaves look"),
+}
+PICKED = {"hook": 12, "rod": 11, "seeds": 12}
+TRIES = ROOT / "art/redo/weapons"
+
+
+def draw(name, seed):
+    from climb_papercut import CARD, GROUND, PLAIN
+    from qwen_batch import Comfy
+    c = Comfy("http://127.0.0.1:8188")
+    c.check()
+    size, what = DRAWN[name]
+    prompt = (f"One {what}. Made as a layered cut-paper craft piece: it is built from " + CARD + ". " + PLAIN +
+              "Bold, chunky, simple shapes that read from far away. The whole thing alone, visible to its ends with an empty margin, nobody holds it, no hand. " + GROUND.format(gaps=" and holes"))
+    TRIES.mkdir(parents=True, exist_ok=True)
+    f = TRIES / f"{name}_{seed}.png"
+    f.write_bytes(c.generate(prompt, [], size, seed, 30))
+    print(f)
+
+
+def pick():
+    from climb_papercut import cut_out
+    for name, seed in PICKED.items():
+        im = Image.open(TRIES / f"{name}_{seed}.png")
+        out = cut_out(im, True)
+        if name == "rod":
+            # Taken with its pale border the line and the little hook on it would be gone: that corner stays as it was drawn.
+            m = Image.new("L", im.size, 0)
+            ImageDraw.Draw(m).polygon([(783, 88), (1024, 88), (1024, 640), (735, 640), (735, 260)], fill=255)
+            out.paste(cut_out(im, False), (0, 0), m)
+        out.save(RAW / f"weapon_{name}.png")
+        print(f"weapon_{name}.png")
 
 
 def heroes():
@@ -243,14 +296,40 @@ def bow():
     return under
 
 
-def alone():
-    every = {"hammer": hammer(), "torch": torch(), "bow": bow()}
+def axe():
+    a = np.array(parted("ram", False)[1])
+    a[292:422, :420, 3] = 0
+    return Image.fromarray(closed(a, 292, 422, (303.5, 369.5), (259.5, 333), 44, 30))
+
+
+def staff():
+    a = np.array(parted("thorn", False)[1])
+    a[300:410, :, 3] = 0
+    return Image.fromarray(closed(a, 300, 410, (318, 373), (271, 324.5), 40, 24))
+
+
+def sword():
+    """His fist hid the whole grip: it is a new piece of card in two folds, under the guard and the pommel."""
+    held = parted("frost", False)[1]
+    big = Image.new("RGBA", (held.width * 4, held.height * 4), (47, 116, 200, 0))
+    d = ImageDraw.Draw(big)
+    for points, ink in (([(341, 388), (374, 398), (304, 486), (274, 468)], (47, 116, 200, 255)), ([(341, 388), (356, 393), (288, 477), (274, 468)], (120, 184, 240, 255))):
+        d.polygon([(x * 4, y * 4) for x, y in points], fill=ink)
+    out = big.resize(held.size, Image.BOX)
+    out.alpha_composite(held)
+    return out
+
+
+def alone(only=()):
+    every = {"hammer": hammer(), "torch": torch(), "bow": bow(), "axe": axe(), "sword": sword(), "staff": staff()}
     for name, drawing, *_, shade in KIT.values():
         im = Image.open(RAW / f"weapon_{drawing}.png").convert("RGBA")
         if shade:
             im = Image.fromarray((np.asarray(im) * np.float32([*shade, 1])).clip(0, 255).astype(np.uint8), "RGBA")
         every[drawing] = im
     for name, im in every.items():
+        if only and name not in only:
+            continue
         im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 12 else 0).getbbox())
         k = min(1, 480 / max(im.size))
         im = im.convert("RGBa").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS).convert("RGBA")
@@ -262,7 +341,11 @@ def alone():
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["alone"]:
-        alone()
+        alone(sys.argv[2:])
+    elif sys.argv[1:2] == ["draw"]:
+        draw(sys.argv[2], int(sys.argv[3]))
+    elif sys.argv[1:2] == ["pick"]:
+        pick()
     elif sys.argv[1:2] == ["hand"]:
         for each in sys.argv[2:] or KIT:
             hand(each)

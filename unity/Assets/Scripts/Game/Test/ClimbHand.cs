@@ -24,7 +24,7 @@ namespace Drakepg
     /// </summary>
     public sealed class ClimbHand : MonoBehaviour
     {
-        const int Rate = 60, PicW = 1280, PicH = 720, SmallW = 640, SmallH = 360, Across = 4, MostSmall = 12, Tap = 6, MostPlay = 40, MostWait = 120;
+        const int Rate = 60, PicW = 1280, PicH = 720, SmallW = 640, SmallH = 360, Across = 4, MostSmall = 12, Tap = 6, PerNotch = 4, MostPlay = 40, MostWait = 120;
         const double GiveUpAfter = 30 * 60;
 
         string folder;
@@ -239,7 +239,7 @@ namespace Drakepg
 
         // --- A command file ---
 
-        sealed class Step { public string Verb; public Vector2 At; public Key Key; public int Frames; }
+        sealed class Step { public string Verb; public Vector2 At; public Key Key; public int Frames, Notches; }
 
         IEnumerator Do(string text)
         {
@@ -270,6 +270,15 @@ namespace Drakepg
                     case "click": yield return Click(s.At, s.Frames); break;
                     case "rightdown": Hold(MouseButton.Right, true); yield return Frames(s.Frames); break;
                     case "rightup": Hold(MouseButton.Right, false); yield return Frames(s.Frames); break;
+                    case "wheel":
+                        for (int n = Mathf.Abs(s.Notches); n > 0; n--)
+                        {
+                            hand.scroll = new Vector2(0, s.Notches > 0 ? 120 : -120);
+                            InputSystem.QueueStateEvent(mouse, hand);
+                            hand.scroll = Vector2.zero;
+                            yield return Frames(PerNotch);
+                        }
+                        break;
                     case "key":
                         KeyDown(s.Key);
                         yield return Frames(3);
@@ -303,6 +312,9 @@ namespace Drakepg
                 case "rightdown":
                 case "rightup":
                     return w.Length == 1 ? new Step { Verb = verb, Frames = 1 } : null;
+                case "wheel":
+                    if (w.Length != 2 || !Number(1, out float turn) || turn != Mathf.Round(turn) || turn == 0 || Mathf.Abs(turn) > 20) return null;
+                    return new Step { Verb = verb, Notches = (int)turn, Frames = Mathf.Abs((int)turn) * PerNotch };
                 case "quit":
                     return w.Length == 1 ? new Step { Verb = verb } : null;
                 case "key":

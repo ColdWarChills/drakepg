@@ -33,7 +33,7 @@ namespace Drakepg
             this.world = world;
             Fight = fight;
             Stage = new RoadStage(world, lead, place, fight.Yard);
-            Fx = new RoadFx(world, fight, RoadStage.Look(place));
+            Fx = new RoadFx(world, fight, RoadStage.Look(place)) { Find = FoeOf };
         }
 
         /// <summary>Where the bars and the numbers are written: the bars under everything else, the numbers over it.</summary>
@@ -164,7 +164,7 @@ namespace Drakepg
                         foe.Struck(e.Amount, e.Size);
                         Fx.Hit(foe, e);
                         // Of the small ones only those that still stand: where a crowd dies one sees it die, not numbers.
-                        if (e.By >= 0 && !(foe.Of.Of.Small && foe.Of.Down)) Numbers.Add(foe, e.Amount, by, e.Size);
+                        if (e.By >= 0 && !(foe.Of.Of.Small && foe.Of.Down)) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst);
                     }
                     break;
                 case RoadCue.Land: Fx.Land(e.Look, (float)e.X, e.Size); break;
@@ -208,6 +208,9 @@ namespace Drakepg
                 case RoadCue.Slips: if (foe != null) { foe.Slip(); Fx.Slipped(foe); } break;
                 case RoadCue.Sticks: if (foe != null) Fx.Stick(foe); break;
                 case RoadCue.Quills: if (foe != null) Fx.Quills(foe); break;
+                // The second weapons of Ram and Frost (RoadFxArms.cs).
+                case RoadCue.Heaped: Fx.Heaped((float)e.X, e.Size, (int)e.Amount); break;
+                case RoadCue.Slammed: Fx.Slammed((float)e.X, e.Size, (float)e.Amount); break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
         }

@@ -356,6 +356,16 @@ namespace Drakepg.Tests
             var pops = f.Events.Where(e => e.Cue == RoadCue.Pop).Select(e => e.Size).ToList();
             Assert.GreaterOrEqual(pops.Count, 11);
             Assert.Greater(pops.Max(), 1, "the later ones know how many went before them");
+            // What the skill does itself and what its dead do is told apart: the number over a big one is the one its line says.
+            f = Against(null, (RoadKits.Mossling, 1), (RoadKits.Sprout, 9));
+            f.Safe = true;
+            Run(f, 8);
+            f.Events.Clear();
+            Use(f, 1, 1);
+            Run(f, 1.5);
+            var hits = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.Who == f.Foes[0].Id && e.By == 1 && e.Size > 0).ToList();
+            Assert.AreEqual(RoadFight.Does(1, 1, f.Heroes[1].Might), hits.Where(e => !e.Burst).Sum(e => e.Amount), 1e-6);
+            Assert.IsTrue(hits.Exists(e => e.Burst));
         }
 
         [Test]

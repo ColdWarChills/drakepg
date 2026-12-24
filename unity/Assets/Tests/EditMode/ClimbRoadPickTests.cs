@@ -718,6 +718,23 @@ namespace Drakepg.Tests
                 Run(f, 2);
                 Assert.AreEqual(all, f.Waiting.Count, $"card {pick}, {size} joined");
                 Assert.AreEqual(all, f.Waiting.Select(w => Math.Round(w.X)).Distinct().Count(), "none stands in another");
+                StringAssert.StartsWith(all + " flames", RoadTold.Does(Fire, 1, size, 10, pick), "and his line says as many");
+            }
+        }
+
+        [Test]
+        public void TheSecondFireIsAsBigAsItsLineSays()
+        {
+            for (int size = 2; size <= 3; size++)
+            {
+                var f = Against(Fire, 2, 0, (RoadKits.Thornheart, 1));
+                double might = f.Heroes.First(h => h.Kind == Fire).Might;
+                Stand(f, f.Foes[0], 200);
+                Use(f, Fire, size);
+                Run(f, 3);
+                var hits = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By >= 0 && f.Heroes[e.By].Kind == Fire && e.Size > 0).Select(e => (int)Math.Round(e.Amount)).ToList();
+                Assert.AreEqual(2, hits.Count);
+                Assert.IsTrue(RoadTold.Does(Fire, 0, size, might, 2).EndsWith($"for {hits[0]}, then for {hits[1]} more"), $"{RoadTold.Does(Fire, 0, size, might, 2)}: {hits[0]}, {hits[1]}");
             }
         }
 
@@ -1111,7 +1128,8 @@ namespace Drakepg.Tests
                     if (end == 0)
                     {
                         Run(f, 4);
-                        Assert.IsTrue(f.Events.Exists(e => e.Cue == RoadCue.Hurt && e.By == seat), who + "left alone it goes on");
+                        // Ram's hook alone strikes once, in the moment of the press.
+                        if (kind != Ram || arm == 0 || pick == 2) Assert.IsTrue(f.Events.Exists(e => e.Cue == RoadCue.Hurt && e.By == seat), who + "left alone it goes on");
                         continue;
                     }
                     f.Events.Clear();
@@ -1309,15 +1327,16 @@ namespace Drakepg.Tests
             // One who is not his wears none, however strong the file says he is.
             g.Steps[Ram] = 5;
             Assert.IsFalse(g.Picking(Ram) || g.Waits(Ram) || g.Pick(Ram, 1));
-            Assert.IsTrue(g.TakeIn(Ram));
+            g.Shop = new[] { Ram };
+            Assert.IsTrue(g.Buy(Ram));
             Assert.IsTrue(g.Waits(Ram));
         }
 
         [Test]
-        public void WhoComesToHisThirdLevelAtTheInnWaitsForACardToo()
+        public void WhoComesToHisThirdLevelAtHomeWaitsForACardToo()
         {
-            var g = new RoadGains { Paper = 9999 };
-            g.TakeIn(Frost);
+            var g = new RoadGains { Paper = 9999, Shop = new[] { Frost } };
+            g.Buy(Frost);
             foreach (int k in new[] { Stone, Fire, Bow, Stone, Fire, Bow }) g.Give(k);
             Assert.AreEqual(2, g.StepsOf(Frost));
             Assert.IsTrue(g.Waits(Frost));

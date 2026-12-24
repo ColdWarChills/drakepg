@@ -23,8 +23,8 @@ namespace Drakepg.EditorTools
         /// `at`: the seconds at which a picture is taken; `moments`: also one of every hero's one, two and three, the
         /// giant and the end. `until`: stop there. `point`: rest the pointer on this place of the row. `real`: no
         /// pictures, real time, and Status says how long the frames took. `start`: what he has won before (null: the first day); it
-        /// lives in a file of its own in `folder`. `number`: which fight of the road, from 0 (-1: the next one). `home`: pictures of the
-        /// city after it too.
+        /// lives in a file of its own in `folder`. `number`: which fight of the road, from 0 (-1: the next one). `home`: how they come
+        /// back to the town too, picture by picture (home.jpg), and the town after it.
         /// </summary>
         public static string Run(string folder, int hand = 2, float every = .8f, int seed = 7, float[] at = null, bool moments = true, float until = 200,
             int point = -1, bool real = false, bool safe = false, int width = 1920, int height = 1080, RoadGains start = null, int number = -1, bool home = false)
@@ -359,6 +359,8 @@ namespace Drakepg.EditorTools
             if (File.Exists(road)) File.Delete(road);
             if (start != null) File.WriteAllText(road, JsonUtility.ToJson(start));
             RoadStore.Use(road);
+            // What those at home caught is told once and not kept in the file.
+            if (start != null) Array.Copy(start.Caught, RoadStore.Gains.Caught, start.Caught.Length);
         }
 
         internal static byte[] Grab(RenderTexture rt, Texture2D buffer)
@@ -513,12 +515,20 @@ namespace Drakepg.EditorTools
                 if (home && !real && s.Over)
                 {
                     while (!(GameRoot.I.Screen is RoadTown)) yield return wait;
-                    foreach (int after in new[] { 20, 40, 60, 80 })
+                    const int w = 480, h = 270, across = 5;
+                    var half = new RenderTexture(w, h, 0);
+                    Texture2D small = new Texture2D(w, h, TextureFormat.RGB24, false), sheet = new Texture2D(w * across, h * across, TextureFormat.RGB24, false);
+                    for (int n = 0; n < across * across; n++)
                     {
-                        for (int i = 0; i < 20; i++) yield return wait;
-                        File.WriteAllBytes(Path.Combine(folder, $"home_{after}.jpg"), Grab(rt, buffer));
-                        taken.Add("home");
+                        for (int i = 0; i < 9; i++) yield return wait;
+                        Shrink(half, small, new Rect(0, 0, Design.Width, Design.Height));
+                        sheet.SetPixels32(n % across * w, (across - 1 - n / across) * h, w, h, small.GetPixels32());
                     }
+                    sheet.Apply();
+                    File.WriteAllBytes(Path.Combine(folder, "home.jpg"), sheet.EncodeToJPG(88));
+                    File.WriteAllBytes(Path.Combine(folder, "home_after.jpg"), Grab(rt, buffer));
+                    foreach (var o in new Object[] { half, small, sheet }) Object.Destroy(o);
+                    taken.Add("home");
                 }
                 Status = $"Done: {(f.Won ? "won" : f.Lost ? "lost" : "stopped")} at {f.Time:0.0}s, team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))}, pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, fell {f.Fell}/{f.Many}, giant {(f.Boss != null ? f.Boss.Hp / f.Boss.MaxHp : 0):0.00}, heavy {f.Smashes}, held {f.Walled}, sent {f.Sent}, broken {f.Broken}, stood {f.Stood:0.0}, most in the picture {most}, stills {taken.Count}";
                 if (real && times.Count > 0)

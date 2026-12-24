@@ -23,7 +23,8 @@ namespace Drakepg
         /// <summary>The skill of one he took in. `at`: where the nearest of them stands, or the edge of the one in front.</summary>
         void Taken(RoadHero h, int size, Vector2 at)
         {
-            if (h.Of.Kind == Ram) Storms(h, size);
+            if (Other(h.Of, size)) Armed(h, size);
+            else if (h.Of.Kind == Ram) Storms(h, size);
             else if (h.Of.Kind == Thorn) Roots(size, at);
             else Winter(size, at);
         }
@@ -33,10 +34,11 @@ namespace Drakepg
         {
             var at = f.Heart;
             int size = Mathf.Min(3, e.Size);
+            // One he threw into it: that has its own mark.
+            if (kind == Ram && size > 0 && struck == f.Of.Id) { struck = 0; return; }
+            if (Armed(f, e, kind)) return;
             if (kind == Ram && size > 0)
             {
-                // One he threw into it: that has its own mark.
-                if (struck == f.Of.Id) { struck = 0; return; }
                 Raise(PaperShape.Crease, at.x, at.y, 74 + 26 * size, Horn, .30f, Over + 1, 14 + 4 * size, thick: 3, more: new Vector4(.26f, 0), up: .04f, glow: .3f);
                 Sfx.Once("thud", Random.Range(1.05f, 1.25f), .035f);
                 bursts++;

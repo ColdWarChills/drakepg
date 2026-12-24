@@ -24,7 +24,7 @@ namespace Drakepg
         readonly bool small;
         SpriteRenderer shade, round;
         MaskClimbScreen.Spring turn, squash, give;
-        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom, frost, drawn;
+        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom, frost, drawn, dragged;
         double walked;
         bool white, shook;
         readonly List<Material> kept = new List<Material>();
@@ -93,7 +93,7 @@ namespace Drakepg
 
             float g = (float)Of.Gather, s = (float)Of.Strike;
             // The heavy blow: up in no time, there he stands and shakes, and down in a tenth. One that charges leans into it.
-            float low = Of.Big ? .94f : .78f, raise = rams ? 0 : Smooth(0, Of.Big ? .3f : .7f, g) * (1 - Smooth(low, 1, g)), hit = Of.Struck ? s * s * (3 - 2 * s) : rams ? 0 : Smooth(low, 1, g);
+            float low = Of.Big ? (float)RoadFight.Lunge : .78f, raise = rams ? 0 : Smooth(0, Of.Big ? .3f : .7f, g) * (1 - Smooth(low, 1, g)), hit = Of.Struck ? s * s * (3 - 2 * s) : rams ? 0 : Smooth(low, 1, g);
             // Called off while it stood there drawn back (the heroes' page: another weapon): it comes down again, not from one picture to the next.
             drawn = Of.Air > 0 || Of.Rolls > 0 ? 0 : Of.Big && !Of.Struck ? raise : Mathf.MoveTowards(drawn, 0, dt * 7);
             float x = (float)Of.X + give.Step(dt, 0, 26, .6f), angle = turn.Step(dt, 0, 26, .55f), up = bob, crouch = squash.Step(dt, 0, 30, .5f) * .05f, grow = 1;
@@ -142,12 +142,29 @@ namespace Drakepg
                 squash.Speed += 9;
                 fx.Dust(x, RoadStage.Y(Of.Lane), 7);
             }
+            if (Of.Dragged)
+            {
+                // By the chain: its feet go first, the road's dust behind it.
+                angle -= small ? 24 : 15;
+                up += 5 * Mathf.Abs(Mathf.Sin(time * 34 + Of.Id));
+                if ((dusty += Mathf.Abs((float)Of.X - dragged)) > (small ? 150 : 80) && (!small || Of.Id % 3 == 0)) { dusty = 0; fx.Dust(x + 14, RoadStage.Y(Of.Lane), small ? 2 : 4); }
+            }
+            else if (Of.Daze > 0 && Of.Air <= 0 && Of.Ice <= 0)
+            {
+                // It does not know where it is.
+                float much = Mathf.Clamp01((float)Of.Daze * 4);
+                angle += (small ? 13 : 8) * much * Mathf.Sin(time * 7.5f + Of.Id * 1.3f);
+                crouch += .06f * much;
+            }
+            dragged = (float)Of.X;
+            // On the line he goes over once on his way.
+            if (Of.Swung) { angle += (Of.SwungBack ? 360 : -360) * Smooth(.1f, 1, (float)Of.Swing); crouch = 0; }
             if (Of.Air > 0)
             {
                 float u = 1 - (float)(Of.Air / Of.AirOf);
                 if (slid) Slide(u, ref x, ref angle);
                 // One in ice flies as one block with it.
-                else if (Of.Ice <= 0) angle += small ? -360 * Smooth(0, 1, u) : -34 * Mathf.Sin(u * Mathf.PI);
+                else if (Of.Ice <= 0 && !Of.Swung) angle += small ? -360 * Smooth(0, 1, u) : -34 * Mathf.Sin(u * Mathf.PI);
             }
             else if (wasAir > 0)
             {

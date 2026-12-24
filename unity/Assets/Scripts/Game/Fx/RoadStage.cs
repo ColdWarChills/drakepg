@@ -90,7 +90,7 @@ namespace Drakepg
         public void Wheel(float notch)
         {
             goal = Mathf.Clamp(goal * (notch > 0 ? 1.07f : 1 / 1.07f), Least, Close);
-            PlayerPrefs.SetFloat(Kept, goal);
+            if (!PlayLog.Driven) PlayerPrefs.SetFloat(Kept, goal);
         }
 
         /// <summary>`lead`: where the one in front sets out; `page`: it is the heroes' page, else a fight.</summary>

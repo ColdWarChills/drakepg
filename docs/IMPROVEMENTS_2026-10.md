@@ -2611,3 +2611,50 @@ His words (10:40): "Build the city. Fusing mask is unintuitive currently. Waitin
 - **Skills reach as far as one sees** (`RoadFight.View` 1380, was 840): Thorn's and Frost's round ones, Ram's herd and the charges of the big ones run farther, arrows fly faster, the round bed of roots and the ice sheet are half again as long. What the skills of the third level do to a small one is in proportion to its health now (`BedHits`, `SlipHits`, `FlingHits`).
 - **Checked:** 884 tests in the editor, 881 passed, none failed, 3 skipped (they need moves baked on his PC); fights 4, 5 and 9 looked at once each, no fight played to tune a number; both of his files as they were. In the picture's own time half of fight 9's frames took under 6.7 ms, 99 of 100 under 15.2 (was 10.3 with a third fewer monsters).
 - **Where:** `Fx/RoadStage.cs`, `Fx/RoadScene.cs`, `Fx/RoadFxSkills.cs`, `Ui/RoadNumbers.cs`, `Screens/RoadScreen.cs` and `RoadHeroes.cs`, `Rules/RoadFight.cs`, `RoadKits.cs`, `RoadSkills.cs`, `RoadPicks.cs`.
+
+## 2026-12-24  •  The heroes' road: the great tree, a shop, work for the masks, three more weapons
+
+- **His words** (13:01): "very good, The city could use some overhaul. I'd like some other meta loop, check what analysis said works. Maybe some idle fishing or farming or whatever. like what can masks do, also check google trends and lets hop onto some sort of a up and coming trend thematically. Maybe we are trying to save the forest or figure rebuild the world tree, prevent ice age whatever. just gotta have the direction. Also Maybe each hero can have an additional weapon or two that they can unlock. improving their skills. [...] Maybe a shop of sorts would be also nice."
+- **The direction, Claude's pick:** monsters tore the great paper tree apart; every fight, won or lost, brings scraps home and it grows back in the middle of the town. Not a word of it is written in the game. Why this one and not a trend by name: PLANS, "The great tree".
+- **What one sees:** a bare dark tree stands behind the square, the village dark round it. After every fight the scraps fly to the count, then leaves burst open on the tree, clump by clump, blossom later on, more light on the square, more lit windows. The three stand before it, whoever stays at home works beside the trunk. The road with its ten lanterns lies in front, now narrower.
+- **The rules in it** (Claude's picks, told to him in one line each):
+
+  | | |
+  |---|---|
+  | **The tree** | grows by all paper ever brought home; what he spends never takes a leaf away |
+  | **Its buds** | open at 100, 180, 310, 500, 700, 950 paper brought home and hold two things, a mask or a weapon: he takes one for nothing. The next one is always in sight, what is in it too |
+  | **In this order** | thunder hammer or lantern; Ram or Frost; crossbow or Thorn; then the second weapons of the masks he has; with one thing left, that or 70 paper |
+  | **The shop** | sells only what he passed over: a weapon 70, Ram 90, Frost and Thorn 140. The smith, the inn and the tent are gone |
+  | **At home** | a mask works and brings two scraps and one for each of its levels, a fight, by itself: Frost fishes, Ram butts the trunk, Thorn grows flowers, Stone breaks stones, Fire lights lanterns, Ranger picks fruit. No clock, nothing to collect |
+  | **An old progress file** | what he owns counts as the gift of its bud, the other of that pair lies in the shop, any further bud he has reached opens at once |
+
+- **A second weapon for the other three,** 70 paper or out of a bud, changed for nothing (`Rules/RoadArms.cs`, `Fx/RoadFxArms.cs`; the skills of the third level work with them too):
+
+  | | one block, two, three joined |
+  |---|---|
+  | **Ram, chain hook** | pulls them into one heap before the three, farther and with a longer daze the more are joined; big ones are hurt, one drawing back is stopped |
+  | **Frost, fishing rod** | hooks one, swings it over and slams it on the others: a middling one, a big one, a big one on everybody; ice where it falls; one drawing back is stopped |
+  | **Thorn, seed bag** | one, two, three flowers beside the road shoot seeds for 5 seconds, the third is a huge sunflower; it heals nobody |
+- **What the town says now that it did not:** the level the next fight is made for stands on the sign "Go" ("For level 5") and under the hero's name on his page; a hero below it has his level in the same orange. He had stood before fight 5 with level 2 heroes and 282 paper unspent.
+- **Trying before taking:** a press on a gift's picture or a thing in the shop leads to the heroes' screen, where the mask does what the new weapon does on the fight's own road, before it is his.
+- **One mistake in the fight mended:** when the ring shut while an arrow, a bolt or Ram that breaks it was already on the way, the blow fell all the same. Now it waits for what is in the air (`RoadFight.Comes`). Nothing else of the fight's flow was touched.
+- **Clear or not** (his "do a check when made if all is clear", 2026-12-24): seven AI helpers who had never seen the game used the built one step by step, four, then after a first mending three others. The first four gave the first screen, the town, the heroes' screen, the fight and the looks 5 to 9 of 10 (lowest was the one who looked as an art director: the fight 5, the town and the heroes' screen 6), the last three 7 to 9; each of these would have begun another fight unasked, for the next bud or to see the giant. What they stumbled over, and what it is now:
+
+  | Stumbled over | Now |
+  |---|---|
+  | what hangs in the bud was two dark shapes | in colour, and pointed at the bud shows a tag on each side: the name and whose it is |
+  | "Bring home 40 more paper": but the purse says 120? | "Earn 40 more paper in fights"; pointed at: "What you spend still counts" |
+  | the shop's cards did not say what a thing does, the closed stall not why | under the pointer it stands over the roof, and "Try it" on the picture; the closed one says "Opens with the first bud" and the bud nods |
+  | with two gifts in the tree the gold on the heroes' cards called too | their cards are folded until he has taken one; "Choose one" over the two, the first time "The other goes to the shop" |
+  | what those at home are good for | "+8 paper a fight" under the pointer, "+8 paper" over each when his catch flies in, "Level 5" when he rises with the others |
+  | what comes behind the sixth gift | the blossom stays open: "The tree is whole again" |
+  | "Blocked 135" ran into the number beside it; what Fire's dead do was added to the skill's number, so it was not the one his block's line says | a gap; bursts have a smaller, paler number of their own |
+  | the count in the fight stood at all his paper | "+20 paper", what this fight brings |
+  | the ring's blow was seen to fall and hurt nobody (it waited for the arrow in the air) | it is held just before it comes down (`RoadFight.Lunge`) |
+  | a skill pointed at was shown with one block, the line under the blocks told another | both the same, and the worn skill again afterwards |
+  | "Later" on what cannot be bought yet | "In the next bud", "In a later bud", and on the weapon of a mask that is not his "Needs Ram" |
+
+- **A hole mended before he could fall into it:** a mask bought from the shop after the sixth bud left his second weapon nowhere; it now comes into the shop with him.
+- **Read by fresh eyes before the hand-over** (two helpers, the code of the last mends): one fault of the rules, two arrows landing in the same moment stopped one blow twice; and seven places where for a moment words lay over each other or a line spoke of the wrong thing (two heroes paid while the bud opens, the monsters of a lantern flashing up when "Fight again" goes). All mended.
+- **Checked:** 933 tests in the editor, 930 passed, none failed, 3 skipped (they need moves baked on his PC); the town, the heroes' screen and the three weapons looked at in the running game and in the built one; a few fights driven once each to look at, none to tune a number; both of his files as they were. In the picture's own time half of fight 9's frames with all the new weapons took under 6.8 ms, 99 of 100 under 10.6 (15.2 before); what is longer in the editor, 30 to 90 ms, is the editor's own (its profiler), nothing of the game.
+- **Where:** rules `Rules/RoadGainsTree.cs`, `RoadGains.cs`, `RoadArms.cs`, `RoadFight.cs` (`Comes`, `Lunge`, `Breaks`), `RoadKits.cs`, `RoadPicks.cs`, `RoadSkills.cs`, `RoadYard.cs`; the town `Screens/RoadTown.cs`, `Fx/RoadTownTree.cs`, `RoadTownBud.cs`, `RoadTownShop.cs`, `RoadTownWork.cs`, `RoadTownStage.cs`, `Ui/RoadTownCard.cs`, `RoadTownThing.cs`, `RoadTownWay.cs`, `Resources/Fx/RoadTown.shader`; the weapons `Fx/RoadFxArms.cs`; the heroes' screen `Screens/RoadHeroes.cs`, `Ui/RoadPage.cs`, `RoadBlocks.cs`, `RoadShelf.cs`, `RoadTold.cs`; pictures by `scripts/climb_tree.py` (`Resources/Data/tree.json`), `climb_town.py`, `climb_weapons.py`; tests `ClimbRoadTownTests.cs`, `ClimbRoadArmTests.cs`, `ClimbRoadPickTests.cs`, `ClimbRoadTests.cs`. Gone: `Fx/RoadTownPlaces.cs` (inn and smith).

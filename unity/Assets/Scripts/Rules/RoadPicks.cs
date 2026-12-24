@@ -86,6 +86,7 @@ namespace Drakepg.Rules
             flying.Clear();
             Rolling.Clear();
             Beds.Clear();
+            ClearArms();
         }
 
         void StepPicks(double dt)
@@ -262,6 +263,7 @@ namespace Drakepg.Rules
             if (h.Pick != 1) return;
             double from = Line + Math.Max(40, Off - 20);
             Beds.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = from, X1 = Lies(from + BedLong[size - 1]), Left = BedTime, Of = BedTime, Power = h.Might * BedHits });
+            if (Other(h, size)) return;
             // The block itself pricks these just now.
             foreach (var f in Within(Gets(Thorn, size))) f.pricked = Math.Max(f.pricked, Time + 1);
         }

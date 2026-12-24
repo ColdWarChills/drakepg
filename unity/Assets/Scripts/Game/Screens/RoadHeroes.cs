@@ -36,12 +36,13 @@ namespace Drakepg
         int priorRate;
         bool priorLook, leaving;
 
-        /// <summary>Whom it opens on (-1: whoever has a card to choose, else the one of the three who leads); `tries`: with this weapon of the smith's in
-        /// his hand, to try it (-1: his own).</summary>
+        /// <summary>Whom it opens on (-1: whoever has a card to choose, else the one of the three who leads); `tries`: with this weapon in his hand,
+        /// to try it (-1: his own).</summary>
         public RoadHeroes(int kind = -1, int tries = -1)
         {
             about = kind >= 0 ? kind : First();
-            this.tries = tries;
+            // One that is his already he does not try, he holds it or not.
+            this.tries = tries > 0 && gains.Arms[about] > 0 ? -1 : tries;
         }
 
         int First()
@@ -147,17 +148,12 @@ namespace Drakepg
             greets = from == 0 ? .5f : .42f;
         }
 
-        void Looked()
-        {
-            if (!gains.Goes(about) && gains.Look(2)) RoadStore.Save();
-            if (tries > 0 && gains.Look(1)) RoadStore.Save();
-            PlayLog.RoadDeed(tries > 0 ? "tried" : "looked", about, gains);
-        }
+        void Looked() => PlayLog.RoadDeed(tries > 0 ? "tried" : "looked", about, gains);
 
         void Choose(int kind)
         {
             if (!Ready) return;
-            if (kind == about) { Show(3, 0, false); return; }
+            if (kind == about) { blocks.Tell(3); Show(3, 0, false); return; }
             int from = shelf.PlaceOf(kind) > shelf.PlaceOf(about) ? 1 : -1;
             Sfx.Play("page");
             comes = -1;
@@ -223,6 +219,8 @@ namespace Drakepg
                 int size = card == 0 ? block : one ? 1 : 2;
                 return arm == 1 ? new[] { Do(size), Come(size == 1 && card == 0 ? 4 : 6, .2f) } : new[] { Do(size) };
             }
+            // The seed bag heals nobody: its flowers need some to shoot at as long as they stand, and with the second card they burst as they wither.
+            if (kind == Thorn && arm == 1 && (card > 0 || block < RoadFight.Round)) return new[] { Do(card == 0 ? block : 2), Come(5, .6f), Come(5, (float)RoadFight.FlowerTime - (card == 2 ? .8f : 1.6f)) };
             if (kind == Thorn) return card == 0 ? new[] { Hurts(block), Do(block, .15f) } : one ? new[] { Do(2), Come(6, .5f) } : new[] { Do(2) };
             // The crossbow has its five in somebody with the second one; an arrow of the bow stops the big one's blow.
             if (one && arm == 1) return new[] { Do(3), Do(3, .5f) };
@@ -232,6 +230,8 @@ namespace Drakepg
         void Show(int block, int card, bool again)
         {
             script = Script(about, Arm, block, card);
+            // The line under him speaks of the block he shows it with.
+            if (card > 0) blocks.Tell(Array.Find(script, b => b.Cast > 0).Cast, card);
             shown = (block, card);
             loops = again;
             beat = -1;
@@ -243,7 +243,7 @@ namespace Drakepg
         void Points(int block, int card)
         {
             on = (block, card);
-            if (block == 0 && card == 0) { loops = false; if (beat < 0) script = null; return; }
+            if (block == 0 && card == 0) { loops = false; if (beat < 0) script = null; blocks.Tell(blocks.Told); return; }
             if (!Ready || script != null && loops && shown == (block, card)) return;
             if (block > 0) blocks.Tell(block);
             Show(block, card, true);
@@ -256,7 +256,7 @@ namespace Drakepg
             greets = -1;
             Fight.Stands.Pick = Worn;
             // There has to be something to heal.
-            if (about == Thorn && Worn != 2) Lacks(size);
+            if (about == Thorn && (Arm == 0 || size == RoadFight.Round) && Worn != 2) Lacks(size);
             Fight.Cast(size);
             // And shows it again in a while, if the pointer stays.
             if (script == null) return;
@@ -316,28 +316,23 @@ namespace Drakepg
             paper.Short();
         }
 
-        /// <summary>The gold is pressed: the weapon he tries, taking him in, or a level.</summary>
+        /// <summary>The gold is pressed: the weapon he tries or himself, out of the open bud or out of the shop, or a level.</summary>
         void Pay()
         {
             if (!Ready || time < again) return;
             int kind = about, cost;
-            if (tries > 0)
+            if (tries > 0 || !gains.Owns(kind))
             {
-                cost = RoadGains.ArmPrice(kind);
-                if (!gains.Smith || !gains.Forge(kind)) { No(); return; }
+                bool weapon = tries > 0;
+                int thing = weapon ? RoadThing.Arm(kind) : kind;
+                bool gift = gains.Where(thing) == RoadWhere.Bud;
+                cost = gift ? 0 : RoadThing.Price(thing);
+                if (gift ? !gains.Take(thing) : !gains.Buy(thing)) { No(); return; }
                 tries = -1;
-                Done("bought", cost, () => Sfx.Play("rare", 1.1f));
+                Done(gift ? weapon ? "took_weapon" : "took_mask" : weapon ? "bought" : "took_in", cost, () => { if (weapon) Sfx.Play("rare", 1.1f); else Sfx.Play("levelup"); });
                 shelf.Anew(kind);
+                if (!weapon) page.Calls();
                 // The next press there is for something else.
-                again = time + .45f;
-            }
-            else if (!gains.Owns(kind))
-            {
-                cost = RoadGains.GuestPrice(kind);
-                if (!gains.Inn || !gains.There(kind) || !gains.TakeIn(kind)) { No(); return; }
-                Done("took_in", cost, () => Sfx.Play("levelup"));
-                shelf.Anew(kind);
-                page.Calls();
                 again = time + .45f;
             }
             else
@@ -396,10 +391,11 @@ namespace Drakepg
             Show(0, pick, true);
         }
 
-        /// <summary>One of his weapons is pressed: he takes it in his hand; one that is not his yet he only tries.</summary>
+        /// <summary>One of his weapons is pressed: he takes it in his hand; one that is not his yet he only tries. The one he holds he uses, now.</summary>
         void Weapon(int arm)
         {
-            if (!Ready || arm == Arm) return;
+            if (!Ready) return;
+            if (arm == Arm) { Press(blocks.Told); return; }
             if (arm == 0 || gains.Arms[about] > 0)
             {
                 tries = -1;

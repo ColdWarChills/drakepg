@@ -237,6 +237,7 @@ namespace Drakepg
                 Sfx.Once("burn", 1.3f, .1f);
                 return;
             }
+            if (look == RoadLook.Seed) return;
             if (look == RoadLook.Sun) { Sunk(at); return; }
             if (look == RoadLook.Spike || look == RoadLook.RainArrow) { LandPick(look, at, size); return; }
             if (look != RoadLook.FireBall) return;
@@ -390,6 +391,7 @@ namespace Drakepg
                 case RoadLook.Spark:
                     v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, 13, Ream(Fire), 1, Over - 6, 9, thick: 2, glow: .6f));
                     break;
+                case RoadLook.Seed: LaunchSeed(v, s); break;
                 case RoadLook.Spike: case RoadLook.RainArrow: LaunchPick(v, s, heroes); break;
                 default:
                     v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, Ball(s.Size) * .55f, Ream(Fire), 1, Over - 6, 9, thick: 2.4f + .8f * s.Size, glow: .9f));
@@ -699,6 +701,7 @@ namespace Drakepg
             }
             StepShots(heroes);
             StepRush();
+            StepArms(dt, heroes);
             StepStrays(dt);
             StepCandles();
             StepCold();

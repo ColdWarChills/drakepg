@@ -7,7 +7,7 @@ namespace Drakepg.Rules
     /// often each mask was made stronger with them, and how many fights of the road are won ("a clear way to progress", 2026-12-24).
     /// </summary>
     [Serializable]
-    public sealed class RoadGains
+    public sealed partial class RoadGains
     {
         /// <summary>Scraps not given yet; fights so far, won or lost.</summary>
         public int Paper, Fights;
@@ -22,17 +22,14 @@ namespace Drakepg.Rules
         /// <summary>Heavy blows each mask has stopped so far, by its number: what the first rings teach ends with it.</summary>
         public int[] Stops = new int[MaskClimb.Kinds];
         /// <summary>The town (2026-12-24, his "recruit, upgrade, equip, inspect"), by the masks' numbers: 1 if he was taken in (the first three always
-        /// are), 1 if his other weapon is bought, and which one he holds now (0 his first one).</summary>
+        /// are), 1 if his other weapon is there, and which one he holds now (0 his first one).</summary>
         public int[] Has = new int[MaskClimb.Kinds], Arms = new int[MaskClimb.Kinds], Holds = new int[MaskClimb.Kinds];
         /// <summary>Which of the two cards of his third level each wears, by the masks' numbers: 0 none yet, 1 or 2 (RoadPicks.cs). It costs nothing and
         /// may be changed in the town at any time.</summary>
         public int[] Picks = new int[MaskClimb.Kinds];
-        /// <summary>The three who go, by their masks' numbers; and the other three, each at his place at the inn: who waits there to be taken in,
-        /// and who rests.</summary>
+        /// <summary>The three who go, by their masks' numbers; and the other three, each at his place on the heroes' screen: who stays at home, and
+        /// who is not his yet.</summary>
         public int[] Team = { 6, 1, 0 }, Rest = { 8, 5, 3 };
-        /// <summary>Places of the town that are open: 0 none, 1 the smith's, 2 the inn too; and which of them he has looked at, a bit for each
-        /// (1 the smith's, 2 the inn). A new one calls for him until he has.</summary>
-        public int Town, Met;
         /// <summary>Who is new, or has something new, and has not been in a fight with it yet, by the masks' numbers: 0 nothing, else the higher the
         /// later. The next fight begins with three joined blocks of the last one who goes, so that what is new is what he sees first.</summary>
         public int[] News = new int[MaskClimb.Kinds];
@@ -90,33 +87,7 @@ namespace Drakepg.Rules
             return true;
         }
 
-        // --- The town ---
-
-        /// <summary>After so many fights, won or lost, the smith is there, and the inn; the third one waits at the inn once the first giant is
-        /// down.</summary>
-        public const int SmithAfter = 2, InnAfter = 3, ThirdAfter = 5;
-
-        public bool Smith => Town > 0;
-        public bool Inn => Town > 1;
-
-        /// <summary>He is back in the city: its next place opens if he has fought enough. One at a time, the one behind it when he comes back again.</summary>
-        public bool Open()
-        {
-            if (Town > 1 || Fights < (Town == 0 ? SmithAfter : InnAfter)) return false;
-            Town++;
-            return true;
-        }
-
-        /// <summary>This place (1 the smith's, 2 the inn) is open and he has never looked at it.</summary>
-        public bool Calls(int place) => Town >= place && (Met & place) == 0;
-
-        /// <summary>He looks at it. True: for the first time.</summary>
-        public bool Look(int place)
-        {
-            if (!Calls(place)) return false;
-            Met |= place;
-            return true;
-        }
+        // --- The three ---
 
         /// <summary>The steps of the weakest of the three who go.</summary>
         public int Weakest
@@ -128,34 +99,6 @@ namespace Drakepg.Rules
                 return least;
             }
         }
-
-        /// <summary>He is at the inn: he rests there, or he waits to be taken in. The third stranger comes later.</summary>
-        public bool There(int kind)
-        {
-            if (Goes(kind)) return false;
-            if (Owns(kind)) return true;
-            int at = Array.FindIndex(RoadKits.Guests, k => k.Kind == kind);
-            return at >= 0 && (at < 2 || Won >= ThirdAfter);
-        }
-
-        /// <summary>Whose weapon the smith has now (-1: he has made them all): one of the three who go, before the others.</summary>
-        public int Offer
-        {
-            get
-            {
-                int other = -1;
-                foreach (var k in RoadKits.All)
-                {
-                    if (k.Arms < 2 || Arms[k.Kind] > 0 || !Owns(k.Kind)) continue;
-                    if (Goes(k.Kind)) return k.Kind;
-                    if (other < 0) other = k.Kind;
-                }
-                return other;
-            }
-        }
-
-        /// <summary>What his other weapon costs. Stone's is a gift: the first day at the smith's never ends at a price.</summary>
-        public static int ArmPrice(int kind) => RoadKits.Of(kind)?.ArmPrice ?? 0;
 
         /// <summary>He is one of them.</summary>
         public bool Owns(int kind)
@@ -174,9 +117,6 @@ namespace Drakepg.Rules
             Array.Sort(r, (a, b) => a.Place.CompareTo(b.Place));
             return r;
         }
-
-        /// <summary>What it costs to take him in.</summary>
-        public static int GuestPrice(int kind) => RoadKits.Of(kind)?.Price ?? 0;
 
         /// <summary>He has something new to show.</summary>
         void Tells(int kind)
@@ -197,18 +137,7 @@ namespace Drakepg.Rules
             }
         }
 
-        /// <summary>A new one is taken in. He is as strong as the weakest of the three: he can go along at once.</summary>
-        public bool TakeIn(int kind)
-        {
-            if (Owns(kind) || RoadKits.Of(kind) == null || Paper < GuestPrice(kind)) return false;
-            Paper -= GuestPrice(kind);
-            Has[kind] = 1;
-            Tells(kind);
-            Steps[kind] = Math.Max(Steps[kind], Weakest);
-            return true;
-        }
-
-        /// <summary>One goes in another's place, and that one has his at the inn. False: he goes already, he is not his, or the other one does not go.</summary>
+        /// <summary>One goes in another's place, and that one stays at home. False: he goes already, he is not his, or the other one does not go.</summary>
         public bool Swap(int comes, int stays)
         {
             int at = Array.IndexOf(Team, stays), from = Array.IndexOf(Rest, comes);
@@ -219,19 +148,7 @@ namespace Drakepg.Rules
             return true;
         }
 
-        /// <summary>His other weapon is bought, and he takes it in his hand.</summary>
-        public bool Forge(int kind)
-        {
-            var kit = RoadKits.Of(kind);
-            int cost = ArmPrice(kind);
-            if (kit == null || kit.Arms < 2 || !Owns(kind) || Arms[kind] > 0 || Paper < cost) return false;
-            Paper -= cost;
-            Arms[kind] = Holds[kind] = 1;
-            Tells(kind);
-            return true;
-        }
-
-        /// <summary>He takes this weapon in his hand: his first one, or the other if it is bought.</summary>
+        /// <summary>He takes this weapon in his hand: his first one, or the other if it is his.</summary>
         public bool Hold(int kind, int arm)
         {
             if (arm != 0 && (arm != 1 || Arms[kind] == 0) || Holds[kind] == arm) return false;
@@ -245,7 +162,7 @@ namespace Drakepg.Rules
         /// <summary>A fight is over: what fell stays; the next one won opens the one behind it. One he has won before he may win again.</summary>
         public void Bank(RoadFight fight, int stop)
         {
-            Paper += fight.Paper;
+            Bring(fight.Paper, fight.Done);
             Fights++;
             for (int i = 0; i < Stops.Length; i++) Stops[i] += fight.Stops[i];
             if (fight.Shows >= 0) News[fight.Shows] = 0;
@@ -263,8 +180,6 @@ namespace Drakepg.Rules
             Won = Math.Min(Won, RoadKits.Road.Length);
             Giants = 0;
             Best = Math.Max(0, Math.Min(1, Best));
-            Town = Math.Max(0, Math.Min(2, Town));
-            Met &= Town == 0 ? 0 : Town == 1 ? 1 : 3;
             Array.Resize(ref News, MaskClimb.Kinds);
             for (int i = 0; i < News.Length; i++) News[i] = RoadKits.Of(i) != null ? Math.Max(0, News[i]) : 0;
             if (Fresh >= 0 && Fresh < News.Length && RoadKits.Of(Fresh) != null) News[Fresh] = Math.Max(1, News[Fresh]);
@@ -289,7 +204,7 @@ namespace Drakepg.Rules
             bool whole = Team != null && Team.Length == RoadKits.First.Length;
             for (int i = 0; whole && i < Team.Length; i++) whole = Team[i] >= 0 && Team[i] < Has.Length && Owns(Team[i]) && Array.IndexOf(Team, Team[i]) == i;
             if (!whole) Team = Array.ConvertAll(RoadKits.First, k => k.Kind);
-            // At the inn the other three.
+            // At home the other three.
             whole = Rest != null && Rest.Length == RoadKits.Guests.Length;
             for (int i = 0; whole && i < Rest.Length; i++) whole = RoadKits.Of(Rest[i]) != null && !Goes(Rest[i]) && Array.IndexOf(Rest, Rest[i]) == i;
             if (!whole)
@@ -299,6 +214,7 @@ namespace Drakepg.Rules
                 foreach (var some in new[] { RoadKits.Guests, RoadKits.First }) foreach (var k in some) if (!Goes(k.Kind)) Rest[n++] = k.Kind;
             }
             KeepUp();
+            MendTree();
         }
     }
 }

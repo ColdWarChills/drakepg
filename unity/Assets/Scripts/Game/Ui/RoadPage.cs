@@ -68,7 +68,7 @@ namespace Drakepg
             shake = shine = called = 0;
             steps = StepsNow;
             RoadCut.Word(body, In, 29, ClimbBook.MaskNames[kind], 34, RoadCut.Of(kind), 0, true);
-            wants = RoadCut.Word(body, In + 1, 57, "", 16, RoadCut.Red, 0, false, true);
+            wants = RoadCut.Word(body, In + 1, 57, "", 16, RoadCut.Under, 0, false, true);
             numbers = new Numbers(body, 214);
             Twigs();
             tree = new RoadTree(body, 0, TreeY, kind, steps + 1, gains.Next);
@@ -147,13 +147,13 @@ namespace Drakepg
                 }
             }
 
-            public void Say(string blow, int health, int hits, int healthThen, int hitsThen, bool next)
+            public void Say(string blow, int health, int hits, int healthThen, int hitsThen, bool next, string each)
             {
                 what.text = blow;
                 now[0].text = health.ToString();
-                now[1].text = hits.ToString();
+                now[1].text = next ? hits.ToString() : hits + each;
                 then[0].text = healthThen.ToString();
-                then[1].text = hitsThen.ToString();
+                then[1].text = hitsThen + each;
                 for (int i = 0; i < 2; i++) arrows[i].style.display = then[i].style.display = next ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
@@ -344,34 +344,33 @@ namespace Drakepg
             foreach (var c in cards) c.Say();
             Swaps();
             bool his = gains.Owns(kind);
-            // What is not to be had yet says what it will cost: a won fight opens it, the paper buys it.
-            int arms = RoadGains.ArmPrice(kind), comes = RoadGains.GuestPrice(kind);
-            if (arm > 0 && gains.Arms[kind] == 0)
-            {
-                if (gains.Smith) Gold(RoadTold.Weapon(kind, arm), arms, false);
-                else Gold($"After {RoadGains.SmithAfter} fights: {(arms == 0 ? "free" : arms + " paper")}", -1, false);
-            }
-            else if (!his)
-            {
-                if (gains.There(kind) && gains.Inn) Gold("Recruit", comes, false);
-                else Gold($"After {(gains.There(kind) ? RoadGains.InnAfter + " fights" : "fight " + RoadGains.ThirdAfter)}: {comes} paper", -1, false);
-            }
+            if (arm > 0 && gains.Arms[kind] == 0) Fresh(RoadThing.Arm(kind), RoadTold.Weapon(kind, arm));
+            else if (!his) Fresh(kind, "Recruit");
             else if (gains.Waits(kind)) Gold("Choose one, you can always change", -1, false);
             else if (gains.Full(kind)) Gold($"Level {RoadGains.Levels}", -1, false);
             else Gold($"Level {steps + 1}", gains.Price(kind), true);
             Figures();
         }
 
+        /// <summary>It is not his yet: a gift of the open bud, for sale in the shop, or not to be had before its bud opens.</summary>
+        void Fresh(int thing, string what)
+        {
+            var where = gains.Where(thing);
+            if (where == RoadWhere.Bud) Gold("Take", 0, false);
+            else if (where == RoadWhere.Shop) Gold(what, RoadThing.Price(thing), false);
+            else Gold(RoadTold.Grows(gains, thing) + (RoadThing.IsArm(thing) && !gains.Owns(kind) ? "" : " of the tree"), -1, false);
+        }
+
         void Figures()
         {
             bool next = over && gains.Owns(kind) && !gains.Full(kind) && (arm == 0 || gains.Arms[kind] > 0);
             int to = under > steps ? under : steps + 1;
-            numbers.Say(RoadTold.Blow(kind, arm), HealthAt(steps), BlowAt(steps), HealthAt(to), BlowAt(to), next || under > steps);
-            // The next fight's own level: red until he has it.
+            numbers.Say(RoadTold.Blow(kind, arm), HealthAt(steps), BlowAt(steps), HealthAt(to), BlowAt(to), next || under > steps, RoadTold.Each(kind, arm));
+            // The level the next fight is made for, in the same words as on the sign that leads there.
             int fight = gains.Next;
             bool ready = steps >= fight;
-            wants.text = !gains.Owns(kind) ? "" : ready ? $"Ready for fight {fight + 1}" : $"Level {fight + 1} for fight {fight + 1}";
-            wants.style.color = ready ? RoadCut.Green : RoadCut.Red;
+            wants.text = !gains.Owns(kind) ? "" : ready ? $"Ready for fight {fight + 1}" : $"Fight {fight + 1} is for level {fight + 1}";
+            wants.style.color = ready ? RoadCut.Green : RoadCut.Under;
         }
 
         /// <summary>There is not enough paper for it.</summary>

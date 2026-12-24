@@ -5,50 +5,54 @@ using Object = UnityEngine.Object;
 namespace Drakepg
 {
     /// <summary>
-    /// The picture of the city between two fights (2026-12-24, his "a better menu, maybe a city like we used to, but everything
-    /// must be clear"): the painted city by night, whose houses light up ring by ring with every fight he wins, the round cards
-    /// the three stand on, and the road at its foot with the light up to where he has come (Resources/Fx/RoadTown.shader). What
-    /// stands on the road is RoadTownWay, what he presses under each of the three RoadTownCard, the inn and the smith RoadTownPlaces.
+    /// The picture of the town between two fights (2026-12-24, his "a better menu, maybe a city like we used to, but everything
+    /// must be clear", then "the city could use some overhaul"): a village of paper houses by night round one square, whose rings of
+    /// sky and houses light up from the great tree outward as it grows (RoadTownTree), the round cards somebody stands on, and the road
+    /// at its foot with the light up to where he has come (Resources/Fx/RoadTown.shader). What stands on the road is RoadTownWay, what
+    /// he presses under each of the three RoadTownCard, the stall RoadTownShop, who works by the tree RoadTownWork.
     /// </summary>
     internal sealed class RoadTownStage
     {
-        /// <summary>The line the three stand on, and where: by their number in the team, the one in front on the right.</summary>
-        public const float Feet = 407;
-        public static readonly float[] Stand = { 799, 621, 443 };
+        /// <summary>The line the three stand on, where, by their number in the team, the one in front on the right; and how big they are.</summary>
+        public const float Feet = 437, Big = .74f;
+        public static readonly float[] Stand = { 540, 392, 244 };
+        /// <summary>Where the great tree stands: the middle of its trunk on the ground.</summary>
+        public static readonly Vector2 Tree = new Vector2(740, 402);
         /// <summary>The middle of the road at its foot (as in the shader).</summary>
         public static float RoadY(float x) { float u = (x - 640) / 640; return 692 - 34 * u * u; }
 
-        /// <summary>So many fights' worth of houses are lit; up to where the road is; where its wood ends and its fen begins.</summary>
-        public float Won, Lit, Seam;
+        /// <summary>How far the tree has grown, 0 to 1: so far its light reaches; up to where the road is lit; where its wood ends and its fen begins.</summary>
+        public float Grown, Lit, Seam;
+        /// <summary>Light that runs once through the rings of the sky, 1 to 0 (a bud opens).</summary>
+        public float Beat;
         /// <summary>A round card somebody stands on: its middle, its size (0: it is not there), light on it for a moment.</summary>
         public sealed class Disc { public Vector2 At; public float Size, Shone; }
-        /// <summary>The three's by their place in the team, 3 to 5 those at the inn, 6 the one with the smith's weapon.</summary>
-        public readonly Disc[] Discs = new Disc[7];
-        public const int Inn = 3, Smith = 6;
-        /// <summary>The terraces the inn and the smith's stand on, over the roofs: the middle, how much of it is there.</summary>
-        public readonly Vector4[] Places = new Vector4[2];
+        /// <summary>The three's by their place in the team, 3 to 5 who works at home.</summary>
+        public readonly Disc[] Discs = new Disc[6];
+        public const int Home = 3;
         /// <summary>The lanterns' light: middle, how strong, how far. The sign's: middle, half its size; and how strong.</summary>
         public readonly Vector4[] Lamps = new Vector4[10];
         public Vector4 Sign;
         public float SignGlow;
 
-        static readonly int HeroId = Shader.PropertyToID("_TownHero"), PlaceId = Shader.PropertyToID("_TownPlace"), WayId = Shader.PropertyToID("_TownWay"), LampId = Shader.PropertyToID("_TownLamp"),
+        static readonly int HeroId = Shader.PropertyToID("_TownHero"), WayId = Shader.PropertyToID("_TownWay"), LampId = Shader.PropertyToID("_TownLamp"), BeatId = Shader.PropertyToID("_TownBeat"),
             SignId = Shader.PropertyToID("_TownSign"), GlowId = Shader.PropertyToID("_TownGlow"), PartId = Shader.PropertyToID("_Part"), CardId = Shader.PropertyToID("_Card");
-        readonly Vector4[] heroes = new Vector4[7];
+        readonly Vector4[] heroes = new Vector4[6];
         readonly Material[] materials = new Material[2];
         readonly Mesh[] sheets = new Mesh[2];
         float clock;
 
         public RoadTownStage(Transform world)
         {
-            for (int i = 0; i < Discs.Length; i++) Discs[i] = i < Stand.Length ? new Disc { At = new Vector2(Stand[i], Feet), Size = 1 } : new Disc();
-            // Warm light from the square, on whoever stands there.
-            PaperLight.Place(new Vector2(628, 330), 900, .6f, Design.Hex(0xfff0d2), .9f, new Color(.80f, .72f, .78f));
+            for (int i = 0; i < Discs.Length; i++) Discs[i] = i < Stand.Length ? new Disc { At = new Vector2(Stand[i], Feet), Size = Big } : new Disc();
+            // Warm light from the tree, on whoever stands there.
+            PaperLight.Place(new Vector2(Tree.x - 60, 330), 900, .6f, Design.Hex(0xfff0d2), .9f, new Color(.80f, .72f, .78f));
             PaperLight.Dark(Vector2.zero, 0, Color.white, 1, Vector4.zero);
             Shader.SetGlobalVector("_PaperFigure", new Vector4(1.1f, 1.05f, .97f, 1));
             var shader = Resources.Load<Shader>("Fx/RoadTown");
-            var day = Art.Get("bg_road_city");
-            var night = Art.Get("bg_road_city_night");
+            string key = Art.Has("bg_road_village") ? "bg_road_village" : "bg_road_city";
+            var day = Art.Get(key);
+            var night = Art.Get(key + "_night");
             if (shader == null || !shader.isSupported || day == null || night == null)
             {
                 // The painting as it is, with every light on.
@@ -102,6 +106,7 @@ namespace Drakepg
             clock += dt;
             PaperLight.Step(dt);
             foreach (var d in Discs) d.Shone = Mathf.Max(0, d.Shone - dt * 1.6f);
+            Beat = Mathf.Max(0, Beat - dt / 1.5f);
             Send();
         }
 
@@ -112,9 +117,9 @@ namespace Drakepg
             {
                 if (m == null) continue;
                 m.SetVectorArray(HeroId, heroes);
-                m.SetVectorArray(PlaceId, Places);
                 m.SetVectorArray(LampId, Lamps);
-                m.SetVector(WayId, new Vector4(Won, clock, Lit, Seam));
+                m.SetFloat(BeatId, Beat);
+                m.SetVector(WayId, new Vector4(Grown, clock, Lit, Seam));
                 m.SetVector(SignId, Sign);
                 m.SetFloat(GlowId, SignGlow);
             }

@@ -148,12 +148,12 @@ namespace Drakepg
             return lies;
         }
 
-        /// <summary>The line speaks of this block.</summary>
-        public void Tell(int size)
+        /// <summary>The line speaks of this block. `card`: as it would be with this one of his two skills, while the pointer is on it.</summary>
+        public void Tell(int size, int card = 0)
         {
             Told = size;
             for (int i = 0; i < marks.Length; i++) marks[i].style.opacity = i == size - 1 ? 1 : 0;
-            says.text = RoadTold.Does(kind, arm, size, RoadKits.Of(kind).Might * RoadGains.Power(steps), pick);
+            says.text = RoadTold.Does(kind, arm, size, RoadKits.Of(kind).Might * RoadGains.Power(steps), card > 0 ? card : pick);
         }
 
         // --- His weapons ---
@@ -196,9 +196,11 @@ namespace Drakepg
             public void Say()
             {
                 bool his = arm == 0 || of.gains.Arms[of.kind] > 0;
-                int cost = RoadGains.ArmPrice(of.kind);
-                price.text = his ? "" : !of.gains.Smith ? $"After {RoadGains.SmithAfter} fights" : cost == 0 ? "Free" : $"{cost} paper";
-                bool can = !his && of.gains.Smith && of.gains.Paper >= cost;
+                int thing = RoadThing.Arm(of.kind);
+                var where = of.gains.Where(thing);
+                int cost = where == RoadWhere.Bud ? 0 : RoadThing.Price(thing);
+                price.text = his ? "" : where == RoadWhere.Grows ? RoadTold.Grows(of.gains, thing) : cost == 0 ? "Free" : $"{cost} paper";
+                bool can = !his && where != RoadWhere.Grows && of.gains.Paper >= cost;
                 price.style.color = can ? RoadCut.Calls : RoadCut.Faint;
                 float foot = his ? TileH - 15 : TileH - 29;
                 Ui.Place(name, TileW * .5f, foot, .5f, .5f);

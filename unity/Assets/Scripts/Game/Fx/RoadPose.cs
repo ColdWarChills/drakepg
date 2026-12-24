@@ -113,6 +113,8 @@ namespace Drakepg
         int air = -1;
         bool home, anew;
         Move shown, carry;
+        /// <summary>Ram with the chain: what hangs on it is not swung through the road.</summary>
+        bool hooked;
         float cut;
         RoadAct doing;
         double doneAt;
@@ -169,7 +171,7 @@ namespace Drakepg
                 return m;
             }
             // He goes in head first, the axe held back; Frost's sword and Thorn's staff go down to the road.
-            if (kind == Ram) return n == 0 ? new Move(44, 12, 9, 4) : new Move(-20 - 4 * n, 22 + 2 * n, 10, 7 + n, 1 + .05f * n);
+            if (kind == Ram) return n == 0 ? new Move(hooked ? 14 : 44, 12, 9, hooked ? 0 : 4) : new Move(-20 - 4 * n, 22 + 2 * n, 10, 7 + n, 1 + .05f * n);
             if (kind == Frost) return n == 0 ? new Move(40, 12, 10, 3) : new Move(52 + 3 * n, 10 + 2 * n, 9 + 2 * n, 5 + n, 1 + .09f * n);
             if (kind == Thorn) return n == 0 ? new Move(24, 10, 9, 2) : new Move(44 + 3 * n, 9 + 2 * n, 8 + 2 * n, 5 + n, 1 + .09f * n);
             if (kind == Fire) return n == 0 ? new Move(22, 10, 9, 2) : new Move(24 + n, 10 + 2 * n, 9 + 2 * n, 2 + n, 1 + .09f * n);
@@ -193,8 +195,33 @@ namespace Drakepg
             return new Vector2(p.x, Mathf.Min(0, p.y));
         }
 
+        /// <summary>A block of a second weapon goes by what is thrown (Rules/RoadArms.cs): out with the chain or the line, then he hauls; Thorn shakes the
+        /// seeds out of his bag. Null: the others swing theirs like any blow.</summary>
+        Move? Throws(RoadUnit of, Move rest)
+        {
+            float t = (float)of.T, big = 1 + .05f * of.Size;
+            Move Between(Move a, Move b, float from, float to) => Move.Mix(a, b, Smooth(from, to, t));
+            if (kind == Ram)
+            {
+                // Thrown with the whole arm; then he leans back into it, until they are there.
+                const float back = (float)(RoadHook.Out + RoadHook.Back);
+                Move out_ = new Move(8, 13, 12, 1, big), pull = new Move(-38, -13, -12, 5, big);
+                return t < back ? Between(out_, pull, (float)RoadHook.Out * .8f, (float)RoadHook.Out + .12f) : Between(pull, rest, back, (float)of.Tail);
+            }
+            if (kind == Frost)
+            {
+                // Out with the line, up with the rod, and down with him.
+                const float up = .20f, down = (float)RoadCatch.Time;
+                Move out_ = new Move(34, 11, 10, 3, big), heave = new Move(-58, -12, -10, 0, big), slam = new Move(46, 14, 12, 6, big);
+                return t < up ? Between(out_, heave, (float)RoadCatch.Bites, up) : t < down ? Between(heave, slam, up + .05f, down) : Between(slam, rest, down + .03f, (float)of.Tail);
+            }
+            if (kind == Thorn) return Between(new Move(26, 9 + of.Size, 9 + of.Size, 2, big), rest, .08f, (float)of.Tail);
+            return null;
+        }
+
         Move Now(float dt, RoadUnit of, float lit, float cheer, float walks)
         {
+            hooked = kind == Ram && of.Arm == 1;
             var m = Rest(walks);
             m.Arm -= (kind == Stone ? 6 : kind == Fire ? 9 : 5) * lit;
             if (cheer > 0)
@@ -209,7 +236,7 @@ namespace Drakepg
                 // He raises it, and the last third of that is the blow: it lands as the rules count it, then he comes back.
                 float g = (float)of.Gather, s = (float)of.Strike, q = Mathf.Clamp01((g - .64f) / .36f), hit = of.Struck ? s * s * (3 - 2 * s) : q * q, raise = Smooth(0, .56f, g) * (1 - hit);
                 int n = Big(of.Doing, of.Size);
-                m = m * (1 - raise - hit) + High(n) * raise + Low(n) * hit;
+                m = of.Arm == 1 && of.Doing == RoadAct.Skill && of.Size < RoadFight.Round && Throws(of, m) is Move throws ? throws : m * (1 - raise - hit) + High(n) * raise + Low(n) * hit;
             }
             // Cut short by the next one: he goes on from where he is.
             if (of.Doing != doing || of.T < doneAt) { carry = shown + m * -1; cut = 1; }

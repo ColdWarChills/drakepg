@@ -20,7 +20,7 @@ namespace Drakepg.Rules
         const double Behind = 170, Next = .8, YardFrom = 760;
         /// <summary>px before him that are seen beside the page: nobody farther off is aimed at or struck. (Everybody in his place stands nearer.)</summary>
         const double YardSees = 560;
-        double room, cast = -9, bigs = -9;
+        double room, cast = -9;
 
         public static RoadFight ForYard(int seed = 5)
         {
@@ -72,7 +72,7 @@ namespace Drakepg.Rules
             }
             // Stone's wall is about whoever stands right before him, Ram runs at them, the others strike from afar.
             // Into the flames of the lantern they have walked already: those lie right before him.
-            room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : kind == Ram ? 120 : 160;
+            room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : kind == Ram && arm == 0 ? 120 : 160;
             return Stands;
         }
 
@@ -121,7 +121,7 @@ namespace Drakepg.Rules
             bool big = false;
             foreach (var f in Foes)
             {
-                if (f.Down || f.Air > 0 || f.Rolls > 0) continue;
+                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0) continue;
                 if (f.Of.Small) { if (!f.Walking) small--; }
                 else big |= !f.Walking && f.Ice <= 0;
             }

@@ -1,8 +1,8 @@
-// The city between two fights (2026-12-24, his "a better menu, maybe a city like we used to"; Game/Fx/RoadTownStage.cs). Two
-// quads: the painted city (_Part 0) and in front of it the road with its ten fights (_Part 1), worked out here so that its
-// light can run along it. Two pictures of the city lie on each other, one with every light on and its dark twin
-// (scripts/climb_town.py, night): between them is only light, and every fight he wins drives the dark farther out from the
-// square, house by house. All places are design px, y down.
+// The town between two fights (2026-12-24; Game/Fx/RoadTownStage.cs). Two quads: the painted village (_Part 0) and in front of
+// it the road with its ten fights (_Part 1), worked out here so that its light can run along it. Two pictures of the village lie
+// on each other, one with every light on and its dark twin (scripts/climb_town.py): between them is only light, and it comes
+// from the great tree: the more it has grown, the farther it reaches, ring by ring of the sky and house by house. All places
+// are design px, y down.
 Shader "Drakepg/RoadTown"
 {
     Properties
@@ -28,9 +28,9 @@ Shader "Drakepg/RoadTown"
             #include "UnityCG.cginc"
             sampler2D _MainTex, _Card;
             float _Part;
-            float4 _TownHero[7];    // a round card somebody stands on: x, y, the light on it just now, its size (0: none)
-            float4 _TownPlace[2];   // the inn's terrace and the smith's: the middle, how much of it is there
-            float4 _TownWay;        // fights won, 0 to 10; the clock; how far the road is lit (x); where the wood's sheet ends (x)
+            float4 _TownHero[6];    // a round card somebody stands on: x, y, the light on it just now, its size (0: none)
+            float4 _TownWay;        // how far the tree has grown, 0 to 1; the clock; how far the road is lit (x); where the wood's sheet ends (x)
+            float _TownBeat;        // light that runs once through the rings of the sky, 1 to 0
             float4 _TownLamp[10];   // a lantern's light: its middle, how strong, how far it reaches
             float4 _TownSign;       // the sign: its middle, half its size
             float _TownGlow;        // how much light it throws
@@ -87,64 +87,51 @@ Shader "Drakepg/RoadTown"
             {
                 float2 uv = float2(p.x / 1280, 1 - p.y / 720);
                 float3 day = tex2D(_MainTex, uv).rgb, card = tex2D(_Card, uv).rgb;
-                float won = _TownWay.x, all = saturate(won / 10), clock = _TownWay.y;
+                float grown = saturate(_TownWay.x), clock = _TownWay.y;
 
-                // The lit part: the square and the houses round it, and with every fight won a ring of houses more.
+                // The light comes from the tree: over the houses round it, farther with every leaf. It goes on house by house (the grain); on the
+                // bare floor and in the sky the same edge is wide and soft. Its crown and the square under it are never quite dark.
                 float grain = Patch(p * .055) * .6 + Patch(p * .13 + 17) * .4 - .5;
-                float far = length((p - float2(628, 392)) / float2(1, .66));
-                float reach = 405 + 60 * won, m = smoothstep(reach + 46, reach - 46, far + grain * 170);
-                float tower = length(p - float2(638, 120)) / 175;
-                m = max(m, smoothstep(1.6, .2, tower) * (.55 + .45 * all));
-                m = max(m, .05 + .20 * all);
+                float rim = min(p.x, 1280 - p.x), off = abs(p.x - 660), front = 391 + 46 * saturate((off - 120) / 230);
+                float house = smoothstep(-12, 12, p.y - (128 + .2 * rim + .0004 * rim * rim)) * (1 - smoothstep(-4, 4, p.y - front)) * smoothstep(90, 140, off);
+                float far = length((p - float2(740, 400)) / float2(1, .66)), soft = lerp(200, 46, house);
+                float m = 1 - smoothstep(-1, 1, (far + grain * 170 * house - (190 + 860 * grown)) / soft);
+                float sky = length(p - float2(740, 165));
+                m = max(m, (1 - smoothstep(.2, 1.6, sky / 175)) * (.55 + .45 * grown));
+                m = max(m, (1 - smoothstep(.45, 1.15, length((p - float2(640, 480)) / float2(560, 130)))) * (.50 + .40 * grown));
+                m = max(m, .06 + .20 * grown);
+                // A bud opens: light runs out through all of it once.
+                float run = (1 - _TownBeat) * 1150;
+                float wave = _TownBeat * exp(-pow((sky - run) / 90, 2));
+                m = saturate(m + .7 * wave);
 
                 // Bare card in the night: ink, slate, moonlight; and here and there somebody is awake.
                 float t = card.r * 1.9;
                 float3 night = float3(.034, .032, .115);
                 night += (float3(.150, .165, .345) - night) * saturate(t);
                 night += (float3(.440, .510, .745) - float3(.150, .165, .345)) * saturate(t - 1);
-                float3 col = night * (1 - m) + day * m * (1 + .10 * all);
+                float3 col = night * (1 - m) + day * m * (1 + .10 * grown + .35 * wave);
                 float burn = smoothstep(0, .07, Patch(p * .034 + 5.3) - .60) * (1 - m);
                 burn *= .9 + .1 * sin(clock * 1.7 + 40 * Patch(p * .1));
                 col += (float3(1, .74, .36) * card.g + float3(1, .52, .20) * card.b * .42) * burn;
 
+                // The tree's own light: behind its crown, and on the square under it.
+                float g = 1 - saturate(length((p - float2(740, 150)) / float2(500, 250)));
+                float s1 = pow(g, 1.5) * (.05 + .62 * grown);
+                g = 1 - saturate(length((p - float2(740, 440)) / float2(620, 120)));
+                s1 += pow(g, 1.5) * .20 * grown;
+                col = 1 - (1 - saturate(col)) * (1 - saturate(s1) * float3(1, .62, .20));
+
                 // The houses right behind the road sink into the dusk, so that what stands on it is read first.
-                float up = (RoadY(p.x) - 24 - p.y) / 150, s = max(abs(p.x - 628) - 60, 0) / 70;
-                col *= 1 - (1 - smoothstep(0, 1, up)) * (.62 - .22 * Lit(p.x)) * (1 - .6 * exp(-s * s)) * (1 - float3(.051, .047, .2));
+                float up = (RoadY(p.x) - 24 - p.y) / 110;
+                col *= 1 - (1 - smoothstep(0, 1, up)) * (.55 - .22 * Lit(p.x)) * (1 - float3(.051, .047, .2));
                 // Under the count at the top left.
                 col *= 1 - .55 * exp(-pow(p.x / 230, 2) - pow(p.y / 90, 2)) * (1 - float3(.02, .024, .1));
 
                 col = Burn(saturate(col), p);
 
-                // The inn and the smith's stall stand on a terrace of their own over the roofs: a sheet of card, paved in the light of its house.
-                [unroll] for (int k = 0; k < 2; k++)
-                {
-                    float4 a = _TownPlace[k];
-                    if (a.z < .01 || abs(p.x - a.x) > 230 || abs(p.y - a.y) > 90) continue;
-                    float2 R = float2(177, 45) * a.z;
-                    const float Step = 9;
-                    float2 q = p - a.xy;
-                    float shade = 1 - smoothstep(-14, 26, Oval(q - float2(0, Step + 9), R + float2(12, 6)));
-                    col *= 1 - .66 * shade * (1 - float3(.20, .13, .22));
-                    float3 far_ = k == 0 ? float3(.352, .250, .392) : float3(.418, .262, .282), near_ = k == 0 ? float3(.792, .600, .604) : float3(.868, .634, .430);
-                    float side = max(max(abs(q.x) - R.x, -q.y), q.y - Step);
-                    side = min(side, Oval(q - float2(0, Step), R));
-                    col = lerp(col, far_ * float3(.62, .56, .66), On(side, px));
-                    float d = Oval(q, R), in_ = On(d, px);
-                    float2 door = (q - (k == 0 ? float2(0, -8) : float2(-34, -8))) / float2(118, 30);
-                    float3 face = lerp(far_, near_, exp(-dot(door, door)));
-                    // Rings of paving stones.
-                    float ring = length(q / R), row = ring * 5, bow = atan2(q.y / R.y, q.x / R.x);
-                    float seam = min(abs(frac(row) - .5) * -1 + .5, abs(frac(bow * (3 + 3 * floor(row)) / 3.14159) - .5) * -1 + .5);
-                    face *= 1 - .13 * smoothstep(.09, .02, seam) * step(.2, ring);
-                    // Under the house itself it is dark.
-                    float2 under = (q - (k == 0 ? float2(1, -21) : float2(-42, -25))) / float2(92, 11);
-                    face *= 1 - .50 * exp(-dot(under, under)) * (1 - float3(.25, .15, .2));
-                    col = lerp(col, face, in_);
-                    col = lerp(col, saturate(face * 1.25 + .14), exp(-pow((d + 1.3) / 1.1, 2)) * .7 * in_);
-                }
-
                 // Whoever stands here stands on a round card.
-                [unroll] for (int h = 0; h < 7; h++)
+                [unroll] for (int h = 0; h < 6; h++)
                 {
                     float3 a = _TownHero[h].xyz;
                     float s = _TownHero[h].w;
