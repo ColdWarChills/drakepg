@@ -741,7 +741,7 @@ Shader "Drakepg/PaperStack"
             #if defined(CUT_SET)
                 float2 off = float2(0, thick / _How.w);
             #else
-                float2 off = float2(_PaperMid.x - i.at.x > 1500 ? .45 : -.45, .9) * thick * 1.7;
+                float2 off = float2(_PaperMid.x - i.at.x > 1200 ? .45 : -.45, .9) * thick * 1.7;
             #endif
                 if (_Go.w != 0) off = rot(off, -_Go.w);
                 [unroll] for (int z = 0; z < SHEETS; z++) d[z] = s[z] = -1000;

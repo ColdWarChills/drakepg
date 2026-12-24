@@ -149,11 +149,11 @@ namespace Drakepg
 
         void Choose(int kind)
         {
-            if (!Ready) return;
+            if (!Ready || Asked()) return;
             if (kind == about) { blocks.Tell(3); Show(3, 0, false); return; }
             int from = shelf.PlaceOf(kind) > shelf.PlaceOf(about) ? 1 : -1;
             Sfx.Play("page");
-            comes = asks = -1;
+            comes = -1;
             script = null;
             tries = -1;
             about = kind;
@@ -170,12 +170,18 @@ namespace Drakepg
         /// <summary>He has another weapon in his hand: that is another body, in the same place.</summary>
         void Dress()
         {
+            Holds();
+            hero.Paid();
+            Said();
+        }
+
+        /// <summary>His body with what is in his hand now, and no more.</summary>
+        void Holds()
+        {
             script = null;
             scene.Send(hero);
             Fight.Enter(about, Steps, Arm, Worn, at);
             Bring();
-            hero.Paid();
-            Said();
         }
 
         void Said()
@@ -320,12 +326,14 @@ namespace Drakepg
             int kind = about, cost;
             if (tries > 0 || !gains.Owns(kind))
             {
-                bool weapon = tries > 0;
+                bool weapon = tries > 0 && gains.Owns(kind), tried = tries > 0 && !weapon;
                 cost = weapon ? RoadKits.Of(kind).ArmPrice : 0;
                 if (weapon ? !gains.Buy(kind) : !gains.Take(kind)) { No(); return; }
                 tries = -1;
+                // The other weapon he only tried: he joins with his own in his hand.
+                if (tried) Holds();
                 // He turns over, on the road and in the row of the six. As soon as that is seen it is asked who stays at home for him.
-                if (!weapon) hero.TurnsOver(0, "rare");
+                if (!weapon) { hero.TurnsOver(0, "rare"); hero.Step(0, false); }
                 Done(weapon ? "bought" : "took_in", cost, () => { if (weapon) Sfx.Play("rare", 1.1f); });
                 shelf.Anew(kind, !weapon);
                 if (!weapon) asks = .8f;
@@ -407,16 +415,24 @@ namespace Drakepg
         // --- Who goes along ---
 
         /// <summary>He is to go along.</summary>
-        void Team() { if (Ready) Ask(); }
+        void Team() { if (Ready) Ask(asks >= 0); }
 
-        /// <summary>Three fight: who stays at home for him?</summary>
-        void Ask()
+        /// <summary>Three fight: who stays at home for him? `anew`: he has just come out of the tree.</summary>
+        void Ask(bool anew)
         {
             asks = -1;
             if (leaving || !gains.Owns(about) || gains.Goes(about)) return;
             Sfx.Play("page");
-            panel = RoadStay.Page(Root, gains, about, false, false, Stays, Shut);
+            panel = RoadStay.Page(Root, gains, about, false, anew, Stays, Shut);
             paper.Front();
+        }
+
+        /// <summary>He has just been taken in and whatever is pressed now comes before the question: it is asked at once, or it would never be, and he would stand at
+        /// home without a word. True: it stands there now.</summary>
+        bool Asked()
+        {
+            if (asks >= 0) Ask(true);
+            return panel != null;
         }
 
         /// <summary>This one does, and he goes along. It is to be seen in the row of the six: the two leap past each other, and under each stands where he is now.</summary>
@@ -468,7 +484,7 @@ namespace Drakepg
         {
             time += dt;
             StepShow(dt);
-            if (asks >= 0 && (asks -= dt) < 0) Ask();
+            if (asks >= 0 && (asks -= dt) < 0) Ask(true);
             if (comes >= 0 && (comes -= dt) < 0) blocks.Lands();
             scene.Play(dt);
             scene.Draw(dt, -1, at + Shift);
@@ -484,7 +500,7 @@ namespace Drakepg
 
         void Back()
         {
-            if (leaving || !InputEnabled) return;
+            if (leaving || !InputEnabled || Asked()) return;
             leaving = true;
             Sfx.Play("page", .9f);
             GameRoot.I.Go(new RoadTown(), .12f);

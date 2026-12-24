@@ -122,10 +122,11 @@ namespace Drakepg
             RoadCut.Word(plate, w * .5f, h * .5f - .5f, $"Level {RoadGains.PickAt + 1}", 17, RoadCut.Ink, .5f, false, true);
         }
 
-        /// <summary>A blank skill is pressed, or his round block (`round`) before it is his: the word that says when it comes gives a hop.</summary>
+        /// <summary>A blank skill is pressed, or his round block (`round`) before it is his: the word that says when it comes gives a hop. Where his level is there
+        /// already and only he is missing, that is the word on the gold.</summary>
         public void Hint(bool round)
         {
-            if (round ? steps > 0 : plate == null) return;
+            if (round ? steps > 0 : plate == null && gains.Owns(kind)) return;
             this.round = round;
             hop = 1;
             Sfx.Play("tap", .9f);
@@ -372,8 +373,9 @@ namespace Drakepg
             Goes();
             foreach (var c in cards) c.Say();
             bool his = gains.Owns(kind);
-            if (arm > 0 && gains.Arms[kind] == 0) Gold(his ? RoadTold.Weapon(kind, arm) : RoadTold.Needs(kind), his ? RoadKits.Of(kind).ArmPrice : -1, false);
-            else if (!his && gains.Open) Gold("Take", 0, false);
+            // Who is free now is that, whatever he tries in his hand.
+            if (!his && gains.Open) Gold("Take", 0, false);
+            else if (arm > 0 && gains.Arms[kind] == 0) Gold(his ? RoadTold.Weapon(kind, arm) : RoadTold.Needs(kind), his ? RoadKits.Of(kind).ArmPrice : -1, false);
             else if (!his) Gold($"Next hero: {gains.Until} more paper", -1, false);
             else if (gains.Waits(kind)) Gold("Choose one, you can always change", -1, false);
             else if (gains.Full(kind)) Gold($"Level {RoadGains.Levels}", -1, false);
@@ -410,7 +412,7 @@ namespace Drakepg
             if (plate != null) plate.style.translate = new Translate(0, round ? 0 : up);
             hangs.style.translate = new Translate(0, round ? up : 0);
             shake = Mathf.Max(0, shake - dt * 3.2f);
-            gold.style.translate = new Translate(9 * shake * Mathf.Sin(shake * 22), over && can ? -2 : 0);
+            gold.style.translate = new Translate(9 * shake * Mathf.Sin(shake * 22), (over && can ? -2 : 0) + (plate == null && !round ? up : 0));
             if (shine > 0) { shine = Mathf.Max(0, shine - dt * 3); if (can) gold.MarkDirtyRepaint(); }
         }
     }
