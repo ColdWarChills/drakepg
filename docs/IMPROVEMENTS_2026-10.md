@@ -2658,3 +2658,52 @@ His words (10:40): "Build the city. Fusing mask is unintuitive currently. Waitin
 - **Read by fresh eyes before the hand-over** (two helpers, the code of the last mends): one fault of the rules, two arrows landing in the same moment stopped one blow twice; and seven places where for a moment words lay over each other or a line spoke of the wrong thing (two heroes paid while the bud opens, the monsters of a lantern flashing up when "Fight again" goes). All mended.
 - **Checked:** 933 tests in the editor, 930 passed, none failed, 3 skipped (they need moves baked on his PC); the town, the heroes' screen and the three weapons looked at in the running game and in the built one; a few fights driven once each to look at, none to tune a number; both of his files as they were. In the picture's own time half of fight 9's frames with all the new weapons took under 6.8 ms, 99 of 100 under 10.6 (15.2 before); what is longer in the editor, 30 to 90 ms, is the editor's own (its profiler), nothing of the game.
 - **Where:** rules `Rules/RoadGainsTree.cs`, `RoadGains.cs`, `RoadArms.cs`, `RoadFight.cs` (`Comes`, `Lunge`, `Breaks`), `RoadKits.cs`, `RoadPicks.cs`, `RoadSkills.cs`, `RoadYard.cs`; the town `Screens/RoadTown.cs`, `Fx/RoadTownTree.cs`, `RoadTownBud.cs`, `RoadTownShop.cs`, `RoadTownWork.cs`, `RoadTownStage.cs`, `Ui/RoadTownCard.cs`, `RoadTownThing.cs`, `RoadTownWay.cs`, `Resources/Fx/RoadTown.shader`; the weapons `Fx/RoadFxArms.cs`; the heroes' screen `Screens/RoadHeroes.cs`, `Ui/RoadPage.cs`, `RoadBlocks.cs`, `RoadShelf.cs`, `RoadTold.cs`; pictures by `scripts/climb_tree.py` (`Resources/Data/tree.json`), `climb_town.py`, `climb_weapons.py`; tests `ClimbRoadTownTests.cs`, `ClimbRoadArmTests.cs`, `ClimbRoadPickTests.cs`, `ClimbRoadTests.cs`. Gone: `Fx/RoadTownPlaces.cs` (inn and smith).
+
+## 2026-12-24  •  The heroes' road: the town, made simple
+
+- **His words** (about 20:57, after playing the town with the great tree): "So currently I still feel like I see too much info in city. the UI and UX is still rather complicated, I see 1 2 3 4, don't know what that means, I see go fight. Lanter frost thron? what is that? Choose one chain hook or paper? why is that?"
+- **What his own file said** (read, not touched): fight 5 lost three times with level 2 heroes and 225 to 328 paper unspent, nothing ever bought, no won fight fought again. What counted most, a level, was one of about 60 words and numbers in the street.
+- **What one sees now** (looked at in the running game with a copy of his file): 11 words and numbers. The three with "Heroes" under them, one sign "Fight 5 of 10" and who waits there, "Shop", and under the tree's flower "New hero" or "Next hero" with a bar. One thing at a time is gold, the next thing to do.
+- **His four questions, and what became of them:**
+
+  | He asked | It was | Now |
+  |---|---|---|
+  | "I see 1 2 3 4" | the lanterns of the fights won | gone from the street; in the menu, "Earlier fights", each with who stands there and what it brings |
+  | "I see go fight" | a sign with the fight's name, "Go" and "For level 5" | "Fight 5 of 10" |
+  | "Lanter frost thron? what is that?" | what lay in the shop, a weapon and two heroes, with prices, in the street | one word, "Shop"; inside only weapons, each in its hero's hand, with what it does |
+  | "Choose one chain hook or paper? why is that?" | the two gifts of a bud | gone: the tree brings new heroes and nothing else |
+
+- **The rules that went with it** (told to him in one line each, "say stop if wrong"):
+
+  | | Before | Now |
+  |---|---|---|
+  | The tree | six buds, each with two things, one free, the other to the shop | blossoms at 100, 310 and 700 paper brought home: one of the heroes who are not his yet, free, his pick; the others come later |
+  | The shop | whatever he had passed over in the tree | the second weapon of every hero he has, 70 paper each |
+  | Those at home | two scraps and one for each level a fight | the same |
+  | What cannot be used yet | shut, with a line that said when | not there: the tree speaks from the second fight on, the shop from the third |
+
+- **What is gold** (`RoadTown.Now`): a new hero; then "Level up" as long as one of the three is under the level the next fight is made for and it can be paid ("Choose a skill" when that waits); then the shop, once, for what he could pay; else the fight. So no hero has a gold edge in the town any more, however strong he is.
+- **A choice has a page of its own** (`RoadTownPanel`), only between things of one kind: the town goes dim, a title says what is chosen, one gold button on each card. Whoever joins leads to his own page, where "Swap with" is gold until he goes along.
+- **Clear or not** (his "do a check when made if all is clear"): three kinds of fresh AI helpers saw one picture for a few seconds and had to say of every word whether they were sure, guessed or had no idea: first the full town, then the simple one, then the mended one; four more walked through it page by page. The same afternoon helpers had given the full town mostly 7 to 9, and he found it confusing, so this time it was asked about first, in the same words: 3, 4 and 5.
+
+  | | The full town | The simple one | After the mending |
+  |---|---|---|---|
+  | one look, three viewers | 3, 4, 5 | 5, 7, 7 | 6, 8, 8 |
+  | an art director | 4 | 8 | 8, and the one they would put on the store page |
+
+- **What they stumbled over, and what it is now:**
+
+  | Stumbled over | Now |
+  |---|---|
+  | "New hero" stood at the tree's foot, away from the flower it speaks of | it hangs by a string from the flower's stem |
+  | gold edges of stronger heroes looked like something to press | gone in the town |
+  | Stone just stood there | he breaks a rock, and paper lies beside it |
+  | "New skill" was taken for something just won | "Choose a skill" |
+  | who a hero at home is and what he brings lay half under the tree's sign | at his feet, as every word of the town |
+  | the shop hung before the houses, their feet showed under it; Frost's sword ran behind Ram's horn | it stands on the square, the three have room |
+  | a new hero at level 3 or more had two gold things on his page | first "Swap with", then the skill |
+
+- **What still made them ask** (left as it is): what paper is for and whether the new hero costs any (the page says "Free"), and on the heroes' screen, which one of them saw for the first time, "far too much at once" (5 of 10).
+- **Mended on the way:** a file from before the tree keeps Stone's hammer and what was paid, also when nothing else is left in it; with more heroes than blossoms the bar to the next one moves at once; the shop calls only for what can be paid.
+- **Checked:** 935 tests in the editor, 932 passed, none failed, 3 skipped (they need moves baked on his PC); the town looked at page by page with a copy of his file, as a new player, after the first fight and with all six heroes; both of his files as they were; no fight was simulated.
+- **Where:** `Rules/RoadGainsTree.cs` (`Ripe`, `Open`, `Away`, `Take`, `Goods`, `Offers`, `MendTree`, `MendBar`); `Screens/RoadTown.cs` (`Now`, `Join`, `Goods`, `Earlier`); new `Ui/RoadTownStrip.cs`, `Ui/RoadTownPanel.cs`, `Ui/RoadTownFoe.cs`; `Ui/RoadTownWay.cs`, `RoadTownThing.cs`, `Fx/RoadTownBud.cs`, `RoadTownShop.cs`, `RoadTownWork.cs`, `RoadTownStage.cs`, `Resources/Fx/RoadTown.shader`; `Ui/RoadPage.cs` (`Calls`); `Resources/Data/tree.json` and `scripts/climb_tree.py` (what hangs behind the wood comes only when something green lies before it); tests `ClimbRoadTownTests.cs`, `ClimbRoadStoreTests.cs`. Gone: `Ui/RoadTownCard.cs`, the ten lanterns, the tags on the bud, prices in the street.

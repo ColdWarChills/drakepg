@@ -49,19 +49,17 @@ namespace Drakepg
 
         /// <summary>The paper that makes him stronger is still on its way: no gold edge yet.</summary>
         public bool Waits;
-        /// <summary>He stands in the city, on this line (null: on the road, in his lane); this deep in the picture.</summary>
+        /// <summary>No gold edge, however strong he is: in the town gold means one thing, what comes next.</summary>
+        public bool Plain;
+        /// <summary>He stands in the town, on this line (null: on the road, in his lane); this deep in the picture.</summary>
         public float? Stands;
         public int? Layer;
-        /// <summary>In the city: how big he is (at the inn he stands farther back), px he is up in a hop, how far he stands in the dusk (somebody
-        /// else's page is open).</summary>
-        public float Big = 1, Hop, Dark;
-        /// <summary>How far he has come up out of the ground, 0 to 1, like a page of a pop-up book: only his picture grows, he stands as ever.</summary>
-        public float Risen = 1;
+        /// <summary>In the town: how big he is (who works by the tree stands farther back).</summary>
+        public float Big = 1;
         const float WinkTime = .34f;
         float wink = -9;
-        /// <summary>In the city: he gives a hop, `wait` seconds from now ("here, look at me").</summary>
-        public void Wink(float wait = 0) => wink = -wait;
-        static readonly Color Dusk = new Color(.42f, .42f, .55f);
+        /// <summary>He gives a hop.</summary>
+        public void Wink() => wink = 0;
 
         /// <summary>He is gone from the picture.</summary>
         public void Drop()
@@ -137,7 +135,7 @@ namespace Drakepg
             float was = arc;
             arc = u > .5 && u < 1 ? Mathf.Sin((float)(u - .5) * 2 * Mathf.PI) * (46 + 26 * Of.Size) : 0;
             falls = was - arc > 30 ? was - arc : Mathf.MoveTowards(falls, 0, dt * 1100);
-            leap = Hop + (wink > 0 && wink < WinkTime ? 17 * Mathf.Sin(Mathf.PI * wink / WinkTime) : 0) + arc + falls;
+            leap = (wink > 0 && wink < WinkTime ? 17 * Mathf.Sin(Mathf.PI * wink / WinkTime) : 0) + arc + falls;
             return put;
         }
 
@@ -258,7 +256,7 @@ namespace Drakepg
             }
             else
             {
-                face.color = Color.Lerp(Color.Lerp(Color.white, Dusk, Dark), new Color(1.25f, .50f, .42f), sore * .8f);
+                face.color = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
                 MaskClimbScreen.CardOn(face, At.x, Floor, 3.5f, 6, 0, 1, .25f);
             }
             Shade(up, k * Design.PixelsPerUnit, 1);
@@ -274,9 +272,9 @@ namespace Drakepg
             sore = Mathf.Max(0, sore - dt * 4.5f);
             if (cheer > 0) cheer += dt;
             // A mask made stronger wears a gold edge, wider with every step; it grows on him when the paper comes, and goes when he falls.
-            float made = Waits ? Of.Steps - 1 : Of.Steps;
+            float made = Plain ? 0 : Waits ? Of.Steps - 1 : Of.Steps;
             gold = gold < 0 ? made : Mathf.MoveTowards(gold, made, dt * 1.8f);
-            body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8) + (4 + 1.2f * Mathf.Sin(time * 16)) * Heat, Mathf.Max(Heat, Smooth(0, 1, gold)) * (1 - Mathf.Clamp01(fallen * 3)) * (1 - .85f * Dark));
+            body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8) + (4 + 1.2f * Mathf.Sin(time * 16)) * Heat, Mathf.Max(Heat, Smooth(0, 1, gold)) * (1 - Mathf.Clamp01(fallen * 3)));
             Heats();
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
@@ -287,10 +285,10 @@ namespace Drakepg
             float x = X;
             At = new Vector2(x + shoved, Floor - (pose.Up + Side * .5f) * Big);
             root.position = Design.World(x + pose.Pan.x * Big, Floor + pose.Pan.y * Big);
-            root.localScale = new Vector3(Big, Big * Risen, 1);
+            root.localScale = new Vector3(Big, Big, 1);
             face.sortingOrder = fallen > 0 ? Design.Depth(Floor) - 400 : Order;
             if (edge != null) edge.sortingOrder = face.sortingOrder - 1;
-            var tint = Color.Lerp(Color.Lerp(Color.white, Dusk, Dark), new Color(1.25f, .50f, .42f), sore * .8f);
+            var tint = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
             if (fallen > 0)
             {
                 fallen += dt;
@@ -310,8 +308,8 @@ namespace Drakepg
             }
             // It begins a little under his soles, and right under them it is darkest, or he seems to hover.
             float unit = Design.PixelsPerUnit * Big;
-            MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x * Big, Floor - 6 * Big), -pose.Pan.y * Big, unit, unit * Risen, Side * Big * Risen, .8f);
-            float on = (1 - Mathf.Clamp01(pose.Up / 26)) * (1 - Mathf.Clamp01(fallen * 4)) * Mathf.Clamp01(Risen);
+            MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x * Big, Floor - 6 * Big), -pose.Pan.y * Big, unit, unit, Side * Big, .8f);
+            float on = (1 - Mathf.Clamp01(pose.Up / 26)) * (1 - Mathf.Clamp01(fallen * 4));
             MaskClimbScreen.LayShade(sole, Spot(), new Vector2(x + pose.Pan.x * Big, Floor), 0, 112 * Big, 26 * Big, 26 * Big, .85f * on, 1.5f, new Vector2(0, 1));
         }
 

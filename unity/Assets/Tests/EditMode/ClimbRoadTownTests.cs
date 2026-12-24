@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Drakepg.Tests
 {
     /// <summary>The town between the fights and what it sends out on the road (2026-12-24): the ones he takes in (Ram, Thorn, Frost), the other
-    /// weapon of the first three, who goes, and what of it is kept.</summary>
+    /// weapon each of them has, who goes, and what of it is kept.</summary>
     public class ClimbRoadTownTests
     {
         const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8;
@@ -675,24 +675,18 @@ namespace Drakepg.Tests
 
         // --- What is kept ---
 
-        /// <summary>Everything that was ever passed over lies in the shop.</summary>
-        static RoadGains Shopping(int paper, params int[] things) => new RoadGains { Paper = paper, Home = 5000, Gifts = RoadGains.Buds, Shop = things };
-        static int Arm(int kind) => RoadThing.Arm(kind);
-
         [Test]
-        public void ANewOneIsTakenInAsStrongAsTheWeakestAndGoesInAnothersPlace()
+        public void ANewOneJoinsAsStrongAsTheWeakestAndGoesInAnothersPlace()
         {
-            var g = Shopping(1000, Ram, Frost);
+            var g = new RoadGains { Paper = 10, Home = 5000 };
             g.Steps[Stone] = 4; g.Steps[Fire] = 2; g.Steps[Bow] = 3;
             Assert.IsFalse(g.Owns(Ram));
             Assert.IsFalse(g.Swap(Ram, Stone), "he is not his yet");
-            int price = RoadThing.Price(Ram), other = RoadThing.Price(Frost);
-            Assert.Greater(price, 0);
-            Assert.IsTrue(g.Buy(Ram));
-            Assert.AreEqual(1000 - price, g.Paper);
+            Assert.IsTrue(g.Take(Ram));
+            Assert.AreEqual(10, g.Paper, "it costs nothing");
             Assert.AreEqual(2, g.StepsOf(Ram));
-            Assert.AreEqual(other, RoadThing.Price(Frost), "each has his own price, whoever was taken in before");
-            Assert.IsFalse(g.Buy(Ram), "only once");
+            Assert.IsFalse(g.Take(Ram), "only once");
+            Assert.IsFalse(g.Take(Fire), "he was here from the first day on");
             Assert.IsFalse(g.Goes(Ram), "who stays at home for him is his to say");
             Assert.IsTrue(g.Swap(Ram, Stone));
             CollectionAssert.AreEquivalent(new[] { Ram, Fire, Bow }, g.Team);
@@ -703,38 +697,58 @@ namespace Drakepg.Tests
             CollectionAssert.AreEqual(new[] { Stone, Ram, Bow }, g.Three().Select(k => k.Kind));
             Assert.AreEqual(4, g.StepsOf(Stone), "nothing he was given is lost");
             CollectionAssert.AreEqual(new[] { Fire, Frost, Thorn }, g.Rest, "who stays has the place at home of the one who came");
-            g.Paper = RoadThing.Price(Frost) - 1;
-            Assert.IsFalse(g.Buy(Frost));
         }
 
         [Test]
         public void AWeaponIsBoughtOnceAndChangedForNothing()
         {
-            var g = Shopping(0, Arm(Fire));
-            Assert.IsFalse(g.Hold(Fire, 1), "not his yet");
-            Assert.IsFalse(g.Buy(Arm(Fire)), "there is no paper for it");
-            Assert.IsFalse(g.Buy(Arm(Stone)), "that one still grows on the tree");
-            int price = RoadThing.Price(Arm(Fire));
+            var g = new RoadGains();
+            int price = RoadKits.Fire.ArmPrice;
             Assert.Greater(price, 0);
+            Assert.IsFalse(g.Hold(Fire, 1), "not his yet");
+            Assert.IsFalse(g.Buy(Fire), "there is no paper for it");
+            g.Paper = 9999;
+            Assert.IsFalse(g.Buy(Ram), "nobody is here to hold it");
             g.Paper = price;
-            Assert.IsTrue(g.Buy(Arm(Fire)));
+            Assert.IsTrue(g.Buy(Fire));
             Assert.AreEqual(0, g.Paper);
             Assert.AreEqual(1, g.Holds[Fire], "he takes it at once");
             Assert.IsTrue(g.Hold(Fire, 0));
             Assert.IsTrue(g.Hold(Fire, 1));
             Assert.IsFalse(g.Hold(Fire, 1), "he holds it already");
             g.Paper = 9999;
-            Assert.AreEqual(price, RoadThing.Price(Arm(Fire)), "a price never changes");
-            Assert.IsFalse(g.Buy(Arm(Fire)), "only once");
-            CollectionAssert.IsEmpty(g.Shop);
+            Assert.IsFalse(g.Buy(Fire), "only once");
+            Assert.IsFalse(g.Sells(Fire));
             Assert.AreEqual(0, g.StepsOf(Fire), "a weapon is no level");
-            foreach (var k in RoadKits.All) if (k.Arms > 1) Assert.Greater(RoadThing.Price(Arm(k.Kind)), 0, "a weapon he passed over has a price");
+            foreach (var k in RoadKits.All) if (k.Arms > 1) Assert.AreEqual(price, k.ArmPrice, "they all cost the same");
+        }
+
+        [Test]
+        public void TheShopSellsTheWeaponsOfThoseHeHas()
+        {
+            var g = new RoadGains { Home = 5000 };
+            CollectionAssert.AreEqual(new[] { Stone, Fire, Bow }, g.Goods, "the three, as they walk");
+            Assert.IsFalse(g.Sells(Ram));
+            g.Take(Ram);
+            CollectionAssert.AreEqual(new[] { Stone, Fire, Bow, Ram }, g.Goods, "whoever joins, his lies there too");
+            g.Swap(Ram, Fire);
+            CollectionAssert.AreEqual(new[] { Stone, Ram, Bow, Fire }, g.Goods, "those who go come first");
+            // What is new there calls him once, and only when he can pay for it: a look without the paper does not count.
+            Assert.IsFalse(g.Offers || g.Eye());
+            g.Paper = 70;
+            Assert.IsTrue(g.Offers);
+            Assert.IsTrue(g.Eye());
+            Assert.IsFalse(g.Offers || g.Eye(), "he has seen it");
+            g.Take(Frost);
+            Assert.IsTrue(g.Offers, "Frost's is new");
+            g.Paper = 69;
+            Assert.IsFalse(g.Offers);
         }
 
         [Test]
         public void AFightSaysWhatFallsThere()
         {
-            // What "Fight again" promises is what he finds: everybody felled, nobody's helper counted.
+            // What "Earlier fights" promises is what he finds: everybody felled, nobody's helper counted.
             for (int fight = 0; fight < RoadKits.Road.Length; fight++)
             {
                 int pays = RoadKits.Pays(fight);
@@ -761,7 +775,7 @@ namespace Drakepg.Tests
             Assert.AreEqual(38, g.Paper);
             Assert.AreEqual(-1, g.Fresh);
             Assert.AreEqual(1, g.Arms[Stone], "the smith had it ready for him, for nothing");
-            CollectionAssert.DoesNotContain(g.Shop, Arm(Stone), "so it is not sold to him");
+            Assert.IsFalse(g.Sells(Stone), "so it is not sold to him");
             // What cannot be: twice the same, somebody who is not his, a mask without a body, a weapon he never bought.
             foreach (var wrong in new[] { new[] { 6, 6, 0 }, new[] { 6, 1, 8 }, new[] { 6, 1, 2 }, new[] { 6, 1 }, new[] { 6, 1, 99 } })
             {
@@ -778,7 +792,7 @@ namespace Drakepg.Tests
             g.Team = new[] { 0, 1, 8 };
             g.Mend();
             CollectionAssert.AreEqual(new[] { 0, 1, 8 }, g.Team, "what can be stays as it is");
-            // Everybody has one place: with the three, or at the inn.
+            // Everybody has one place: with the three, or at home.
             foreach (var wrong in new[] { null, new int[2], new[] { 6, 6, 5 }, new[] { 8, 5, 3 }, new[] { 6, 5, 2 } })
             {
                 g.Rest = wrong;
@@ -796,91 +810,53 @@ namespace Drakepg.Tests
             var g = new RoadGains { Paper = 38, Fights = 1, Won = 1, Arms = null };
             g.Mend();
             Assert.AreEqual(0, g.Arms[Stone]);
-            // And a file from the town with the tree is left alone: there it is a gift, or a good.
+            // And a file from the town with the tree is left alone: there it is in the shop.
             g = new RoadGains { Home = 60, Fights = 5 };
             g.Mend();
             Assert.AreEqual(0, g.Arms[Stone]);
+            // Nor does a new game look like an old file when two fights have brought nothing.
+            g = new RoadGains { Fights = 2 };
+            g.Mend();
+            Assert.AreEqual((0, 0), (g.Arms[Stone], g.Home));
         }
 
         // --- The tree ---
 
         [Test]
-        public void ABudGivesOneOfTwoAndTheOtherLiesInTheShop()
+        public void ItBlossomsThreeTimesAndEachTimeOneJoinsHim([Values(0, 1, 2)] int first)
         {
             var g = new RoadGains();
-            Assert.IsFalse(g.Open);
-            Assert.AreEqual((Arm(Stone), Arm(Fire)), (g.Hangs(0), g.Hangs(1)), "one sees beforehand what grows there");
-            Assert.AreEqual(RoadWhere.Grows, g.Where(Arm(Stone)));
-            Assert.IsFalse(g.Take(Arm(Stone)), "it is still shut");
-            g.Home = 100;
-            Assert.IsTrue(g.Open);
-            Assert.AreEqual(RoadWhere.Bud, g.Where(Arm(Fire)));
-            Assert.AreEqual(RoadWhere.Grows, g.Where(Ram));
-            Assert.IsFalse(g.Take(Ram), "he hangs in the next one");
-            // What the heroes' screen says of what is not to be had yet.
-            Assert.AreEqual("In a later bud", RoadTold.Grows(g, Ram));
-            Assert.AreEqual("Needs Ram", RoadTold.Grows(g, Arm(Ram)), "no bud holds the weapon of somebody who is not his");
-            Assert.IsTrue(g.Take(Arm(Fire)));
-            Assert.AreEqual(1, g.Holds[Fire], "he holds it at once");
-            Assert.AreEqual(0, g.Paper, "it cost nothing");
-            Assert.AreEqual(RoadWhere.His, g.Where(Arm(Fire)));
-            Assert.AreEqual(RoadWhere.Shop, g.Where(Arm(Stone)));
-            Assert.IsFalse(g.Open, "one bud, one gift");
-            Assert.AreEqual((Ram, Frost), (g.Hangs(0), g.Hangs(1)));
-            g.Home = 180;
-            Assert.IsTrue(g.Take(Frost));
-            Assert.IsTrue(g.Owns(Frost));
-            CollectionAssert.AreEqual(new[] { Arm(Stone), Ram }, g.Shop);
-            // He buys what he passed over: it is gone from the shop and never comes back in a bud.
-            g.Paper = 70;
-            Assert.IsTrue(g.Buy(Arm(Stone)));
-            CollectionAssert.AreEqual(new[] { Ram }, g.Shop);
-            Assert.AreEqual((Arm(Bow), Thorn), (g.Hangs(0), g.Hangs(1)));
-        }
-
-        [Test]
-        public void EveryBudHoldsSomethingWhateverHeTakes([Values(0, 1)] int side, [Values(false, true)] bool buys)
-        {
-            var g = new RoadGains { Home = 5000 };
-            var seen = new System.Collections.Generic.List<int>();
-            for (int bud = 0; bud < RoadGains.Buds; bud++)
+            CollectionAssert.AreEqual(new[] { Ram, Frost, Thorn }, g.Away);
+            Assert.IsFalse(g.Take(Ram), "it is still shut");
+            foreach (int ripe in new[] { 100, 310, 700 })
             {
-                Assert.IsTrue(g.Open, "they open one after the other");
-                int left = g.Hangs(0), right = g.Hangs(1), one = side == 0 ? left : right;
-                Assert.AreNotEqual(RoadThing.None, left);
-                Assert.AreNotEqual(left, right);
-                if (one == RoadThing.None) one = left;
-                foreach (int thing in new[] { left, right })
-                {
-                    if (thing < 0) continue;
-                    CollectionAssert.DoesNotContain(seen, thing, "nothing hangs there twice");
-                    seen.Add(thing);
-                    if (RoadThing.IsArm(thing)) Assert.IsTrue(g.Owns(RoadThing.Kind(thing)), "a weapon has somebody to hold it");
-                }
-                int paper = g.Paper;
-                Assert.IsTrue(g.Take(one));
-                Assert.AreEqual(paper + (one == RoadThing.Pile ? RoadGains.PileIs : 0), g.Paper);
-                Assert.AreEqual(5000, g.Home, "paper out of the tree does not make it grow");
-                if (!buys) continue;
-                g.Paper = 5000;
-                foreach (int thing in g.Shop) Assert.IsTrue(g.Buy(thing));
-                CollectionAssert.IsEmpty(g.Shop);
+                g.Home = ripe - 1;
+                Assert.IsFalse(g.Open);
+                Assert.AreEqual(1, g.Until);
+                g.Home = ripe;
+                Assert.IsTrue(g.Open);
+                Assert.AreEqual((0, 1.0), (g.Until, g.Swells(g.Home)));
+                int who = g.Away[first % g.Away.Count];
+                Assert.IsTrue(g.Take(who));
+                Assert.IsTrue(g.Owns(who));
+                CollectionAssert.DoesNotContain(g.Away, who);
+                Assert.IsFalse(g.Open, "one blossom, one hero");
+                Assert.AreEqual((0, ripe), (g.Paper, g.Home), "and nothing is paid");
             }
-            Assert.IsFalse(g.Open);
-            Assert.AreEqual((RoadThing.None, RoadThing.None), (g.Hangs(0), g.Hangs(1)));
-            Assert.AreEqual(0, g.Until);
-            Assert.AreEqual(0, g.Swells(5000));
-            // And who buys only now: a mask brings his weapon into the shop with him.
-            g.Paper = 5000;
-            for (int i = 0; i < 9 && g.Shop.Length > 0; i++) Assert.IsTrue(g.Buy(g.Shop[0]));
-            foreach (var k in RoadKits.All) Assert.IsTrue(g.Owns(k.Kind) && (k.Arms < 2 || g.Arms[k.Kind] > 0), "in the end he can have everything: " + k.Kind);
+            CollectionAssert.IsEmpty(g.Away);
+            Assert.AreEqual((0, 0.0), (g.Until, g.Swells(5000)));
+            // In the end he can have everything, whomever he took first.
+            g.Paper = 6 * 70;
+            foreach (int kind in g.Goods) Assert.IsTrue(g.Buy(kind));
+            CollectionAssert.IsEmpty(g.Goods);
+            foreach (var k in RoadKits.All) Assert.IsTrue(g.Owns(k.Kind) && g.Arms[k.Kind] == 1, "kind " + k.Kind);
         }
 
         [Test]
         public void TheTreeGrowsWithWhatComesHomeAndNeverShrinks()
         {
             Assert.AreEqual(0, RoadGains.Grown(0));
-            Assert.AreEqual(1, RoadGains.Grown(950));
+            Assert.AreEqual(1, RoadGains.Grown(700), "whole with the last one who joins");
             Assert.AreEqual(1, RoadGains.Grown(9999));
             Assert.Greater(RoadGains.Grown(RoadKits.Pays(0)), .1, "the first fight already shows");
             var g = new RoadGains();
@@ -892,18 +868,18 @@ namespace Drakepg.Tests
             Assert.IsTrue(g.Give(Fire));
             Assert.AreEqual((10, 40), (g.Paper, g.Home), "what he spends stays on the tree");
             // The next one swells from where the last one opened.
-            g.Home = 140;
-            g.Gifts = 1;
+            g.Home = 205;
+            g.Take(Ram);
             Assert.AreEqual(.5, g.Swells(g.Home), 1e-9);
         }
 
         [Test]
         public void WhoStaysAtHomeBringsALittle()
         {
-            var g = Shopping(1000, Ram, Frost);
+            var g = new RoadGains { Home = 100 };
             Assert.AreEqual(0, g.Earns(Ram), "he is not his yet");
             Assert.AreEqual(0, g.Earns(Stone), "he goes along");
-            g.Buy(Ram);
+            g.Take(Ram);
             Assert.AreEqual(3, g.Earns(Ram));
             g.Steps[Ram] = 4;
             Assert.AreEqual(7, g.Earns(Ram), "a stronger one more");
@@ -934,38 +910,54 @@ namespace Drakepg.Tests
             g.Mend();
             Assert.AreEqual(282 + 4 * 30 + 90, g.Home);
             Assert.AreEqual(282, g.Paper);
-            Assert.AreEqual(2, g.Gifts, "the hammer and Ram were his gifts");
-            CollectionAssert.AreEqual(new[] { Arm(Fire), Frost }, g.Shop, "what hung beside them");
-            Assert.IsTrue(g.Open, "the third waits for him");
-            Assert.AreEqual((Arm(Bow), Thorn), (g.Hangs(0), g.Hangs(1)));
+            Assert.IsTrue(g.Open, "the second one can join");
+            CollectionAssert.AreEqual(new[] { Ram, Fire, Bow }, g.Goods);
             int home = g.Home;
             g.Take(Thorn);
             g.Mend();
-            Assert.AreEqual((home, 3), (g.Home, g.Gifts), "only once");
-            CollectionAssert.AreEqual(new[] { Arm(Fire), Frost, Arm(Bow) }, g.Shop);
-            // Nothing in the shop that cannot be.
-            g.Shop = new[] { Arm(Fire), Arm(Fire), Ram, 2, 99, -2, Arm(Frost), Frost };
+            Assert.AreEqual((home, false), (g.Home, g.Open), "only once");
+            g.Caught = g.Eyed = null;
             g.Mend();
-            CollectionAssert.AreEqual(new[] { Arm(Fire), Frost }, g.Shop);
-            g.Shop = null;
-            g.Caught = null;
+            Assert.AreEqual((MaskClimb.Kinds, MaskClimb.Kinds), (g.Caught.Length, g.Eyed.Length));
+            // Two were bought in those days and nothing else is left: the tree has blossomed for them, and the bar to the next one moves at once.
+            g = new RoadGains { Fights = 7, Won = 3, Has = Of((Ram, 1), (Frost, 1)) };
             g.Mend();
-            Assert.IsNotNull(g.Shop);
-            Assert.IsNotNull(g.Caught);
-            // One who has fought once and spent nothing: a small tree, no gift.
+            Assert.AreEqual((310, 390, 0.0), (g.Home, g.Until, g.Swells(g.Home)));
+            Assert.Greater(g.Swells(g.Home + 39), .09);
+            // One who has fought once and spent nothing: a small tree, still shut.
             g = new RoadGains { Paper = 53, Fights = 1, Won = 1 };
             g.Mend();
-            Assert.AreEqual((53, 0, false), (g.Home, g.Gifts, g.Open));
+            Assert.AreEqual((53, false), (g.Home, g.Open));
+            // Everything spent on one weapon, no level and no fight won: that paper counts for the tree as well.
+            g = new RoadGains { Fights = 3, Arms = Of((Fire, 1)) };
+            g.Mend();
+            Assert.AreEqual((RoadKits.Of(Fire).ArmPrice, 1), (g.Home, g.Arms[Stone]));
+        }
+
+        [Test]
+        public void AFileFromTheFullTownKeepsEverything()
+        {
+            // As his was the same evening, when buds still gave one of two things: the bow was one of them, Ram and the hammer older.
+            var g = new RoadGains { Paper = 328, Home = 538, Fights = 10, Won = 4, Steps = Of((Stone, 1), (Fire, 1), (Bow, 1), (Ram, 1)), Has = Of((Ram, 1)), Arms = Of((Stone, 1), (Bow, 1)),
+                Holds = Of((Stone, 1), (Bow, 1)), Team = new[] { Ram, Fire, Bow }, Rest = new[] { Stone, Frost, Thorn } };
+            g.Mend();
+            Assert.AreEqual((328, 538), (g.Paper, g.Home));
+            CollectionAssert.AreEqual(new[] { Ram, Fire, Bow }, g.Team);
+            Assert.AreEqual((1, 1), (g.Holds[Stone], g.Holds[Bow]));
+            Assert.IsTrue(g.Open, "a new hero waits for him");
+            CollectionAssert.AreEqual(new[] { Frost, Thorn }, g.Away);
+            CollectionAssert.AreEqual(new[] { Ram, Fire }, g.Goods);
+            Assert.IsTrue(g.Take(Frost));
+            Assert.AreEqual((162, 1), (g.Until, g.StepsOf(Frost)));
         }
 
         [Test]
         public void WhatIsNewIsWhatTheNextFightBeginsWith()
         {
-            var g = Shopping(1000, Frost, Arm(Stone), Arm(Fire));
-            g.Won = 2;
+            var g = new RoadGains { Paper = 1000, Home = 5000, Won = 2 };
             RoadFight Next(int stop) => new RoadFight(g.Three(), RoadKits.Road[stop], 5, g.Steps, g.Holds, fresh: g.Newest);
             Assert.AreEqual(-1, Next(2).Shows);
-            g.Buy(Frost);
+            g.Take(Frost);
             Assert.AreEqual(-1, Next(2).Shows, "he does not go yet");
             g.Bank(Next(2), 2);
             g.Swap(Frost, Bow);
@@ -981,18 +973,17 @@ namespace Drakepg.Tests
             g.Bank(fight, 2);
             Assert.AreEqual(-1, g.Newest, "once");
             // Two new things in one visit: the last one first, the other one in the fight behind it.
-            g.Buy(Arm(Stone));
-            g.Buy(Arm(Fire));
+            g.Buy(Stone);
+            g.Buy(Fire);
             Assert.AreEqual(Fire, Next(2).Shows);
             g.Bank(Next(2), 2);
             Assert.AreEqual(Stone, Next(2).Shows);
             g.Bank(Next(2), 2);
             Assert.AreEqual(-1, g.Newest);
             // Somebody new who stays at home does not hide it.
-            g = Shopping(1000, Ram, Arm(Stone));
-            g.Won = 2;
-            g.Buy(Arm(Stone));
-            g.Buy(Ram);
+            g = new RoadGains { Paper = 1000, Home = 5000, Won = 2 };
+            g.Buy(Stone);
+            g.Take(Ram);
             Assert.AreEqual(Stone, Next(2).Shows);
             // A file that knew only one.
             g = new RoadGains { Fresh = Stone, News = null };
@@ -1025,8 +1016,8 @@ namespace Drakepg.Tests
         [Test]
         public void WhoRestsKeepsUpWithTheWeakestOfTheThree()
         {
-            var g = Shopping(9000, Ram);
-            g.Buy(Ram);
+            var g = new RoadGains { Paper = 9000, Home = 5000 };
+            g.Take(Ram);
             foreach (int k in new[] { Stone, Fire, Bow, Stone, Fire, Bow }) Assert.IsTrue(g.Give(k));
             Assert.AreEqual(2, g.StepsOf(Ram));
             Assert.AreEqual(0, g.StepsOf(Frost), "he is not his yet");

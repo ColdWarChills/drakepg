@@ -20,7 +20,7 @@ namespace Drakepg
         public static readonly Color Faint = Design.Hex(0x503f2d);
         /// <summary>A small line that asks to be pressed: there is enough paper for it, or something waits to be chosen.</summary>
         public static readonly Color Calls = Design.Hex(0x9a5d00);
-        /// <summary>A level under the next fight's: the same on his card, on his page and on the sign that asks for it. No red: that read as an error.</summary>
+        /// <summary>A level under the next fight's, on his page and in his tree. No red: that read as an error.</summary>
         public static readonly Color Under = Design.Hex(0xb2440c);
 
         /// <summary>A mask's colour for its name on cream card.</summary>
@@ -187,64 +187,6 @@ namespace Drakepg
             ClimbSkin.Quad(ctx, new Rect(x + .6f, y + cut * .6f, 5, h - 1.2f * cut), shade, none, none, shade);
             Rim(ctx, slot, new Color(.42f, .32f, .20f, .55f), 1);
             Line(ctx, new Color(Light.r, Light.g, Light.b, .95f), 1.6f, new Vector2(x + cut, y + h + .4f), new Vector2(x + w - cut, y + h + .4f));
-        }
-
-        /// <summary>A round hole in a sheet: his block is not there yet. Its light glimmers in it, a dashed ring shows how big the block will be.</summary>
-        public static void Hole(MeshGenerationContext ctx, Vector2 at, float r, Color light)
-        {
-            // The sheet's cut edge catches the light at its foot.
-            Fill(ctx, Circle(at + new Vector2(0, 1.6f), r), new Color(1, .99f, .95f, .85f));
-            Fill(ctx, Circle(at, r), Deep);
-            light.a = .30f;
-            Pool(ctx, at, r, at + new Vector2(0, r * .5f), r * 1.35f, light);
-            var p = ctx.painter2D;
-            light.a = .55f;
-            p.strokeColor = light;
-            p.lineWidth = 1.7f;
-            p.lineCap = LineCap.Butt;
-            const int Dashes = 28;
-            for (int i = 0; i < Dashes; i++)
-            {
-                p.BeginPath();
-                for (int k = 0; k <= 3; k++)
-                {
-                    float a = (i + k / 3f * .54f) * Mathf.PI * 2 / Dashes;
-                    var q = at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * (r - 6);
-                    if (k == 0) p.MoveTo(q); else p.LineTo(q);
-                }
-                p.Stroke();
-            }
-        }
-
-        /// <summary>Light lying in a disc: brightest at `from`, gone `far` px away.</summary>
-        static void Pool(MeshGenerationContext ctx, Vector2 at, float r, Vector2 from, float far, Color c) =>
-            Rings(ctx, at, 0, r - .5f, q => { float u = Mathf.Clamp01(1 - (q - from).magnitude / far); var t = c; t.a = c.a * u * u * (3 - 2 * u); return t; });
-
-        /// <summary>The sheet's own shade falling into that hole, over whatever lies in it.</summary>
-        public static void HoleShade(MeshGenerationContext ctx, Vector2 at, float r)
-        {
-            var from = at + new Vector2(2.6f, 6);
-            Rings(ctx, at, r * .3f, r, q => new Color(0, 0, 0, .55f * MaskClimbScreen.Smooth(r - 7, r + 5, (q - from).magnitude)));
-        }
-
-        /// <summary>A ring from r0 to r1 with a colour at every point of it.</summary>
-        static void Rings(MeshGenerationContext ctx, Vector2 at, float r0, float r1, Func<Vector2, Color> ink)
-        {
-            const int Round = 56, Steps = 10;
-            var mesh = ctx.Allocate(Round * (Steps + 1), Round * Steps * 6);
-            for (int k = 0; k <= Steps; k++)
-                for (int i = 0; i < Round; i++)
-                {
-                    float a = i * Mathf.PI * 2 / Round;
-                    var q = at + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * Mathf.Lerp(r0, r1, k / (float)Steps);
-                    mesh.SetNextVertex(new Vertex { position = new Vector3(q.x, q.y, Vertex.nearZ), tint = ink(q) });
-                }
-            for (int k = 0; k < Steps; k++)
-                for (int i = 0; i < Round; i++)
-                {
-                    int j = (i + 1) % Round, a0 = k * Round + i, a1 = k * Round + j, b0 = a0 + Round, b1 = a1 + Round;
-                    foreach (int v in new[] { a0, b0, b1, a0, b1, a1 }) mesh.SetNextIndex((ushort)v);
-                }
         }
 
         /// <summary>The dark falls in from the top of the picture, under the words that stand there.</summary>

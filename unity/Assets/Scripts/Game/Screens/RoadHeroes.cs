@@ -30,20 +30,16 @@ namespace Drakepg
         RoadPage page;
         RoadBlocks blocks;
         RoadPaper paper;
-        int about, tries;
+        int about;
+        /// <summary>The weapon that is not his and that he only tries (-1: none, he holds his own).</summary>
+        int tries = -1;
         // `quiet`: until then no press counts; `again`: the gold takes none, the second half of a double click would pay twice.
         float at = (float)RoadFight.Start, time, quiet = .3f, again, greets = -1, comes = -1;
         int priorRate;
         bool priorLook, leaving;
 
-        /// <summary>Whom it opens on (-1: whoever has a card to choose, else the one of the three who leads); `tries`: with this weapon in his hand,
-        /// to try it (-1: his own).</summary>
-        public RoadHeroes(int kind = -1, int tries = -1)
-        {
-            about = kind >= 0 ? kind : First();
-            // One that is his already he does not try, he holds it or not.
-            this.tries = tries > 0 && gains.Arms[about] > 0 ? -1 : tries;
-        }
+        /// <summary>Whom it opens on (-1: whoever has a card to choose, else the one of the three who leads).</summary>
+        public RoadHeroes(int kind = -1) => about = kind >= 0 ? kind : First();
 
         int First()
         {
@@ -52,6 +48,9 @@ namespace Drakepg
             foreach (int k in gains.Rest) if (gains.Waits(k)) return k;
             return three[RoadKits.Leader(three)].Kind;
         }
+
+        /// <summary>He joined him just now, at the tree: letting him go along is the gold thing on his page.</summary>
+        public bool New;
 
         /// <summary>A press means something here now.</summary>
         bool Ready => !leaving && InputEnabled && time > quiet;
@@ -106,6 +105,9 @@ namespace Drakepg
             paper = new RoadPaper(Root, null, gains.Paper);
             RoadCut.Plate(Root, 1221, 36, 80, 35, "Back", 18.7f, Back, "road-leave", out _);
             Turn(0);
+            if (New) page.Calls();
+            // The town calls him here once after every fight. Somebody new is another reason.
+            else RoadTown.Looked = gains.Fights;
             Looked();
             Step(0);
         }
@@ -316,7 +318,7 @@ namespace Drakepg
             paper.Short();
         }
 
-        /// <summary>The gold is pressed: the weapon he tries or himself, out of the open bud or out of the shop, or a level.</summary>
+        /// <summary>The gold is pressed: the weapon he tries, himself out of the tree's blossom, or a level.</summary>
         void Pay()
         {
             if (!Ready || time < again) return;
@@ -324,12 +326,10 @@ namespace Drakepg
             if (tries > 0 || !gains.Owns(kind))
             {
                 bool weapon = tries > 0;
-                int thing = weapon ? RoadThing.Arm(kind) : kind;
-                bool gift = gains.Where(thing) == RoadWhere.Bud;
-                cost = gift ? 0 : RoadThing.Price(thing);
-                if (gift ? !gains.Take(thing) : !gains.Buy(thing)) { No(); return; }
+                cost = weapon ? RoadKits.Of(kind).ArmPrice : 0;
+                if (weapon ? !gains.Buy(kind) : !gains.Take(kind)) { No(); return; }
                 tries = -1;
-                Done(gift ? weapon ? "took_weapon" : "took_mask" : weapon ? "bought" : "took_in", cost, () => { if (weapon) Sfx.Play("rare", 1.1f); else Sfx.Play("levelup"); });
+                Done(weapon ? "bought" : "took_in", cost, () => { if (weapon) Sfx.Play("rare", 1.1f); else Sfx.Play("levelup"); });
                 shelf.Anew(kind);
                 if (!weapon) page.Calls();
                 // The next press there is for something else.

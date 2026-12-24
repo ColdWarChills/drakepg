@@ -25,7 +25,7 @@ namespace Drakepg.Rules
         /// are), 1 if his other weapon is there, and which one he holds now (0 his first one).</summary>
         public int[] Has = new int[MaskClimb.Kinds], Arms = new int[MaskClimb.Kinds], Holds = new int[MaskClimb.Kinds];
         /// <summary>Which of the two cards of his third level each wears, by the masks' numbers: 0 none yet, 1 or 2 (RoadPicks.cs). It costs nothing and
-        /// may be changed in the town at any time.</summary>
+        /// may be changed on his page at any time.</summary>
         public int[] Picks = new int[MaskClimb.Kinds];
         /// <summary>The three who go, by their masks' numbers; and the other three, each at his place on the heroes' screen: who stays at home, and
         /// who is not his yet.</summary>

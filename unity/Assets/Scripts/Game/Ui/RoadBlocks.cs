@@ -195,12 +195,10 @@ namespace Drakepg
 
             public void Say()
             {
-                bool his = arm == 0 || of.gains.Arms[of.kind] > 0;
-                int thing = RoadThing.Arm(of.kind);
-                var where = of.gains.Where(thing);
-                int cost = where == RoadWhere.Bud ? 0 : RoadThing.Price(thing);
-                price.text = his ? "" : where == RoadWhere.Grows ? RoadTold.Grows(of.gains, thing) : cost == 0 ? "Free" : $"{cost} paper";
-                bool can = !his && where != RoadWhere.Grows && of.gains.Paper >= cost;
+                bool his = arm == 0 || of.gains.Arms[of.kind] > 0, sold = of.gains.Sells(of.kind);
+                int cost = RoadKits.Of(of.kind).ArmPrice;
+                price.text = his ? "" : sold ? $"{cost} paper" : RoadTold.Needs(of.kind);
+                bool can = !his && sold && of.gains.Paper >= cost;
                 price.style.color = can ? RoadCut.Calls : RoadCut.Faint;
                 float foot = his ? TileH - 15 : TileH - 29;
                 Ui.Place(name, TileW * .5f, foot, .5f, .5f);

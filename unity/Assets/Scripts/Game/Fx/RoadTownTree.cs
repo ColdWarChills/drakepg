@@ -116,7 +116,7 @@ namespace Drakepg
             Sfx.Once("paper_light", Random.Range(.92f, 1.25f), .04f);
         }
 
-        /// <summary>Somebody has butted the trunk, or a bud has opened: it shivers from `at` outward.</summary>
+        /// <summary>Somebody has butted the trunk, or the blossom has opened: it shivers from `at` outward.</summary>
         public void Shiver(Vector2 at, float much)
         {
             foreach (var c in clumps) c.Shake = Mathf.Max(c.Shake, much * Mathf.Clamp01(1.2f - Vector2.Distance(c.Pin, at) / 620));

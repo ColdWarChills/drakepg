@@ -419,7 +419,7 @@ namespace Drakepg
             Anim.Float(0, 1, .3f, u => { v.style.opacity = u; p.style.opacity = 1 - u; });
         }
 
-        /// <summary>Back to the city: what was won is given there, and the next fight waits.</summary>
+        /// <summary>Back to the town: what was won is spent there, and the next fight waits.</summary>
         internal void Home() => Leave(new RoadTown());
 
         void Leave(GameScreen to)

@@ -39,6 +39,44 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void The_tree_the_team_and_the_weapons_are_there_again()
+        {
+            const int bow = 0, fire = 1, frost = 5, stone = 6, ram = 8;
+            var g = RoadStore.Gains;
+            g.Paper = 500;
+            g.Home = 420;
+            g.Fights = 7;
+            Assert.IsTrue(g.Take(ram) && g.Take(frost) && g.Swap(ram, stone) && g.Buy(fire) && g.Eye());
+            for (int i = 0; i < RoadGains.PickAt; i++) Assert.IsTrue(g.Give(bow));
+            Assert.IsTrue(g.Pick(bow, 2));
+            RoadStore.Save();
+            RoadStore.Use(file);
+            var now = RoadStore.Gains;
+            Assert.AreNotSame(g, now);
+            Assert.AreEqual((g.Paper, 420, 7), (now.Paper, now.Home, now.Fights));
+            Assert.IsTrue(now.Owns(ram) && now.Owns(frost) && !now.Owns(3));
+            CollectionAssert.AreEqual(g.Team, now.Team);
+            CollectionAssert.AreEqual(g.Rest, now.Rest);
+            foreach (var (was, @is) in new[] { (g.Arms, now.Arms), (g.Holds, now.Holds), (g.Picks, now.Picks), (g.News, now.News), (g.Eyed, now.Eyed), (g.Steps, now.Steps) }) CollectionAssert.AreEqual(was, @is);
+            Assert.AreEqual(2, now.Picks[bow]);
+            Assert.AreEqual(1, now.Eyed[ram]);
+        }
+
+        [Test]
+        public void A_file_from_the_full_town_opens_in_the_simple_one()
+        {
+            // Two fields the town no longer has, and one it did not have yet.
+            File.WriteAllText(file, "{\"Paper\":328,\"Fights\":10,\"Won\":4,\"Steps\":[1,1,0,0,0,0,1,0,1,0],\"Has\":[1,1,0,0,0,0,1,0,1,0],\"Arms\":[0,0,0,0,0,0,1,0,0,0],\"Holds\":[0,0,0,0,0,0,1,0,0,0]," +
+                "\"Team\":[8,1,0],\"Rest\":[6,5,3],\"Home\":538,\"Gifts\":1,\"Shop\":[21,5,3]}");
+            var g = RoadStore.Gains;
+            Assert.AreEqual((328, 538, 4), (g.Paper, g.Home, g.Next));
+            CollectionAssert.AreEqual(new[] { 8, 1, 0 }, g.Team);
+            Assert.AreEqual((1, 1, 1, 1), (g.StepsOf(0), g.StepsOf(1), g.StepsOf(6), g.StepsOf(8)));
+            Assert.IsTrue(g.Open && g.Offers);
+            CollectionAssert.AreEqual(new[] { 5, 3 }, g.Away);
+        }
+
+        [Test]
         public void A_file_nobody_can_read_is_kept_and_the_road_begins_anew()
         {
             File.WriteAllText(file, "{ not a file");

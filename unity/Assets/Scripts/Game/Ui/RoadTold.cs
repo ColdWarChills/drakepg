@@ -116,13 +116,7 @@ namespace Drakepg
         /// <summary>It goes into several at once, each feels that much: not to be read beside the one big blow of his first weapon.</summary>
         public static string Each(int kind, int arm) => arm == 1 && (kind == Stone || kind == Fire || kind == Bow) ? " each" : "";
 
-        /// <summary>Not to be had yet: which of the tree's buds holds it. The weapon of somebody who is not his hangs in none: first he takes him in.</summary>
-        public static string Grows(RoadGains gains, int thing) =>
-            RoadThing.IsArm(thing) && !gains.Owns(RoadThing.Kind(thing)) ? "Needs " + ClimbBook.MaskNames[RoadThing.Kind(thing)]
-            : gains.Hangs(0) == thing || gains.Hangs(1) == thing ? "In the next bud" : "In a later bud";
-
-        /// <summary>What his round block is, when it comes with his first level.</summary>
-        public static string Own(int kind) =>
-            kind == Stone ? $"{S(RoadFight.WallTime[RoadFight.Round - 1])} second wall" : kind == Fire ? "Burns them all" : kind == Ram ? "A whole herd" : kind == Thorn ? "Wakes the fallen" : kind == Frost ? "Freezes them all" : "One huge arrow";
+        /// <summary>A weapon nobody is here to hold.</summary>
+        public static string Needs(int kind) => "Needs " + ClimbBook.MaskNames[kind];
     }
 }

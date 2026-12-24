@@ -109,17 +109,6 @@ namespace Drakepg
             if (brings) On = shown > 0;
         }
 
-        /// <summary>What the count says now: he comes back from a fight and sees it go up.</summary>
-        public void Say(int now)
-        {
-            if (now == shown) return;
-            shown = now;
-            Say();
-        }
-
-        /// <summary>How much the count says now: some may still be on its way to it.</summary>
-        public int Shown => shown;
-
         /// <summary>There is not enough of it: the count turns red for a moment.</summary>
         public void Short() { sore = 1; pop = 1; }
 
@@ -228,6 +217,13 @@ namespace Drakepg
                 s.Lies = false;
                 s.E.style.display = DisplayStyle.Flex;
             }
+        }
+
+        /// <summary>Over what was opened since: how much he has stays to be read.</summary>
+        public void Front()
+        {
+            layer.BringToFront();
+            count.BringToFront();
         }
 
         public bool On { set => count.style.display = value ? DisplayStyle.Flex : DisplayStyle.None; }

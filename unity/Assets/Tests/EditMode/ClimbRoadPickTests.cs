@@ -1327,16 +1327,16 @@ namespace Drakepg.Tests
             // One who is not his wears none, however strong the file says he is.
             g.Steps[Ram] = 5;
             Assert.IsFalse(g.Picking(Ram) || g.Waits(Ram) || g.Pick(Ram, 1));
-            g.Shop = new[] { Ram };
-            Assert.IsTrue(g.Buy(Ram));
+            g.Home = 5000;
+            Assert.IsTrue(g.Take(Ram));
             Assert.IsTrue(g.Waits(Ram));
         }
 
         [Test]
         public void WhoComesToHisThirdLevelAtHomeWaitsForACardToo()
         {
-            var g = new RoadGains { Paper = 9999, Shop = new[] { Frost } };
-            g.Buy(Frost);
+            var g = new RoadGains { Paper = 9999, Home = 5000 };
+            g.Take(Frost);
             foreach (int k in new[] { Stone, Fire, Bow, Stone, Fire, Bow }) g.Give(k);
             Assert.AreEqual(2, g.StepsOf(Frost));
             Assert.IsTrue(g.Waits(Frost));

@@ -220,26 +220,6 @@ namespace Drakepg
             return l;
         }
 
-        /// <summary>On the city's square: the same number a block of this size makes in the fight (0: health given, green), over the place where
-        /// it is shown.</summary>
-        public static void Pop(VisualElement layer, Vector2 at, string text, int kind, int size, float wait = 0)
-        {
-            var l = Write();
-            l.text = text;
-            l.style.fontSize = size == 0 ? 34 : Letters[size] * .92f;
-            l.style.color = size == 0 ? Gain : Design.Hex(Inks[kind]);
-            l.style.opacity = 0;
-            layer.Add(l);
-            float peak = Jump[size];
-            Anim.Float(0, 1, Life[size] + .2f, u =>
-            {
-                float pop = u < .06f ? Mathf.Lerp(.7f, peak, u / .06f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((u - .06f) / .14f));
-                l.style.translate = new Translate(at.x, at.y - 38 * (1 - (1 - u) * (1 - u)));
-                l.style.scale = new Scale(Vector3.one * pop);
-                l.style.opacity = Mathf.Clamp01((1 - u) / .3f);
-            }, Ease.Linear, wait).OnComplete(() => l.RemoveFromHierarchy());
-        }
-
         /// <summary>No number rises over this line of the screen: something is written there.</summary>
         public float Least = 84;
         /// <summary>None stands beyond this line of the road: there something lies over it.</summary>

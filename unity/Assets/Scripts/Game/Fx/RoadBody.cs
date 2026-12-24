@@ -138,10 +138,10 @@ namespace Drakepg
         public const float CutAir = 7;
 
         /// <summary>A picture of the art, `tall` px high and CutAir px round it, with the pale border of everything on the road. `turned`: it
-        /// looks the other way; `dark`: only its shape, somebody he has not met yet. Null where this machine cannot make it.</summary>
-        public static Texture2D Cut(string key, float tall, bool turned = false, bool dark = false)
+        /// looks the other way; `rimmed`: the art has that border already. Null where this machine cannot make it.</summary>
+        public static Texture2D Cut(string key, float tall, bool turned = false, bool rimmed = false)
         {
-            string name = $"{key} {Mathf.RoundToInt(tall)}{(turned ? " turned" : "")}{(dark ? " dark" : "")}";
+            string name = $"{key} {Mathf.RoundToInt(tall)}{(turned ? " turned" : "")}{(rimmed ? " rimmed" : "")}";
             if (cuts.TryGetValue(name, out var had) && had != null) return had;
             var art = Art.Has(key) ? Art.Get(key) : null;
             if (art == null || (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0 || !Ready()) return null;
@@ -155,7 +155,7 @@ namespace Drakepg
                 material.mainTexture = art.texture;
                 material.SetPass(0);
                 GL.Begin(GL.QUADS);
-                GL.Color(dark ? Unmet : Color.white);
+                GL.Color(Color.white);
                 var r = art.rect;
                 float tw = art.texture.width, th = art.texture.height;
                 foreach (var (x, y) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
@@ -164,7 +164,7 @@ namespace Drakepg
                     GL.Vertex3(air + x * (w - 2 * air), air + y * high, 0);
                 }
                 GL.End();
-            }, (dark ? 1.6f : 3.4f) * fine, dark ? Dusky : Cream);
+            }, (rimmed ? .5f : 3.4f) * fine, Cream);
             return cuts[name] = made;
         }
 
