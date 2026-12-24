@@ -13,9 +13,21 @@ namespace Drakepg
     {
         /// <summary>The line the feet stand on; how far the lanes lie apart; the road's far and near edge.</summary>
         public const float Floor = 506, Across = 27, Back = 440, Near = 562;
-        /// <summary>How big it is seen, the height the view looks at, and how far ahead of the one in front its middle lies.</summary>
-        public const float Zoom = .9f, Middle = 358, Ahead = 185;
-        const float Flat = .40f, Half = 640 / Zoom;
+        /// <summary>How big it is seen (1: a px of the road is one of the screen): on the heroes' page from near; in the fight from farther off
+        /// (2026-12-24, his "try even further away so the skills could feel more effective ... a little claustrophobic"). The mouse wheel moves the
+        /// fight's between Close and Least, and there it stays the next time.</summary>
+        public const float Close = .9f, Far = .64f, Least = .56f;
+        const string Kept = "road.view";
+        /// <summary>Where the line under their feet lies on the screen, and the last of the three, screen px.</summary>
+        const float FloorAt = 493.2f, LastAt = 173;
+        const float Flat = .40f, Widest = 640 / Least;
+        public float Zoom { get; private set; }
+        readonly bool page;
+        float goal;
+        /// <summary>The height the view looks at, how far ahead of the one in front its middle lies, half of the road in sight; stage px.</summary>
+        public float Middle => Floor - (FloorAt - 360) / Zoom;
+        public float Ahead => page ? 185 : (640 - LastAt) / Zoom - 2 * (float)Rules.RoadFight.Gap;
+        float Half => 640 / Zoom;
 
         sealed class Stand
         {
@@ -30,19 +42,23 @@ namespace Drakepg
         {
             public float By, Y, Every, Low, High, Dark, Miss;
             public int Salt;
+            /// <summary>Only where one sees far: the last row, up against the sky.</summary>
+            public bool Wide;
             public string[] Keys;
             public readonly Dictionary<int, Stand> Here = new Dictionary<int, Stand>();
         }
 
         static Line[] Wood() => new[]
         {
+            new Line { By = .20f, Y = 392, Every = 170, Low = 330, High = 400, Dark = .62f, Salt = 53, Keys = new[] { "stand_wood_tree1", "stand_wood_tree2" }, Wide = true },
             new Line { By = .36f, Y = 404, Every = 150, Low = 210, High = 290, Dark = .42f, Salt = 11, Keys = new[] { "stand_wood_tree2", "stand_wood_tree1" } },
-            new Line { By = .60f, Y = 424, Every = 290, Low = 330, High = 450, Dark = .20f, Salt = 23, Keys = new[] { "stand_wood_tree1", "stand_wood_tree2" }, Miss = .12f },
+            new Line { By = .60f, Y = 424, Every = 290, Low = 330, High = 450, Dark = .27f, Salt = 23, Keys = new[] { "stand_wood_tree1", "stand_wood_tree2" }, Miss = .12f },
             // No toadstools beside the road: they look like the monsters.
             new Line { By = .88f, Y = 446, Every = 205, Low = 62, High = 112, Dark = .05f, Salt = 37, Keys = new[] { "stand_wood_fern", "stand_wood_bramble", "stand_wood_fern" }, Miss = .25f }
         };
         static Line[] Fen() => new[]
         {
+            new Line { By = .20f, Y = 392, Every = 210, Low = 300, High = 380, Dark = .60f, Salt = 59, Keys = new[] { "stand_fen_willow" }, Wide = true },
             new Line { By = .36f, Y = 404, Every = 190, Low = 200, High = 280, Dark = .40f, Salt = 13, Keys = new[] { "stand_fen_willow" } },
             new Line { By = .60f, Y = 424, Every = 340, Low = 320, High = 430, Dark = .18f, Salt = 29, Keys = new[] { "stand_fen_willow" }, Miss = .15f },
             new Line { By = .88f, Y = 446, Every = 190, Low = 84, High = 138, Dark = .05f, Salt = 41, Keys = new[] { "stand_fen_reeds" }, Miss = .25f }
@@ -70,15 +86,26 @@ namespace Drakepg
         public static FieldLook Look(int place) => place > 0 ? PaperField.Fen : PaperField.Wood;
         readonly bool fen;
 
-        /// <summary>`lead`: where the one in front sets out.</summary>
-        public RoadStage(Transform world, float lead, int place)
+        /// <summary>One notch of the wheel: nearer (1) or farther off (-1).</summary>
+        public void Wheel(float notch)
         {
+            goal = Mathf.Clamp(goal * (notch > 0 ? 1.07f : 1 / 1.07f), Least, Close);
+            PlayerPrefs.SetFloat(Kept, goal);
+        }
+
+        /// <summary>`lead`: where the one in front sets out; `page`: it is the heroes' page, else a fight.</summary>
+        public RoadStage(Transform world, float lead, int place, bool page)
+        {
+            this.page = page;
+            goal = Zoom = page ? Close : PlayLog.Driven ? Far : Mathf.Clamp(PlayerPrefs.GetFloat(Kept, Far), Least, Close);
             var look = Look(place);
             fen = place > 0;
-            lines = fen ? Fen() : Wood();
+            // Seen from farther off the wood stands higher: the three go small under its trees, and no empty sky is left over them.
+            lines = System.Array.FindAll(fen ? Fen() : Wood(), l => !page || !l.Wide);
+            if (!page) foreach (var l in lines) { float more = l.By < .8f ? 1.5f : 1.2f; l.Low *= more; l.High *= more; l.Every *= more; }
             root = new GameObject("road").transform;
             root.SetParent(world, false);
-            PaperLight.Place(new Vector2(lead, Floor - 30), 800, Flat, Design.Hex(look.Sun), .92f, look.Dusk);
+            PaperLight.Place(new Vector2(lead, Floor - 30), page ? 800 : 720 / Far, Flat, Design.Hex(look.Sun), .92f, look.Dusk);
             PaperLight.Dark(Vector2.zero, 0, Color.white, 1, Vector4.zero);
             Shader.SetGlobalVector("_PaperFigure", new Vector4(look.Figure.r, look.Figure.g, look.Figure.b, 1));
             var shader = Resources.Load<Shader>("Fx/PaperRoad");
@@ -101,7 +128,7 @@ namespace Drakepg
                 go.transform.SetParent(root, false);
                 ground = go.transform;
                 var mesh = new Mesh { name = "paper road", hideFlags = HideFlags.DontSave };
-                float w = (Half + 40) / Design.PixelsPerUnit, h = (360 / Zoom + 40) / Design.PixelsPerUnit;
+                float w = (Widest + 40) / Design.PixelsPerUnit, h = (360 / Least + 240) / Design.PixelsPerUnit;
                 mesh.vertices = new[] { new Vector3(-w, -h), new Vector3(w, -h), new Vector3(w, h), new Vector3(-w, h) };
                 mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
                 mesh.RecalculateBounds();
@@ -165,6 +192,10 @@ namespace Drakepg
         /// <summary>`lead`: where the one in front is.</summary>
         public void Step(float dt, float lead)
         {
+            float was = Ahead;
+            Zoom = Mathf.Abs(goal - Zoom) < .001f ? goal : Mathf.Lerp(goal, Zoom, Mathf.Exp(-dt * 9));
+            // The three stay where they are on the screen while he turns the wheel.
+            cam += Ahead - was;
             cam = Mathf.Lerp(lead + Ahead, cam, Mathf.Exp(-dt * Quick));
             GameRoot.I.ViewNow(cam, Middle, Zoom);
             PaperLight.Follow(new Vector2(cam - 130, Floor - 30));
@@ -178,7 +209,7 @@ namespace Drakepg
             foreach (var l in lines)
             {
                 float mid = cam * l.By;
-                int from = Mathf.FloorToInt((mid - Half - 220) / l.Every), to = Mathf.CeilToInt((mid + Half + 220) / l.Every);
+                int from = Mathf.FloorToInt((mid - Half - 330) / l.Every), to = Mathf.CeilToInt((mid + Half + 330) / l.Every);
                 gone.Clear();
                 foreach (var kv in l.Here) if (kv.Key < from || kv.Key > to) gone.Add(kv.Key);
                 foreach (int i in gone)

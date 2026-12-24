@@ -144,6 +144,12 @@ namespace Drakepg
             if (!InputEnabled) return;
             var keys = NoteBox.Busy ? null : Keyboard.current;
             if (keys != null) Keys(keys);
+            // The wheel: nearer or farther off.
+            if (Mouse.current != null && menu == null && settings == null && !NoteBox.Busy)
+            {
+                float notch = Mouse.current.scroll.ReadValue().y;
+                if (notch != 0) Stage.Wheel(notch);
+            }
             // He went to another window: the fight waits for him.
             if (Application.isFocused) focused = true;
             else if (focused && !Over && !PlayLog.Driven) { Pause(); if (Paused) focused = false; }
@@ -264,7 +270,7 @@ namespace Drakepg
 
         void MakeHud()
         {
-            foreach (var h in Heroes) { heroBars.Add(new RoadBar(hud, 92, 9)); nears.Add(new RoadBar(hud, 92, 6)); }
+            foreach (var h in Heroes) { heroBars.Add(new RoadBar(hud, 74, 9)); nears.Add(new RoadBar(hud, 74, 6)); }
             if (RoadKits.Foes[Fight.Stop.Face].Boss && Holder() is RoadHero one) need = new RoadNeed(Root, one.Of.Kind, one.Of.Steps > 0);
             bossBar = new RoadBar(Root, 520, 15);
             bossBar.At(new Vector2(640, 40));

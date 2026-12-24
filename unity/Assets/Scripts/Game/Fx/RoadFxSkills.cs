@@ -208,7 +208,7 @@ namespace Drakepg
         {
             bool own = size >= RoadFight.Round;
             int big = Mathf.Min(size, 3), n = 0;
-            float far = Mathf.Min(760, (float)RoadFight.Far(Frost, size));
+            float far = Mathf.Min(1300, (float)RoadFight.Far(Frost, size));
             CutIn(PaperShape.Flake, at + new Vector2(Mathf.Min(380, far * .5f), 0), 120 + 60 * big + (own ? 60 : 0), Frost, 1 + .3f * big, up: .16f, down: .45f, thick: 3.5f);
             for (float x = 44; x < far; x += 104, n++)
             {

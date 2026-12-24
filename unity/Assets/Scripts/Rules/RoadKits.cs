@@ -58,7 +58,7 @@ namespace Drakepg.Rules
         /// <summary>Seconds after a heavy blow in which no other ring closes.</summary>
         public double Calm = 2.2;
         /// <summary>Paper each small one leaves (half a scrap: every second one leaves one).</summary>
-        public double Scraps = .2;
+        public double Scraps = .143;
         /// <summary>The kind whose fight it is: its head stands for it on the way.</summary>
         public int Face;
         /// <summary>Who comes together. The giant is alone in his last one.</summary>
@@ -110,15 +110,15 @@ namespace Drakepg.Rules
         public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4, Tadpole = 5, Toad = 6, Lurker = 7, Revenant = 8, Bogmother = 9;
         public static readonly RoadFoeKind[] Foes =
         {
-            new RoadFoeKind { Art = "mini_climb_sprout", Tall = 96, Hp = 24, Might = 4, Every = 1.2, Reach = 16, Speed = 270, Wide = 33 },
-            new RoadFoeKind { Art = "mon_climb_mossling", Tall = 162, Hp = 240, Reach = 20, Speed = 150, Wide = 66, Weight = 1.7, Paper = 3, Heavy = 45, HeavyEvery = 4, HeavyWind = 1.3, Charge = 520 },
+            new RoadFoeKind { Art = "mini_climb_sprout", Tall = 96, Hp = 20, Might = 4, Every = 1.2, Reach = 16, Speed = 270, Wide = 33 },
+            new RoadFoeKind { Art = "mon_climb_mossling", Tall = 162, Hp = 240, Reach = 20, Speed = 150, Wide = 66, Weight = 1.7, Paper = 3, Heavy = 45, HeavyEvery = 4, HeavyWind = 1.3, Charge = 700 },
             new RoadFoeKind { Art = "mon_climb_bramble_bandit", Tall = 178, Hp = 60, Might = 8, Every = 1.1, Reach = 24, Speed = 330, Wide = 52, Weight = 1.3, Paper = 1 },
-            new RoadFoeKind { Art = "mon_climb_thornback_boar", Tall = 186, Hp = 240, Reach = 22, Speed = 170, Wide = 104, Weight = 2.4, Paper = 7, Heavy = 55, HeavyEvery = 4.5, Charge = 640 },
+            new RoadFoeKind { Art = "mon_climb_thornback_boar", Tall = 186, Hp = 240, Reach = 22, Speed = 170, Wide = 104, Weight = 2.4, Paper = 7, Heavy = 55, HeavyEvery = 4.5, Charge = 860 },
             new RoadFoeKind { Art = "mon_climb_thornheart", Tall = 470, Hp = 2300, Might = 20, Every = 2.4, Reach = 46, Speed = 210, Wide = 215, Weight = 6, Boss = true, Wind = .7, Paper = 60, Heavy = 65,
                 HeavyEvery = 8, HeavyWind = 2 },
-            new RoadFoeKind { Art = "mini_climb_tadpole", Tall = 92, Hp = 24, Might = 6, Every = 1.1, Reach = 16, Speed = 300, Wide = 40 },
+            new RoadFoeKind { Art = "mini_climb_tadpole", Tall = 92, Hp = 20, Might = 6, Every = 1.1, Reach = 16, Speed = 300, Wide = 40 },
             new RoadFoeKind { Art = "mon_climb_mire_toad", Tall = 158, Hp = 220, Reach = 26, Speed = 190, Wide = 84, Weight = 1.8, Paper = 5, Heavy = 48, HeavyEvery = 3.8 },
-            new RoadFoeKind { Art = "mon_climb_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 680 },
+            new RoadFoeKind { Art = "mon_climb_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 910 },
             new RoadFoeKind { Art = "mon_climb_sunken_revenant", Tall = 208, Hp = 380, Reach = 28, Speed = 150, Wide = 96, Weight = 2.8, Paper = 12, Heavy = 62, HeavyEvery = 4 },
             new RoadFoeKind { Art = "mon_climb_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
                 HeavyEvery = 7.5, HeavyWind = 1.9 }
@@ -131,83 +131,83 @@ namespace Drakepg.Rules
             {
                 Face = Sprout, Calm = 2.5, Waves = new[]
                 {
-                    new[] { (Sprout, 11), (Mossling, 1) }, new[] { (Sprout, 14) }, new[] { (Sprout, 13), (Mossling, 1) }, new[] { (Sprout, 18) }, new[] { (Sprout, 14), (Mossling, 1) },
-                    new[] { (Sprout, 20) }, new[] { (Sprout, 13), (Mossling, 2) }, new[] { (Sprout, 18) }, new[] { (Sprout, 24) }, new[] { (Sprout, 15), (Mossling, 2) }
+                    new[] { (Sprout, 15), (Mossling, 1) }, new[] { (Sprout, 20) }, new[] { (Sprout, 18), (Mossling, 1) }, new[] { (Sprout, 25) }, new[] { (Sprout, 20), (Mossling, 1) },
+                    new[] { (Sprout, 28) }, new[] { (Sprout, 18), (Mossling, 2) }, new[] { (Sprout, 25) }, new[] { (Sprout, 34) }, new[] { (Sprout, 21), (Mossling, 2) }
                 }
             },
             new RoadStop
             {
                 Face = Mossling, Strong = 1.25, Waves = new[]
                 {
-                    new[] { (Sprout, 13), (Mossling, 1) }, new[] { (Sprout, 13), (Mossling, 1) }, new[] { (Sprout, 20) }, new[] { (Sprout, 13), (Mossling, 2) }, new[] { (Sprout, 18) },
-                    new[] { (Sprout, 13), (Mossling, 2) }, new[] { (Sprout, 24) }, new[] { (Sprout, 14), (Mossling, 2) }, new[] { (Sprout, 20) }, new[] { (Sprout, 14), (Mossling, 3) }
+                    new[] { (Sprout, 18), (Mossling, 1) }, new[] { (Sprout, 18), (Mossling, 1) }, new[] { (Sprout, 28) }, new[] { (Sprout, 18), (Mossling, 2) }, new[] { (Sprout, 25) },
+                    new[] { (Sprout, 18), (Mossling, 2) }, new[] { (Sprout, 34) }, new[] { (Sprout, 20), (Mossling, 2) }, new[] { (Sprout, 28) }, new[] { (Sprout, 20), (Mossling, 3) }
                 }
             },
             new RoadStop
             {
                 Face = Bandit, Strong = 1.5, Waves = new[]
                 {
-                    new[] { (Bandit, 3), (Sprout, 10) }, new[] { (Sprout, 17) }, new[] { (Sprout, 13), (Mossling, 1) }, new[] { (Bandit, 5), (Sprout, 10) }, new[] { (Sprout, 21) },
-                    new[] { (Bandit, 3), (Sprout, 10), (Mossling, 2) }, new[] { (Bandit, 7), (Sprout, 8) }, new[] { (Sprout, 24) }, new[] { (Bandit, 3), (Sprout, 13), (Mossling, 1) },
-                    new[] { (Bandit, 6), (Sprout, 13), (Mossling, 2) }
+                    new[] { (Bandit, 3), (Sprout, 14) }, new[] { (Sprout, 24) }, new[] { (Sprout, 18), (Mossling, 1) }, new[] { (Bandit, 5), (Sprout, 14) }, new[] { (Sprout, 29) },
+                    new[] { (Bandit, 3), (Sprout, 14), (Mossling, 2) }, new[] { (Bandit, 7), (Sprout, 11) }, new[] { (Sprout, 34) }, new[] { (Bandit, 3), (Sprout, 18), (Mossling, 1) },
+                    new[] { (Bandit, 6), (Sprout, 18), (Mossling, 2) }
                 }
             },
             new RoadStop
             {
                 Face = Boar, Strong = 1.75, Waves = new[]
                 {
-                    new[] { (Sprout, 13), (Boar, 1) }, new[] { (Sprout, 17) }, new[] { (Bandit, 5), (Sprout, 10) }, new[] { (Sprout, 13), (Boar, 1) }, new[] { (Sprout, 21) },
-                    new[] { (Sprout, 14), (Mossling, 2) }, new[] { (Bandit, 3), (Sprout, 10), (Boar, 1) }, new[] { (Sprout, 24) }, new[] { (Bandit, 6), (Sprout, 12) },
-                    new[] { (Sprout, 14), (Boar, 2) }
+                    new[] { (Sprout, 18), (Boar, 1) }, new[] { (Sprout, 24) }, new[] { (Bandit, 5), (Sprout, 14) }, new[] { (Sprout, 18), (Boar, 1) }, new[] { (Sprout, 29) },
+                    new[] { (Sprout, 20), (Mossling, 2) }, new[] { (Bandit, 3), (Sprout, 14), (Boar, 1) }, new[] { (Sprout, 34) }, new[] { (Bandit, 6), (Sprout, 17) },
+                    new[] { (Sprout, 20), (Boar, 2) }
                 }
             },
             new RoadStop
             {
-                Face = Thornheart, Strong = 2, Scraps = .5, Help = new[] { (Sprout, 7) }, Waves = new[]
+                Face = Thornheart, Strong = 2, Scraps = .357, Help = new[] { (Sprout, 10) }, Waves = new[]
                 {
-                    new[] { (Sprout, 17) }, new[] { (Bandit, 4), (Sprout, 11) }, new[] { (Sprout, 18), (Mossling, 2) }, new[] { (Thornheart, 1) }
+                    new[] { (Sprout, 24) }, new[] { (Bandit, 4), (Sprout, 15) }, new[] { (Sprout, 25), (Mossling, 2) }, new[] { (Thornheart, 1) }
                 }
             },
             new RoadStop
             {
-                Place = 1, Face = Tadpole, Strong = 2.4, Crowd = 1.3, Calm = 2.1, Scraps = .35, Waves = new[]
+                Place = 1, Face = Tadpole, Strong = 2.4, Crowd = 1.3, Calm = 2.1, Scraps = .25, Waves = new[]
                 {
-                    new[] { (Tadpole, 15) }, new[] { (Tadpole, 14), (Mossling, 1) }, new[] { (Tadpole, 21) }, new[] { (Tadpole, 13), (Mossling, 2) }, new[] { (Bandit, 5), (Tadpole, 13) },
-                    new[] { (Tadpole, 24) }, new[] { (Tadpole, 15), (Mossling, 2) }, new[] { (Tadpole, 21) }, new[] { (Bandit, 5), (Tadpole, 15) }, new[] { (Tadpole, 17), (Mossling, 3) }
+                    new[] { (Tadpole, 21) }, new[] { (Tadpole, 20), (Mossling, 1) }, new[] { (Tadpole, 29) }, new[] { (Tadpole, 18), (Mossling, 2) }, new[] { (Bandit, 5), (Tadpole, 18) },
+                    new[] { (Tadpole, 34) }, new[] { (Tadpole, 21), (Mossling, 2) }, new[] { (Tadpole, 29) }, new[] { (Bandit, 5), (Tadpole, 21) }, new[] { (Tadpole, 24), (Mossling, 3) }
                 }
             },
             new RoadStop
             {
-                Place = 1, Face = Toad, Strong = 2.8, Crowd = 1.6, Calm = 2, Scraps = .35, Waves = new[]
+                Place = 1, Face = Toad, Strong = 2.8, Crowd = 1.6, Calm = 2, Scraps = .25, Waves = new[]
                 {
-                    new[] { (Tadpole, 14), (Toad, 1) }, new[] { (Tadpole, 18) }, new[] { (Tadpole, 13), (Toad, 2) }, new[] { (Tadpole, 22) }, new[] { (Bandit, 6), (Tadpole, 13) },
-                    new[] { (Tadpole, 13), (Toad, 2) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 15), (Toad, 1), (Mossling, 1) }, new[] { (Tadpole, 20) },
-                    new[] { (Tadpole, 15), (Toad, 3) }
+                    new[] { (Tadpole, 20), (Toad, 1) }, new[] { (Tadpole, 25) }, new[] { (Tadpole, 18), (Toad, 2) }, new[] { (Tadpole, 31) }, new[] { (Bandit, 6), (Tadpole, 18) },
+                    new[] { (Tadpole, 18), (Toad, 2) }, new[] { (Tadpole, 34) }, new[] { (Tadpole, 21), (Toad, 1), (Mossling, 1) }, new[] { (Tadpole, 28) },
+                    new[] { (Tadpole, 21), (Toad, 3) }
                 }
             },
             new RoadStop
             {
-                Place = 1, Face = Lurker, Strong = 3.2, Crowd = 2, Calm = 1.9, Scraps = .35, Waves = new[]
+                Place = 1, Face = Lurker, Strong = 3.2, Crowd = 2, Calm = 1.9, Scraps = .25, Waves = new[]
                 {
-                    new[] { (Tadpole, 14), (Lurker, 1) }, new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Toad, 1), (Lurker, 1) }, new[] { (Tadpole, 24) },
-                    new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Bandit, 5), (Tadpole, 11), (Toad, 1) }, new[] { (Tadpole, 22) }, new[] { (Tadpole, 14), (Lurker, 2) },
-                    new[] { (Tadpole, 24) }, new[] { (Tadpole, 15), (Lurker, 3) }
+                    new[] { (Tadpole, 20), (Lurker, 1) }, new[] { (Tadpole, 28) }, new[] { (Tadpole, 18), (Toad, 1), (Lurker, 1) }, new[] { (Tadpole, 34) },
+                    new[] { (Tadpole, 18), (Lurker, 2) }, new[] { (Bandit, 5), (Tadpole, 15), (Toad, 1) }, new[] { (Tadpole, 31) }, new[] { (Tadpole, 20), (Lurker, 2) },
+                    new[] { (Tadpole, 34) }, new[] { (Tadpole, 21), (Lurker, 3) }
                 }
             },
             new RoadStop
             {
-                Place = 1, Face = Revenant, Strong = 3.7, Crowd = 2.4, Calm = 1.8, Scraps = .35, Waves = new[]
+                Place = 1, Face = Revenant, Strong = 3.7, Crowd = 2.4, Calm = 1.8, Scraps = .25, Waves = new[]
                 {
-                    new[] { (Tadpole, 14), (Revenant, 1) }, new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 14), (Revenant, 1) },
-                    new[] { (Bandit, 6), (Tadpole, 13), (Toad, 1) }, new[] { (Tadpole, 24) }, new[] { (Tadpole, 14), (Lurker, 1), (Revenant, 1) }, new[] { (Tadpole, 22) },
-                    new[] { (Tadpole, 14), (Revenant, 2) }
+                    new[] { (Tadpole, 20), (Revenant, 1) }, new[] { (Tadpole, 28) }, new[] { (Tadpole, 18), (Lurker, 2) }, new[] { (Tadpole, 34) }, new[] { (Tadpole, 20), (Revenant, 1) },
+                    new[] { (Bandit, 6), (Tadpole, 18), (Toad, 1) }, new[] { (Tadpole, 34) }, new[] { (Tadpole, 20), (Lurker, 1), (Revenant, 1) }, new[] { (Tadpole, 31) },
+                    new[] { (Tadpole, 20), (Revenant, 2) }
                 }
             },
             new RoadStop
             {
-                Place = 1, Face = Bogmother, Strong = 4.1, Crowd = 2.8, Scraps = .7, Help = new[] { (Tadpole, 8) }, Waves = new[]
+                Place = 1, Face = Bogmother, Strong = 4.1, Crowd = 2.8, Scraps = .5, Help = new[] { (Tadpole, 11) }, Waves = new[]
                 {
-                    new[] { (Tadpole, 20) }, new[] { (Tadpole, 13), (Lurker, 2) }, new[] { (Tadpole, 22), (Toad, 2) }, new[] { (Bogmother, 1) }
+                    new[] { (Tadpole, 28) }, new[] { (Tadpole, 18), (Lurker, 2) }, new[] { (Tadpole, 31), (Toad, 2) }, new[] { (Bogmother, 1) }
                 }
             }
         };

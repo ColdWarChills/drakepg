@@ -384,7 +384,7 @@ namespace Drakepg.Tests
             var f = Against(Made(0, 1, 0), (RoadKits.Bandit, 5));
             f.Safe = true;
             foreach (var e in f.Foes) e.Hp = e.MaxHp = 9000;
-            f.Foes[4].X = Line(f) + RoadFight.View + 400;
+            f.Foes[4].X = Line(f) + RoadFight.View + 900;
             for (int i = 0; i < 4; i++) f.Foes[i].X = Line(f) + 200 + 150 * i;
             f.Events.Clear();
             Use(f, 1, RoadFight.Round);

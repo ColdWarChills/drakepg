@@ -27,15 +27,15 @@ namespace Drakepg.Rules
 
         /// <summary>Ram: how far he storms, how long until he is back, how hard; and so many px on from where the first one stands, however far
         /// that is. His round one: out of the picture and in again behind them.</summary>
-        static readonly double[] RamFar = { 300, 480, 800, 1500 }, RamTime = { .42, .52, .7, 1.1 }, RamHits = { 2.4, 5, 10, 15 };
+        static readonly double[] RamFar = { 300, 480, 800, 1850 }, RamTime = { .42, .52, .7, 1.2 }, RamHits = { 2.4, 5, 10, 15 };
         const double RamOn = 90;
         /// <summary>From where he comes in again after his round one.</summary>
         const double RamBehind = 760;
         /// <summary>Thorn: how far his roots reach from the nearest of them on, how hard they prick, how much each of the three gets back (times his
         /// might).</summary>
-        static readonly double[] RootFar = { 130, 220, 370, 840 }, RootHits = { 2.5, 5.5, 11, 14 }, RootHeals = { 5, 12, 28, 40 };
+        static readonly double[] RootFar = { 130, 220, 370, View }, RootHits = { 2.5, 5.5, 11, 14 }, RootHeals = { 5, 12, 28, 40 };
         /// <summary>Frost: how far from the nearest of them on, how long they stand, how hard. A giant shakes it off sooner.</summary>
-        static readonly double[] IceFar = { 290, 430, 840, 840 }, IceTime = { 1.3, 1.9, 2.6, 4 }, IceHits = { 1, 2, 4, 8 };
+        static readonly double[] IceFar = { 290, 430, View, View }, IceTime = { 1.3, 1.9, 2.6, 4 }, IceHits = { 1, 2, 4, 8 };
         const double IceGiant = .4;
         /// <summary>Lightning out of the wall: into how many of the nearest, how hard; and into everybody in sight, when it holds a heavy blow in
         /// the right moment.</summary>
@@ -48,7 +48,7 @@ namespace Drakepg.Rules
         /// <summary>The bolt: through how many, how hard, px a second.</summary>
         static readonly int[] BoltThrough = { 3, 7, 99 };
         static readonly double[] BoltHits = { 4, 7, 14 };
-        const double BoltSpeed = 2100;
+        const double BoltSpeed = 3000;
 
         public readonly List<RoadFlame> Waiting = new List<RoadFlame>();
 
@@ -188,7 +188,7 @@ namespace Drakepg.Rules
                 f.Ice = f.IceOf = Math.Max(f.Ice, IceTime[size - 1] * (f.Of.Boss ? IceGiant : 1));
                 Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, size, by: h.Seat));
             }
-            if (h.Pick == 2) Sheets.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = Line + SheetFrom, X1 = Line + SheetFrom + SheetLong[size - 1], Left = SheetTime, Of = SheetTime });
+            if (h.Pick == 2) Sheets.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = Line + SheetFrom, X1 = Lies(Line + SheetFrom + SheetLong[size - 1]), Left = SheetTime, Of = SheetTime });
         }
 
         // --- Stone's thunder hammer ---

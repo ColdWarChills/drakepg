@@ -39,7 +39,7 @@ namespace Drakepg.Rules
         /// <summary>Ram: so soon after his last run a block counts one more than that one did; after a three it begins anew.</summary>
         public const double FuryTime = 2.5;
         /// <summary>Ram: how far off a big one may be for the small ones to fly into it, how long they fly, how hard, how many in one run.</summary>
-        const double FlingFar = 700, FlingTime = .3, FlingHits = 1.5;
+        const double FlingFar = 700, FlingTime = .3, FlingHits = 1.25;
         const int FlingMost = 8;
         /// <summary>Stone's wall: how far it rolls, px a second, how hard (a small one falls whatever it has).</summary>
         const double RollFar = 520, RollFast = 820, RollHits = 8;
@@ -53,12 +53,12 @@ namespace Drakepg.Rules
         const double QuillHits = 16;
         /// <summary>Thorn's roots that stay: how long the piece of road is, how long they stay, how hard they prick once a second, how much slower one
         /// goes in them. The spikes: how hard each, if none of the health was needed.</summary>
-        static readonly double[] BedLong = { 170, 270, 420, 760 }, SpikeHits = { 4, 7, 11, 16 };
-        const double BedTime = 4, BedHits = 2, BedSlow = .35;
+        static readonly double[] BedLong = { 170, 270, 420, 1200 }, SpikeHits = { 4, 7, 11, 16 };
+        const double BedTime = 4, BedHits = 1.7, BedSlow = .35;
         /// <summary>Frost: how far round a frozen one that bursts, how hard; the ice on the road: from where on, how long, how many seconds, what a fall
         /// costs.</summary>
-        const double ShardFar = 105, ShardHits = 3, ShardIn = .06, SheetFrom = 100, SheetTime = 6, SlipHits = 1.5;
-        static readonly double[] SheetLong = { 220, 340, 520, 740 };
+        const double ShardFar = 105, ShardHits = 3, ShardIn = .06, SheetFrom = 100, SheetTime = 6, SlipHits = 1.25;
+        static readonly double[] SheetLong = { 220, 340, 520, 1200 };
 
         /// <summary>What lies on the road: roots that stay, ice; the wall that rolls.</summary>
         public readonly List<RoadPatch> Beds = new List<RoadPatch>(), Sheets = new List<RoadPatch>();
@@ -261,10 +261,13 @@ namespace Drakepg.Rules
         {
             if (h.Pick != 1) return;
             double from = Line + Math.Max(40, Off - 20);
-            Beds.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = from, X1 = from + BedLong[size - 1], Left = BedTime, Of = BedTime, Power = h.Might * BedHits });
+            Beds.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = from, X1 = Lies(from + BedLong[size - 1]), Left = BedTime, Of = BedTime, Power = h.Might * BedHits });
             // The block itself pricks these just now.
             foreach (var f in Within(Gets(Thorn, size))) f.pricked = Math.Max(f.pricked, Time + 1);
         }
+
+        /// <summary>How far on something lies on the road: on the heroes' page not to where the next ones come from.</summary>
+        double Lies(double to) => Yard ? Math.Min(to, Line + YardFrom - 60) : to;
 
         /// <summary>He stands in what lies there.</summary>
         static bool In(RoadPatch p, RoadUnit f) => f.X + f.Wide * .4 >= p.X0 && f.X - f.Wide * .4 <= p.X1;

@@ -95,6 +95,8 @@ namespace Drakepg.Rules
         /// <summary>It comes charging: its ring closes by the way it still has (`run`: px a second).</summary>
         public bool Rams;
         internal double way, run;
+        /// <summary>It is still far off and runs (RoadFight.Yonder).</summary>
+        public bool Hurries;
         /// <summary>Ram: how far he is out before his place, px (RoadFight.StepCharge).</summary>
         public double Out;
         internal double outFrom, outTo, outHits, outMost;
@@ -191,7 +193,12 @@ namespace Drakepg.Rules
         /// between two blocks; places in the row.</summary>
         public const double Gap = 152, Start = 300, Pace = 175, Run = 330, Every = 1.05;
         /// <summary>px before the one in front: as far as the picture goes (RoadStage) a skill reaches.</summary>
-        public const double View = 840;
+        public const double View = 1380;
+        /// <summary>They come from here, beyond the edge of the picture also when he has moved it farther off. A monster farther off than Yonder
+        /// runs so much faster, and as much farther apart: they are there no later than from the edge of the near picture, and as close together.</summary>
+        const double Edge = 1700, Yonder = 640, Hurry = 2.4;
+        /// <summary>From here on a charging one draws back: the way it runs while its ring closes.</summary>
+        const double Charges = 1100;
         public const int Places = 9;
         /// <summary>A round block's skill, where the others say 1, 2 and 3.</summary>
         public const int Round = 4;
@@ -242,7 +249,7 @@ namespace Drakepg.Rules
         /// <summary>So many bite at once; the ones behind them push up. px between two of them, and between two on the run: there a burst does
         /// not reach the next one, in the pack it does.</summary>
         const int Biters = 6;
-        const double Rank = 25, Apart = 100;
+        const double Rank = 25, Apart = 72;
         /// <summary>From so far away a heavy blow still reaches them. No ring closes in fewer seconds.</summary>
         const double HeavyFar = 330, Shortest = 1.2;
 
@@ -656,7 +663,7 @@ namespace Drakepg.Rules
         /// <summary>A wave comes running in from beyond the edge of the picture: the small ones in a pack, the big ones among them.</summary>
         void Come((int kind, int many)[] who)
         {
-            double from = Line + View + 150;
+            double from = Line + Edge;
             bool giant = false;
             foreach (var (kind, many) in who)
             {
@@ -671,7 +678,7 @@ namespace Drakepg.Rules
                     double strong = big ? Stop.Strong : Stop.Crowd, hp = Math.Round(k.Hp * strong);
                     var f = new RoadUnit
                     {
-                        Id = ids++, Kind = kind, Of = k, X = from + k.Wide + behind + ((k.Small ? i / 2 : i) + (random.NextDouble() - .5) * .3) * apart, Wide = k.Wide, Hp = hp, MaxHp = hp,
+                        Id = ids++, Kind = kind, Of = k, X = from + k.Wide + behind + ((k.Small ? i / 2 : i) + (random.NextDouble() - .5) * .3) * apart * Hurry, Wide = k.Wide, Hp = hp, MaxHp = hp,
                         Lane = k.Boss ? 0 : big ? (i % 2 == 0 ? -.25 : .3) : Lanes[(i + first) % Lanes.Length], Might = k.Might * strong, Heavy = k.Heavy * strong,
                         Cool = .1 + .3 * random.NextDouble(), HeavyIn = k.Boss ? 4 : .2, Fast = big ? 1 : .99 + .02 * random.NextDouble()
                     };
@@ -856,7 +863,7 @@ namespace Drakepg.Rules
             {
                 var big = Prey(size);
                 double at = big?.X ?? Line + 300;
-                Lob(h, RoadLook.GreatArrow, Round, at, .10 + Math.Abs(at - h.X) / 2600, 0, h.Might * GreatHits, 30).aim = big;
+                Lob(h, RoadLook.GreatArrow, Round, at, .10 + Math.Abs(at - h.X) / 3600, 0, h.Might * GreatHits, 30).aim = big;
             }
             else if (h.Arm == 1)
             {
@@ -870,7 +877,7 @@ namespace Drakepg.Rules
                     // One after the other, each at the one the arrows before it leave standing.
                     var t = Prey(size, i);
                     double at = t?.X ?? Line + 420, power = h.Might * ArrowHits;
-                    var s = Lob(h, RoadLook.LongArrow, size, at, .06 + Math.Abs(at - h.X) / 2400, i % 3 * 16 - (n > 0 ? 12 : 0), power, 0);
+                    var s = Lob(h, RoadLook.LongArrow, size, at, .06 + Math.Abs(at - h.X) / 3400, i % 3 * 16 - (n > 0 ? 12 : 0), power, 0);
                     s.Wait = i * .055;
                     s.aim = t;
                     if (t != null) t.meant += power;
@@ -1043,7 +1050,7 @@ namespace Drakepg.Rules
             bool big = f.Of.HeavyEvery > 0;
             foreach (var o in Foes)
                 if (o != f && !o.Down && o.Air <= 0 && o.Rolls <= 0 && big == o.Of.HeavyEvery > 0 && (o.X - o.Wide < f.X - f.Wide || o.X - o.Wide == f.X - f.Wide && o.Id < f.Id)) before++;
-            if (f.Of.Charge > 0 && f.way == 0 && gap < View - 20)
+            if (f.Of.Charge > 0 && f.way == 0 && gap < Charges)
             {
                 // It has not charged yet: from where it comes into the picture, as soon as no other ring closes. Until then it waits there.
                 if (!Free) return;
@@ -1059,7 +1066,8 @@ namespace Drakepg.Rules
             double stop = Keeps(big) + f.Of.Reach + Math.Min(before, 15) * (big ? 90 : Rank);
             if (gap > stop)
             {
-                double step = Math.Min(gap - stop, f.Of.Speed * f.Fast * Slow(f) * dt);
+                f.Hurries = gap > Yonder;
+                double step = Math.Min(gap - stop, f.Of.Speed * f.Fast * (f.Hurries ? Hurry : 1) * Slow(f) * dt);
                 f.X -= step;
                 f.Walked += step;
                 f.Walking = step > 1e-6;
@@ -1263,7 +1271,7 @@ namespace Drakepg.Rules
         // --- What flies ---
 
         /// <summary>Where it will be then: as far as it is still pushed until then (Slide), and as far as it walks.</summary>
-        static double Lead(RoadUnit t, double seconds) => t.X + t.Shove * (1 - Math.Exp(-seconds * (t.Air > 0 ? 4.5 : 9))) - (t.Air <= 0 && t.Walking ? (t.Rams ? t.run : t.Of.Speed * t.Fast) * seconds : 0);
+        static double Lead(RoadUnit t, double seconds) => t.X + t.Shove * (1 - Math.Exp(-seconds * (t.Air > 0 ? 4.5 : 9))) - (t.Air <= 0 && t.Walking ? (t.Rams ? t.run : t.Of.Speed * t.Fast * (t.Hurries ? Hurry : 1)) * seconds : 0);
 
         RoadShot Lob(RoadUnit h, RoadLook look, int size, double to, double seconds, double high, double power, double radius)
         {

@@ -32,7 +32,7 @@ namespace Drakepg
         {
             this.world = world;
             Fight = fight;
-            Stage = new RoadStage(world, lead, place);
+            Stage = new RoadStage(world, lead, place, fight.Yard);
             Fx = new RoadFx(world, fight, RoadStage.Look(place));
         }
 
@@ -126,7 +126,7 @@ namespace Drakepg
                 if (f.Of.Down) continue;
                 if (!f.Made)
                 {
-                    if (built && !Stage.Sees((float)f.Of.X, 120) || f.Of.X > Stage.Cam + 1500) continue;
+                    if (built && !Stage.Sees((float)f.Of.X, 120) || f.Of.X > Stage.Cam + 2400) continue;
                     f.Make();
                     built = true;
                 }
@@ -216,7 +216,7 @@ namespace Drakepg
         Vector2 Place(int block)
         {
             var hud = Fight.Yard ? RoadBlocks.Single : new Vector2(216 + 106 * Mathf.Max(0, Fight.IndexOf(block)), 636);
-            return new Vector2(Stage.Cam + (hud.x - 640) / RoadStage.Zoom, RoadStage.Middle + (hud.y - 360) / RoadStage.Zoom);
+            return new Vector2(Stage.Cam + (hud.x - 640) / Stage.Zoom, Stage.Middle + (hud.y - 360) / Stage.Zoom);
         }
 
         /// <summary>The monster that stands where a blow landed; nobody when that blow felled it (the next one may stand far off).</summary>

@@ -150,9 +150,11 @@ namespace Drakepg
         void Stand(One n, string text, float letters, Color ink, Vector2 at)
         {
             if (n.Kind == -1 || n.Kind == -2) n.Over = null;
+            // Seen from farther off they are a little smaller too: they must not lie on the whole crowd.
+            letters *= Mathf.Lerp(.84f, 1, Mathf.InverseLerp(RoadStage.Far, RoadStage.Close, zoom));
             n.Text.style.fontSize = letters;
             n.Text.style.color = ink;
-            n.Box = new Vector2(text.Length * letters * .54f + 8, letters * .8f) / RoadStage.Zoom;
+            n.Box = new Vector2(text.Length * letters * .54f + 8, letters * .8f) / zoom;
             at.x = Mathf.Min(at.x, Most - n.Box.x * .5f);
             n.At = n.Now = Free(at, n.Box);
             n.Live = true;
@@ -219,8 +221,11 @@ namespace Drakepg
         /// <summary>None stands beyond this line of the road: there something lies over it.</summary>
         public float Most = float.MaxValue;
 
+        float zoom = RoadStage.Close;
+
         public void Step(float dt, RoadStage stage)
         {
+            zoom = stage.Zoom;
             foreach (var n in all)
             {
                 if (!n.Live) continue;

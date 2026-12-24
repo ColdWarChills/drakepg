@@ -134,7 +134,7 @@ namespace Drakepg
             hero.Stands = RoadStage.Y(Lane);
             // He is there in this very picture: a press comes after the frame's own step.
             hero.Step(0, false);
-            scene.Numbers.Most = at + Shift + (RoadPage.X - 8 - 640) / RoadStage.Zoom;
+            scene.Numbers.Most = at + Shift + (RoadPage.X - 8 - 640) / scene.Stage.Zoom;
         }
 
         /// <summary>Everything that is written is about him now. `from`: the side he comes from.</summary>

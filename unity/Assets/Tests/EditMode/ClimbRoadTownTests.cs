@@ -113,7 +113,7 @@ namespace Drakepg.Tests
                     var shown = f.Aim(9000);
                     f.Events.Clear();
                     f.Play(9000);
-                    Run(f, .5);
+                    Run(f, .7);
                     var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == Who(f, kind).Seat && e.Size > 0).Select(e => e.Who).Distinct().ToList();
                     CollectionAssert.IsSubsetOf(shown, hit, $"mask {kind}, {size} joined");
                     if (size == 3) Assert.IsNotEmpty(shown, "mask " + kind);
