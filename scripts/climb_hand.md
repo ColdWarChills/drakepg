@@ -9,7 +9,7 @@ unity/Build/MaskClimb/MaskClimb.exe -hand C:/somewhere/hand1 -dev
 ```
 
 - Start it in the background, with a full path for the folder. `-dev` is optional: F8 opens the cheats (start at any floor, no damage).
-- `-handsave <file>` begins the older climb from a copy of that progress file instead of a new player's, `-roadsave <file>` the road: `{"Paper":96,"Fights":7,"Won":3,"Steps":[2,3,0,0,0,0,2,0,0,0]}` (`Won`: so many fights of the road; `Steps`: how often each mask was made stronger, Ranger first, Fire second, Stone seventh).
+- `-handsave <file>` begins the older climb from a copy of that progress file instead of a new player's, `-roadsave <file>` the road: `{"Paper":96,"Fights":7,"Won":3,"Steps":[2,3,0,0,0,0,2,0,0,0]}` (`Won`: so many fights of the road; `Steps`: how often each mask was made stronger, Ranger first, Fire second, Thorn fourth, Frost sixth, Stone seventh, Ram ninth). In the same order `Has` (1: taken in at the inn), `Arms` (1: owns the other weapon) and `Holds` (1: has it in hand); `Team` and `Rest`: three numbers each, 0 Ranger, 1 Fire, 3 Thorn, 5 Frost, 6 Stone, 8 Ram; `Town`: 2 when smith and inn stand there, `Met`: 3 when both were pressed once. What is left out is as for somebody new; smith and inn come by themselves after two and three fights.
 - The window is 1280x720 and need not be in front. The PC's own mouse and keys do nothing in it.
 - It is ready when `out/000.txt` is there; `out/000.jpg` is the first screen: the city, the three standing on its square. A folder used before is moved aside to `before-<time>` first.
 
@@ -42,6 +42,6 @@ shows what the block under the pointer would hit. Then
 click 640 610
 wait 1.5
 ```
-casts it, and the strip shows the cast. On the road the blocks lie along y 636, the first at x 217, each 106 further, and the keys 1 to 9 press them too. Between two fights one is in the city: the gold sign "Go" at its foot starts the next fight (or Space; it stands further right with every fight won), a hero and the card under him are one button (x 443, 621 and 799, y 500), the lit lanterns on the road are the fights that can be fought again, the menu is at 1220 35.
+casts it, and the strip shows the cast. On the road the blocks lie along y 636, the first at x 217, each 106 further, and the keys 1 to 9 press them too. Between two fights one is in the city: the gold sign "Go" at its foot starts the next fight (or Space; it stands further right with every fight won). A press on a hero (x 443, 621 and 799, y 300) opens his page at the right, the gold on the card under him (y 500) makes him stronger, those at the inn stand at the left (x 90, 170, 250), the smith's weapon lies at the right (x 1165, y 400), the lit lanterns on the road are the fights that can be fought again, the menu is at 1220 35.
 
 In the Old climb (menu, "Old climb", then "Play") they lie along y 610, the first at x 182, each 93 further. `play S` knows only that one: on the road it presses nothing.
