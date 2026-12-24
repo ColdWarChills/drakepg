@@ -2547,3 +2547,57 @@ His words (10:40): "Build the city. Fusing mask is unintuitive currently. Waitin
 - **`-roadsave <file>`** starts the built game with a road's progress of one's choice (`scripts/climb_hand.md`).
 - **Checked:** the whole set in the editor, 766 tests, 763 passed, none failed, 3 skipped (they need moves baked on his PC); every state of the city and the new signs of the fight looked at in pictures; the built game played by hand by four people. One fight with 109 monsters in the picture's own time: 99 % of the frames under 10.6 ms, the slowest 26.8. No fight was played by a script to tune a number.
 - **Where:** new `Screens/RoadTown.cs`, `Fx/RoadTownStage.cs`, `Fx/RoadFoeEnds.cs`, `Ui/RoadTownCard.cs`, `Ui/RoadTownWay.cs`, `Ui/RoadNeed.cs`, `Resources/Fx/RoadTown.shader`, the pictures `bg_road_city` and `bg_road_city_night` (`scripts/climb_town.py bring plain`); gone `Ui/RoadRest.cs`; changed the rules (`RoadFight.cs`, `RoadKits.cs`, `RoadGains.cs`), the fight's screen and effects, `Core/Anim.cs` (`Real`: runs on while the game stands still), `Editor/RoadDrive.cs`, both road tests.
+
+## 2026-12-24  •  The heroes' road: the town, six heroes, second weapons
+
+- **His words** (about 03:20): "continue, don't forget crusaders quest has a town, where we recruit, upgrade, equip, inspect things, that is really nice thing to have. also could be something like across the obelisk that is also real good and might be fitting here."
+- **The city's square became a town,** each of the four things in its smallest clear version:
+
+  | | in the town | rule |
+  |---|---|---|
+  | **Inspect** | press anybody who stands there | free, from the first screen |
+  | **Upgrade** | the card under each of the three who go | paper, see the entry below |
+  | **Equip** | a smith, after the second fight: one weapon lies on his stone at a time | Stone's is free, Fire's and Ranger's 70 paper each. It changes what the blocks do; the old one stays his, changing is free |
+  | **Recruit** | an inn, after the third fight: Ram and Frost, Thorn after the first giant | Ram 90, Frost and Thorn 140 paper. Whoever is new has the level of the weakest of the three |
+  | **Who goes** | any three of the six | free, every time |
+
+- **Three new heroes and three second weapons** (`Rules/RoadSkills.cs`, `Fx/RoadFxSkills.cs`), each one thing to be seen on the road, bigger with two and three joined:
+
+  | | by himself | his blocks | his round one |
+  |---|---|---|---|
+  | **Ram**, in front | axe | storms through them, throws them aside and leaps back; three joined break a giant's ring | a herd runs them all over |
+  | **Frost** | ice sword | freezes the nearest ones, frozen ones take twice as much; stops whoever draws back | everybody in sight |
+  | **Thorn**, behind | thorns | gives all three health, roots prick the nearest ones | more, and wakes a fallen one |
+  | **Stone's thunder hammer** | | the wall throws nobody back but strikes 3, 6, 12 with lightning; a heavy blow held in the yellow moment strikes everybody | as before |
+  | **Fire's lantern** | | 4, 9, 20 flames wait on the road for whoever comes | as before |
+  | **Ranger's crossbow** | | one bolt through 3, 7, all of them; it looks for no ring | as before |
+
+- **One rule for the whole place:** press a picture to look, press gold to pay. A place that is new calls until it was pressed once. "Go" always works.
+- **It took back one line of "Build the loop"** ("no new masks"): he asked for recruiting himself. Nobody comes by beating a giant and nobody by chance; whoever is there is paid with what falls, so a lost fight helps too (his "seems like very linear").
+- **Bodies and weapons** drawn on his PC (`scripts/climb_heroes.py`, `climb_weapons.py`), cut into pieces like the first three (`Resources/Data/heroes.json`).
+- **Read by four, then doubted by others:** 13 real faults, all mended. One who saw only pictures gave the first screen 8 of 10, the town 6, the fight 6, the looks 8; what stopped him ("Who stays here?") is gone with the entry below.
+- **He played it** (10:14 to 10:19, `climbs-20261224-101444.jsonl`): looked at every hero again and again, took the free thunder hammer and changed it four times, won fights 1 to 4 in 32 to 38 s, took in Ram in Stone's place, lost the first giant with 27 % done. **"okay, I played, I like the flow, this is fun."**
+- **Where:** new `Fx/RoadTownPlaces.cs` (inn and smith), `Rules/RoadSkills.cs`, `Fx/RoadFxSkills.cs`, `Ui/RoadTold.cs`, `ClimbRoadTownTests.cs`; changed `Rules/RoadGains.cs`, `RoadKits.cs`, `RoadFight.cs`, `Screens/RoadTown.cs`, `Fx/RoadTownStage.cs`, `RoadHero.cs`, `RoadBody.cs`, `RoadPose.cs`, `Editor/RoadDrive.cs` (`Town`).
+
+## 2026-12-24  •  The heroes' road: one screen for all six, ten levels, two skills each
+
+- **His words** (about 10:20): "AS for menu I'd hope a more general interace to see all the unlocked heroes and locked ones. Maybe have their trees and builds if it fits. Only having paper is good, though feels like there are too little levels? have not maxed, but seemed that there are like 3 levels only for each mask? I'd make like 5-10 as just to have it power up so I'd have easier way to keep it near the level I'm at, so early on I can simply brute force with stats and farming and only later on strategy (correct team) is required".
+- **The heroes' screen** (`Screens/RoadHeroes.cs`): all six in one row along the top (`Ui/RoadShelf.cs`), "Team" as they walk and "Others", whoever is not his yet a dark shape with a rim in his colour and what brings him ("140 paper", "After fight 5"). Whoever is pressed stands on the fight's own road below, a crowd before him, and **does what the pointer is on**: a block, a skill, a weapon. It is the fight's rules and the fight's picture (`Rules/RoadYard.cs`, `Fx/RoadScene.cs`), so what one sees there is what happens in a fight. A press on anybody in the town, on the tent, on the smith's weapon, on "Heroes" or the key H leads there.
+- **His page** (`Ui/RoadPage.cs`): health and blow, under his name the level the next fight is made for ("Level 5 for fight 5" in red, "Ready for fight 5" in green), a paper tree that grows a pair of boughs with every level (`Ui/RoadTree.cs`; the pointer on a level shows what it makes of his health and blow), one gold button that is always in the same place: the next level, a weapon he tries, taking somebody in. Whoever stays at home has a row "Swap with" and three names: one press, no question. He never falls behind: he has at least the level of the weakest of the three ("Keeps up").
+- **Ten levels** (were seven priced ones, then on without end): 30, 35, 40, 45, 50, 60, 70, 80, 90 paper, 500 for one hero. Each is a third of the first level's damage and health more. **A fight's number is the level it is made for:** fights 1 to 5 as they were, 6 to 10 a little stronger with every number, so whoever keeps his three at the fight's level goes through by strength.
+- **Every price is his own and stays:** a hero or a weapon cost more the later it was bought, and two of four players felt cheated by it. Now Ram 90, Frost and Thorn 140, lantern and crossbow 70, the thunder hammer a gift.
+- **Two skills to choose from at the third level,** changed for nothing whenever he likes (`Picks` in the code: `Rules/RoadPicks.cs`, `Fx/RoadFxPicks.cs`). For each hero one pays for single blocks pressed quickly or in the right moment, the other for joined ones or a full road (his "some better as a single block spam, some better as 2block spam"):
+
+  | | | |
+  |---|---|---|
+  | **Stone** | Comes back: a single block that stops a big blow lies in the row again | Rolls on: three joined roll down the road |
+  | **Ram** | Fury: pressed quickly, each block runs farther | Throw: the small ones he fells fly into the big one |
+  | **Frost** | Shatter: whoever falls frozen bursts | Ice road: the ice stays, they slip on it |
+  | **Fire** | Twins: a single block goes off twice | Once more: joined blocks go off twice |
+  | **Thorn** | Brambles: the roots stay and slow them | Overflow: health nobody needs flies at them as spikes |
+  | **Ranger** | Quills: five arrows in one monster burst | Rain: twice the arrows, all over them (crossbow: a second bolt) |
+
+- **The side page of the morning is gone** (`Ui/RoadTownPage.cs`, `Fx/RoadTownShow.cs`), with its "Who stays here?".
+- **What four people who knew nothing stumbled over** (three played the built game by hand, from the first screen, as he is now, and late; one saw only pictures): a red sign "Fight 5" at the page's edge (all four; gone, the words under the name say it), what the levels to come bring (all four; the pointer shows it), that a skill can be changed (all four; "Choose one, you can always change"), monsters flying behind the six (all four; a dark curtain), that those at home rise by themselves (three; "Keeps up"), a price that jumped (two), "Lantern" taken for a street lamp (two; "For Fire, 70 paper"), what "Fight again" brings (two; "+84 paper"), an empty stall (two; "Weapons, all yours"), dark lanterns that say nothing (two; "Fight 8: Lurkers"). What stands open from it is in PLANS.
+- **Checked:** the rules of the twelve skills by 72 tests written from the words on their cards (13 faults, all mended: a block that found no place in a full row, spikes that went for the smaller one, a ring that never ended when somebody else was looked at ...); the screen's code by three readers, each doubted by a fourth (22 faults, all mended: a double click that bought two levels, a wall that came up after the blow, an empty road after quick presses ...); the four players gave the first screen 8, 7, 7, 8 of 10, the town 8, 7, 6, 7, the heroes' screen 7, 7, 8, 6, the fight 7, 8, 8, the looks 8, 9, 8, 8, before the points above were mended; in the picture's own time half of fight 9's frames took under 6.9 ms, 99 of 100 under 10.3, the longest 25.6; 881 tests in the editor, 878 passed, none failed, 3 skipped (they need moves baked on his PC); the built game played by hand once more, from the first screen into the first giant's fight; both of his files as they were.
+- **Where:** new `Screens/RoadHeroes.cs`, `Ui/RoadShelf.cs`, `RoadPage.cs`, `RoadTree.cs`, `RoadBlocks.cs`, `Ui/RoadBar.cs`, `Fx/RoadScene.cs`, `RoadFxPicks.cs`, `Rules/RoadPicks.cs`, `RoadYard.cs`, `Editor/RoadYardDrive.cs`, `ClimbRoadPickTests.cs`; changed `Rules/RoadGains.cs` (levels, prices, `Picks`), `RoadKits.cs` (`Crowd` beside `Strong`), `RoadFight.cs`, `RoadSkills.cs`, `Screens/RoadScreen.cs` and `RoadTown.cs`, `Fx/RoadHero.cs`, `RoadFoe.cs`, `RoadFoeEnds.cs`, `RoadFx.cs`, `RoadFxSkills.cs`, `RoadStage.cs`, `RoadTownPlaces.cs`, `Ui/RoadTownCard.cs`, `RoadCut.cs`, `RoadTold.cs`, `RoadNumbers.cs`, `Ui/RoadTownWay.cs`, `Fx/ClimbMusic.cs`, `PaperStack.shader`, `Editor/RoadDrive.cs` (`Town` now leads through both screens).
