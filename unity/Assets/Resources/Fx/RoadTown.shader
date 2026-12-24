@@ -28,7 +28,9 @@ Shader "Drakepg/RoadTown"
             #include "UnityCG.cginc"
             sampler2D _MainTex, _Card;
             float _Part;
-            float4 _TownHero[3];    // where a hero stands: x, y, how much light falls on him just now
+            float4 _TownHero[7];    // a round card somebody stands on: x, y, the light on it just now (under 0: how dark it lies), its size (0: none)
+            float4 _TownPlace[2];   // the inn's terrace and the smith's: the middle, how much of it is there, how dark it lies
+            float4 _TownDusk;       // somebody's page is open: where he stands, and how far the rest sinks into the dusk
             float4 _TownWay;        // fights won, 0 to 10; the clock; how far the road is lit (x); where the wood's sheet ends (x)
             float4 _TownLamp[10];   // a lantern's light: its middle, how strong, how far it reaches
             float4 _TownSign;       // the sign: its middle, half its size
@@ -114,25 +116,61 @@ Shader "Drakepg/RoadTown"
 
                 col = Burn(saturate(col), p);
 
-                // Each of the three stands on a round card.
-                [unroll] for (int h = 0; h < 3; h++)
+                // A page is open: what it is not about sinks back, all but the light round him.
+                float2 eye = (p - _TownDusk.xy + float2(0, 60)) / float2(130, 170);
+                float dusk = _TownDusk.z * (1 - .72 * exp(-dot(eye, eye))) * (1 - smoothstep(520, 640, p.y));
+                col *= 1 - dusk * float3(.60, .59, .46);
+
+                // The inn and the smith's stall stand on a terrace of their own over the roofs: a sheet of card, paved in the light of its house.
+                [unroll] for (int k = 0; k < 2; k++)
+                {
+                    float4 a = _TownPlace[k];
+                    if (a.z < .01 || abs(p.x - a.x) > 230 || abs(p.y - a.y) > 90) continue;
+                    float2 R = float2(177, 45) * a.z;
+                    const float Step = 9;
+                    float2 q = p - a.xy;
+                    float shade = 1 - smoothstep(-14, 26, Oval(q - float2(0, Step + 9), R + float2(12, 6)));
+                    col *= 1 - .66 * shade * (1 - float3(.20, .13, .22));
+                    float3 dim = 1 - a.w * float3(.58, .57, .44);
+                    float3 far_ = k == 0 ? float3(.352, .250, .392) : float3(.418, .262, .282), near_ = k == 0 ? float3(.792, .600, .604) : float3(.868, .634, .430);
+                    float side = max(max(abs(q.x) - R.x, -q.y), q.y - Step);
+                    side = min(side, Oval(q - float2(0, Step), R));
+                    col = lerp(col, dim * far_ * float3(.62, .56, .66), On(side, px));
+                    float d = Oval(q, R), in_ = On(d, px);
+                    float2 door = (q - (k == 0 ? float2(0, -8) : float2(-34, -8))) / float2(118, 30);
+                    float3 face = lerp(far_, near_, exp(-dot(door, door)));
+                    // Rings of paving stones.
+                    float ring = length(q / R), row = ring * 5, bow = atan2(q.y / R.y, q.x / R.x);
+                    float seam = min(abs(frac(row) - .5) * -1 + .5, abs(frac(bow * (3 + 3 * floor(row)) / 3.14159) - .5) * -1 + .5);
+                    face *= 1 - .13 * smoothstep(.09, .02, seam) * step(.2, ring);
+                    // Under the house itself it is dark.
+                    float2 under = (q - (k == 0 ? float2(1, -21) : float2(-42, -25))) / float2(92, 11);
+                    face *= 1 - .50 * exp(-dot(under, under)) * (1 - float3(.25, .15, .2));
+                    col = lerp(col, dim * face, in_);
+                    col = lerp(col, dim * saturate(face * 1.25 + .14), exp(-pow((d + 1.3) / 1.1, 2)) * .7 * in_);
+                }
+
+                // Whoever stands here stands on a round card.
+                [unroll] for (int h = 0; h < 7; h++)
                 {
                     float3 a = _TownHero[h].xyz;
-                    if (abs(p.x - a.x) > 110 || abs(p.y - a.y) > 60) continue;
-                    const float2 R = float2(68, 21);
-                    const float Thick = 6;
-                    float2 q = p - float2(a.x, a.y + 3);
-                    float shade = 1 - smoothstep(-8, 14, Oval(q - float2(0, Thick + 4), R + float2(7, 4)));
+                    float s = _TownHero[h].w;
+                    if (s < .01 || abs(p.x - a.x) > 110 * s || abs(p.y - a.y) > 60 * s) continue;
+                    float2 R = float2(68, 21) * s;
+                    float Thick = 6 * s;
+                    float2 q = p - float2(a.x, a.y + 3 * s);
+                    float shade = 1 - smoothstep(-8 * s, 14 * s, Oval(q - float2(0, Thick + 4 * s), R + float2(7, 4) * s));
                     col *= 1 - .5 * shade * (1 - float3(.353, .188, .157));
+                    float3 dim = 1 + min(a.z, 0) * float3(.56, .55, .42);
                     float side = max(max(abs(q.x) - R.x, -q.y), q.y - Thick);
                     side = min(side, Oval(q - float2(0, Thick), R));
-                    col = lerp(col, float3(.663, .525, .345) * (1 - .30 * smoothstep(.2, 1, abs(q.x) / R.x)), On(side, px));
+                    col = lerp(col, dim * float3(.663, .525, .345) * (1 - .30 * smoothstep(.2, 1, abs(q.x) / R.x)), On(side, px));
                     float d = Oval(q, R), in_ = On(d, px);
-                    float3 face = lerp(float3(1, .933, .805), float3(.925, .788, .584), saturate((q.y + R.y) / (2 * R.y))) + float3(.12, .10, .05) * a.z;
+                    float3 face = lerp(float3(1, .933, .805), float3(.925, .788, .584), saturate((q.y + R.y) / (2 * R.y))) + float3(.12, .10, .05) * max(a.z, 0);
                     // His own shade lies on it, right under his soles.
-                    face *= 1 - .42 * (1 - smoothstep(-6, 12, Oval(q - float2(2, 0), float2(44, 11)))) * (1 - float3(.29, .15, .13));
-                    col = lerp(col, face, in_);
-                    col = lerp(col, float3(1, .976, .918), exp(-pow((d + 1.1) / .9, 2)) * .6 * in_);
+                    face *= 1 - .42 * (1 - smoothstep(-6 * s, 12 * s, Oval(q - float2(2 * s, 0), float2(44, 11) * s))) * (1 - float3(.29, .15, .13));
+                    col = lerp(col, dim * face, in_);
+                    col = lerp(col, dim * float3(1, .976, .918), exp(-pow((d + 1.1) / .9, 2)) * .6 * in_);
                 }
                 return col;
             }

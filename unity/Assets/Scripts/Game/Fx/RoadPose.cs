@@ -70,7 +70,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadPose
     {
-        const int Bow = 0, Fire = 1, Stone = 6;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8;
         /// <summary>px his hip goes on over a flat foot before the foot begins to roll.</summary>
         const float Flat = 3.5f;
 
@@ -111,7 +111,7 @@ namespace Drakepg
         float time, still = 1, pace, go, run, step, swing, rise, shove;
         // Which foot is in the air (-1: none), and whether it only comes home because he has stopped.
         int air = -1;
-        bool home;
+        bool home, anew;
         Move shown, carry;
         float cut;
         RoadAct doing;
@@ -123,7 +123,7 @@ namespace Drakepg
             this.doll = doll;
             this.kind = kind;
             phase = seat * 1.9f;
-            Tall = kind == Stone ? 214 : 200;
+            Tall = kind == Stone ? 214 : kind == Ram ? 206 : 200;
             unit = Tall / doll.Tall;
             feet = new[] { new Foot { Part = RoadDoll.Leg }, new Foot { Part = RoadDoll.FarLeg } };
             foreach (var f in feet) f.Of = doll.Of[f.Part];
@@ -151,6 +151,9 @@ namespace Drakepg
         {
             if (kind == Stone) return n == 0 ? new Move(-74, -8, -7) : new Move(-76 - 2 * n, -7 - 1.5f * n, -6 - 2 * n, 0, 1 + .11f * n);
             if (kind == Fire) return n == 0 ? new Move(-36, -6, -5) : new Move(-38 - 5 * n, -6 - 2 * n, -5 - 2 * n, n, 1 + .09f * n);
+            if (kind == Ram) return new Move(-66, -8, -7);
+            if (kind == Frost) return new Move(-52, -7, -6);
+            if (kind == Thorn) return new Move(-32, -6, -5);
             return n == 0 ? new Move(2, -2, -1) : new Move(2, -3 - n, -2 - n, n, 1 + .08f * n);
         }
 
@@ -165,6 +168,10 @@ namespace Drakepg
                 m.Arm = Meets(m);
                 return m;
             }
+            // He goes in head first, the axe held back; Frost's sword and Thorn's staff go down to the road.
+            if (kind == Ram) return n == 0 ? new Move(44, 12, 9, 4) : new Move(-20 - 4 * n, 22 + 2 * n, 10, 7 + n, 1 + .05f * n);
+            if (kind == Frost) return n == 0 ? new Move(40, 12, 10, 3) : new Move(52 + 3 * n, 10 + 2 * n, 9 + 2 * n, 5 + n, 1 + .09f * n);
+            if (kind == Thorn) return n == 0 ? new Move(24, 10, 9, 2) : new Move(44 + 3 * n, 9 + 2 * n, 8 + 2 * n, 5 + n, 1 + .09f * n);
             if (kind == Fire) return n == 0 ? new Move(22, 10, 9, 2) : new Move(24 + n, 10 + 2 * n, 9 + 2 * n, 2 + n, 1 + .09f * n);
             return n == 0 ? new Move(-3, -8, -6) : new Move(-3 - n, -9 - 3 * n, -7 - 2 * n, n, 1 + .08f * n);
         }
@@ -214,15 +221,16 @@ namespace Drakepg
 
         // --- One frame ---
 
-        /// <summary>`lit`: the pointer is on his block; `cheer`: seconds he has been hopping; `push`, `tilt`, `pop`: what a blow does to him,
-        /// px, degrees, part of his size.</summary>
-        public void Step(float dt, RoadUnit of, float lit, float cheer, float push, float tilt, float pop)
+        /// <summary>`x`: where he is, `ways`: px he has gone so far; `put`: he was put somewhere else, he did not go there; `leap`: px he is
+        /// up in a leap. `lit`: the pointer is on his block; `cheer`: seconds he has been hopping; `push`, `tilt`, `pop`: what a blow does to
+        /// him, px, degrees, part of his size.</summary>
+        public void Step(float dt, RoadUnit of, double x, double ways, bool put, float leap, float lit, float cheer, float push, float tilt, float pop)
         {
             time += dt;
             if (fallen > 0) { Lie(dt); return; }
             shove = push;
-            float moved = walked < 0 ? 0 : Mathf.Max(0, (float)(of.Walked - walked));
-            walked = of.Walked;
+            float moved = walked < 0 ? 0 : Mathf.Max(0, (float)(ways - walked));
+            walked = ways;
             still = moved > .001f ? 0 : still + dt;
             if (dt > 0) pace = Mathf.MoveTowards(pace, moved / dt, 1500 * dt);
             go = Mathf.MoveTowards(go, still < .05f ? 1 : 0, dt * 6);
@@ -232,17 +240,20 @@ namespace Drakepg
             swing = Mathf.MoveTowards(swing, Mathf.Sin(step * Mathf.PI) * walks, 25 * dt);
             rise = Mathf.MoveTowards(rise, Mathf.Abs(Mathf.Sin(step * Mathf.PI)) * walks, 25 * dt);
             float breath = Mathf.Sin(time * (2.1f + .12f * phase) + phase) * (1 - walks);
-            Up = cheer > 0 ? Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 32 * Smooth(0, .4f, cheer) : 0;
+            Up = leap + (cheer > 0 ? Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 32 * Smooth(0, .4f, cheer) : 0);
+            // Where he comes down his feet stand anew.
+            anew = put || leap > 0 || anew && Up > 0;
 
             var m = Now(dt, of, lit, cheer, walks);
             float lean = m.Lean + (4 + 5 * run) * walks + 1.4f * swing - tilt + .4f * breath;
             // Lowest when a foot comes down, highest when the other goes past it.
             float bob = (2.6f + 2 * run) * walks - (4 + 3 * run) * rise + .8f * breath;
             var hips = new Vector2(push + m.X, m.Down + bob - doll.Hips * k - Up);
-            hips.y += Walk(dt, moved, still < .05f, of.X, hips, lean, k);
+            hips.y += Walk(dt, moved, still < .05f, x, hips, lean, k);
             Set(RoadDoll.Body, hips, lean, k);
             Vector2 Joint(int part) => hips + Turned(doll.Of[part].Joint, lean) * k;
-            Set(RoadDoll.Head, Joint(RoadDoll.Head), .45f * lean + .5f * breath - .8f * swing, k);
+            // Ram goes in with his horns.
+            Set(RoadDoll.Head, Joint(RoadDoll.Head), .45f * lean + (kind == Ram ? 1.1f * Mathf.Max(0, m.Lean - 12) : 0) + .5f * breath - .8f * swing, k);
             Set(RoadDoll.Arm, Joint(RoadDoll.Arm), m.Arm + 3 * swing - .6f * tilt + Mathf.Sin(time * (2.1f + .12f * phase) + phase - .7f) * (1 - walks), k * m.Big);
             if (doll.Of[RoadDoll.Back] != null)
                 Set(RoadDoll.Back, Joint(RoadDoll.Back), .5f * lean + tail.Step(dt, -.5f * lean - 4 * walks * (1 + run) + Mathf.Sin(time * 2.7f + phase) * (2 + walks), 10, .45f), k);
@@ -289,12 +300,13 @@ namespace Drakepg
         float Walk(float dt, float moved, bool on, double x, Vector2 hips, float lean, float k)
         {
             float far = Mathf.Lerp(26, 36, run);
+            if (anew) air = -1;
             for (int i = 0; i < 2; i++)
             {
                 var f = feet[i];
                 f.Home = f.Of.Joint.x * k;
                 double hip = x + hips.x + Turned(f.Of.Joint, lean).x * k;
-                if (time <= dt) f.Spot = x + f.Home;
+                if (time <= dt || anew) f.Spot = x + f.Home;
                 f.Past = (float)(hip - f.Spot);
                 if (i == air) continue;
                 Stand(f.Of, f.Past, k, out f.Turn, out f.Slip);
@@ -364,11 +376,24 @@ namespace Drakepg
 
         public void Fall()
         {
+            Up = 0;
             fallen = .0001f;
             spin = -70;
             flat = 1;
             for (int i = 0; i < RoadDoll.Parts; i++) { from[i] = at[i]; fromTurn[i] = turn[i]; }
             heel = new Vector2(at[RoadDoll.Leg].x + doll.Of[RoadDoll.Leg].Heel.x * unit, 0);
+        }
+
+        /// <summary>He is brought back: he stands as if nothing had been.</summary>
+        public void Rise()
+        {
+            fallen = tip = spin = thrown = sink = 0;
+            flat = 1;
+            bounced = Lies = Thud = false;
+            anew = true;
+            shown = Rest(0);
+            cut = 0;
+            walked = -1;
         }
 
         // Backwards over his heels; he bounces once and stays on his back, the weapon beside him.
@@ -390,7 +415,7 @@ namespace Drakepg
             for (int i = 0; i < RoadDoll.Parts; i++)
             {
                 if (doll.Of[i] == null) continue;
-                float to = i == RoadDoll.Arm ? kind == Stone ? 122 : kind == Fire ? 138 : 172 : i == RoadDoll.Leg ? 9 : i == RoadDoll.FarLeg ? -5 : i == RoadDoll.Head ? -5 : i == RoadDoll.Back ? 12 : 0;
+                float to = i == RoadDoll.Arm ? kind == Stone || kind == Ram ? 122 : kind == Bow ? 172 : 138 : i == RoadDoll.Leg ? 9 : i == RoadDoll.FarLeg ? -5 : i == RoadDoll.Head ? -5 : i == RoadDoll.Back ? 12 : 0;
                 Set(i, Vector2.Lerp(from[i], i == RoadDoll.Body ? hips : hips + doll.Of[i].Joint * unit, u), Mathf.Lerp(fromTurn[i], to, i == RoadDoll.Arm ? Smooth(.10f, .56f, fallen) : u), unit);
             }
             flat = 1 - .24f * Down;
@@ -411,8 +436,8 @@ namespace Drakepg
 
         // --- Where things are ---
 
-        /// <summary>How far his picture goes along with him, pushed back or falling, px: so nothing of him is ever cut off at its edge.</summary>
-        public Vector2 Pan => new Vector2(shove - 150 * Mathf.Min(1, 1.15f * Down), 0);
+        /// <summary>How far his picture goes along with him, pushed back, falling or up in a leap, px: so nothing of him is ever cut off at its edge.</summary>
+        public Vector2 Pan => new Vector2(shove - 150 * Mathf.Min(1, 1.15f * Down), -Up);
 
         /// <summary>Where a point of a piece (sheet px) is now.</summary>
         public Vector2 Put(int part, Vector2 sheet) => Whole(at[part] + Turned(sheet - doll.Of[part].Pin, turn[part]) * size[part]);

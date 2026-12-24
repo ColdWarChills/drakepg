@@ -260,3 +260,17 @@ stand_frost_arch
 hero_stone
 hero_fire
 hero_ranger
+hero_ram
+hero_frost
+hero_thorn
+# ... and the first three with their other weapon in their hand (scripts/climb_weapons.py)
+hero_stone_thunder
+hero_fire_lantern
+hero_ranger_crossbow
+# ... and every weapon by itself, for the smith and a hero's page (scripts/climb_weapons.py alone)
+weapon_hammer
+weapon_thunder
+weapon_torch
+weapon_lantern
+weapon_bow
+weapon_crossbow

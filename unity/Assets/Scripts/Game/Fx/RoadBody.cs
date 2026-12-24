@@ -35,12 +35,21 @@ namespace Drakepg
         readonly int w, h;
         bool still;
 
-        static string Name(int kind) => kind == 6 ? "stone" : kind == 1 ? "fire" : kind == 0 ? "ranger" : null;
+        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang; then with the other weapon in his hand (RoadGains.Holds).
+        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null }, Armed = { "ranger_crossbow", "fire_lantern", null, null, null, null, "stone_thunder", null, null, null };
+
+        /// <summary>The name of his sheet with this weapon in his hand; null: he has no body.</summary>
+        public static string Name(int kind, int arm)
+        {
+            if (kind < 0 || kind >= Names.Length) return null;
+            string other = arm == 1 ? Armed[kind] : null;
+            return other != null && Art.Has("hero_" + other) ? other : Names[kind];
+        }
 
         /// <summary>His body, or null: this mask has none (yet), or this machine cannot paint it.</summary>
-        public static RoadBody Make(int kind, int seat, GameObject owner)
+        public static RoadBody Make(int kind, int arm, int seat, GameObject owner)
         {
-            string name = Name(kind);
+            string name = Name(kind, arm);
             if (name == null || !Art.Has("hero_" + name) || (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0) return null;
             if (dolls == null)
             {
@@ -51,7 +60,7 @@ namespace Drakepg
             if (!Ready()) return null;
             var sheet = Art.Get("hero_" + name);
             if (sheet == null || !dolls.TryGetValue(name, out var doll)) return null;
-            var body = new RoadBody(doll, sheet, kind, seat);
+            var body = new RoadBody(doll, sheet, name, kind, seat);
             owner.AddComponent<Keeper>().Of = body;
             return body;
         }
@@ -114,7 +123,7 @@ namespace Drakepg
             }
         }
 
-        RoadBody(RoadDoll doll, Sprite sheet, int kind, int seat)
+        RoadBody(RoadDoll doll, Sprite sheet, string name, int kind, int seat)
         {
             this.doll = doll;
             this.sheet = sheet;
@@ -123,7 +132,7 @@ namespace Drakepg
             h = Mathf.CeilToInt((Above + Below) * fine);
             // Drawn finer than it is seen, with smaller copies of itself, so that its edge never crawls.
             live = new Texture2D(w, h, TextureFormat.RGBA32, true, true)
-                { name = "road " + Name(kind), filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+                { name = "road " + name, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             live.Apply(false, true);
             Picture = Sprite.Create(live, new Rect(0, 0, w, h), new Vector2(Left * fine / w, Below * fine / h), fine * Design.PixelsPerUnit, 0, SpriteMeshType.FullRect);
             Picture.name = live.name;
@@ -132,8 +141,8 @@ namespace Drakepg
         /// <summary>Paint him as he stands now.</summary>
         public void Paint()
         {
-            // He lies: the last picture stays.
-            if (still) return;
+            // He lies: the last picture stays, until Thorn brings him back.
+            if (still && Pose.Lies) return;
             still = Pose.Lies;
             draw ??= Pieces;
             Paint(w, h, live, draw, Border * fine, Cream);

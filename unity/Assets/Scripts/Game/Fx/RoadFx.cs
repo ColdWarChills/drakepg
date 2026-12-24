@@ -11,9 +11,9 @@ namespace Drakepg
     /// only grows with two and three joined: a wall breaks out of the road before Stone, Fire's ball bursts and who dies in it
     /// bursts after it, Ranger's arrows go into the biggest one. A round block is another picture each: the great wall, Fire's sun,
     /// Ranger's great arrow. A ring that closes round a monster says when its heavy blow falls. It reads the rules' lists and
-    /// events, it decides nothing.
+    /// events, it decides nothing. The ones he takes in and the other weapons: RoadFxSkills.cs.
     /// </summary>
-    internal sealed class RoadFx
+    internal sealed partial class RoadFx
     {
         const int Bow = 0, Fire = 1, Stone = 6;
         /// <summary>Over the monsters, under the masks; just behind the masks; before them.</summary>
@@ -111,19 +111,25 @@ namespace Drakepg
         /// <summary>A hero strikes by himself.</summary>
         public void Blow(RoadHero h, RoadFoe at)
         {
-            if (h.Of.Kind == Stone)
+            if (h.Of.Kind == Stone || h.Of.Kind == Ram)
             {
                 var p = at != null ? at.Heart : h.Bodied ? h.Lands(0) : new Vector2(h.At.x + 90, h.Floor - 50);
-                Raise(PaperShape.Star, p.x - 8, p.y, 64, Rock, .2f, Over, turn: Random.Range(0, 45f), thick: 2.2f);
+                Raise(PaperShape.Star, p.x - 8, p.y, 64, h.Of.Kind == Ram ? Horn : Rock, .2f, Over, turn: Random.Range(0, 45f), thick: 2.2f);
                 Sfx.Once("thud", Random.Range(1.05f, 1.2f), .08f);
             }
             else Sfx.Once(h.Of.Kind == Fire ? "burn" : "swish", Random.Range(1.05f, 1.25f), .09f);
         }
 
-        /// <summary>A hero's skill happens.</summary>
-        public void Act(RoadHero h, int size)
+        /// <summary>A hero's skill happens. `off`: px from the one in front to the nearest of them.</summary>
+        public void Act(RoadHero h, int size, float off)
         {
             var at = new Vector2((float)(h.Of.X + h.Of.Wide), RoadStage.Floor);
+            if (h.Of.Kind == Ram || h.Of.Kind == Thorn || h.Of.Kind == Frost)
+            {
+                if (fight.Front != null) at.x = (float)(fight.Front.X + fight.Front.Wide);
+                Taken(h, size, at + new Vector2(off, 0));
+                return;
+            }
             if (size == RoadFight.Round) { Own(h, at); return; }
             if (h.Of.Kind == Stone)
             {
@@ -132,7 +138,11 @@ namespace Drakepg
                 Shed(at.x + 60, at.y - 20, 4 + 4 * size, 220 + 60 * size, 460 + 80 * size, clods, false);
                 MaskClimbScreen.BlowSound(Stone, size == 3);
                 GameRoot.I.Kick(size, 2 + 2 * size);
+                if (h.Of.Arm != 1) return;
+                PaperLight.Flash(at + new Vector2(150, 0), Light(Lightning), 1 + .3f * size, 300 + 120 * size, .35f, 110);
+                Sfx.Play("zap", 1.25f - .12f * size);
             }
+            else if (h.Of.Kind == Fire && h.Of.Arm == 1) Lit(h, size, at);
             else if (h.Of.Kind == Fire)
             {
                 var p = h.Lands(size);
@@ -155,14 +165,17 @@ namespace Drakepg
         public void Hit(RoadFoe f, RoadEvent e)
         {
             var at = f.Heart;
-            bool bow = e.By >= 0 && fight.Heroes[e.By].Kind == Bow;
+            var who = e.By >= 0 ? fight.Heroes[e.By] : null;
+            if (who != null && (who.Kind == Ram || who.Kind == Thorn || who.Kind == Frost)) { Taken(f, e, who.Kind); return; }
+            bool bow = who != null && who.Kind == Bow;
             if (e.Size == RoadFight.Round)
             {
                 if (bow) Pierced(at); else FlameAt(f.Feet + new Vector2(0, 4), Mathf.Clamp(f.Tall * .8f, 90, 230), Random.Range(0, .08f), .8f);
                 Sfx.Once("hit", .9f, .05f);
                 return;
             }
-            bool stone = e.By >= 0 && fight.Heroes[e.By].Kind == Stone;
+            bool stone = who != null && who.Kind == Stone;
+            if (stone && who.Arm == 1 && e.Size > 0) { Jump(at, e.Size); Sfx.Once("hit", Random.Range(1.1f, 1.3f), .04f); return; }
             if (bow) Raise(PaperShape.Star, at.x, at.y, e.Size > 0 ? 104 : 44, Ream(Bow), .22f, Over + 1, turn: Random.Range(-20f, 20f), thick: 2.2f, glow: e.Size > 0 ? .5f : 0);
             else if (stone && e.Size > 0) Raise(PaperShape.Star, at.x - 14, at.y, 92 + 18 * Mathf.Min(3, e.Size), Rock, .24f, Over + 1, turn: Random.Range(0, 45f), thick: 2.6f);
             if (e.Size > 0) Sfx.Once("hit", Random.Range(1, 1.2f), .05f); else Sfx.Once("paper_light", Random.Range(.95f, 1.15f), .07f);
@@ -260,6 +273,8 @@ namespace Drakepg
             public PaperLight.Lamp Lamp;
             /// <summary>How far from its way its picture starts: at the flame, at the bow.</summary>
             public Vector2 Last, Off;
+            /// <summary>The cut a bolt leaves along the road.</summary>
+            public CutPiece Track;
         }
         readonly Dictionary<int, Flying> flying = new Dictionary<int, Flying>();
         readonly List<int> gone = new List<int>();
@@ -299,6 +314,7 @@ namespace Drakepg
                     }
                 }
                 if (v.Lamp != null) v.Lamp.At = new Vector2(at.x, RoadStage.Floor);
+                if (v.Track != null) v.Track.More = new Vector4(Mathf.Max(1, at.x - v.Track.At.x), 640, 0, 9999);
                 v.Last = at;
             }
             gone.Clear();
@@ -310,6 +326,7 @@ namespace Drakepg
                 if (v.Dart != null) Object.Destroy(v.Dart.gameObject);
                 v.Body?.Drop(.08f);
                 v.Lamp?.Drop();
+                v.Track?.Drop(.3f);
             }
         }
 
@@ -326,15 +343,23 @@ namespace Drakepg
                 if (h.Of.Seat == s.By && h.Bodied)
                     v.Off = h.Weapon - at;
             v.Last = at += v.Off * Leaving(s);
-            void Dart(float scale)
+            void Dart(float scale, int kind = Bow)
             {
-                v.Dart = MaskClimbScreen.DartOf(world, Bow, Over - 4);
+                v.Dart = MaskClimbScreen.DartOf(world, kind, Over - 4);
                 if (v.Dart != null) v.Dart.transform.localScale = new Vector3(scale, scale, 1);
             }
             CutPiece Held(CutPiece p) { p.Held = true; return p; }
             switch (s.Look)
             {
                 case RoadLook.Arrow: Dart(.62f); break;
+                case RoadLook.Spine: Dart(.56f, Thorn); break;
+                case RoadLook.Shard: Dart(.56f, Frost); break;
+                case RoadLook.Bolt:
+                    Dart(1.45f + .25f * s.Size);
+                    v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, 26 + 8 * s.Size, Ream(Bow), 1, Over - 6, 10, thick: 3, glow: .9f));
+                    v.Lamp = PaperLight.Hold(at, Light(Bow), 1 + .2f * s.Size, 300 + 60 * s.Size, 80);
+                    v.Track = Held(CutIn(PaperShape.Trail, new Vector2(at.x, RoadStage.Floor), 100, Bow, 1, 5 + 2.5f * s.Size, more: new Vector4(1, 640, 0, 9999), up: .03f));
+                    break;
                 case RoadLook.LongArrow:
                     Dart(1.35f + .1f * s.Size);
                     v.Body = Held(Raise(PaperShape.Comet, at.x, at.y, 26 + 2 * s.Size, Ream(Bow), 1, Over - 6, 9, thick: 2.6f, glow: .7f));
@@ -562,12 +587,12 @@ namespace Drakepg
             }
         }
 
-        /// <summary>An arrow went into the middle of it: the ring flies to pieces, no blow falls.</summary>
-        public void RingBroken(RoadFoe f)
+        /// <summary>It was struck in the middle of it: the ring flies to pieces, no blow falls. `by`: the mask who did it.</summary>
+        public void RingBroken(RoadFoe f, int by)
         {
             var at = f.Heart;
-            Raise(PaperShape.Star, at.x, at.y, 250, Ream(Bow), .34f, Before + 7, turn: Random.Range(-16f, 16f), thick: 4, glow: .9f);
-            PaperLight.Flash(new Vector2(at.x, RoadStage.Floor), Light(Bow), 1.3f, 420, .4f, 110);
+            Raise(PaperShape.Star, at.x, at.y, 250, by == Ram ? Horn : Ream(by), .34f, Before + 7, turn: Random.Range(-16f, 16f), thick: 4, glow: .9f);
+            PaperLight.Flash(new Vector2(at.x, RoadStage.Floor), Light(by), 1.3f, 420, .4f, 110);
             Shed(at.x, at.y, 14, 260, 520, RingScraps, false);
             Sfx.Play("shatter", 1.25f);
             GameRoot.I.Kick(8, 3);
@@ -658,6 +683,12 @@ namespace Drakepg
                 bursts = 0;
             }
             StepShots(heroes);
+            StepRush();
+            StepCandles();
+            StepCold();
+            // The next lightning begins at the wall again.
+            jumps = 0;
+            sky = false;
             StepWall(dt);
             StepDread();
             StepRings();

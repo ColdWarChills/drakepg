@@ -33,7 +33,8 @@ MASKS = {
     "frost": ((0x173264, 0x3a80c6, 0x7fc6f2, 0xcdeeff, 0xffffff), "crystal"),
     "stone": ((0x30231b, 0x776250, 0xad9476, 0xe0cba2, 0xfff6e0), "brick"),
     "shell": ((0x0a2e26, 0x18705e, 0x38b896, 0x98ecd0, 0xf0fff9), "scallop"),
-    "ram": ((0x3e100a, 0xa03518, 0xe8653a, 0xffb07e, 0xfff0dc), "wave"),
+    # Ivory like his horns inside a red frame: beside the fox's orange he was taken for him (2026-12-24, both walk one road now).
+    "ram": ((0x3a0b14, 0xa8202e, 0xe6cfa4, 0xf7e9cb, 0xffffff), "wave"),
     "fang": ((0x121f34, 0x365f8c, 0x7eaadc, 0xcfe4fa, 0xffffff), "tooth"),
 }
 # How wide the mask stands in its box, and how far its middle is under the box's.

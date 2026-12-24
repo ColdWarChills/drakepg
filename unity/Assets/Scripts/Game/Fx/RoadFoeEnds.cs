@@ -5,24 +5,26 @@ using Object = UnityEngine.Object;
 namespace Drakepg
 {
     // How a monster of the road goes (2026-12-24, his "more juicy killings"): by the hero who felled it. In Fire's skill it swells up
-    // white-hot and bursts, Ranger cuts it in two and the halves fly on, Stone knocks it clean out of the picture. Nothing holds
-    // the fight for it. Drawing only; what is left of the card draws Resources/Fx/PaperGone.cginc.
+    // white-hot and bursts, Ranger cuts it in two and the halves fly on, Stone and Ram knock it clean out of the picture, whoever
+    // stands in Frost's ice breaks like it. Nothing holds the fight for it. Drawing only; what is left of the card draws Resources/Fx/PaperGone.cginc.
     internal sealed partial class RoadFoe
     {
-        const int Bow = 0, Fire = 1, Stone = 6, MostFlung = 34;
+        const int Bow = 0, Fire = 1, Frost = 5, Stone = 6, Ram = 8, MostFlung = 34;
 
-        /// <summary>It is out of the fight. `by`: whose blow it was (the mask's number, -1 nobody's); `size`: the skill, 0 his own blow.</summary>
-        public void Fall(int by, int size)
+        /// <summary>It is out of the fight. `by`: whose blow it was (the mask's number, -1 nobody's); `size`: the skill, 0 his own blow;
+        /// `bursts`: in Fire's ball it goes off, in the flames of his lantern it only burns.</summary>
+        public void Fall(int by, int size, bool bursts = true)
         {
             if (!Made) return;
             White(false);
             Tint(Color.white);
             if (Of.Of.Boss) GoOver();
-            else if (by == Fire && size > 0 && size < RoadFight.Round && small) Burst();
-            else if (by == Fire && size > 0) { fx.Blast(this); Burn(); }
+            else if (frost > .2f || by == Frost && size > 0) Shatter();
+            else if (by == Fire && size > 0 && size < RoadFight.Round && small && bursts) Burst();
+            else if (by == Fire && size > 0 && (!small || bursts)) { fx.Blast(this); Burn(); }
             else if (by == Fire) Burn();
             else if (by == Bow) Halve(size);
-            else if (by == Stone || small) Fling(by == Stone ? 1 + .25f * Mathf.Min(3, size) : .8f);
+            else if (by == Stone || by == Ram || small) Fling(by == Stone || by == Ram ? 1 + .25f * Mathf.Min(3, size) : .8f);
             else GoOver();
         }
 
@@ -48,6 +50,21 @@ namespace Drakepg
                 Tint(Color.Lerp(Color.white, new Color(3.4f, 2.1f, .9f, 1), u));
                 foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
                 Shade(1 - .5f * u);
+            }, Ease.Linear).OnComplete(Drop);
+        }
+
+        /// <summary>It is ice for a blink, and in pieces.</summary>
+        void Shatter()
+        {
+            var art = Fig.ArtRoot;
+            var from = art.localScale;
+            fx.Splinter(this);
+            Anim.Float(0, 1, .08f, u =>
+            {
+                if (Fig == null) return;
+                art.localScale = from * (1 + .10f * u);
+                Tint(Color.Lerp(new Color(.8f, 1.05f, 1.4f, 1), new Color(2.2f, 2.5f, 2.9f, 1), u));
+                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
             }, Ease.Linear).OnComplete(Drop);
         }
 

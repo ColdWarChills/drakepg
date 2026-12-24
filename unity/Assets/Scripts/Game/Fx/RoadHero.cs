@@ -11,11 +11,11 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadHero
     {
-        const int Bow = 0, Fire = 1, Stone = 6;
+        const int Bow = 0, Fire = 1, Stone = 6, Ram = 8;
         const float High = 94;
         /// <summary>The heroes stand in front of everything on the road, the one in front over the ones behind.</summary>
         public const int Top = 20950;
-        public int Order => Top + Mathf.RoundToInt(lane * 20);
+        public int Order => Layer ?? Top + Mathf.RoundToInt(lane * 20);
 
         public readonly RoadUnit Of;
         /// <summary>His middle now, stage px, and the floor under him; how high he is drawn.</summary>
@@ -42,24 +42,74 @@ namespace Drakepg
             root.SetParent(world, false);
             face = root.gameObject.AddComponent<SpriteRenderer>();
             shade = MaskClimbScreen.MakeShade(world, "hero");
-            body = RoadBody.Make(of.Kind, of.Seat, root.gameObject);
+            body = RoadBody.Make(of.Kind, of.Arm, of.Seat, root.gameObject);
             if (body != null) { sole = MaskClimbScreen.MakeShade(world, "hero sole"); edge = body.Edge(root); }
             Side = body != null ? body.Pose.Tall : of.Kind == Stone ? 172 : 146;
         }
 
         /// <summary>The paper that makes him stronger is still on its way: no gold edge yet.</summary>
         public bool Waits;
-        /// <summary>He stands in the city, on this line (null: on the road, in his lane).</summary>
+        /// <summary>He stands in the city, on this line (null: on the road, in his lane); this deep in the picture.</summary>
         public float? Stands;
+        public int? Layer;
+        /// <summary>In the city: how big he is (at the inn he stands farther back), px he is up in a hop, how far he stands in the dusk (somebody
+        /// else's page is open).</summary>
+        public float Big = 1, Hop, Dark;
+        /// <summary>How far he has come up out of the ground, 0 to 1, like a page of a pop-up book: only his picture grows, he stands as ever.</summary>
+        public float Risen = 1;
+        const float WinkTime = .34f;
+        float wink = -9;
+        /// <summary>In the city: he gives a hop, `wait` seconds from now ("here, look at me").</summary>
+        public void Wink(float wait = 0) => wink = -wait;
+        static readonly Color Dusk = new Color(.42f, .42f, .55f);
+
+        /// <summary>He is gone from the picture.</summary>
+        public void Drop()
+        {
+            foreach (var o in new Component[] { root, shade, sole }) if (o != null) Object.Destroy(o.gameObject);
+        }
 
         /// <summary>He has a body: what he does starts at his weapon, not at a mask's middle.</summary>
         public bool Bodied => body != null;
 
+        /// <summary>Where he stands, or where Ram is out on the road.</summary>
+        float X => (float)(Of.X + Of.Out);
+        // Ram: where he was a frame ago, px he ran out there, how high he leaps on his way back.
+        double wasOut, ran;
+        float leap;
+
         /// <summary>The middle of what he holds now (a mask: its own middle).</summary>
-        public Vector2 Weapon => body != null ? new Vector2((float)Of.X, Floor) + body.Pose.Middle : At;
+        public Vector2 Weapon => body != null ? new Vector2(X, Floor) + body.Pose.Middle * Big : At;
 
         /// <summary>Where his weapon is when a blow of this size lands (0: his own): the hammer on the road, the flame, the bow.</summary>
-        public Vector2 Lands(int size) => body != null ? new Vector2((float)Of.X, Floor) + body.Pose.Lands(size) : At;
+        public Vector2 Lands(int size) => body != null ? new Vector2(X, Floor) + body.Pose.Lands(size) * Big : At;
+
+        /// <summary>One more like him, `off` px beside him, as he looks right now (Ram's herd).</summary>
+        public void Like(SpriteRenderer r, Vector2 off, float size, int order, bool on)
+        {
+            if (r.enabled != on) r.enabled = on;
+            if (!on || face.sprite == null) return;
+            if (r.sprite != face.sprite) { r.sprite = face.sprite; Fx.BindTexture(r); }
+            var t = r.transform;
+            var at = Design.FromWorld(root.position) + off;
+            t.position = Design.World(at.x, at.y);
+            t.localRotation = root.localRotation;
+            t.localScale = root.localScale * size;
+            r.sortingOrder = order;
+            MaskClimbScreen.CardOn(r, at.x, Floor + off.y, 3, 5, .12f);
+        }
+
+        /// <summary>Out along the road and back again: how far this frame. True: he was put somewhere else, his feet begin anew.</summary>
+        bool Storm()
+        {
+            double way = Of.Out - wasOut;
+            wasOut = Of.Out;
+            bool put = System.Math.Abs(way) > 420;
+            if (way > 0 && !put) ran += way;
+            double u = Of.Kind == Ram && Of.Doing == RoadAct.Skill && Of.Size < RoadFight.Round ? Of.T / System.Math.Max(.001, Of.Tail) : 0;
+            leap = Hop + (wink > 0 && wink < WinkTime ? 17 * Mathf.Sin(Mathf.PI * wink / WinkTime) : 0) + (u > .5 && u < 1 ? Mathf.Sin((float)(u - .5) * 2 * Mathf.PI) * (46 + 26 * Of.Size) : 0);
+            return put;
+        }
 
         public void Skill(int size)
         {
@@ -96,6 +146,18 @@ namespace Drakepg
             flash = 0;
         }
 
+        /// <summary>Thorn has brought him back: he stands again.</summary>
+        public void Rise()
+        {
+            body?.Pose.Rise();
+            fallen = 0;
+            bounced = false;
+            sore = flash = 0;
+            root.localRotation = Quaternion.identity;
+            pop.Speed += 3;
+            push = tilt = default;
+        }
+
         /// <summary>The road is theirs: they hop.</summary>
         public void Cheer() => cheer = .001f;
 
@@ -103,6 +165,7 @@ namespace Drakepg
 
         public void Step(float dt, bool lit)
         {
+            if (wink > -5) wink = wink > WinkTime ? -9 : wink + dt;
             if (body != null) { StepBody(dt, lit); return; }
             if (face.sprite == null)
             {
@@ -117,8 +180,9 @@ namespace Drakepg
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             float go = Smooth(0, 1, walk), stride = (float)Of.Walked * .036f + phase;
-            float x = (float)Of.X + push.Step(dt, 0, 17, .55f);
-            float up = High + Mathf.Sin(time * breath + phase) * 4.5f * (1 - .5f * go) + Mathf.Abs(Mathf.Sin(stride)) * 15 * go;
+            Storm();
+            float x = X + push.Step(dt, 0, 17, .55f);
+            float up = leap + High + Mathf.Sin(time * breath + phase) * 4.5f * (1 - .5f * go) + Mathf.Abs(Mathf.Sin(stride)) * 15 * go;
             float turn = -7 * go + Mathf.Sin(stride) * 3.4f * go + Mathf.Sin(time * 1.45f + phase) * 1.8f * (1 - go) + tilt.Step(dt, 0, 17, .42f);
             float size = 1 + pop.Step(dt, 0, 24, .42f) * .06f + .06f * Smooth(0, 1, lift), wide = 1, tall = 1;
             up += 13 * Smooth(0, 1, lift);
@@ -128,7 +192,7 @@ namespace Drakepg
             float raise = Smooth(0, .60f, g) * (1 - Smooth(.68f, 1, g)), hit = Of.Struck ? s * s * (3 - 2 * s) : Smooth(.68f, 1, g);
             if (Of.Doing == RoadAct.Blow)
             {
-                if (Of.Kind == Stone) { x += 74 * hit - 26 * raise; turn += 16 * raise - 21 * hit; up += 12 * raise - 22 * hit; wide += .05f * hit; }
+                if (Of.Kind == Stone || Of.Kind == Ram) { x += 74 * hit - 26 * raise; turn += 16 * raise - 21 * hit; up += 12 * raise - 22 * hit; wide += .05f * hit; }
                 else if (Of.Kind == Fire) { x += 24 * hit - 13 * raise; turn += 11 * raise - 13 * hit; size += .10f * raise; }
                 else { x -= 9 * raise + 20 * hit; turn += 5 * raise + 10 * hit; }
             }
@@ -140,6 +204,7 @@ namespace Drakepg
                     up += (34 + 30 * big) * raise - 34 * hit; x += 30 * hit; turn += 15 * raise - 9 * hit;
                     size += .06f * big * raise; wide += .14f * hit; tall -= .15f * hit;
                 }
+                else if (Of.Kind == Ram) { turn -= 30 * hit; up -= 22 * hit; size += .04f * big * hit; }
                 else if (Of.Kind == Fire)
                 {
                     size += (.10f + .05f * big) * raise; x += 32 * hit - 18 * raise; up += (10 + 12 * big) * raise; turn += 13 * raise - 17 * hit;
@@ -148,8 +213,9 @@ namespace Drakepg
             }
             if (cheer > 0) { cheer += dt; up += Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 40 * Smooth(0, .4f, cheer); turn += Mathf.Sin(cheer * 6.5f + phase) * 7; }
 
+            up *= Big;
             At = new Vector2(x, Floor - up);
-            float k = Side * size / Design.PixelsPerUnit;
+            float k = Side * size * Big / Design.PixelsPerUnit;
             root.position = Design.World(At.x, At.y);
             root.localRotation = Quaternion.Euler(0, 0, turn);
             root.localScale = new Vector3(k * wide, k * tall, 1);
@@ -162,7 +228,7 @@ namespace Drakepg
             }
             else
             {
-                face.color = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
+                face.color = Color.Lerp(Color.Lerp(Color.white, Dusk, Dark), new Color(1.25f, .50f, .42f), sore * .8f);
                 MaskClimbScreen.CardOn(face, At.x, Floor, 3.5f, 6, 0, 1, .25f);
             }
             Shade(up, k * Design.PixelsPerUnit, 1);
@@ -180,18 +246,20 @@ namespace Drakepg
             // A mask made stronger wears a gold edge, wider with every step; it grows on him when the paper comes, and goes when he falls.
             float made = Waits ? Of.Steps - 1 : Of.Steps;
             gold = gold < 0 ? made : Mathf.MoveTowards(gold, made, dt * 1.8f);
-            body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8), Smooth(0, 1, gold) * (1 - Mathf.Clamp01(fallen * 3)));
+            body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8), Smooth(0, 1, gold) * (1 - Mathf.Clamp01(fallen * 3)) * (1 - .85f * Dark));
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
-            pose.Step(dt, Of, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
+            bool put = Storm();
+            pose.Step(dt, Of, X / Big, (Of.Walked + ran) / Big, put, leap / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
             body.Paint();
             if (face.sprite != body.Picture) { face.sprite = body.Picture; Fx.BindTexture(face); }
-            float x = (float)Of.X;
-            At = new Vector2(x + shoved, Floor - pose.Up - Side * .5f);
-            root.position = Design.World(x + pose.Pan.x, Floor);
+            float x = X;
+            At = new Vector2(x + shoved, Floor - (pose.Up + Side * .5f) * Big);
+            root.position = Design.World(x + pose.Pan.x * Big, Floor + pose.Pan.y * Big);
+            root.localScale = new Vector3(Big, Big * Risen, 1);
             face.sortingOrder = fallen > 0 ? Design.Depth(Floor) - 400 : Order;
             if (edge != null) edge.sortingOrder = face.sortingOrder - 1;
-            var tint = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
+            var tint = Color.Lerp(Color.Lerp(Color.white, Dusk, Dark), new Color(1.25f, .50f, .42f), sore * .8f);
             if (fallen > 0)
             {
                 fallen += dt;
@@ -210,14 +278,15 @@ namespace Drakepg
                 MaskClimbScreen.CardOn(face, x, Floor, 3, 5);
             }
             // It begins a little under his soles, and right under them it is darkest, or he seems to hover.
-            MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x, Floor - 6), 0, Design.PixelsPerUnit, Design.PixelsPerUnit, Side, .8f);
-            float on = (1 - Mathf.Clamp01(pose.Up / 26)) * (1 - Mathf.Clamp01(fallen * 4));
-            MaskClimbScreen.LayShade(sole, Spot(), new Vector2(x + pose.Pan.x, Floor), 0, 112, 26, 26, .85f * on, 1.5f, new Vector2(0, 1));
+            float unit = Design.PixelsPerUnit * Big;
+            MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x * Big, Floor - 6 * Big), -pose.Pan.y * Big, unit, unit * Risen, Side * Big * Risen, .8f);
+            float on = (1 - Mathf.Clamp01(pose.Up / 26)) * (1 - Mathf.Clamp01(fallen * 4)) * Mathf.Clamp01(Risen);
+            MaskClimbScreen.LayShade(sole, Spot(), new Vector2(x + pose.Pan.x * Big, Floor), 0, 112 * Big, 26 * Big, 26 * Big, .85f * on, 1.5f, new Vector2(0, 1));
         }
 
         static Sprite spot;
         /// <summary>A soft round spot one unit across.</summary>
-        static Sprite Spot()
+        internal static Sprite Spot()
         {
             if (spot != null) return spot;
             const int n = 64;

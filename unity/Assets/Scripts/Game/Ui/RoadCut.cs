@@ -20,7 +20,8 @@ namespace Drakepg
         public static readonly Color Faint = Design.Hex(0x503f2d);
 
         /// <summary>A mask's colour for its name on cream card.</summary>
-        public static Color Of(int kind) => kind == 0 ? Design.Hex(0x1c7cad) : kind == 1 ? Design.Hex(0xc23f1c) : kind == 6 ? Design.Hex(0x6f6144) : Design.Hex(ClimbMask.Darks[kind]);
+        public static Color Of(int kind) => kind == 0 ? Design.Hex(0x1c7cad) : kind == 1 ? Design.Hex(0xc23f1c) : kind == 3 ? Design.Hex(0x3f7a22) : kind == 5 ? Design.Hex(0x2a6fa6) :
+            kind == 6 ? Design.Hex(0x6f6144) : kind == 8 ? Design.Hex(0xa62c26) : Design.Hex(ClimbMask.Darks[kind]);
 
         // --- Outlines ---
 

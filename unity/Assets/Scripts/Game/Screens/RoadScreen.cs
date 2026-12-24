@@ -11,7 +11,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The heroes' road (2026-12-23, his "followed crusaders quest and build from it"): three masks go right and strike by
+    /// The heroes' road (2026-12-23, his "followed crusaders quest and build from it"): the three he has chosen go right and strike by
     /// themselves, the blocks of the row are their skills, and the monsters come running wave after wave (2026-12-24, his "more
     /// monsters, monsters should be faster"). One screen is one fight of the road (RoadKits.Road); between two fights they are in
     /// the city (RoadTown). The rules are RoadFight, the place RoadStage, who walks on it RoadHero and RoadFoe, what they do RoadFx.
@@ -19,6 +19,7 @@ namespace Drakepg
     /// </summary>
     public sealed class RoadScreen : GameScreen
     {
+        const int Stone = 6;
         internal readonly RoadFight Fight;
         internal RoadRow Row { get; private set; }
         internal RoadStage Stage { get; private set; }
@@ -59,7 +60,7 @@ namespace Drakepg
         {
             gains = RoadStore.Gains;
             Number = number < 0 ? gains.Next : Mathf.Min(number, gains.Next);
-            Fight = new RoadFight(stop: RoadKits.Road[Number], seed: seed != 0 ? seed : Environment.TickCount, steps: gains.Steps);
+            Fight = new RoadFight(gains.Three(), RoadKits.Road[Number], seed != 0 ? seed : Environment.TickCount, gains.Steps, gains.Holds, fresh: gains.Fresh);
         }
 
         public override void Enter()
@@ -250,10 +251,9 @@ namespace Drakepg
         void StepLesson()
         {
             var c = Fight.Closing;
-            const int stone = 6;
             // A wall that stands already and holds until then needs no second one.
-            bool on = c != null && !c.Down && c.Big && !c.Struck && !Over && !c.Of.Boss && Fight.Wall < c.Wind * (1 - c.Gather) && gains.Stops[stone] + (kept ? 0 : Fight.Stops[stone]) < 2;
-            Row.Taught = on ? Fight.Heroes.FindIndex(h => h.Kind == stone && !h.Down) : -1;
+            bool on = c != null && !c.Down && c.Big && !c.Struck && !Over && !c.Of.Boss && Fight.Wall < c.Wind * (1 - c.Gather) && gains.Stops[Stone] + (kept ? 0 : Fight.Stops[Stone]) < 2;
+            Row.Taught = on ? Fight.Heroes.FindIndex(h => h.Kind == Stone && !h.Down) : -1;
             if (!on) return;
             Row.Closes = (float)c.Gather;
             Row.Now = c.Wind * (1 - c.Gather) <= RoadFight.WallTime[0];
@@ -268,7 +268,7 @@ namespace Drakepg
             switch (e.Cue)
             {
                 case RoadCue.Blow: if (hero != null) fx.Blow(hero, Struck((float)e.X)); else if (foe != null) fx.Claw(foe, (float)e.X); break;
-                case RoadCue.Act: if (hero != null) { hero.Skill(e.Size); fx.Act(hero, e.Size); } break;
+                case RoadCue.Act: if (hero != null) { hero.Skill(e.Size); fx.Act(hero, e.Size, (float)e.Amount); } break;
                 case RoadCue.Hurt:
                     if (hero != null)
                     {
@@ -296,7 +296,18 @@ namespace Drakepg
                     break;
                 case RoadCue.Crumbled: fx.Crumbled(); break;
                 case RoadCue.Sent: if (foe != null) fx.Sent(foe); break;
-                case RoadCue.Broken: if (foe != null) { fx.RingBroken(foe); if (foe.Made) numbers.Say(foe, "Stopped!", 0); } break;
+                case RoadCue.Broken:
+                    if (foe == null) break;
+                    int by = Fight.Heroes[e.By].Kind;
+                    fx.RingBroken(foe, by);
+                    if (foe.Made) numbers.Say(foe, "Stopped!", by);
+                    held |= foe.Of.Of.Boss;
+                    break;
+                case RoadCue.Healed: if (hero != null) { fx.Healed(hero, e.Size); numbers.Heal(hero, e.Amount); } break;
+                case RoadCue.Risen: if (hero != null) { hero.Rise(); fx.Risen(hero); } break;
+                case RoadCue.Frozen: if (foe != null) fx.Iced(foe); break;
+                case RoadCue.Thunder: fx.Thunder(); break;
+                case RoadCue.Caught: fx.Caught((float)e.X, (float)e.Amount); break;
                 case RoadCue.Pop: fx.Pop((float)e.X, e.Size); break;
                 case RoadCue.Fall:
                     if (foe != null) LastBy[e.Who] = e.By >= 0 ? Fight.Heroes[e.By].Kind : -1;
@@ -305,7 +316,7 @@ namespace Drakepg
                     else if (foe != null && foe.Made)
                     {
                         fx.Fell(foe, e.Size);
-                        foe.Fall(e.By >= 0 ? Fight.Heroes[e.By].Kind : -1, e.Size);
+                        foe.Fall(e.By >= 0 ? Fight.Heroes[e.By].Kind : -1, e.Size, e.By < 0 || Fight.Heroes[e.By].Arm == 0);
                     }
                     break;
                 case RoadCue.Wake:
@@ -332,6 +343,14 @@ namespace Drakepg
                 if (f.Made && !f.Of.Down && off < near) { best = f; near = off; }
             }
             return best;
+        }
+
+        /// <summary>Who of the three can stop the giant's heavy blow: Stone holds it, else one who breaks his ring; null: nobody.</summary>
+        RoadHero Holder()
+        {
+            foreach (int kind in new[] { Stone, 8, 5, 0 })
+                if (Heroes.Find(h => h.Of.Kind == kind) is RoadHero h) return h;
+            return null;
         }
 
         // --- Health and the way ---
@@ -394,7 +413,7 @@ namespace Drakepg
         void MakeHud()
         {
             foreach (var h in Heroes) { heroBars.Add(new Bar(hud, 92, 9)); nears.Add(new Bar(hud, 92, 6)); }
-            if (RoadKits.Foes[Fight.Stop.Face].Boss && Heroes.Exists(h => h.Of.Kind == 6)) need = new RoadNeed(Root, 6, gains.Steps[6] > 0);
+            if (RoadKits.Foes[Fight.Stop.Face].Boss && Holder() is RoadHero one) need = new RoadNeed(Root, one.Of.Kind, one.Of.Steps > 0);
             bossBar = new Bar(Root, 520, 15);
             bossBar.At(new Vector2(640, 40));
             bossName = Ui.Text(Root, 640, 26, Who[Fight.Stop.Face], 21, ClimbSkin.Words, false, .5f, .5f, stroke: true);
@@ -426,9 +445,8 @@ namespace Drakepg
             }
             if (need != null)
             {
-                var stone = Heroes.Find(h => h.Of.Kind == 6);
-                bool asks = !held && !Over && !stone.Of.Down && Fight.Closing != null && Fight.Closing.Of.Boss && !Fight.Closing.Struck && !(Fight.Wall > 0 && Fight.WallSize >= 3);
-                need.Step(dt, asks, Stage.Hud((float)(stone.Of.X + stone.Of.Wide) + 40, RoadStage.Floor - 236));
+                bool asks = !held && !Over && !Holder().Of.Down && Fight.Closing != null && Fight.Closing.Of.Boss && !Fight.Closing.Struck && !(Fight.Wall > 0 && Fight.WallSize >= 3);
+                need.Step(dt, asks, Stage.Hud((float)(Fight.Front != null ? Fight.Front.X + Fight.Front.Wide : lead) + 40, RoadStage.Floor - 236));
             }
             gone.Clear();
             foreach (var kv in foeBars) if (foeOf[kv.Key].Of.Down) gone.Add(kv.Key);

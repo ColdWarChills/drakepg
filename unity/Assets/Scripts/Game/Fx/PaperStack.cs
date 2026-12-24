@@ -48,6 +48,16 @@ namespace Drakepg
             Down = seconds;
         }
 
+        /// <summary>It shuts in `seconds` from now, if it would have stood longer; what has not opened yet never does.</summary>
+        public void End(float seconds)
+        {
+            if (Wait > 0) { Kill(); return; }
+            Held = false;
+            if (Life - Age <= seconds) return;
+            Life = Age + seconds;
+            Down = seconds;
+        }
+
         /// <summary>Gone at once.</summary>
         public void Kill()
         {

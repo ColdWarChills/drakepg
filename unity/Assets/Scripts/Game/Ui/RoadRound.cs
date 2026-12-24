@@ -37,7 +37,8 @@ namespace Drakepg
             if (w <= 0) return;
             var mid = new Vector2(w * .5f, contentRect.height * .5f);
             var light = MaskClimbScreen.Light(kind);
-            var paper = PaperPiece.Fill(kind);
+            // Ram's is the ivory of his horns, as on his square ones: Fire is red already.
+            var paper = kind == 8 ? Design.Hex(0xe0c79a) : PaperPiece.Fill(kind);
             light.a = lit ? .85f : .55f;
             // The painter's edges are smooth at any size, a bare mesh has steps: every outline here is the painter's.
             var round = RoadCut.Circle(mid, r, 72);

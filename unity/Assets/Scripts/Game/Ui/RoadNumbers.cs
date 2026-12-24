@@ -31,7 +31,7 @@ namespace Drakepg
         static readonly float[] Letters = { 27, 38, 48, 62, 66 }, Life = { .55f, .8f, .95f, 1.15f, 1.35f }, Jump = { 1.2f, 1.3f, 1.35f, 1.4f, 1.5f };
         // Each mask's ink for them, light enough to stand on its own fire (Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang).
         static readonly long[] Inks = { 0x74e0ff, 0xffd257, 0xd9bfff, 0xbdf27f, 0xfff08c, 0xe2f6ff, 0xfbeac6, 0x9ff0d6, 0xffc49a, 0xcfe3fa };
-        static readonly Color Edge = Design.Hex(0x1a0a10), Loss = Design.Hex(0xff5a42), Kept = Design.Hex(0xfff2d2);
+        static readonly Color Edge = Design.Hex(0x1a0a10), Loss = Design.Hex(0xff5a42), Kept = Design.Hex(0xfff2d2), Gain = Design.Hex(0x9df06a);
 
         readonly VisualElement layer;
         readonly List<One> all = new List<One>();
@@ -130,6 +130,23 @@ namespace Drakepg
             n.Text.BringToFront();
         }
 
+        /// <summary>What Thorn gave a hero back, green, over him.</summary>
+        public void Heal(RoadHero hero, double amount)
+        {
+            One n = null;
+            foreach (var o in all) if (!o.Live) { n = o; break; }
+            if (n == null) all.Add(n = Make());
+            n.Sum = amount;
+            n.Foe = hero.Of.Id;
+            n.Kind = -1;
+            n.Size = 2;
+            n.Age = 0;
+            string text = "+" + Math.Max(1, (int)Math.Round(amount));
+            n.Text.text = text;
+            Stand(n, text, 40, Gain, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
+            n.Text.BringToFront();
+        }
+
         void Stand(One n, string text, float letters, Color ink, Vector2 at)
         {
             if (n.Kind == -1 || n.Kind == -2) n.Over = null;
@@ -158,6 +175,13 @@ namespace Drakepg
 
         One Make()
         {
+            var l = Write();
+            layer.Add(l);
+            return new One { Text = l };
+        }
+
+        static Label Write()
+        {
             var l = Ui.Text(null, -150, -60, "", 26, Color.white, true, align: TextAnchor.MiddleCenter);
             l.usageHints = UsageHints.DynamicTransform;
             Ui.Size(l, 300, 120);
@@ -165,8 +189,27 @@ namespace Drakepg
             l.style.unityTextOutlineWidth = .9f;
             l.style.unityTextOutlineColor = Edge;
             l.style.textShadow = new TextShadow { offset = new Vector2(0, 3), blurRadius = 1, color = Edge };
+            return l;
+        }
+
+        /// <summary>On the city's square: the same number a block of this size makes in the fight (0: health given, green), over the place where
+        /// it is shown.</summary>
+        public static void Pop(VisualElement layer, Vector2 at, string text, int kind, int size, float wait = 0)
+        {
+            var l = Write();
+            l.text = text;
+            l.style.fontSize = size == 0 ? 34 : Letters[size] * .92f;
+            l.style.color = size == 0 ? Gain : Design.Hex(Inks[kind]);
+            l.style.opacity = 0;
             layer.Add(l);
-            return new One { Text = l };
+            float peak = Jump[size];
+            Anim.Float(0, 1, Life[size] + .2f, u =>
+            {
+                float pop = u < .06f ? Mathf.Lerp(.7f, peak, u / .06f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((u - .06f) / .14f));
+                l.style.translate = new Translate(at.x, at.y - 38 * (1 - (1 - u) * (1 - u)));
+                l.style.scale = new Scale(Vector3.one * pop);
+                l.style.opacity = Mathf.Clamp01((1 - u) / .3f);
+            }, Ease.Linear, wait).OnComplete(() => l.RemoveFromHierarchy());
         }
 
         public void Step(float dt, RoadStage stage)

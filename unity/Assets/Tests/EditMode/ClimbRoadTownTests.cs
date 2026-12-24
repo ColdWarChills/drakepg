@@ -1,0 +1,686 @@
+using System.Linq;
+using Drakepg.Rules;
+using NUnit.Framework;
+
+namespace Drakepg.Tests
+{
+    /// <summary>The town between the fights and what it sends out on the road (2026-12-24): the ones he takes in (Ram, Thorn, Frost), the other
+    /// weapon of the first three, who goes, and what of it is kept.</summary>
+    public class ClimbRoadTownTests
+    {
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8;
+        const double Tick = 1 / 60.0;
+
+        static void Run(RoadFight f, double seconds) { for (int i = 0; i < seconds * 60; i++) f.Step(Tick); }
+
+        static int[] Of(params (int kind, int value)[] some)
+        {
+            var r = new int[MaskClimb.Kinds];
+            foreach (var (kind, value) in some) r[kind] = value;
+            return r;
+        }
+
+        static double Line(RoadFight f) => f.Front.X + f.Front.Wide;
+        static RoadUnit Who(RoadFight f, int kind) => f.Heroes.Find(h => h.Kind == kind);
+
+        /// <summary>These three against these alone, the heroes' own blows held back: what a block does is all that happens.</summary>
+        static RoadFight Against(int[] team, int[] arms, int[] steps, params (int kind, int many)[] who)
+        {
+            var f = new RoadFight(System.Array.ConvertAll(team, RoadKits.Of), new RoadStop { Waves = new[] { who } }, 3, steps, arms);
+            foreach (var h in f.Heroes) h.Cool = 999;
+            Run(f, .3);
+            Assert.AreEqual(who.Sum(w => w.many), f.Foes.Count, "they have come");
+            return f;
+        }
+
+        static int Use(RoadFight f, int kind, int size)
+        {
+            f.Row.Clear();
+            int id = 9000 + (int)(f.Time * 100) * 10;
+            for (int i = 0; i < (size == RoadFight.Round ? 1 : size); i++) f.Row.Add(new RoadBlock { Id = id + i, Seat = Who(f, kind).Seat, Round = size == RoadFight.Round });
+            foreach (var h in f.Heroes) h.Cool = 999;
+            return f.Play(id);
+        }
+
+        /// <summary>A big one alone draws back before them; so many seconds are left. The very first blow, a lesson of its own, has been.</summary>
+        static RoadUnit Ringed(RoadFight f, double left)
+        {
+            var big = f.Foes[0];
+            big.X = Line(f) + big.Wide + 40;
+            for (int i = 0; i < 1200 && f.Smashes == 0; i++) f.Step(Tick);
+            foreach (var h in f.Heroes) h.Hp = h.MaxHp;
+            big.Hp = big.MaxHp;
+            for (int i = 0; i < 1800 && !(big.Big && !big.Struck && big.Wind * (1 - big.Gather) <= left); i++) f.Step(Tick);
+            Assert.AreSame(big, f.Closing, "his ring closes");
+            f.Events.Clear();
+            foreach (var h in f.Heroes) h.Hp = h.MaxHp;
+            return big;
+        }
+
+        // --- Who goes ---
+
+        [Test]
+        public void AnyThreeWalkInTheirOrderAndOneOfThemLeads()
+        {
+            var all = RoadKits.All;
+            for (int a = 0; a < all.Length; a++)
+                for (int b = a + 1; b < all.Length; b++)
+                    for (int c = b + 1; c < all.Length; c++)
+                    {
+                        var f = new RoadFight(new[] { all[c], all[a], all[b] }, seed: 5);
+                        string who = string.Join(" ", f.Heroes.Select(h => h.Kind));
+                        for (int i = 1; i < 3; i++) Assert.Less(f.Heroes[i - 1].Kit.Place, f.Heroes[i].Kit.Place, who);
+                        for (int i = 0; i < 3; i++) Assert.AreEqual(i, f.Heroes[i].Seat);
+                        Assert.IsTrue(f.Heroes.All(h => h.Kit.Leads <= f.Heroes[f.Leader].Kit.Leads), who);
+                        // Whoever goes: somebody has an answer to a heavy blow. Only Fire and Thorn have none.
+                        Assert.IsTrue(f.Heroes.Any(h => h.Kind != Fire && h.Kind != Thorn), who);
+                        Assert.AreEqual(7, f.Row.Count);
+                    }
+            Assert.AreEqual(1, new RoadFight(seed: 5).Leader, "the first three: Fire, as before");
+            Assert.AreEqual(all.Length, all.Select(k => k.Place).Distinct().Count());
+            Assert.AreEqual(all.Length, all.Select(k => k.Leads).Distinct().Count());
+        }
+
+        [Test]
+        public void EveryThreeCanFinishAFight()
+        {
+            foreach (var team in new[] { new[] { Ram, Fire, Bow }, new[] { Stone, Thorn, Bow }, new[] { Frost, Fire, Thorn }, new[] { Ram, Frost, Thorn } })
+            {
+                var f = new RoadFight(System.Array.ConvertAll(team, RoadKits.Of), RoadKits.Road[4], 7, Enumerable.Repeat(12, MaskClimb.Kinds).ToArray(), Enumerable.Repeat(1, MaskClimb.Kinds).ToArray()) { Safe = true };
+                for (int n = 0; n < 240 * 60 && !f.Won; n++)
+                {
+                    f.Step(Tick);
+                    if (n % 30 == 0 && f.Row.Count > 0) f.Play(f.Row[0].Id);
+                    f.Events.Clear();
+                }
+                Assert.IsTrue(f.Won, string.Join(" ", team));
+            }
+        }
+
+        [Test]
+        public void WhatIsShownIsHit()
+        {
+            foreach (var (kind, arm) in new[] { (Ram, 0), (Thorn, 0), (Frost, 0), (Stone, 1), (Bow, 1), (Fire, 1) })
+                for (int size = 1; size <= 3; size++)
+                {
+                    var team = kind == Ram ? new[] { Stone, Ram, Fire } : kind == Thorn || kind == Frost ? new[] { Stone, kind, Bow } : new[] { Stone, Fire, Bow };
+                    var f = Against(team, Of((kind, arm)), null, (RoadKits.Bandit, 9));
+                    f.Safe = true;
+                    foreach (var e in f.Foes) e.Hp = e.MaxHp = 9000;
+                    Run(f, 1.6);
+                    f.Row.Clear();
+                    for (int i = 0; i < size; i++) f.Row.Add(new RoadBlock { Id = 9000 + i, Seat = Who(f, kind).Seat });
+                    var shown = f.Aim(9000);
+                    f.Events.Clear();
+                    f.Play(9000);
+                    Run(f, .5);
+                    var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == Who(f, kind).Seat && e.Size > 0).Select(e => e.Who).Distinct().ToList();
+                    CollectionAssert.IsSubsetOf(shown, hit, $"mask {kind}, {size} joined");
+                    if (size == 3) Assert.IsNotEmpty(shown, "mask " + kind);
+                }
+        }
+
+        [Test]
+        public void NoBlockGoesIntoTheEmptyRoadWhileSomebodyComes([Values(90, 420, 760)] int far)
+        {
+            foreach (var (kind, arm) in new[] { (Ram, 0), (Thorn, 0), (Frost, 0), (Stone, 1), (Bow, 1) })
+            {
+                var f = Against(kind == Ram || kind == Thorn || kind == Frost ? new[] { kind, Fire, Bow } : new[] { Stone, Fire, Bow }, Of((kind, arm)), null, (RoadKits.Bandit, 1));
+                f.Safe = true;
+                f.Foes[0].Hp = f.Foes[0].MaxHp = 9000;
+                f.Foes[0].Might = 0;
+                f.Foes[0].X = Line(f) + far;
+                Use(f, kind, 1);
+                Run(f, .5);
+                Assert.IsTrue(f.Events.Exists(e => e.Cue == RoadCue.Hurt && e.By == Who(f, kind).Seat && e.Size > 0), $"mask {kind}, {far} px away");
+            }
+        }
+
+        [Test]
+        public void TwoAndThreeAreTheSameSkillBigger()
+        {
+            foreach (var (kind, arm) in new[] { (Ram, 0), (Thorn, 0), (Frost, 0), (Stone, 1), (Bow, 1), (Fire, 1) })
+            {
+                double before = 0;
+                for (int size = 1; size <= 3; size++)
+                {
+                    var f = Against(new[] { kind == Ram ? Ram : Stone, kind == Stone || kind == Ram || kind == Fire ? Fire : kind, Bow }.Distinct().Count() == 3
+                        ? new[] { kind == Ram ? Ram : Stone, kind == Stone || kind == Ram || kind == Fire ? Fire : kind, Bow } : new[] { Stone, Fire, Bow }, Of((kind, arm)), null, (RoadKits.Bandit, 10));
+                    f.Safe = true;
+                    foreach (var e in f.Foes) { e.Hp = e.MaxHp = 9000; e.Might = 0; }
+                    for (int i = 0; i < 10; i++) f.Foes[i].X = Line(f) + 90 + 45 * i;
+                    Use(f, kind, size);
+                    Run(f, 5);
+                    double dealt = Who(f, kind).Dealt;
+                    Assert.Greater(dealt, before * 1.6, $"mask {kind}, {size} joined");
+                    before = dealt;
+                }
+            }
+        }
+
+        // --- Ram ---
+
+        [Test]
+        public void RamStormsThroughThemAndIsBackInHisPlace()
+        {
+            var f = Against(new[] { Ram, Fire, Bow }, null, null, (RoadKits.Sprout, 8), (RoadKits.Bandit, 1));
+            f.Safe = true;
+            for (int i = 0; i < 8; i++) f.Foes[i].X = Line(f) + 80 + 60 * i;
+            // Somebody stays, or they would run on.
+            f.Foes[8].X = Line(f) + 90;
+            f.Foes[8].Hp = f.Foes[8].MaxHp = 9000;
+            var ram = Who(f, Ram);
+            double x = ram.X, far = 0;
+            Use(f, Ram, 2);
+            for (int i = 0; i < 90; i++) { f.Step(Tick); far = System.Math.Max(far, ram.Out); }
+            Assert.That(far, Is.InRange(400, 500), "he was out on the road");
+            Assert.AreEqual(0, ram.Out);
+            Assert.AreEqual(x, ram.X, 90, "his place among them did not change");
+            Assert.GreaterOrEqual(f.Foes.Count(e => e.Down), 7);
+        }
+
+        [Test]
+        public void PressedAgainOutThereRamGoesOnFromWhereHeIs()
+        {
+            var f = Against(new[] { Ram, Fire, Bow }, null, null, (RoadKits.Bandit, 4));
+            f.Safe = true;
+            var ram = Who(f, Ram);
+            Use(f, Ram, 1);
+            Run(f, .15);
+            double was = ram.Out;
+            Assert.Greater(was, 150);
+            Use(f, Ram, 1);
+            f.Step(Tick);
+            Assert.GreaterOrEqual(ram.Out, was, "he does not jump back first");
+            double far = 0;
+            for (int i = 0; i < 60; i++) { f.Step(Tick); far = System.Math.Max(far, ram.Out); }
+            Assert.Greater(far, 330);
+        }
+
+        [Test]
+        public void RamAndFrostBreakARingLikeAnArrow()
+        {
+            foreach (int kind in new[] { Ram, Frost })
+            {
+                var f = Against(new[] { kind, Fire, Thorn }, null, null, (RoadKits.Mossling, 1));
+                var big = Ringed(f, .8);
+                Use(f, kind, 1);
+                Run(f, 1);
+                Assert.AreEqual(1, f.Broken, "mask " + kind);
+                Assert.AreEqual(1, f.Smashes, "that blow never fell");
+                Assert.AreEqual(1, f.Stops[kind]);
+                foreach (var h in f.Heroes) Assert.AreEqual(h.MaxHp, h.Hp, .01, "hero " + h.Seat);
+                Assert.IsFalse(big.Down);
+                for (int size = 1; size <= 3; size++)
+                {
+                    f = Against(new[] { kind, Fire, Thorn }, null, null, (RoadKits.Thornheart, 1));
+                    Ringed(f, 1);
+                    Use(f, kind, size);
+                    Run(f, .7);
+                    Assert.AreEqual(size == 3 ? 1 : 0, f.Broken, $"a giant's, mask {kind}, {size} joined");
+                }
+            }
+        }
+
+        [Test]
+        public void WithoutStoneSomebodyElsesBlockComesWhenARingCloses()
+        {
+            foreach (int kind in new[] { Ram, Frost, Bow })
+            {
+                var f = Against(new[] { kind, Fire, Thorn }, null, null, (RoadKits.Mossling, 1));
+                f.Safe = true;
+                for (int i = 0; i < 1200 && f.Closing == null; i++)
+                {
+                    f.Row.Clear();
+                    f.Row.Add(new RoadBlock { Id = 9000, Seat = Who(f, Fire).Seat });
+                    f.Step(Tick);
+                }
+                Run(f, .3);
+                Assert.IsTrue(f.Row.Exists(b => f.Heroes[b.Seat].Kind == kind), "mask " + kind);
+            }
+        }
+
+        [Test]
+        public void HisStampedeTakesTheWholeRoad()
+        {
+            var f = Against(new[] { Ram, Fire, Bow }, null, Of((Ram, 1)), (RoadKits.Bandit, 6));
+            f.Safe = true;
+            foreach (var e in f.Foes) e.Hp = e.MaxHp = 9000;
+            for (int i = 0; i < 6; i++) f.Foes[i].X = Line(f) + 100 + 170 * i;
+            var ram = Who(f, Ram);
+            Use(f, Ram, RoadFight.Round);
+            double least = 0;
+            for (int i = 0; i < 120; i++) { f.Step(Tick); least = System.Math.Min(least, ram.Out); }
+            Assert.AreEqual(6, f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == ram.Seat && e.Size == RoadFight.Round).Select(e => e.Who).Distinct().Count());
+            Assert.Less(least, -500, "in again from behind them");
+            Assert.AreEqual(0, ram.Out);
+        }
+
+        // --- Thorn ---
+
+        [Test]
+        public void ThornPricksWhoStandsNearAndHealsAllThree()
+        {
+            double before = 0;
+            for (int size = 1; size <= 3; size++)
+            {
+                var f = Against(new[] { Stone, Fire, Thorn }, null, null, (RoadKits.Bandit, 3));
+                f.Safe = true;
+                foreach (var h in f.Heroes) h.Hp = 1;
+                foreach (var e in f.Foes) { e.Might = 0; e.X = Line(f) + 100; }
+                Use(f, Thorn, size);
+                double got = f.Heroes[0].Hp - 1;
+                Assert.Greater(got, before);
+                foreach (var h in f.Heroes) Assert.AreEqual(System.Math.Min(h.MaxHp, got + 1), h.Hp, .01, "each the same, hero " + h.Seat);
+                Assert.AreEqual(RoadFight.Heals(size, Who(f, Thorn).Might), got, .01);
+                Assert.AreEqual(3, f.Events.Count(e => e.Cue == RoadCue.Healed));
+                Assert.IsTrue(f.Foes.All(e => e.Hp < e.MaxHp), "and it pricks");
+                before = got;
+            }
+        }
+
+        [Test]
+        public void NobodyIsHealedOverWhole()
+        {
+            var f = Against(new[] { Stone, Fire, Thorn }, null, null, (RoadKits.Bandit, 3));
+            f.Safe = true;
+            Use(f, Thorn, 3);
+            foreach (var h in f.Heroes) Assert.AreEqual(h.MaxHp, h.Hp, .01);
+            Assert.AreEqual(0, f.Events.Count(e => e.Cue == RoadCue.Healed), "nothing to say about it");
+        }
+
+        [Test]
+        public void ThornsRoundBlockBringsAFallenOneBack()
+        {
+            foreach (int who in new[] { 0, 1 })
+            {
+                var f = Against(new[] { Stone, Fire, Thorn }, null, Of((Thorn, 1)), (RoadKits.Bandit, 4));
+                var gone = f.Heroes[who];
+                gone.Hp = 1;
+                f.Safe = false;
+                for (int i = 0; i < 1200 && !gone.Down; i++) { foreach (var h in f.Heroes) if (h != gone) h.Hp = h.MaxHp; if (who > 0) gone.Hp = 0; if (who > 0) { gone.Down = true; break; } f.Step(Tick); }
+                Assert.IsTrue(gone.Down);
+                Run(f, .5);
+                foreach (var e in f.Foes) e.Hp = e.MaxHp = 9e9;
+                Use(f, Thorn, RoadFight.Round);
+                Assert.IsFalse(gone.Down);
+                Assert.AreEqual(gone.MaxHp / 2, gone.Hp, 1);
+                Assert.AreEqual(1, f.Events.Count(e => e.Cue == RoadCue.Risen));
+                Assert.AreSame(f.Heroes[0], f.Front);
+                Run(f, .5);
+                for (int i = 1; i < 3; i++) Assert.Greater(f.Heroes[i - 1].X, f.Heroes[i].X, "in their order again");
+                f.Safe = true;
+                bool came = false;
+                for (int i = 0; i < 30 * 60 && !came; i++)
+                {
+                    foreach (var e in f.Foes) e.Hp = e.MaxHp = 9e9;
+                    f.Step(Tick);
+                    came = f.Row.Any(b => b.Seat == who);
+                    if (i % 45 == 0 && f.Row.Count > 0) f.Play(f.Row[0].Id);
+                }
+                Assert.IsTrue(came, "his blocks come again");
+            }
+        }
+
+        // --- Frost ---
+
+        [Test]
+        public void WhoStandsFrozenDoesNothingAndTakesTwice()
+        {
+            var f = Against(new[] { Stone, Frost, Bow }, null, null, (RoadKits.Bandit, 3));
+            foreach (var e in f.Foes) { e.Hp = e.MaxHp = 9000; e.X = Line(f) + 90; }
+            Use(f, Frost, 1);
+            Assert.IsTrue(f.Foes.All(e => e.Ice > 0));
+            Assert.AreEqual(3, f.Events.Count(e => e.Cue == RoadCue.Frozen));
+            double hp = f.Heroes[0].Hp, x = f.Foes[0].X;
+            f.Events.Clear();
+            Use(f, Bow, 1);
+            Run(f, .7);
+            Assert.AreEqual(hp, f.Heroes[0].Hp, .01, "nobody bites");
+            Assert.AreEqual(x, f.Foes[0].X, .5, "nobody walks");
+            var arrow = f.Events.First(e => e.Cue == RoadCue.Hurt && e.By == Who(f, Bow).Seat);
+            Assert.AreEqual(RoadFight.Does(Bow, 1, Who(f, Bow).Might) * 2, arrow.Amount, .01);
+            Run(f, 3);
+            Assert.IsTrue(f.Foes.All(e => e.Ice <= 0));
+            Assert.Less(f.Heroes[0].Hp, hp, "and then they are at it again");
+        }
+
+        [Test]
+        public void AGiantShakesTheIceOffSooner()
+        {
+            var f = Against(new[] { Stone, Frost, Bow }, null, null, (RoadKits.Thornheart, 1), (RoadKits.Bandit, 1));
+            f.Safe = true;
+            foreach (var e in f.Foes) e.X = Line(f) + e.Wide + 60;
+            Use(f, Frost, 3);
+            Assert.Greater(f.Foes[0].Ice, .5);
+            Assert.Less(f.Foes[0].Ice, f.Foes[1].Ice * .5);
+        }
+
+        // --- The other weapons ---
+
+        [Test]
+        public void TheThunderHammerStrikesTheNearestAndThrowsNobodyBack()
+        {
+            for (int size = 1; size <= 3; size++)
+            {
+                var f = Against(new[] { Stone, Fire, Bow }, Of((Stone, 1)), null, (RoadKits.Bandit, 14));
+                f.Safe = true;
+                foreach (var e in f.Foes) { e.Hp = e.MaxHp = 9000; e.Might = 0; }
+                for (int i = 0; i < 14; i++) f.Foes[i].X = Line(f) + 80 + 30 * i;
+                double x = f.Foes[0].X;
+                f.Events.Clear();
+                Use(f, Stone, size);
+                CollectionAssert.AreEqual(f.Foes.Take(size == 1 ? 3 : size == 2 ? 6 : 12).Select(e => e.Id), f.Events.Where(e => e.Cue == RoadCue.Hurt).Select(e => e.Who), size + " joined");
+                Assert.Greater(f.Wall, 0, "and the wall stands");
+                Run(f, .3);
+                Assert.LessOrEqual(f.Foes[0].X, x + 1);
+            }
+        }
+
+        [Test]
+        public void HeldInTheRightMomentAHeavyBlowGoesIntoAllOfThemAsLightning()
+        {
+            foreach (bool late in new[] { true, false })
+            {
+                var f = Against(new[] { Stone, Fire, Bow }, Of((Stone, 1)), null, (RoadKits.Mossling, 1), (RoadKits.Bandit, 4));
+                f.Safe = true;
+                foreach (var e in f.Foes) e.Hp = e.MaxHp = 9000;
+                var big = Ringed(f, late ? .3 : 1.1);
+                f.Safe = false;
+                Use(f, Stone, 1);
+                f.Events.Clear();
+                Run(f, late ? .4 : 1.2);
+                Assert.AreEqual(1, f.Walled);
+                Assert.AreEqual(0, f.Sent, "nobody flies back");
+                Assert.AreEqual(late ? 1 : 0, f.Events.Count(e => e.Cue == RoadCue.Thunder));
+                Assert.AreEqual(late ? 5 : 0, f.Events.Count(e => e.Cue == RoadCue.Hurt && e.Size == 3 && e.By == 0));
+                Assert.IsFalse(big.Down);
+            }
+        }
+
+        [Test]
+        public void HisRoundBlockIsTheSameWithBothWeapons()
+        {
+            foreach (int kind in new[] { Stone, Fire, Bow }) Assert.AreEqual(RoadFight.Does(kind, RoadFight.Round, 10), RoadFight.Does(kind, RoadFight.Round, 10, 1));
+            var f = Against(new[] { Stone, Fire, Bow }, Of((Stone, 1)), Of((Stone, 1)), (RoadKits.Bandit, 3));
+            f.Safe = true;
+            Use(f, Stone, RoadFight.Round);
+            Run(f, 2.5);
+            Assert.Greater(f.Wall, 0);
+        }
+
+        [Test]
+        public void EveryFlameOnTheRoadBurnsOneAndIsOut()
+        {
+            for (int size = 1; size <= 3; size++)
+            {
+                var f = Against(new[] { Stone, Fire, Bow }, Of((Fire, 1)), null, (RoadKits.Sprout, 24));
+                f.Safe = true;
+                // Lit while they are still far: they run into them.
+                for (int i = 0; i < 24; i++) f.Foes[i].X = Line(f) + 800 + 12 * i;
+                Use(f, Fire, size);
+                int flames = f.Waiting.Count;
+                Assert.AreEqual(size == 1 ? 4 : size == 2 ? 9 : 20, flames);
+                Assert.IsTrue(f.Waiting.All(w => w.X > Line(f) + 60));
+                Run(f, .3);
+                Assert.AreEqual(0, f.Foes.Count(e => e.Down));
+                Run(f, 5);
+                Assert.AreEqual(flames, f.Foes.Count(e => e.Down) + f.Waiting.Count, "one each");
+                Assert.GreaterOrEqual(f.Foes.Count(e => e.Down), flames - 4);
+                Assert.AreEqual(0, f.Events.Count(e => e.Cue == RoadCue.Pop), "nobody bursts in it");
+                Run(f, 3);
+                Assert.AreEqual(0, f.Waiting.Count, "they do not wait for ever");
+            }
+        }
+
+        [Test]
+        public void ABigOneTreadsThemOutOneByOne()
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, Of((Fire, 1)), null, (RoadKits.Mossling, 1));
+            f.Safe = true;
+            f.Foes[0].Hp = f.Foes[0].MaxHp = 9000;
+            f.Foes[0].X = Line(f) + 150;
+            f.Foes[0].HeavyIn = 99;
+            Use(f, Fire, 3);
+            Run(f, 1);
+            Assert.That(f.Waiting.Count, Is.InRange(14, 18), "not all at once");
+            Assert.That(9000 - f.Foes[0].Hp, Is.InRange(20, 80));
+        }
+
+        [Test]
+        public void ABoltGoesThroughTheNearestAndBreaksOnlyTheRingItReaches()
+        {
+            for (int size = 1; size <= 3; size++)
+            {
+                var f = Against(new[] { Stone, Fire, Bow }, Of((Bow, 1)), null, (RoadKits.Bandit, 10));
+                f.Safe = true;
+                foreach (var e in f.Foes) e.Hp = e.MaxHp = 9000;
+                for (int i = 0; i < 10; i++) f.Foes[i].X = Line(f) + 80 + 55 * i;
+                f.Events.Clear();
+                Use(f, Bow, size);
+                Run(f, .8);
+                var hit = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By == Who(f, Bow).Seat).Select(e => e.Who).ToList();
+                CollectionAssert.AreEquivalent(f.Foes.Take(size == 1 ? 3 : size == 2 ? 7 : 10).Select(e => e.Id), hit, size + " joined");
+            }
+            foreach (int before in new[] { 2, 5 })
+            {
+                var f = Against(new[] { Stone, Fire, Bow }, Of((Bow, 1)), null, (RoadKits.Mossling, 1), (RoadKits.Bandit, 5));
+                f.Safe = true;
+                Ringed(f, .8);
+                var bandits = f.Foes.Skip(1).ToList();
+                for (int i = 0; i < 5; i++) { bandits[i].Hp = bandits[i].MaxHp = 9000; bandits[i].X = i < before ? Line(f) + 30 + 5 * i : f.Foes[0].X + 200 + 40 * i; }
+                f.Row.Clear();
+                Use(f, Bow, 1);
+                Run(f, .5);
+                Assert.AreEqual(before == 2 ? 1 : 0, f.Broken, before + " stand before him");
+            }
+        }
+
+        // --- What is kept ---
+
+        [Test]
+        public void ANewOneIsTakenInAsStrongAsTheWeakestAndGoesInAnothersPlace()
+        {
+            var g = new RoadGains { Paper = 1000 };
+            g.Steps[Stone] = 4; g.Steps[Fire] = 2; g.Steps[Bow] = 3;
+            Assert.IsFalse(g.Owns(Ram));
+            Assert.IsFalse(g.Swap(Ram, Stone), "he is not his yet");
+            int first = g.GuestPrice;
+            Assert.IsTrue(g.TakeIn(Ram));
+            Assert.AreEqual(1000 - first, g.Paper);
+            Assert.AreEqual(2, g.StepsOf(Ram));
+            Assert.Greater(g.GuestPrice, first, "the next one costs more");
+            Assert.IsFalse(g.TakeIn(Ram), "only once");
+            Assert.IsFalse(g.Goes(Ram), "who stays at home for him is his to say");
+            Assert.IsTrue(g.Swap(Ram, Stone));
+            CollectionAssert.AreEquivalent(new[] { Ram, Fire, Bow }, g.Team);
+            CollectionAssert.AreEqual(new[] { Ram, Fire, Bow }, g.Three().Select(k => k.Kind));
+            Assert.IsTrue(g.Owns(Stone), "he waits in the town");
+            Assert.IsFalse(g.Swap(Ram, Fire), "nobody goes twice");
+            Assert.IsTrue(g.Swap(Stone, Fire));
+            CollectionAssert.AreEqual(new[] { Stone, Ram, Bow }, g.Three().Select(k => k.Kind));
+            Assert.AreEqual(4, g.StepsOf(Stone), "nothing he was given is lost");
+            CollectionAssert.AreEqual(new[] { Fire, Frost, Thorn }, g.Rest, "who stays has the place at the inn of the one who came");
+            g.Paper = g.GuestPrice - 1;
+            Assert.IsFalse(g.TakeIn(Frost));
+        }
+
+        [Test]
+        public void AWeaponIsBoughtOnceAndChangedForNothing()
+        {
+            var g = new RoadGains();
+            int first = g.ArmPrice;
+            Assert.AreEqual(0, first, "the first one is a gift");
+            Assert.IsFalse(g.Hold(Fire, 1), "not his yet");
+            Assert.IsTrue(g.Forge(Fire));
+            Assert.AreEqual(0, g.Paper);
+            Assert.AreEqual(1, g.Holds[Fire], "he takes it at once");
+            Assert.IsTrue(g.Hold(Fire, 0));
+            Assert.IsTrue(g.Hold(Fire, 1));
+            Assert.IsFalse(g.Hold(Fire, 1), "he holds it already");
+            g.Paper = 9999;
+            Assert.Greater(g.ArmPrice, first, "the next one costs more");
+            Assert.IsFalse(g.Forge(Fire), "only once");
+            Assert.IsFalse(g.Forge(Ram), "there is none for him, and he is not his");
+            Assert.AreEqual(0, g.StepsOf(Fire), "a weapon is no level");
+        }
+
+        [Test]
+        public void AFileFromBeforeTheTownBeginsWithTheFirstThree()
+        {
+            var g = new RoadGains { Paper = 38, Fights = 3, Won = 2, Has = null, Arms = null, Holds = new int[2], Team = null };
+            g.Mend();
+            CollectionAssert.AreEquivalent(new[] { Stone, Fire, Bow }, g.Team);
+            foreach (int k in g.Team) Assert.IsTrue(g.Owns(k));
+            Assert.AreEqual(38, g.Paper);
+            Assert.IsFalse(g.Smith || g.Inn, "nothing is open before he has come home");
+            Assert.IsTrue(g.Open());
+            Assert.IsTrue(g.Smith && !g.Inn);
+            Assert.IsTrue(g.Open(), "three fights: the inn when he comes home again");
+            Assert.AreEqual(-1, g.Fresh);
+            // What cannot be: twice the same, somebody who is not his, a mask without a body, a weapon he never bought.
+            foreach (var wrong in new[] { new[] { 6, 6, 0 }, new[] { 6, 1, 8 }, new[] { 6, 1, 2 }, new[] { 6, 1 }, new[] { 6, 1, 99 } })
+            {
+                g.Team = wrong;
+                g.Mend();
+                CollectionAssert.AreEquivalent(new[] { Stone, Fire, Bow }, g.Team);
+            }
+            g.Holds[Stone] = 1;
+            g.Has[2] = 1;
+            g.Mend();
+            Assert.AreEqual(0, g.Holds[Stone]);
+            Assert.AreEqual(0, g.Has[2]);
+            g.Has[Ram] = 1;
+            g.Team = new[] { 0, 1, 8 };
+            g.Mend();
+            CollectionAssert.AreEqual(new[] { 0, 1, 8 }, g.Team, "what can be stays as it is");
+            // Everybody has one place: with the three, or at the inn.
+            foreach (var wrong in new[] { null, new int[2], new[] { 6, 6, 5 }, new[] { 8, 5, 3 }, new[] { 6, 5, 2 } })
+            {
+                g.Rest = wrong;
+                g.Mend();
+                CollectionAssert.AreEquivalent(RoadKits.All.Select(k => k.Kind), g.Team.Concat(g.Rest));
+            }
+            g.Rest = new[] { 3, 6, 5 };
+            g.Mend();
+            CollectionAssert.AreEqual(new[] { 3, 6, 5 }, g.Rest);
+        }
+
+        [Test]
+        public void TheTownOpensOnePlaceAtATime()
+        {
+            var g = new RoadGains();
+            Assert.IsFalse(g.Open());
+            g.Fights = 10;
+            Assert.IsTrue(g.Open(), "lost ones count too");
+            Assert.IsTrue(g.Smith && !g.Inn, "the smith first, however far he is");
+            Assert.IsTrue(g.Calls(1), "nobody has looked at it");
+            Assert.IsFalse(g.Calls(2), "that one is not there yet");
+            Assert.IsFalse(g.Look(2));
+            Assert.IsTrue(g.Open(), "the inn comes too for one who walks past the smith");
+            Assert.IsTrue(g.Inn);
+            Assert.IsFalse(g.Open(), "there is no third");
+            Assert.IsTrue(g.Look(2));
+            Assert.IsFalse(g.Look(2), "only once");
+            Assert.IsTrue(g.Calls(1) && !g.Calls(2), "each calls for itself");
+            g.Mend();
+            Assert.IsTrue(g.Calls(1) && !g.Calls(2));
+            // A file that says he looked at what is not there.
+            g.Town = 0;
+            g.Mend();
+            Assert.AreEqual(0, g.Met);
+        }
+
+        [Test]
+        public void TwoStrangersComeFirstTheThirdBehindTheGiant()
+        {
+            var g = new RoadGains { Won = 4 };
+            CollectionAssert.AreEqual(new[] { true, true, false }, g.Rest.Select(g.There));
+            Assert.IsFalse(g.There(Stone), "he goes along");
+            g.Won = 5;
+            Assert.IsTrue(g.Rest.All(g.There));
+            g.Won = 4;
+            g.Paper = 1000;
+            g.TakeIn(Ram);
+            g.Swap(Ram, Fire);
+            Assert.IsTrue(g.There(Fire), "who stays at home is there");
+            Assert.IsFalse(g.There(Ram));
+        }
+
+        [Test]
+        public void TheSmithHasOneWeaponAtATimeForWhoGoes()
+        {
+            var g = new RoadGains { Paper = 1000 };
+            Assert.AreEqual(Stone, g.Offer);
+            g.TakeIn(Ram);
+            g.Swap(Ram, Stone);
+            Assert.AreEqual(Fire, g.Offer, "Stone rests");
+            g.Forge(Fire);
+            Assert.AreEqual(Bow, g.Offer);
+            g.Forge(Bow);
+            Assert.AreEqual(Stone, g.Offer);
+            g.Forge(Stone);
+            Assert.AreEqual(-1, g.Offer);
+        }
+
+        [Test]
+        public void WhatIsNewIsWhatTheNextFightBeginsWith()
+        {
+            var g = new RoadGains { Paper = 1000, Fights = 4, Won = 2 };
+            RoadFight Next(int stop) => new RoadFight(g.Three(), RoadKits.Road[stop], 5, g.Steps, g.Holds, fresh: g.Fresh);
+            Assert.AreEqual(-1, Next(2).Shows);
+            g.TakeIn(Frost);
+            Assert.AreEqual(-1, Next(2).Shows, "he does not go yet");
+            g.Bank(Next(2), 2);
+            Assert.AreEqual(Frost, g.Fresh);
+            g.Swap(Frost, Bow);
+            Assert.AreEqual(-1, Next(0).Shows, "the first fight has its own lesson");
+            var fight = Next(2);
+            Assert.AreEqual(Frost, fight.Shows);
+            int seat = fight.Heroes.FindIndex(h => h.Kind == Frost);
+            Assert.AreEqual((0, 3), fight.PieceAt(0));
+            Assert.AreEqual(seat, fight.Row[0].Seat);
+            Assert.AreEqual(7, fight.Row.Count);
+            foreach (var h in fight.Heroes) Assert.IsTrue(fight.Row.Exists(b => b.Seat == h.Seat));
+            g.Bank(fight, 2);
+            Assert.AreEqual(-1, g.Fresh, "once");
+            g.Forge(Stone);
+            Assert.AreEqual(Stone, Next(2).Shows);
+        }
+
+        [Test]
+        public void WithoutStoneTheBlocksThatComeForTheGiantJoin([Values(Ram, Frost, Bow)] int who)
+        {
+            var g = new RoadGains();
+            foreach (int k in new[] { Ram, Frost, Thorn }) g.Has[k] = 1;
+            var team = new[] { RoadKits.Of(who), RoadKits.Fire, RoadKits.Thorn };
+            var fight = new RoadFight(team, RoadKits.Road[4], 3) { Safe = true };
+            for (int i = 0; i < 9000 && (fight.Closing == null || !fight.Closing.Of.Boss); i++)
+            {
+                fight.Step(1 / 60.0);
+                // The way to him is free.
+                foreach (var f in fight.Foes) if (!f.Of.Boss) f.Hp = 0;
+                fight.Foes.RemoveAll(f => !f.Of.Boss);
+                fight.Events.Clear();
+            }
+            Assert.IsNotNull(fight.Closing, "the giant draws back");
+            fight.Row.Clear();
+            for (int i = 0; i < 100 && fight.Row.Count < 1; i++) fight.Step(1 / 60.0);
+            Assert.AreEqual(who, fight.Heroes[fight.Row[0].Seat].Kind);
+        }
+
+        [Test]
+        public void WhoRestsKeepsUpWithTheWeakestOfTheThree()
+        {
+            var g = new RoadGains { Paper = 9000 };
+            g.TakeIn(Ram);
+            foreach (int k in new[] { Stone, Fire, Bow, Stone, Fire, Bow }) Assert.IsTrue(g.Give(k));
+            Assert.AreEqual(2, g.StepsOf(Ram));
+            Assert.AreEqual(0, g.StepsOf(Frost), "he is not his yet");
+            Assert.IsTrue(g.Give(Ram));
+            Assert.AreEqual(3, g.StepsOf(Ram));
+            g.Give(Stone);
+            Assert.AreEqual(3, g.StepsOf(Ram), "and nobody falls back");
+        }
+    }
+}

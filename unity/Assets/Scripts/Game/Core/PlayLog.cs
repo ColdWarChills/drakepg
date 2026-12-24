@@ -1077,6 +1077,21 @@ namespace Drakepg
             }
         }
 
+        /// <summary>What he did in the town: one `town` line. `what`: took_in, took_along, tried, bought, holds, looked.</summary>
+        public static void RoadDeed(string what, int kind, RoadGains gains)
+        {
+            try
+            {
+                if (!Active) return;
+                climbBuffer.Add(new PlayLogText.Line(T, "town").Add("what", what).Add("mask", MaskName(kind)).Add("arm", gains.Holds[kind]).Add("paper", gains.Paper).Add("driven", Driven).ToString());
+                ClimbFlush();
+            }
+            catch
+            {
+                // Never let the record break the game.
+            }
+        }
+
         /// <summary>A fight on the heroes' road is over (`won`, `lost`, `left`): one `road` line with every press in it. `number`: which
         /// fight of the road, from 0 (written from 1, as he reads it); `gains`: what he has after it.</summary>
         public static void RoadEnd(RoadFight fight, List<string> casts, string result, int number, RoadGains gains)
@@ -1088,11 +1103,13 @@ namespace Drakepg
                 foreach (var h in fight.Heroes) left[MaskName(h.Kind)] = (int)Math.Ceiling(h.Hp);
                 var steps = new Dictionary<string, int>();
                 foreach (var h in fight.Heroes) steps[MaskName(h.Kind)] = h.Steps;
+                var arms = new List<string>();
+                foreach (var h in fight.Heroes) if (h.Arm > 0) arms.Add(MaskName(h.Kind));
                 var took = new Dictionary<string, int>();
                 for (int i = 0; i < fight.Took.Length; i++) if (fight.Took[i] > 0) took[RoadKits.Foes[i].Art] = (int)Math.Round(fight.Took[i]);
                 climbBuffer.Add(new PlayLogText.Line(T, "road").Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
                     .Add("result", result).Add("s", Math.Round(fight.Time, 1)).Add("stood", Math.Round(fight.Stood, 1)).Add("left", left).Add("hurt_by", took)
-                    .Add("fight", number + 1).Add("done", Math.Round(fight.Done, 2)).Add("fell", fight.Fell).Add("many", fight.Many).Add("steps", steps).Add("brought", fight.Paper).Add("paper", gains.Paper)
+                    .Add("fight", number + 1).Add("done", Math.Round(fight.Done, 2)).Add("fell", fight.Fell).Add("many", fight.Many).Add("steps", steps).Add("other_weapon", arms).Add("brought", fight.Paper).Add("paper", gains.Paper)
                     .Add("big", fight.Smashes).Add("big_stopped", fight.Walled).Add("big_sent_back", fight.Sent).Add("rings_broken", fight.Broken)
                     .Add("casts", casts).Add("driven", Driven).ToString());
                 ClimbFlush();

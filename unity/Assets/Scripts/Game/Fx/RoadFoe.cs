@@ -24,7 +24,7 @@ namespace Drakepg
         readonly bool small;
         SpriteRenderer shade, round;
         MaskClimbScreen.Spring turn, squash, give;
-        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom;
+        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom, frost;
         double walked;
         bool white;
         readonly List<Material> kept = new List<Material>();
@@ -78,7 +78,9 @@ namespace Drakepg
         public void Step(float dt, bool seen)
         {
             if (!Made) return;
-            time += dt;
+            // In ice nothing of it moves, and it is as blue as the ice.
+            frost = Mathf.MoveTowards(frost, Of.Ice > 0 ? 1 : 0, dt * 9);
+            if (Of.Ice <= 0) time += dt;
             hurt = Mathf.Max(0, hurt - dt * 5);
             bright = Mathf.Max(0, bright - dt * 7);
             sinceWhite += dt;
@@ -170,6 +172,7 @@ namespace Drakepg
                 var tint = Color.white * (1 + (.34f + .26f * Mathf.Sin(Time.unscaledTime * 9)) * lit + .55f * bright);
                 // While its ring closes it stands out white-hot, faster and faster.
                 if (Of.Big) tint = Color.Lerp(tint, new Color(1.9f, 1.55f, 1.2f, 1), (rams ? 1 : raise) * (.35f + .25f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
+                if (frost > 0) tint = Color.Lerp(tint, new Color(.60f, .88f, 1.32f, 1) * (1 + .5f * bright), .8f * frost);
                 Tint(tint);
                 foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, x, floor);
             }

@@ -5,8 +5,10 @@ namespace Drakepg.Rules
     public sealed class RoadKit
     {
         public int Kind;
-        /// <summary>Where he walks: 0 in front, 1 in the middle, 2 behind.</summary>
+        /// <summary>Where he walks: the lowest of the three in front, the highest behind.</summary>
         public int Place;
+        /// <summary>Half of the blocks are the one's who leads: the highest of the three.</summary>
+        public int Leads;
         public double Hp, Might;
         /// <summary>Seconds between the blows he strikes by himself; how far they reach, px before the one in front; half his width.</summary>
         public double Every, Reach, Wide = 44;
@@ -14,6 +16,8 @@ namespace Drakepg.Rules
         public bool Shoots;
         /// <summary>So many of his own blocks used, and his round block comes.</summary>
         public int Calls = 5;
+        /// <summary>Weapons there are for him (RoadGains.Holds).</summary>
+        public int Arms = 1;
     }
 
     /// <summary>
@@ -63,12 +67,30 @@ namespace Drakepg.Rules
 
     public static class RoadKits
     {
-        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4 };
-        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 1, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8 };
-        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4 };
+        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Leads = 1, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4, Arms = 2 };
+        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 3, Leads = 5, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8, Arms = 2 };
+        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 5, Leads = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4, Arms = 2 };
+        public static readonly RoadKit Ram = new RoadKit { Kind = 8, Place = 1, Leads = 4, Hp = 430, Might = 12, Every = .95, Reach = 60, Wide = 48, Calls = 5 };
+        public static readonly RoadKit Thorn = new RoadKit { Kind = 3, Place = 4, Leads = 0, Hp = 240, Might = 6, Every = .95, Reach = 380, Shoots = true, Calls = 5 };
+        public static readonly RoadKit Frost = new RoadKit { Kind = 5, Place = 2, Leads = 3, Hp = 240, Might = 8, Every = .85, Reach = 330, Shoots = true, Calls = 5 };
 
-        /// <summary>The first team.</summary>
-        public static readonly RoadKit[] First = { Stone, Fire, Ranger };
+        /// <summary>The first team; the ones he can take in; all of them.</summary>
+        public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn };
+
+        /// <summary>The hero with this mask, or null: it walks no road yet.</summary>
+        public static RoadKit Of(int kind)
+        {
+            foreach (var k in All) if (k.Kind == kind) return k;
+            return null;
+        }
+
+        /// <summary>Which of these leads: his place among them.</summary>
+        public static int Leader(System.Collections.Generic.IList<RoadKit> team)
+        {
+            int best = 0;
+            for (int i = 1; i < team.Count; i++) if (team[i].Leads > team[best].Leads) best = i;
+            return best;
+        }
 
         public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4, Tadpole = 5, Toad = 6, Lurker = 7, Revenant = 8, Bogmother = 9;
         public static readonly RoadFoeKind[] Foes =

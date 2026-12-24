@@ -121,6 +121,104 @@ namespace Drakepg.EditorTools
             }
         }
 
+        /// <summary>The town as he would use it, step by step, with pictures: `start` is what is won, `brought` what the last fight brought. A line of
+        /// `script` is "wait 60" (frames), "press road-hero-6", "point road-block-3", "off road-block-3", "keep name" (a picture), or
+        /// "strip name 4 20" (a sheet of 20 small pictures, one every 4 frames; "strip name 4 20 0 100 640 360" only this part).</summary>
+        public static string Town(string folder, RoadGains start, int brought, params string[] script)
+        {
+            if (active || GameRoot.I == null) return "Need Play and an idle driver.";
+            PlayLog.MarkDriven();
+            Directory.CreateDirectory(folder);
+            GameRoot.I.StartCoroutine(TownLoop(folder, start, brought, script));
+            return Status;
+        }
+
+        static IEnumerator TownLoop(string folder, RoadGains start, int brought, string[] script)
+        {
+            active = true;
+            Status = "Starting";
+            int oldRate = Time.captureFramerate, made = 0;
+            string slow = "";
+            const int w = 480, h = 270, across = 5;
+            var rt = new RenderTexture(1920, 1080, 0);
+            var buffer = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            var half = new RenderTexture(w, h, 0);
+            var small = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var wait = new WaitForEndOfFrame();
+            try
+            {
+                string file = Path.Combine(folder, "progress.json");
+                if (File.Exists(file)) File.Delete(file);
+                ClimbStore.Use(file);
+                Time.captureFramerate = 60;
+                Won(folder, start);
+                UnityEngine.Random.InitState(7);
+                RoadTown.Brought = brought;
+                RoadTown.Opened = -1;
+                RoadTown.Named = true;
+                var s = new RoadTown();
+                GameRoot.I.Go(s, 0);
+                while (GameRoot.I.Screen != s) yield return wait;
+                foreach (string line in script)
+                {
+                    var word = line.Split(' ');
+                    Status = $"town: {line}";
+                    float last = Time.realtimeSinceStartup, most = 0;
+                    if (word[0] == "wait")
+                        for (int i = int.Parse(word[1]); i > 0; i--)
+                        {
+                            yield return wait;
+                            most = Mathf.Max(most, Time.realtimeSinceStartup - last);
+                            last = Time.realtimeSinceStartup;
+                        }
+                    else if (word[0] == "press") { Press(s, word[1]); yield return wait; }
+                    else if (word[0] == "point") { Point(s, word[1]); yield return wait; }
+                    else if (word[0] == "off") { Leave(s, word[1]); yield return wait; }
+                    else if (word[0] == "keep") { yield return wait; File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), Grab(rt, buffer)); made++; }
+                    else if (word[0] == "strip")
+                    {
+                        int step = int.Parse(word[2]), n = int.Parse(word[3]), down = (n + across - 1) / across;
+                        var cut = word.Length < 8 ? new Rect(0, 0, Design.Width, Design.Height) : new Rect(float.Parse(word[4]), float.Parse(word[5]), float.Parse(word[6]), float.Parse(word[7]));
+                        var sheet = new Texture2D(w * across, h * down, TextureFormat.RGB24, false);
+                        for (int i = 0; i < n; i++)
+                        {
+                            for (int f = 0; f < step; f++) yield return wait;
+                            Shrink(half, small, cut);
+                            sheet.SetPixels32(i % across * w, (down - 1 - i / across) * h, w, h, small.GetPixels32());
+                        }
+                        sheet.Apply();
+                        File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), sheet.EncodeToJPG(88));
+                        Object.Destroy(sheet);
+                        made++;
+                    }
+                    if (word[0] != "wait") most = Time.realtimeSinceStartup - last;
+                    if (most > .025f && word[0] != "keep" && word[0] != "strip") slow += $"{line} {most * 1000:0} ms, ";
+                }
+                Status = $"Done town: {made}, {(slow == "" ? "" : "longest frames: " + slow)}on disk {JsonUtility.ToJson(RoadStore.Gains)}";
+            }
+            finally
+            {
+                Time.captureFramerate = oldRate;
+                GameRoot.I.StartCoroutine(Home());
+                foreach (var o in new Object[] { rt, buffer, half, small }) Object.Destroy(o);
+            }
+        }
+
+        /// <summary>This part of the picture, on the small one.</summary>
+        static void Shrink(RenderTexture rt, Texture2D small, Rect cut)
+        {
+            var tex = ScreenCapture.CaptureScreenshotAsTexture();
+            float k = Mathf.Min(tex.width / Design.Width, tex.height / Design.Height);
+            var scale = new Vector2(cut.width * k / tex.width, cut.height * k / tex.height);
+            var from = new Vector2(.5f + (cut.x - Design.Width * .5f) * k / tex.width, .5f + (Design.Height * .5f - cut.yMax) * k / tex.height);
+            var old = RenderTexture.active;
+            Graphics.Blit(tex, rt, scale, from);
+            Object.Destroy(tex);
+            RenderTexture.active = rt;
+            small.ReadPixels(new Rect(0, 0, small.width, small.height), 0, 0);
+            RenderTexture.active = old;
+        }
+
         /// <summary>What he may have won: paper, fights fought, how many of the road are won, how far the next one came, the levels of the three.</summary>
         public static RoadGains Has(int paper, int fights, int won, double best, int bow, int fire, int stone)
         {
@@ -135,6 +233,13 @@ namespace Drakepg.EditorTools
             var e = UnityEngine.UIElements.UQueryExtensions.Q(s.Root, name);
             if (e == null) { Debug.LogWarning("RoadDrive: nothing is called " + name); return; }
             using (var on = UnityEngine.UIElements.PointerEnterEvent.GetPooled()) { on.target = e; e.SendEvent(on); }
+        }
+
+        static void Leave(GameScreen s, string name)
+        {
+            var e = UnityEngine.UIElements.UQueryExtensions.Q(s.Root, name);
+            if (e == null) return;
+            using (var off = UnityEngine.UIElements.PointerLeaveEvent.GetPooled()) { off.target = e; e.SendEvent(off); }
         }
 
         /// <summary>A press on the thing with this name, as the mouse would do it.</summary>
@@ -209,16 +314,7 @@ namespace Drakepg.EditorTools
                     }
                     if (now != null && tick++ % step == 0)
                     {
-                        var tex = ScreenCapture.CaptureScreenshotAsTexture();
-                        float k = Mathf.Min(tex.width / Design.Width, tex.height / Design.Height);
-                        var scale = new Vector2(cut.width * k / tex.width, cut.height * k / tex.height);
-                        var from = new Vector2(.5f + (cut.x - Design.Width * .5f) * k / tex.width, .5f + (Design.Height * .5f - cut.yMax) * k / tex.height);
-                        var old = RenderTexture.active;
-                        Graphics.Blit(tex, rt, scale, from);
-                        Object.Destroy(tex);
-                        RenderTexture.active = rt;
-                        small.ReadPixels(new Rect(0, 0, w, h), 0, 0);
-                        RenderTexture.active = old;
+                        Shrink(rt, small, cut);
                         sheet.SetPixels32(count % across * w, (down - 1 - count / across) * h, w, h, small.GetPixels32());
                         if (++count == across * down)
                         {
