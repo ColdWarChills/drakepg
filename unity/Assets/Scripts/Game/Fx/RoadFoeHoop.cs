@@ -9,7 +9,7 @@ namespace Drakepg
     internal sealed partial class RoadFoe
     {
         /// <summary>How high the wheel is, px; the least of its width one sees; how far its head goes back before it is one, degrees and px up.</summary>
-        const float HoopTall = 172, Narrow = .46f, BackOver = 104, Leap = 52;
+        const float HoopTall = 190, Narrow = .46f, BackOver = 104, Leap = 52;
         Figure straight, hoop;
         float hoopScale, curl, wheel, broad = 1, mirrored = 1;
         double wheelX, wheelZ;

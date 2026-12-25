@@ -21,11 +21,11 @@ namespace Drakepg
             GameRoot.I.Kick(5 * Away(f), 4);
         }
 
-        /// <summary>One of its own was in its way.</summary>
-        public void Skittle(RoadFoe o)
+        /// <summary>One of its own was in its way. (The mark lies behind the wheel, and there is no other: one is to see who does it.)</summary>
+        public void Skittle(RoadFoe o, RoadFoe wheel)
         {
             var at = o.Heart;
-            Raise(PaperShape.Pow, at.x, at.y, 44, dustInk, .16f, Over + 5, 7, Random.Range(0, 60f), more: new Vector4(.25f, .5f), down: 0);
+            Raise(PaperShape.Pow, at.x, at.y, 58, dustInk, .16f, wheel.Fig.Order - 2, 7, Random.Range(0, 60f), more: new Vector4(.25f, .5f), down: 0);
             Sfx.Once("tok", .82f + .045f * Mathf.Min(16, skittles++), .035f);
         }
 

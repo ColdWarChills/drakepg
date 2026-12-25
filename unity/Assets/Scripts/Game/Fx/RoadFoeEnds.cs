@@ -29,7 +29,7 @@ namespace Drakepg
             else if (slid && by == Frost) SlipOut();
             else if (frost > .2f) Shatter();
             // By one of its own (RoadFoeHelmet.cs, RoadFoeSpikes.cs).
-            else if (Swept && !skittled) Fling(1.1f, new Vector2(sweptTo * Random.Range(420f, 980f), -Random.Range(420f, 900f)));
+            else if (Swept && !Skittled) Fling(1.1f, new Vector2(sweptTo * Random.Range(420f, 980f), -Random.Range(420f, 900f)));
             // (Up, and behind the wheel: going its way they would hide it.)
             else if (Swept) Fling(1.1f, new Vector2(sweptTo * Random.Range(60f, 420f), -Random.Range(640f, 1080f)), .1f);
             else if (by == Frost && size > 0) Shatter();

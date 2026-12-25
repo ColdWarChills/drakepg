@@ -242,6 +242,8 @@ namespace Drakepg
         /// <summary>A monster is struck.</summary>
         public void Hit(RoadFoe f, RoadEvent e)
         {
+            // (Bowled over by one of its own: RoadFxHoop.cs has drawn it.)
+            if (f.Skittled) return;
             var at = f.Heart;
             var who = e.By >= 0 ? fight.Heroes[e.By] : null;
             if (who != null && (who.Kind == Ram || who.Kind == Thorn || who.Kind == Frost)) { Taken(f, e, who.Kind); return; }

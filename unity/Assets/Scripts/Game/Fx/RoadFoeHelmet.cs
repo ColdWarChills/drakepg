@@ -22,6 +22,8 @@ namespace Drakepg
             skittled = by != null && by.Wheels;
         }
         bool Swept => Time.frameCount - sweptAt <= 1;
+        /// <summary>A wheel has just run into it.</summary>
+        public bool Skittled => Swept && skittled;
 
         /// <summary>So far off as it stands `off` px behind itself, stage px.</summary>
         public Vector2 Spot(float off) => Ground(off);
