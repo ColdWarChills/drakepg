@@ -336,6 +336,8 @@ mon_cut_thornheart
 mon_cut_thornheart_parts
 mon_cut_mire_toad
 mon_cut_mire_toad_parts
+mon_cut_mire_toad_full
+mon_cut_mire_toad_full_parts
 mon_cut_bog_lurker
 mon_cut_bog_lurker_parts
 mon_cut_sunken_revenant
@@ -461,6 +463,8 @@ cut_fen_mid_3
 cut_fen_near_3
 cut_fen_post_1
 cut_fen_post_2
+cut_fen_ring_1
+cut_fen_ring_2
 cut_fen_road
 cut_fen_stump
 cut_fen_tails_1

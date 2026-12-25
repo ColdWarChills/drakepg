@@ -623,7 +623,7 @@ namespace Drakepg
         /// <summary>So many knocks climb while a ring closes, faster and faster; he hears it while he looks at his blocks.</summary>
         const int Ladder = 9;
 
-        static float RingWide(RoadFoe f) => f.Of.Of.Boss ? 205 : Mathf.Clamp((float)f.Of.Of.Tall * .56f, 84, 118);
+        static float RingWide(RoadFoe f) => f.Of.Of.Boss ? 205 : f.Of.Of.Gulps > 0 ? Mathf.Clamp(f.Tall * .56f, 88, 140) : Mathf.Clamp((float)f.Of.Of.Tall * .56f, 84, 118);
 
         /// <summary>A big one draws back.</summary>
         public void Rear(RoadFoe f)
@@ -768,6 +768,7 @@ namespace Drakepg
             StepShots(heroes);
             StepRush();
             StepArms(dt, heroes);
+            StepTongues(dt);
             StepStrays(dt);
             StepCandles();
             StepCold();

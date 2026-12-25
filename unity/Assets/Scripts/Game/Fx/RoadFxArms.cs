@@ -232,6 +232,7 @@ namespace Drakepg
             // A chain of three joined has some forty, a line sixteen.
             while (arms && snips.Count < 60) Stow(NewSnip());
             while (bow && spare.Count < 20) Spare(NewShaft());
+            AheadToads();
         }
 
         SpriteRenderer NewSnip()

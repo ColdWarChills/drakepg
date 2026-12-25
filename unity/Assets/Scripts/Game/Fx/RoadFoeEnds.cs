@@ -21,6 +21,7 @@ namespace Drakepg
             White(false);
             Tint(Color.white);
             if (Of.Of.Boss) GoOver();
+            else if (bursting) Pop();
             else if (slid && by == Frost) SlipOut();
             else if (frost > .2f || by == Frost && size > 0) Shatter();
             else if (by == Fire && size > 0 && size < RoadFight.Round && small && bursts) Burst();
@@ -141,7 +142,12 @@ namespace Drakepg
             foreach (var wave in stop.Waves)
                 foreach (var (kind, many) in wave) most[kind] = Mathf.Max(many, most.TryGetValue(kind, out int had) ? had : 0);
             // One more than that: the last wave's may still be falling.
-            foreach (var kv in most) PaperMonster.Ahead(RoadKits.Foes[kv.Key].Art, kv.Value + 1);
+            foreach (var kv in most)
+            {
+                var of = RoadKits.Foes[kv.Key];
+                PaperMonster.Ahead(of.Art, kv.Value + 1);
+                if (of.Gulps > 0 && Art.Has(FullArt(of))) PaperMonster.Ahead(FullArt(of), kv.Value + 1);
+            }
         }
 
         static Transform NewPivot(Transform world, string name)
@@ -304,7 +310,7 @@ namespace Drakepg
         }
 
         /// <summary>Knocked out of the picture: up and away, over and over, some of them right past the eye.</summary>
-        void Fling(float hard)
+        void Fling(float hard, Vector2? way = null)
         {
             var body = Fig.Body;
             if (fx.Flung > MostFlung || body == null) { Drop(); return; }
@@ -317,7 +323,7 @@ namespace Drakepg
             var start = pivot.localScale;
             bool near = Random.value < .5f;
             body.sortingOrder = near ? RoadHero.Top + 60 : Design.Depth(floor) - 200;
-            var speed = new Vector2(Random.Range(240f, 640f), -Random.Range(560f, 940f)) * hard;
+            var speed = (way ?? new Vector2(Random.Range(240f, 640f), -Random.Range(560f, 940f))) * hard;
             float spin = -Random.Range(300f, 760f), flip = Random.Range(8f, 15f), phase = Random.Range(-.5f, .5f), life = Random.Range(.85f, 1.1f), last = 0, angle = 0;
             Anim.Float(0, 1, life, u =>
             {
@@ -394,6 +400,7 @@ namespace Drakepg
         {
             if (Fig != null)
             {
+                DropFull();
                 // While it flies its picture hangs on a pivot: that is not its own, and is used again.
                 var art = Fig.ArtRoot;
                 if (art != null && art.parent != Fig.transform) art.SetParent(Fig.transform, false);

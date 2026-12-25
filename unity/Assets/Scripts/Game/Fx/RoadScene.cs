@@ -229,6 +229,8 @@ namespace Drakepg
                     if (hero != null) { hero.Fall(); Sfx.Play("miss", .7f); }
                     else if (foe != null && foe.Made)
                     {
+                        // One that was in a belly when that burst.
+                        if (foe.Inside) { foe.BlowOut(new Vector2((float)e.X, RoadStage.Floor - 90)); Fx.Fell(foe, 0); break; }
                         Fx.Fell(foe, e.Size);
                         Fx.Unstick(foe);
                         // Ram's second card: it flies into the big one, and that is its end.
@@ -252,6 +254,15 @@ namespace Drakepg
                 case RoadCue.Sap: Fx.Sapped(Heroes); break;
                 case RoadCue.Toppled: if (foe != null && foe.Made) Fx.Toppled(foe, (float)e.Amount); break;
                 case RoadCue.Nailed: if (foe != null) Fx.Nail(foe); break;
+                // The Toad's trick (RoadFxToad.cs).
+                case RoadCue.Licked: if (FoeOf((int)e.Amount) is RoadFoe prey && prey.Made) Fx.Licked(prey); break;
+                case RoadCue.Gulped: if (foe != null) { foe.Gulps(); Fx.Gulped(foe, e.Size); } break;
+                case RoadCue.Burst: if (foe != null && foe.Made) { if (foe.Of.Down) foe.Bursts(); Fx.Burst(foe, e.Size, (float)e.Amount); } break;
+                case RoadCue.Spat: case RoadCue.Spilt:
+                    if (foe == null || !(FoeOf((int)e.Amount) is RoadFoe toad)) break;
+                    if (e.Size == 0 && toad.Made) Fx.Out(toad, e.Cue == RoadCue.Spat);
+                    foe.ComeOut(toad.Mouth);
+                    break;
                 // The second weapons of Ram and Frost (RoadFxArms.cs).
                 case RoadCue.Heaped: Fx.Heaped((float)e.X, e.Size, (int)e.Amount); break;
                 case RoadCue.Slammed: Fx.Slammed((float)e.X, e.Size, (float)e.Amount); break;
@@ -284,7 +295,7 @@ namespace Drakepg
             foreach (var f in Foes)
             {
                 float off = Mathf.Abs((float)f.Of.X - x);
-                if (f.Made && !f.Of.Down && off < near) { best = f; near = off; }
+                if (f.Made && !f.Of.Down && !f.Inside && off < near) { best = f; near = off; }
             }
             return best;
         }

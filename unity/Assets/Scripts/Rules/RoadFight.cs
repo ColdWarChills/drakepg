@@ -51,7 +51,10 @@ namespace Drakepg.Rules
         Heaped, Jerked, Slammed,
         /// <summary>The cards of the seventh level (RoadForks.cs). The road shakes from X on, Amount px far; a second wall of Size stands; whoever bites freezes, all
         /// three strike twice as fast, for Amount seconds; Who falls on the ones round him, Amount px to both sides; Who is nailed down.</summary>
-        Quake, Second, Skin, Sap, Toppled, Nailed
+        Quake, Second, Skin, Sap, Toppled, Nailed,
+        /// <summary>The Toad's trick (RoadToad.cs). Its tongue (Who's) has the small one with the id Amount; that one is in its belly now, Size of them; it bursts
+        /// with Size in it, Amount px far; one of them (Who) flies out at the three, or comes out alive as it falls (Amount: the Toad's id; Size: which of them).</summary>
+        Licked, Gulped, Burst, Spat, Spilt
     }
 
     public readonly struct RoadEvent
@@ -623,6 +626,7 @@ namespace Drakepg.Rules
             StepPops();
             StepPicks(dt);
             StepForks(dt);
+            StepToads(dt);
             if (Won || Lost || Yard) return;
             if (Boss != null ? Boss.Down : Waves == Stop.Waves.Length && Foes.TrueForAll(f => f.Down))
             {
@@ -669,7 +673,7 @@ namespace Drakepg.Rules
             if (Waves < Stop.Waves.Length)
             {
                 int up = 0;
-                foreach (var f in Foes) if (!f.Down) up++;
+                foreach (var f in Foes) if (!f.Down) up += 1 + (f.fed?.Count ?? 0);
                 if (wave > 0 && (up > Math.Max(Few, came / 2) || Waves == 0 || Time - last < Least)) return;
                 came = up;
                 foreach (var (_, many) in Stop.Waves[Waves]) came += many;
@@ -694,13 +698,16 @@ namespace Drakepg.Rules
         {
             double from = Line + Edge;
             bool giant = false;
+            // Behind every Toad run as many small ones as it swallows: they overtake it as it comes into the picture.
+            int food = 0;
+            foreach (var (kind, many) in who) food += RoadKits.Foes[kind].Gulps * many;
             foreach (var (kind, many) in who)
             {
                 var k = RoadKits.Foes[kind];
                 bool big = k.HeavyEvery > 0;
                 // The big ones come behind the small ones: those are there already when the first ring closes.
                 double apart = k.Boss ? 0 : big ? 330 : k.Small ? Apart : 110, behind = big && !k.Boss ? 420 : 0;
-                int first = random.Next(3) * 2;
+                int first = random.Next(3) * 2, ahead = k.Small ? Math.Max(0, many - food) : many;
                 for (int i = 0; i < many; i++)
                 {
                     // The small ones stay so weak beside the heroes a fight is made for that one block of Fire's fells them, even two levels below.
@@ -711,6 +718,7 @@ namespace Drakepg.Rules
                         Lane = k.Boss ? 0 : big ? (i % 2 == 0 ? -.25 : .3) : Lanes[(i + first) % Lanes.Length], Might = k.Might * strong, Heavy = k.Heavy * strong,
                         Cool = .1 + .3 * random.NextDouble(), HeavyIn = k.Boss ? 4 : .2, Fast = big ? 1 : .99 + .02 * random.NextDouble()
                     };
+                    if (i >= ahead) f.X = from + k.Wide + 420 + FoodAt(i - ahead) + 40 * random.NextDouble();
                     Foes.Add(f);
                     if (!k.Boss) continue;
                     Boss = f;
@@ -935,12 +943,12 @@ namespace Drakepg.Rules
                 return best;
             }
             // Nearest first, the strongest kind first.
-            foreach (var f in all) if (f.Hp - f.meant > 0 && (best == null || Rate(f) > Rate(best))) best = f;
+            foreach (var f in all) if (f.Hp - f.meant > 0 && (best == null || Rate(f, size) > Rate(best, size))) best = f;
             return best ?? (all.Count > 0 ? all[0] : null);
         }
 
-        /// <summary>A big one before one with some health before a small one.</summary>
-        static int Rate(RoadUnit f) => f.Of.HeavyEvery > 0 ? 2 : f.Of.Small ? 0 : 1;
+        /// <summary>A big one before one with some health before a small one; three joined look for a swollen Toad first of all.</summary>
+        static int Rate(RoadUnit f, int size = 1) => size >= 3 && f.Swollen ? 3 : f.Of.HeavyEvery > 0 ? 2 : f.Of.Small ? 0 : 1;
 
         /// <summary>Where a ball so wide burns the most, `seconds` from now.</summary>
         double Thickest(double wide, double seconds)
@@ -954,8 +962,10 @@ namespace Drakepg.Rules
                 {
                     double x = Lead(f, seconds);
                     if (Math.Abs(x - at) - f.Wide > wide) continue;
-                    sum++;
-                    mid += x;
+                    // A swollen Toad takes a whole crowd with it when the ball of three joined bursts it.
+                    double much = f.Swollen && wide >= BallWide[2] ? 6 + f.fed.Count : 1;
+                    sum += much;
+                    mid += much * x;
                 }
                 if (sum > most) { most = sum; best = mid / sum; }
             }
@@ -1024,6 +1034,7 @@ namespace Drakepg.Rules
                 }
                 for (int i = 0; i < hit.Count; i++) hit[i].meant = were[i];
             }
+            if (size >= 3 && (h.Kind != Stone || h.Arm == 1 && size < Round)) Bangs(hit);
             foreach (var f in hit) ids.Add(f.Id);
             return ids;
         }
@@ -1134,7 +1145,7 @@ namespace Drakepg.Rules
             }
             // Two big ones never stand in each other: the later one makes room.
             else if (big && before > 0 && stop - gap > 14) f.X += Math.Min(stop - gap, f.Of.Speed * .6 * dt);
-            if (big && f.HeavyIn <= 0 && gap < HeavyFar && Free) { Rear(f, f.Of.HeavyWind); return; }
+            if (big && f.HeavyIn <= 0 && gap < HeavyFar && Free && !Eats(f)) { Rear(f, f.Of.HeavyWind); return; }
             // (On the heroes' page they bite only to show what comes of it.)
             if (gap - stop > 14 || before >= Biters || f.Cool > 0 || f.Might <= 0 || Yard && (Skin <= 0 || !f.Of.Small)) return;
             Begin(f, RoadAct.Blow, f.Of.Wind, .3);
@@ -1192,6 +1203,7 @@ namespace Drakepg.Rules
                 if (held < 1) Take(h, f, f.Heavy * (1 - held), 1);
             }
             Events.Add(new RoadEvent(RoadCue.Smash, f.Id, Line, amount: all * (1 - held)));
+            Spits(f, held >= 1);
             if (held <= 0) return;
             if (held >= 1) { Walled++; Stops[Heroes[wallSeat].Kind]++; }
             // A giant's goes through one block: nothing comes back.
@@ -1272,6 +1284,7 @@ namespace Drakepg.Rules
             if (by >= 0) Heroes[by].Dealt += Math.Min(amount, to.Hp);
             to.Hp -= amount;
             Events.Add(new RoadEvent(RoadCue.Hurt, to.Id, to.X, size, shown > 0 ? shown : amount, by, burst: link > 0, dull: dull));
+            if (size >= 3 && link == 0 && !shard && !seeds && by >= 0 && to.Swollen) { Burst(to, by); return; }
             if (to.Hp > 1e-6) { if (link == 0) Smoulders(to, by, size); return; }
             // A small one that dies in Fire's skill bursts in a moment.
             if (to.Foe && to.Of.Small && by >= 0 && size > 0 && size < Round && Heroes[by].Kind == Fire && (!burns || PopFar(size) > PopWide)) pops.Add((Time + PopIn, to.X, link + 1, size, Heroes[by].Might * PopHits));
@@ -1296,6 +1309,7 @@ namespace Drakepg.Rules
                 Fell++;
                 Felled += u.Of.Share;
                 Feeds(u, by);
+                Spills(u);
             }
             Events.Add(new RoadEvent(RoadCue.Fall, u.Id, u.X, size, leaves, by));
             if (u.Foe) return;
@@ -1366,6 +1380,12 @@ namespace Drakepg.Rules
                 var s = Shots[i];
                 if (s.Wait > 0) { s.Wait -= dt; continue; }
                 bool seed = s.Look == RoadLook.Seed, rain = s.Look == RoadLook.RainArrow, arrow = rain || s.Look == RoadLook.LongArrow, skill = arrow || s.Look == RoadLook.GreatArrow;
+                if (s.aim?.Eaten is RoadUnit toad)
+                {
+                    // Swallowed before it was there: it goes into the Toad.
+                    s.aim = toad;
+                    if (arrow || seed) toad.meant += Feels(toad, s) * Part(toad, s.By);
+                }
                 if ((skill || seed || s.Look == RoadLook.Spike) && s.aim != null && (s.aim.Down || s.aim.doomed) && (rain || seed ? Rained(null) : Prey(s.Size, 1)) is RoadUnit next && next != s.aim)
                 {
                     // The one it was meant for fell on the way: on to the next, from where it is.
@@ -1394,7 +1414,9 @@ namespace Drakepg.Rules
                 {
                     if (arrow || seed) s.aim.meant = Math.Max(0, s.aim.meant - Feels(s.aim, s) * Part(s.aim, s.By));
                     bool breaks = skill && s.aim == Closing && !s.aim.Struck && Breaks(s.aim, s.Size);
+                    seeds = seed;
                     Hurt(s.aim, Feels(s.aim, s), s.By, s.Size);
+                    seeds = false;
                     if (breaks) Break(s.aim, s.By);
                     if (skill) Nail(s.aim, s.By, s.Size);
                     if (skill) Sticks(s.aim, s.By, s.Look == RoadLook.GreatArrow ? QuillsIn : 1);

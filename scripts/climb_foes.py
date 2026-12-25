@@ -666,6 +666,96 @@ def toad(t):
     t.lay(strip([(462, 256), (508, 272), (546, 314), (582, 337)], [2, 10, 11, 2]), PK[0], shade=0, lip=0, under=0)
 
 
+def toad_full(t):
+    """The same toad with half a dozen Tadpoles in it, blown up to a ball. It is drawn at .72 of the toad's own measure (500 high are 250 px of the
+    road). The skin over the belly is stretched light and thin, and they lie behind it as dark shapes; the last one's tail hangs out between its lips."""
+    T = ['124652', '1b686c', '2f8a7d', '9dbf86']
+    A = 'bb7f40'
+    B = ['6fa67c', '9dbf86', 'c6d49c']                  # the belly's skin, from its thick edge to where it is thinnest
+    IN = ['4a4068', '716c80', 'dfe3b4', '94a477']       # seen through it: one that lies against the skin, one farther in, the skin it lifts, the skin beside it
+    GULLET = '1a1322'
+
+    def leg(part, hip, knee, x, y, c, way, s, w):
+        t.part = part
+        t.lay(band([hip, knee, (x - way * 6, y - 16)], w), T[c], shade=.44, drop=3)
+        F = lambda q: turned(q, 0, to=(x, y), flip=way < 0)
+        t.lay(F(blob([(-24 * s, -30 * s), (14 * s, -34 * s), (46 * s, -14 * s), (56 * s, 0, 1), (-26 * s, 0, 1), (-28 * s, -14 * s)])), T[c], shade=.4, drop=2.4)
+        for i in range(3):
+            claw(t, x + way * (-9 * s + i * 25 * s), y, way * 7 * i, 17 * s, 20 * s)
+    leg('far hind leg', (120, 410), (54, 428), 26, 482, 0, -1, .66, (54, 44, 26))
+    leg('far fore leg', (570, 400), (646, 420), 674, 482, 0, 1, .66, (54, 44, 26))
+    t.part = 'body'
+    for x, y, L, w, a, c in ((190, 82, 66, 16, -58, '3f8f58'), (244, 56, 58, 16, 24, '3f8f58'), (216, 68, 74, 17, -18, 'd9a63c'), (42, 222, 48, 15, -84, '3f8f58'), (52, 194, 52, 15, -56, 'd9a63c')):
+        t.lay(turned(leaf(L * 1.12, w, .1)[0], a, to=(x, y)), c, shade=.36, drop=2.2)
+    ball = blob([(26, 290), (46, 194), (104, 112), (194, 56), (306, 34), (420, 48), (530, 96), (612, 164), (654, 246), (662, 326), (634, 404), (564, 460), (450, 488), (330, 492), (212, 486), (110, 448), (46, 380)])
+    t.lay(ball, T[1])
+    keep = t.cover(ball)
+    t.lay(blob([(82, 322), (92, 218), (150, 130), (244, 76), (344, 52), (450, 62), (550, 110), (626, 172), (662, 250), (668, 326), (632, 398), (560, 454), (450, 480), (330, 484), (206, 474), (116, 418)]), T[2], shade=.44, drop=4, inside=keep)
+    # The belly. The thick skin of the back is pulled apart into points where the thin one begins.
+    skin = t.cover(ball) * t.cover(blob([(156, 452), (92, 414, 1), (134, 390), (142, 372), (78, 352, 1), (146, 338), (150, 318), (92, 288, 1), (164, 292), (178, 272), (134, 234, 1), (204, 252), (220, 236), (198, 192, 1),
+                                         (252, 226), (290, 214), (420, 246), (520, 262), (606, 272), (650, 330), (628, 398), (556, 450), (440, 477), (320, 481), (220, 472)]))
+    t.lay(ball, B[0], shade=0, inside=skin)
+    for x, y, rx, ry, c in ((388, 356, 252, 106, B[1]), (396, 350, 214, 84, B[2])):
+        t.lay(oval(x, y, rx, ry, wob=.02, seed=5), c, shade=0, inside=skin)
+
+    def round_(shape, dx, dy, dark):
+        """The side of something round that is turned from the lamp: one hard step, and no line where it begins."""
+        if t.only in (None, 'body'):
+            t.dark = np.maximum(t.dark, t.cover(shape) * (1 - t.cover(np.asarray(shape) + (dx, dy))) * dark)
+
+    def tadpole(x, y, size, turn, near=True, bend=1, face=None):
+        """One of them behind the skin: a round body, a tail to where it is turned, and of its face only the eyes, where it lies against the skin."""
+        P = lambda q, d=(0, 0): turned(q, turn, to=(x + d[0], y + d[1]), size=size)
+        tail = [(26, 2), (62, 6 * bend), (94, 20 * bend), (120, 50 * bend)]
+        whole = lambda g, d=(0, 0): [P(oval(0, 0, 52 + g, 45 + g), d), P(strip(tail, [66 + g * 2, 38 + g * 2, 24 + g * 2, 2 + g]), d)]
+        if near:
+            t.lay(whole(3, (-5, -6)), IN[2], shade=0, inside=skin)
+            t.lay(whole(3, (4, 5)), IN[3], shade=0, inside=skin)
+        t.lay(whole(0), IN[0 if near else 1], shade=0, inside=skin)
+        if face is not None:
+            for ex, ey, r, lean in ((-6, -4, 14, 24), (32, -7, 10, -28)):
+                e = oval(0, 0, r, r * .85)
+                t.lay(turned(turned(e[e[:, 1] > -r * .10], lean, to=(ex, ey)), face, to=(x, y), size=size), 'd3b04c', shade=0, inside=skin)
+    tadpole(252, 296, .86, 160, False, 1)
+    tadpole(478, 314, .88, 174, False, 1)
+    tadpole(372, 416, 1.12, 176, True, 1, face=8)
+    tadpole(200, 370, .96, -14, True, -1, face=-20)
+    tadpole(562, 392, 1.02, 182, True, .5, face=-12)
+    round_(ball, -34, -30, .30)
+    # Its head: no neck is left, only the eyes stand out, and the cheeks.
+    t.lay([oval(446, 122, 58, 56), oval(578, 132, 48, 48), blob([(376, 190), (404, 130), (480, 108), (600, 136), (652, 186), (662, 240), (600, 262), (480, 254), (386, 250)])], T[2], shade=.42, drop=4)
+    for x, y, r, lk, far in ((450, 118, 54, (.16, .10), 0), (586, 126, 44, (.18, .10), 1)):
+        t.lay(oval(x + 1, y + 7, r * 1.10, r * 1.08), T[1], shade=0)
+        eye(t, x, y, r, lk, lid=-.52, tilt=-12 if far else 12, lidc=T[1], over=1.13, pupil=.31)
+        round_(oval(x, y, r, r), -r * .26, -r * .24, .30)
+    for x in (522, 542):
+        t.lay(oval(x, 194, 6, 5, n=20), T[0], shade=0)
+    t.lay(oval(652, 246, 44, 50, wob=.03, seed=7), T[1], shade=.46, drop=4)
+    t.lay(oval(647, 241, 43, 47, wob=.03, seed=7), T[2], shade=0)
+    round_(oval(647, 241, 43, 47, wob=.03, seed=7), -12, -11, .24)
+    t.lay(band([(384, 272), (450, 262), (540, 258), (636, 270)], [26, 28, 28, 24]), T[1], shade=.42, drop=3)
+    t.lay(band([(380, 262), (450, 250), (540, 246), (638, 258)], [6, 7, 7, 6]) + [oval(528, 249, 33, 13)], GULLET, shade=0)
+    for x, y, a, L in ((436, 254, 176, 20), (470, 250, 184, 24), (580, 252, 176, 22), (608, 254, 186, 18)):
+        t.lay(turned(curve([(-3.4, 0, 1), (-2, -L * .5), (0, -L, 1), (2, -L * .5), (3.4, 0, 1)], 5), a, to=(x, y)), T[0], shade=0)
+    t.lay(oval(350, 248, 64, 61, wob=.035, seed=3), T[1], shade=.46, drop=5)
+    t.lay(oval(343, 241, 60, 56, wob=.035, seed=3), T[2], shade=0)
+    round_(oval(343, 241, 60, 56, wob=.035, seed=3), -13, -13, .24)
+    for x, y, r in ((130, 226, 20), (270, 96, 17), (54, 330, 14), (216, 172, 13), (364, 82, 12)):
+        t.lay(oval(x, y, r * 1.36, r * 1.30, wob=.05, seed=r), T[1] if x > 100 else T[0], shade=.3, drop=2.2)
+        t.lay(oval(x, y, r, r * .95, wob=.05, seed=r), A, shade=.36, drop=2.4)
+    leg('near hind leg', (126, 436), (80, 446), 58, 500, 2, -1, .72, (62, 54, 30))
+    leg('near fore leg', (594, 436), (632, 450), 640, 500, 2, 1, .68, (50, 44, 28))
+    t.part = 'tadpole tail'
+    for x, y, a_, L in ((553, 280, 62, 24), (580, 308, 42, 24)):
+        t.lay(turned(curve([(-13, 7, 1), (-5, -L * .5), (4, -L, 1), (6, -L * .4), (13, 7, 1)], 8), a_, to=(x, y)), '4b3090', shade=.36, drop=2)
+    # One hind foot of it is still out too.
+    t.lay([strip([(522, 252), (505, 270), (496, 290)], [14, 17, 12]), blob([(489, 284), (503, 285), (508, 302, 1), (500, 297), (496, 307, 1), (491, 298), (481, 302, 1)])], '4b3090', shade=.4, drop=2)
+    line = [(530, 248), (533, 272), (552, 314), (598, 342), (658, 322)]
+    t.lay(strip(line, [24, 50, 48, 28, 1]), '7650bd', shade=.44, drop=3.4)
+    t.lay(strip([(522, 264), (526, 290), (552, 332), (596, 351)], [2, 11, 11, 1]), '4b3090', shade=0)
+    t.lay(oval(529, 247, 14, 11), GULLET, shade=0)
+
+
 def lurker(t):
     """A long violet crocodile that is mostly mouth."""
     L = ['2a1f4a', '432f72', '5f4694', '8871b4']
@@ -742,6 +832,9 @@ FOES = {
     'mire_toad': dict(old='mon_climb_mire_toad@2x', tall=158, draw=toad, stride=40, reach=54, armReach=0, joints={
         'near hind leg': ('Claw', (92, 350), 3, -4, 12), 'far hind leg': ('Claw', (236, 344), 3, -4, -12), 'near fore leg': ('Claw', (366, 366), 3, -4, 12),
         'far fore leg': ('Claw', (492, 344), 3, -4, -12), 'tongue': ('Tongue', (438, 248), -8, -13, 4)}),
+    'mire_toad_full': dict(old='mon_climb_mire_toad@2x', tall=250, draw=toad_full, stride=40, reach=12, armReach=0, joints={
+        'near hind leg': ('Claw', (122, 432), 3, -4, 10), 'far hind leg': ('Claw', (110, 410), 3, -4, -10), 'near fore leg': ('Claw', (598, 432), 3, -4, 10),
+        'far fore leg': ('Claw', (580, 400), 3, -4, -10), 'tadpole tail': ('Tongue', (530, 248), -10, 14, 24)}),
     'bog_lurker': dict(old='mon_climb_bog_lurker', tall=104, draw=lurker, stride=57, reach=0, armReach=0, joints={
         'far hind leg': ('Claw', (356, 340), 3, -4, -12), 'far fore leg': ('Claw', (700, 340), 3, -4, 12), 'near hind leg': ('Claw', (236, 316), 3, -4, 12),
         'near fore leg': ('Claw', (812, 326), 3, -4, -12), 'head': ('Head', (856, 226), -18, 5, 4)}),

@@ -266,6 +266,8 @@ namespace Drakepg
             }
         }
 
+        /// <summary>How much of its drawn tongue shows (the road's Toad has a long one out: 0).</summary>
+        public float Tongue = 1;
         enum Joint { Body, Head, Jaw, Wing, Weapon, Elbow, Arm, Claw, Tail, Flame, Lid, Tongue, Plume, Eye }
         sealed class Part
         {
@@ -535,7 +537,7 @@ namespace Drakepg
                         scale = .94f+.13f*brace;
                         break;
                     case Joint.Tongue:
-                        scale = 1+drive*(key == "mire_toad" ? .94f : .55f);
+                        scale = Tongue*(1+drive*(key == "mire_toad" ? .94f : .55f));
                         break;
                 }
                 Piece(p,parent,angle,scale);

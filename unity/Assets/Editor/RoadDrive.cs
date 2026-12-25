@@ -39,15 +39,15 @@ namespace Drakepg.EditorTools
         /// <summary>
         /// The movement of one thing, picture by picture: `what` are names like "h6_0" (hero of mask 6 strikes by himself),
         /// "h1_3" (mask 1's three), "f4_Blow" (monster 4 strikes), "ring1" (its ring closes), "fall0_1" (monster 0 falls by mask 1, -1
-        /// nobody's), "sent", "pop". Each comes once as a sheet of 5 by 4 small pictures, one every `step` frames, cut to `cut` (px of the
-        /// 1280 by 720 view).
+        /// nobody's), "sent", "pop", and a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt". Each comes once as a sheet of 5 by 4 small pictures,
+        /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
-        public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null)
+        public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null, int wide = 480)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(StripLoop(folder, new List<string>(what), step, hand, every, seed, until, cut ?? new Rect(40, 130, 880, 495), number, start));
+            GameRoot.I.StartCoroutine(StripLoop(folder, new List<string>(what), step, hand, every, seed, until, cut ?? new Rect(40, 130, 880, 495), number, start, wide));
             return Status;
         }
 
@@ -255,12 +255,12 @@ namespace Drakepg.EditorTools
             using (var down = UnityEngine.UIElements.PointerDownEvent.GetPooled(how)) { down.target = e; e.SendEvent(down); }
         }
 
-        static IEnumerator StripLoop(string folder, List<string> what, int step, int hand, float every, int seed, float until, Rect cut, int number, RoadGains start)
+        static IEnumerator StripLoop(string folder, List<string> what, int step, int hand, float every, int seed, float until, Rect cut, int number, RoadGains start, int wide)
         {
             active = true;
             Status = "Starting";
             int oldRate = Time.captureFramerate;
-            const int w = 480, h = 270, across = 5, down = 4;
+            int w = wide, h = wide * 9 / 16, across = wide < 640 ? 5 : 3, down = wide < 640 ? 4 : 3;
             var rt = new RenderTexture(w, h, 0);
             var small = new Texture2D(w, h, TextureFormat.RGB24, false);
             var wait = new WaitForEndOfFrame();
@@ -280,8 +280,9 @@ namespace Drakepg.EditorTools
                 while (GameRoot.I.Screen != s) yield return wait;
                 var f = s.Fight;
                 float next = 1.2f;
-                int sent = 0;
+                int sent = 0, bursts = 0;
                 var last = new Dictionary<int, RoadAct>();
+                var fed = new Dictionary<int, int>();
                 while (f.Time < until && what.Count + (now != null ? 1 : 0) > 0)
                 {
                     yield return wait;
@@ -307,7 +308,14 @@ namespace Drakepg.EditorTools
                             if (u.Down && was != (RoadAct)99) { Start("fall" + u.Kind + "_" + (s.LastBy.TryGetValue(u.Id, out int by) ? by : -1)); }
                             last[u.Id] = u.Down ? (RoadAct)99 : u.Doing;
                             if (f.Sent > sent) { sent = f.Sent; Start("sent"); }
+                            if (u.Of.Gulps <= 0) continue;
+                            fed.TryGetValue(u.Id, out int had);
+                            if (f.Bursts > bursts) { bursts = f.Bursts; Start("burst"); }
+                            else if (had > 0 && u.Belly == 0) Start(u.Down ? "spilt" : "spat");
+                            if (u.Crammed && had < u.Belly) Start("full");
+                            fed[u.Id] = u.Belly;
                         }
+                        if (f.Tongues.Count > 0) Start("lick");
                     }
                     void Start(string name)
                     {

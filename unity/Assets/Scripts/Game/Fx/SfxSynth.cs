@@ -547,6 +547,12 @@ namespace Drakepg
                     m.Hiss(0, 0.12, 0.35, Pass.Lowpass, 1600 * v, 250, 1.5);
                     m.Tone(0, Wave.Sine, 220 * v, 90, 0.08, 0.25);
                     return true;
+                case "gulp":
+                    // A small one goes down a Toad's throat: a wet drop, and the swallow after it.
+                    m.Tone(0, Wave.Sine, 210 * v, 72 * v, 0.09, 0.3);
+                    m.Tone(0.075, Wave.Sine, 84 * v, 230 * v, 0.085, 0.24);
+                    m.Hiss(0, 0.05, 0.14, Pass.Lowpass, 1100 * v, 300, 1.2);
+                    return true;
                 case "crinkle":
                     // Paper being struck or folded (paper monsters, World/Paper.cs): a few dry crackles.
                     m.Hiss(0, 0.05, 0.22, Pass.Bandpass, 3200 * v, 2600, 2);

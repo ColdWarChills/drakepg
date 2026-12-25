@@ -58,6 +58,9 @@ namespace Drakepg
             string key = RoadKits.Foes[kind].Art;
             Art.Preload(key);
             Art.Preload(key + "_parts");
+            if (RoadKits.Foes[kind].Gulps <= 0) return;
+            Art.Preload(FullArt(RoadKits.Foes[kind]));
+            Art.Preload(FullArt(RoadKits.Foes[kind]) + "_parts");
         }
 
         /// <summary>Its figure is made while it is still far off.</summary>
@@ -72,6 +75,7 @@ namespace Drakepg
             // The road's own flat spot lies under it, not the soft round one.
             foreach (var r in Fig.Renderers) if (r != null && r.name == "shadow") { r.enabled = false; round = r; }
             shade = MaskClimbScreen.MakeShade(world, "foe");
+            MakeFull();
             Step(0, true);
         }
 
@@ -100,6 +104,8 @@ namespace Drakepg
         public void Step(float dt, bool seen)
         {
             if (!Made) return;
+            if (Of.Eaten != null) { StepEaten(dt); return; }
+            StepBelly(dt);
             // In ice nothing of it moves, and it is as blue as the ice.
             frost = Mathf.MoveTowards(frost, Of.Ice > 0 ? 1 : 0, dt * 9);
             if (Of.Ice <= 0) time += dt;
@@ -218,7 +224,8 @@ namespace Drakepg
             if (Of.Air > 0)
             {
                 float u = 1 - (float)(Of.Air / Of.AirOf);
-                if (slid) Slide(u, ref x, ref angle);
+                if (outs) FliesOut(u, RoadStage.Y(Of.Lane), ref x, ref angle, ref grow);
+                else if (slid) Slide(u, ref x, ref angle);
                 // One in ice flies as one block with it.
                 else if (Of.Ice <= 0 && !Of.Swung) angle += small ? -360 * Smooth(0, 1, u) : -34 * Mathf.Sin(u * Mathf.PI);
             }
@@ -226,7 +233,7 @@ namespace Drakepg
             {
                 squash.Speed += 7;
                 if (!slid) fx.Dust(x, RoadStage.Y(Of.Lane), small ? 2 : Of.Of.Boss ? 7 : 4);
-                slid = false;
+                slid = outs = false;
             }
             wasAir = (float)Of.Air;
 
@@ -265,7 +272,7 @@ namespace Drakepg
             var body = Fig.Body;
             if (body == null) return;
             // How far its feet are off the road: thrown, leaping or in its step.
-            RoadHero.Oval(shade, Feet.x, Feet.y, (float)Of.Wide * (small ? 2.8f : Of.Of.Boss ? 1.6f : 2.2f), Lift, strength);
+            RoadHero.Oval(shade, Feet.x, Feet.y, (float)Of.Wide * (small ? 2.8f : Of.Of.Boss ? 1.6f : 2.2f + .16f * swell), Lift, strength);
         }
 
         // The whole figure in the pale of the card's back for a blink.

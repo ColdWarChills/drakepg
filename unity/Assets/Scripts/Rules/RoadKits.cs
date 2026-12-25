@@ -41,6 +41,8 @@ namespace Drakepg.Rules
         public double Heavy, HeavyEvery, HeavyWind = 1.2;
         /// <summary>It comes charging, this fast, and its first heavy blow is the ram (0: it walks up).</summary>
         public double Charge;
+        /// <summary>So many small ones it swallows until it is full (RoadToad.cs).</summary>
+        public int Gulps;
         /// <summary>One of the crowd: a block of Fire's fells it, and there it bursts.</summary>
         public bool Small => Hp < 40;
         /// <summary>How much of a fight it is beside one of the crowd.</summary>
@@ -117,7 +119,7 @@ namespace Drakepg.Rules
             new RoadFoeKind { Art = "mon_cut_thornheart", Tall = 470, Hp = 2300, Might = 20, Every = 2.4, Reach = 46, Speed = 210, Wide = 215, Weight = 6, Boss = true, Wind = .7, Paper = 60, Heavy = 65,
                 HeavyEvery = 8, HeavyWind = 2 },
             new RoadFoeKind { Art = "mini_cut_tadpole", Tall = 92, Hp = 20, Might = 6, Every = 1.1, Reach = 16, Speed = 300, Wide = 40 },
-            new RoadFoeKind { Art = "mon_cut_mire_toad", Tall = 158, Hp = 220, Reach = 26, Speed = 190, Wide = 84, Weight = 1.8, Paper = 5, Heavy = 48, HeavyEvery = 3.8 },
+            new RoadFoeKind { Art = "mon_cut_mire_toad", Tall = 158, Hp = 300, Gulps = 6, Reach = 26, Speed = 190, Wide = 84, Weight = 1.8, Paper = 5, Heavy = 48, HeavyEvery = 3.8 },
             new RoadFoeKind { Art = "mon_cut_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 910 },
             new RoadFoeKind { Art = "mon_cut_sunken_revenant", Tall = 208, Hp = 380, Reach = 28, Speed = 150, Wide = 96, Weight = 2.8, Paper = 12, Heavy = 62, HeavyEvery = 4 },
             new RoadFoeKind { Art = "mon_cut_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
@@ -183,9 +185,9 @@ namespace Drakepg.Rules
             {
                 Place = 1, Face = Toad, Strong = 2.8, Crowd = 1.6, Calm = 2, Scraps = .25, Waves = new[]
                 {
-                    new[] { (Tadpole, 20), (Toad, 1) }, new[] { (Tadpole, 25) }, new[] { (Tadpole, 18), (Toad, 2) }, new[] { (Tadpole, 31) }, new[] { (Bandit, 6), (Tadpole, 18) },
-                    new[] { (Tadpole, 18), (Toad, 2) }, new[] { (Tadpole, 34) }, new[] { (Tadpole, 21), (Toad, 1), (Mossling, 1) }, new[] { (Tadpole, 28) },
-                    new[] { (Tadpole, 21), (Toad, 3) }
+                    new[] { (Tadpole, 20), (Toad, 1) }, new[] { (Tadpole, 25) }, new[] { (Tadpole, 22), (Toad, 2) }, new[] { (Tadpole, 28) }, new[] { (Bandit, 6), (Tadpole, 18) },
+                    new[] { (Tadpole, 24), (Toad, 2) }, new[] { (Tadpole, 31) }, new[] { (Tadpole, 21), (Toad, 1), (Mossling, 1) }, new[] { (Tadpole, 25) },
+                    new[] { (Tadpole, 28), (Toad, 3) }
                 }
             },
             new RoadStop
