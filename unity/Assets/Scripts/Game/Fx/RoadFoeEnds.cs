@@ -18,6 +18,8 @@ namespace Drakepg
         public void Fall(int by, int size, bool bursts = true)
         {
             if (!Made) return;
+            // (A wheel lets go of itself first.)
+            if (Wheels) Turns(false);
             White(false);
             Tint(Color.white);
             if (Of.Of.Boss) GoOver();
@@ -164,6 +166,7 @@ namespace Drakepg
                 int many = of.Boss ? 1 : Mathf.Min(of.Small ? MostSmall : MostBig, kv.Value);
                 Bodies(world, of.Art, many);
                 if (of.Gulps > 0 && Art.Has(FullArt(of))) Bodies(world, FullArt(of), many);
+                if (of.Hoops > 0 && Art.Has(HoopArt(of))) Bodies(world, HoopArt(of), many);
                 if (of.Coat > 0 && Art.Has(TwoArt(of))) Bodies(world, TwoArt(of), many);
                 if (of.Coat > 0 && Art.Has(EmptyArt)) Bodies(world, EmptyArt, many);
                 all += many;
@@ -499,6 +502,7 @@ namespace Drakepg
                 stuck?.Clear();
                 DropFull();
                 DropTwo();
+                DropHoop();
                 var art = Fig.ArtRoot;
                 if (art != null && art.parent != Fig.transform) art.SetParent(Fig.transform, false);
                 Give(Fig, world);

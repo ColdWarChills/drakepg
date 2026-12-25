@@ -49,6 +49,8 @@ namespace Drakepg.Rules
         public double Blunder;
         /// <summary>So many raccoons stand on each other in its coat (RoadCoat.cs).</summary>
         public int Coat;
+        /// <summary>It can catch its own tail: then it rolls once round the three, so many px from the middle; on the road back along it (RoadHoop.cs).</summary>
+        public double Hoops;
         /// <summary>It can be tipped over: so many seconds until it stands again, and so many small ones come to help it up (RoadMother.cs).</summary>
         public double Tips;
         public int Helpers;
@@ -133,7 +135,7 @@ namespace Drakepg.Rules
                 HeavyEvery = 8, HeavyWind = 2 },
             new RoadFoeKind { Art = "mini_cut_tadpole", Tall = 92, Hp = 20, Might = 6, Every = 1.1, Reach = 16, Speed = 300, Wide = 40 },
             new RoadFoeKind { Art = "mon_cut_mire_toad", Tall = 158, Hp = 300, Gulps = 6, Reach = 26, Speed = 190, Wide = 84, Weight = 1.8, Paper = 5, Heavy = 48, HeavyEvery = 3.8 },
-            new RoadFoeKind { Art = "mon_cut_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 910 },
+            new RoadFoeKind { Art = "mon_cut_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 910, Hoops = 265 },
             new RoadFoeKind { Art = "mon_cut_sunken_revenant", Tall = 208, Hp = 380, Reach = 28, Speed = 150, Wide = 96, Weight = 2.8, Paper = 12, Heavy = 62, HeavyEvery = 4, Blunder = 420 },
             new RoadFoeKind { Art = "mon_cut_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
                 HeavyEvery = 7.5, HeavyWind = 1.9, Tips = 2.2, Helpers = 11 },

@@ -70,7 +70,10 @@ namespace Drakepg.Rules
         /// <summary>Stone's frying pan (RoadPan.cs): his block (Who: Stone, Size) tosses Amount small ones up before X; Who flies up from X, as the Size-th of them
         /// (0 the first), onto the head of Amount (-1: it comes down on the road); it comes down at X, in the pile on Amount's head as the Size-th from below (-1:
         /// in none); it slides off Amount's head, alive, and gets up on the road at X.</summary>
-        Toss, Tossed, Splat, Slides
+        Toss, Tossed, Splat, Slides,
+        /// <summary>The Lurker (RoadHoop.cs): Who snaps at its tail and is a hoop, for Amount seconds (Size 1: right round the three, 0: back along the road); it lets go at
+        /// X and Z and is dizzy for Amount seconds, Size of its own lie there.</summary>
+        Hoop, Dizzy
     }
 
     public readonly struct RoadEvent
@@ -1135,7 +1138,7 @@ namespace Drakepg.Rules
         {
             if (f != Closing || f.Struck || !Breaks(f, size)) return false;
             // Even if it is the end of it: first it does what the knock makes it do.
-            lasts = f.Of.Blunder > 0 && Ripe(f, size) ? f : null;
+            lasts = (f.Of.Blunder > 0 || f.Of.Hoops > 0) && Ripe(f, size) ? f : null;
             return true;
         }
 
@@ -1350,6 +1353,7 @@ namespace Drakepg.Rules
             f.Big = f.Rams = false;
             f.Shove = f.Air = 0;
             if (Spiky(f)) Rolls_(f, wallSeat);
+            else if (f.Of.Hoops > 0) Loops_(f, wallSeat);
             f.Rolls = f.rollOf > 0 ? f.rollOf : BackTime;
             f.Cool = 1;
             f.HeavyIn = Math.Max(f.HeavyIn, 1.5);
@@ -1357,6 +1361,7 @@ namespace Drakepg.Rules
 
         void Roll(RoadUnit f, double dt)
         {
+            if (f.Hoop) { Laps(f, dt); return; }
             f.Rolls = Math.Max(0, f.Rolls - dt);
             int by = f.rollBy >= 0 ? f.rollBy : wallSeat;
             // Fast at first, then he comes to lie.
@@ -1401,7 +1406,7 @@ namespace Drakepg.Rules
             Events.Add(new RoadEvent(RoadCue.Hurt, to.Id, to.X, size, shown > 0 ? shown : amount, by, burst: link > 0, dull: dull));
             if (to.Foe && Knocks(to, by, size, link == 0 && !shard && !seeds && by >= 0)) return;
             if (size >= 3 && link == 0 && !shard && !seeds && by >= 0 && to.Swollen) { Burst(to, by); return; }
-            if (to.Hp <= 1e-6 && (to == lasts || to.Wrong > 0 && !to.Blundered)) { to.Hp = .5; to.doomed = true; }
+            if (to.Hp <= 1e-6 && (to == lasts || to.Hoop || to.Wrong > 0 && !to.Blundered)) { to.Hp = .5; to.doomed = true; }
             if (to.Hp > 1e-6) { if (link == 0) Smoulders(to, by, size); return; }
             // A small one that dies in Fire's skill bursts in a moment.
             if (to.Foe && to.Of.Small && by >= 0 && size > 0 && size < Round && Heroes[by].Kind == Fire && (!burns || PopFar(size) > PopWide)) pops.Add((Time + PopIn, to.Gx, to.Gz, link + 1, size, Heroes[by].Might * PopHits));
@@ -1574,6 +1579,7 @@ namespace Drakepg.Rules
             if (ripe && !lifting && !f.Down)
             {
                 if (Spiky(f)) { Bowls(f, by); return; }
+                if (f.Of.Hoops > 0) { Loops(f, by); return; }
                 if (f.Swollen) { Burst(f, by); return; }
             }
             Sheds(f, by);

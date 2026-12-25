@@ -285,7 +285,15 @@ namespace Drakepg
                 // The Boar's trick (RoadFxBoar.cs).
                 case RoadCue.Spiked: if (foe != null && FoeOf((int)e.Amount) is RoadFoe more && more.Made) { foe.Takes(more); Fx.Spiked(more, e.Size); } break;
                 case RoadCue.Strewn: if (foe != null && foe.Made) Fx.Strewn(foe, e.Size, (float)e.Amount); break;
-                case RoadCue.Swept: if (foe != null && foe.Made) foe.Sweep(FoeOf((int)e.Amount)); break;
+                case RoadCue.Swept:
+                    if (foe == null || !foe.Made) break;
+                    var sweeps = FoeOf((int)e.Amount);
+                    foe.Sweep(sweeps);
+                    if (sweeps != null && sweeps.Of.Hoop) Fx.Skittle(foe);
+                    break;
+                // The Lurker as a wheel (RoadFxHoop.cs).
+                case RoadCue.Hoop: if (foe != null && foe.Made) Fx.Hoop(foe, e.Size > 0); break;
+                case RoadCue.Dizzy: if (foe != null && foe.Made) Fx.Dizzy(foe, e.Size); break;
                 // The Revenant's (RoadFxHelmet.cs).
                 case RoadCue.Wrong: if (foe != null && foe.Made) Fx.Wrong(foe); break;
                 case RoadCue.Blunder: if (foe != null && foe.Made) Fx.Blunder(foe, (float)e.Amount); break;

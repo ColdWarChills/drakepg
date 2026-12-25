@@ -323,12 +323,15 @@ namespace Drakepg.Rules
             // (Raccoons in a coat do not come down on their feet: RoadCoat.cs.)
             if (f.Stack > 1) Topple_(f, c.By);
             var under = Foes.FindAll(o => !o.Down && !o.Swung && o.Rolls <= 0 && (o == f || Between(o, f) - o.Wide <= SlamWide[c.Size - 1] + (c.sure.Contains(o) ? 70 : 0)));
+            // (One that will roll from there does so even if this was its end.)
+            if (c.ripe && f.Of.Hoops > 0) lasts = f;
             foreach (var o in under)
             {
                 Hurt(o, power, c.By, c.Size);
                 if (o == f) Lets(f, c);
                 Ice(o, c.Size);
             }
+            lasts = null;
             if (h.Pick == 2) Glaze(h, f.X, c.Size);
         }
 
@@ -337,6 +340,7 @@ namespace Drakepg.Rules
         {
             if (f.Down || f.Rolls > 0) return;
             if (c.ripe && Spiky(f)) Bowls(f, c.By);
+            else if (c.ripe && f.Of.Hoops > 0) Loops(f, c.By);
             else if (c.ripe && f.Swollen) Burst(f, c.By);
             else Sheds(f, c.By);
         }

@@ -64,6 +64,7 @@ namespace Drakepg
                 Art.Preload(TwoArt(RoadKits.Foes[kind]) + "_parts");
                 Art.Preload(EmptyArt);
             }
+            if (RoadKits.Foes[kind].Hoops > 0) Art.Preload(HoopArt(RoadKits.Foes[kind]));
             if (RoadKits.Foes[kind].Gulps <= 0) return;
             Art.Preload(FullArt(RoadKits.Foes[kind]));
             Art.Preload(FullArt(RoadKits.Foes[kind]) + "_parts");
@@ -82,6 +83,7 @@ namespace Drakepg
             shade = TakeShade(world);
             MakeFull();
             MakeTwo();
+            MakeHoop();
             if (!small) cakes ??= new List<RoadFoe>(RoadFight.PileMost);
             Step(0, true);
         }
@@ -178,7 +180,8 @@ namespace Drakepg
             StepMother(dt, ref x, ref angle, ref up, ref crouch);
 
             Lift = (float)Of.High;
-            if (Of.Rolls > 0)
+            if (hoop != null) StepHoop(dt, stands, ref x, ref angle, ref up, ref crouch, ref grow, ref hit);
+            else if (Of.Rolls > 0)
             {
                 // Sent back by the wall: low over the road, over and over, the road's dust behind it. The pose of its blow runs out in the first .06 s.
                 rolling = Mathf.MoveTowards(rolling, 1, dt / .06f);
@@ -281,6 +284,7 @@ namespace Drakepg
             art.localRotation = Quaternion.Euler(0, 0, own);
             grow += .05f * lit;
             art.localScale = new Vector3(About * grow * (1 + crouch * .7f), grow * (1 - crouch), 1);
+            if (Wheels) Spins(up, crouch);
             shown = angle;
             StepStuck(dt);
             StepCakes(dt);
@@ -310,7 +314,7 @@ namespace Drakepg
             var body = Fig.Body;
             if (body == null) return;
             // How far its feet are off the road: thrown, leaping or in its step.
-            RoadHero.Oval(shade, Feet.x, Feet.y, (float)Of.Wide * (small ? 2.8f : Of.Of.Boss ? 1.6f : 2.2f + .16f * swell), Lift + Hop, line != 0 && wet <= 0 ? 0 : strength);
+            RoadHero.Oval(shade, Feet.x, Feet.y, (float)Of.Wide * (small ? 2.8f : Of.Of.Boss ? 1.6f : Wheels ? .5f + .7f * broad : 2.2f + .16f * swell), Lift + Hop, line != 0 && wet <= 0 ? 0 : strength);
         }
 
         // The whole figure in the pale of the card's back for a blink.

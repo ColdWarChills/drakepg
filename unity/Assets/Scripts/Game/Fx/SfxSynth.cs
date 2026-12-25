@@ -595,6 +595,32 @@ namespace Drakepg
                     }
                     m.Hiss(0, 0.14, 0.05, Pass.Bandpass, 900 * v, 1500, 1.4);
                     return true;
+                case "snap":
+                    // Two long jaws clap shut, and it is its own tail: a dry clack, a little yelp.
+                    m.Tone(0, Wave.Triangle, 880 * v, 560 * v, 0.04, 0.30);
+                    m.Hiss(0, 0.018, 0.42, Pass.Bandpass, 1900 * v, 1300, 1.3);
+                    m.Tone(0.055, Wave.Triangle, 520 * v, 940 * v, 0.06, 0.13);
+                    m.Tone(0.11, Wave.Sine, 940 * v, 700 * v, 0.06, 0.10);
+                    return true;
+                case "wheel":
+                    // A crocodile rolls over planks, faster and slower again: knock after knock of its spikes, a low rumble under them.
+                    m.Hiss(0.10, 1.15, 0.16, Pass.Lowpass, 260 * v, 420, 0.9);
+                    double at = 0.12;
+                    for (int i = 0; i < 17; i++)
+                    {
+                        double loud = 0.10 + 0.13 * Math.Sin(Math.PI * (i + 1) / 18);
+                        m.Tone(at, Wave.Triangle, (i % 2 == 0 ? 172 : 144) * v, 96 * v, 0.045, loud);
+                        m.Hiss(at, 0.014, loud * 0.8, Pass.Bandpass, 900 * v, 600, 1.2);
+                        at += 0.058 + 0.034 * Math.Abs(i - 7) / 9.0;
+                    }
+                    return true;
+                case "boing":
+                    // It lets go of its tail and springs straight again.
+                    m.Tone(0, Wave.Triangle, 150 * v, 430 * v, 0.055, 0.22);
+                    m.Tone(0.05, Wave.Triangle, 430 * v, 230 * v, 0.07, 0.19);
+                    m.Tone(0.115, Wave.Triangle, 230 * v, 345 * v, 0.07, 0.13);
+                    m.Tone(0.18, Wave.Triangle, 345 * v, 250 * v, 0.09, 0.08);
+                    return true;
                 case "clang":
                     // The huge pan comes down on its rim: iron on the road, short and bright, a thump below it.
                     m.Tone(0, Wave.Sine, 170 * v, 76, 0.12, 0.42);

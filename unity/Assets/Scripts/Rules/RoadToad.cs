@@ -236,6 +236,7 @@ namespace Drakepg.Rules
                 bool ripe = breaks && toad == Closing && !toad.Struck && Breaks(toad, size) && (size >= 3 || toad.Wind - toad.T <= Gold + .2);
                 if (Spiky(toad)) { if (ripe || size >= 3 && toad.Swollen) Rolled(toad, hit); continue; }
                 if (ripe && toad.Of.Blunder > 0) foreach (var f in Foes) if (BehindIt(f, toad) && !hit.Contains(f)) hit.Add(f);
+                if (ripe && toad.Of.Hoops > 0) Mown(toad, hit);
                 if (ripe && toad.Of.Tips > 0) foreach (var f in Helpers(toad)) if (!hit.Contains(f)) hit.Add(f);
                 if (size < 3 && !ripe || !toad.Swollen) continue;
                 double far = Bang(toad.fed.Count);
