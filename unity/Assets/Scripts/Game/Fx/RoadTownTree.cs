@@ -54,17 +54,18 @@ namespace Drakepg
             var dark = Art.Get("ui_tree_shade");
             if (dark != null)
             {
-                var d = Put(root, dark, Shade, 560, 130, new Vector2(280, 65));
-                d.color = new Color(1, 1, 1, .30f);
+                // The sun stands low on the right: it lies long, and to the left.
+                var d = Put(root, dark, Shade, 760, 150, new Vector2(380, 75));
+                d.color = new Color(1, 1, 1, .46f);
                 shade = d.transform.parent;
-                shade.position = Design.World(foot.x - 46, foot.y + 40);
+                shade.position = Design.World(foot.x - 170, foot.y + 58);
             }
             for (int i = 0; i < 2; i++)
             {
                 var link = Art.Get("ui_town_chain_" + (i + 1));
                 if (link == null) continue;
                 var c = Put(root, link, Chain, 18, i == 0 ? 90 : 54, new Vector2(9, 0));
-                c.transform.parent.position = Design.World(i == 0 ? 502 : 630, i == 0 ? 252 : 288);
+                c.transform.parent.position = Design.World(i == 0 ? 502 : 626, i == 0 ? 252 : 288);
                 chains.Add(c);
             }
             var sprites = new List<(Sprite art, float w, float h, Vector2 pin)>();

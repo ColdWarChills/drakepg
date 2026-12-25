@@ -117,7 +117,7 @@ namespace Drakepg
                 float letters = (dull ? .78f : 1) * (burst ? 36 : Letters[size]) * (size == Drakepg.Rules.RoadFight.Round && kind == 0 ? 1.3f : 1) * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
                 Stand(n, text, letters, dull ? Dulls : Color.white, boss
                     ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
-                    : new Vector2(foe.Feet.x + Random.Range(-8f, 8f), foe.Feet.y - foe.Lift - foe.Tall - (size > 0 ? 30 : 14)));
+                    : new Vector2(foe.Feet.x + Random.Range(-8f, 8f), foe.Feet.y - foe.Lift - foe.Tall - (size > 0 ? 30 : 14) - foe.Sign / zoom));
             }
             if (size > 0) Front(n);
         }
@@ -155,7 +155,7 @@ namespace Drakepg
             n.Over = foe;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, 44, Design.Hex(Inks[kind]), foe.Of.Of.Boss ? new Vector2(foe.Heart.x - 60, foe.Heart.y - 110) : new Vector2(foe.Feet.x, foe.Feet.y - foe.Lift - foe.Tall - 62));
+            Stand(n, text, 44, Design.Hex(Inks[kind]), foe.Of.Of.Boss ? new Vector2(foe.Heart.x - 60, foe.Heart.y - 110) : new Vector2(foe.Feet.x, foe.Feet.y - foe.Lift - foe.Tall - 62 - foe.Sign * .5f / zoom));
             Front(n);
         }
 
@@ -208,8 +208,8 @@ namespace Drakepg
             n.Text.Letters = letters;
             n.Text.Ink = ink;
             n.Box = new Vector2(Room(text, letters), letters * .8f / zoom);
-            // Over one at the very edge of the picture it steps in, over one who stands beyond it there is nothing to be read.
-            if (at.x < Ends + 30 || Ends == Most) at.x = Mathf.Min(at.x, Ends - n.Box.x * .5f);
+            // At the edge of the picture it steps in, so that none is cut there; over one who stands farther beyond it there is nothing to be read.
+            if (at.x - n.Box.x * .5f < Ends || Ends == Most) at.x = Mathf.Min(at.x, Ends - n.Box.x * .5f);
             at.x = Mathf.Max(at.x, First + n.Box.x * .5f);
             n.At = n.Now = Free(at, n.Box, n.Foe);
             n.Way = n.Beat = n.Up = 0;
@@ -345,7 +345,7 @@ namespace Drakepg
         /// <summary>And none before this one.</summary>
         public float First = float.MinValue;
         /// <summary>Or beyond the edge of the screen.</summary>
-        float Ends => stage == null ? Most : Mathf.Min(Most, (1272 - stage.Hud(0, 0).x) / stage.Zoom);
+        float Ends => stage == null ? Most : Mathf.Min(Most, (1264 - stage.Hud(0, 0).x) / stage.Zoom);
 
         /// <summary>So far a number floats up while it is there, px.</summary>
         const float Rise = 38;
@@ -368,7 +368,7 @@ namespace Drakepg
                 float peak = Jump[n.Size];
                 n.Pop = n.Beat < .05f ? Mathf.Lerp(n.From, peak, n.Beat / .05f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((n.Beat - .05f) / .13f));
                 float rise = 1 - Mathf.Min(1, n.Up / life);
-                if (n.Over != null && n.Over.Of.Rolls > 0) n.At = new Vector2(n.Over.Feet.x, n.Over.Feet.y - n.Over.Lift - n.Over.Tall - 30);
+                if (n.Over != null && n.Over.Of.Rolls > 0) n.At = new Vector2(n.Over.Feet.x, n.Over.Feet.y - n.Over.Lift - n.Over.Tall - 30 - n.Over.Sign / zoom);
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
                 n.Now.y -= n.Way;

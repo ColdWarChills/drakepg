@@ -36,8 +36,11 @@ namespace Drakepg
         RoadSettings settings;
         readonly RoadGains gains;
         RoadEnd end;
-        VisualElement hud, corner, cornerSign;
-        Label cornerWord;
+        VisualElement hud;
+        /// <summary>"Pause", and once the board is there "Menu".</summary>
+        Label corner;
+        /// <summary>The key that stops the fight too; between two fights it does something else, so it goes with the word.</summary>
+        VisualElement esc;
         int priorRate;
         float over, lead;
         bool leaving, ended, kept, priorLook, focused = true, held;
@@ -100,7 +103,8 @@ namespace Drakepg
             scene.Ahead(kinds, lead - 3000);
             Row = new RoadRow(Root, Fight);
             MakeHud();
-            RoadEnd.Ahead(Fight, Number, Mathf.Min(Number + 1, RoadKits.Road.Length - 1));
+            // (Where the banner goes after it: on, to the one he has reached, or to the first of the next climb.)
+            RoadEnd.Ahead(Fight, Number, Mathf.Min(Number + 1, RoadKits.Road.Length - 1), gains.Next, 0);
             Step(0);
             // What is no longer needed goes now, behind the black: in the middle of a fight the last step of it held one picture up to 37 ms in Unity's window.
             System.GC.Collect();
@@ -286,15 +290,13 @@ namespace Drakepg
         {
             foreach (var h in Heroes) { heroBars.Add(new RoadBar(hud, 74, 9)); nears.Add(new RoadBar(hud, 74, 6)); }
             if (RoadKits.Foes[Fight.Stop.Face].Boss && Holder() is RoadHero one) need = new RoadNeed(Root, one.Of.Kind, one.Of.Steps > 0);
-            // The same box in the same place as the menu's between two fights.
-            corner = RoadKit.Frame(Root, 1156, 14, 104, 46, plates: false, rim: 4);
-            cornerSign = RoadKit.Icon(corner, "pause", 10, 10, 26);
-            cornerWord = RoadKit.Say(corner, 40, 11, "Pause", 19, RoadKit.Text, true);
-            RoadCut.Feels(corner, 0, 0, 104, 46, "road-menu", o => { cornerWord.style.color = o ? Color.white : RoadKit.Text; if (o) Sfx.Once("tap", 1.2f, .05f); }, () => { if (end != null) Menu(); else Pause(); });
+            // The same word in the same place as the menu's between two fights; here it stands on the picture itself.
+            corner = RoadKit.Hard(RoadDock.Corner(Root, "Pause", "road-menu", () => { if (end != null) Menu(); else Pause(); }, true));
+            esc = RoadKit.Cap(corner.parent, -22, 12, "Esc", 34);
         }
 
         // (Three steps: a colour that slides with every blow would be drawn anew each time.)
-        static readonly Color Well = Design.Hex(0x9ad65c), Hurt = Design.Hex(0xf0b23c), Weak = Design.Hex(0xff6a45);
+        static readonly Color Well = Design.Hex(0x9cc25a), Hurt = Design.Hex(0xdca53e), Weak = Design.Hex(0xdc5a40);
 
         void StepHud(float dt)
         {
@@ -310,7 +312,7 @@ namespace Drakepg
                 var n = nears[i];
                 n.On = !h.Of.Down && h.Of.Steps > 0;
                 float near = (float)Fight.Near(h.Of);
-                n.Set(near, RoadCut.Gold, 1);
+                n.Set(near, RoadKit.Gold, 1);
                 n.Shine = near >= 1 ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 12) : 0;
                 n.At(top + new Vector2(0, 8));
             }
@@ -376,14 +378,14 @@ namespace Drakepg
             Stage.Quick = 6;
             paper.Away();
             hud.style.display = DisplayStyle.None;
-            // The box in the corner is the menu's now, as everywhere between two fights.
-            RoadKit.Turn(cornerSign, "gear");
-            cornerWord.text = "Menu";
-            cornerWord.style.left = 43;
-            corner.BringToFront();
+            scene.Signs = false;
+            // The word in the corner is the menu's now, as everywhere between two fights.
+            corner.text = "Menu";
+            esc.style.opacity = 0;
+            corner.parent.BringToFront();
         }
 
-        /// <summary>Which fight the red button goes to: a lost one again, else the next one on the road.</summary>
+        /// <summary>Which fight the banner goes to: a lost one again, else the next one on the road.</summary>
         int Next => Fight.Won ? gains.Next : Number;
 
         /// <summary>Where the view looks while the board stands on the left: the giant, the first of those who are left, or the three who have won stand beside it.</summary>
@@ -401,7 +403,7 @@ namespace Drakepg
             return x - Stage.Ahead - (at - 640) / Stage.Zoom;
         }
 
-        /// <summary>The red button. With the last one won it leads home, where the climb ends and the next one begins.</summary>
+        /// <summary>The banner. With the last one won it leads home, where the climb ends and the next one begins.</summary>
         void On() => Leave(Fight.Won && gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(Next));
 
         /// <summary>To the heroes: to one who can be made stronger, if there is one.</summary>

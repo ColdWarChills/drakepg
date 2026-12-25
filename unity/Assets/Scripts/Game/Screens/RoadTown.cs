@@ -10,11 +10,11 @@ namespace Drakepg
     /// <summary>
     /// The town between two fights, and where the game opens (2026-12-24, his "maybe a city like we used to, but everything must be clear"; begun again on 2026-12-25
     /// after his six pictures of other games: "they all are really clear and understandable. the current one that we have looks like it's a 5 year old
-    /// kindergarden project ... it's not clear and it's confusing"). It is built the way those games do it: a town by day, everybody with his name and
-    /// level under him, and along the foot the wooden bar (RoadDock) with the five places, how far he is, and the red button that goes to the next fight.
+    /// kindergarden project ... it's not clear and it's confusing"). It is built the way those games do it: a town in the last sun, everybody with his name and
+    /// level under him, along the top a thin strip with the five places, and at the lower right how far he is and the red banner that goes to the next fight (RoadDock).
     /// The buildings can be pressed themselves. The great tree in the middle grows with all paper ever brought home and brings the new heroes (RoadTownTree,
     /// RoadTownBud); who stays at home stands by it (RoadTownWork). The shop, the tree and the fights are pages over it (IRoadPage), the heroes a screen of
-    /// their own (RoadHeroes) with the same bar.
+    /// their own (RoadHeroes) with the same strip.
     /// </summary>
     public sealed class RoadTown : GameScreen
     {
@@ -120,12 +120,12 @@ namespace Drakepg
             RoadCut.Feels(hud, 470, 118, 462, 372, "road-tree", on => { overTree = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, Tree);
             street = RoadCut.Part(hud, 0, 0, 1280, 720);
             RoadCut.Feels(street, 938, 226, 334, 316, "road-stall", on => { overShop = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (!Ready) return; stage.Nudge(); dock.Press(RoadPlace.Shop); });
-            // Its shutters are down: until when stands under the lock.
-            if (!gains.Shops) new RoadKit.NamePlate(street, 1099, 463).Say($"Opens after {RoadGains.ShopFrom} fights", null, false);
+            // Its shutters are down: until when stands between its sign and the lock, over the heads of those who are at home.
+            if (!gains.Shops) new RoadKit.NamePlate(street, 1097, 342).Say($"Opens after {RoadGains.ShopFrom} fights");
             work = new RoadTownWork(street, gains, kind => Make(kind, 0), () => Ready, Look);
             bud = new RoadTownBud(hud, gains, tree, home, came, Tree);
             var kits = gains.Three();
-            for (int i = 0; i < 3; i++) names[i] = new RoadKit.NamePlate(street, RoadTownStage.Stand[i] - 5, 566);
+            for (int i = 0; i < 3; i++) names[i] = new RoadKit.NamePlate(street, RoadTownStage.Stand[i] - 5, RoadTownStage.Floor(i) + 16);
             for (int i = kits.Length - 1; i >= 0; i--)
             {
                 Stand(three[i] = Make(kits[i].Kind, i), i);
@@ -218,7 +218,7 @@ namespace Drakepg
             feel[seat]?.RemoveFromHierarchy();
             over[seat] = false;
             int kind = three[seat].Of.Kind;
-            feel[seat] = RoadCut.Feels(street, RoadTownStage.Stand[seat] - 68, 348, 136, 250, "road-hero-" + kind, on => { over[seat] = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => Look(kind));
+            feel[seat] = RoadCut.Feels(street, RoadTownStage.Stand[seat] - 68, RoadTownStage.Floor(seat) - RoadTownStage.High * RoadTownStage.Big, 136, RoadTownStage.High * RoadTownStage.Big + 16 + RoadKit.NamePlate.High, "road-hero-" + kind, on => { over[seat] = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => Look(kind));
         }
 
         /// <summary>Under each of the three his name and his level; over whoever has just joined them, for a moment, that he has.</summary>
@@ -229,12 +229,12 @@ namespace Drakepg
             for (int i = 0; i < 3; i++)
             {
                 int kind = three[i].Of.Kind;
-                names[i].Say(ClimbBook.MaskNames[kind], $"Level {gains.StepsOf(kind) + 1}", false);
-                if (kind == joined && time < told) joins = new RoadKit.Tag(street, RoadTownStage.Stand[i], 318) { Word = "Joins the team" };
+                names[i].Say(ClimbBook.MaskNames[kind], $"Level {gains.StepsOf(kind) + 1}");
+                if (kind == joined && time < told) joins = new RoadKit.Tag(street, RoadTownStage.Stand[i], RoadTownStage.Floor(i) - RoadTownStage.High * RoadTownStage.Big - 32) { Word = "Joins the team" };
             }
         }
 
-        /// <summary>Under everything else: a press beside what can be pressed makes the red button give a hop.</summary>
+        /// <summary>Under everything else: a press beside what can be pressed makes the Fight banner give a hop.</summary>
         void Ground()
         {
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
@@ -250,7 +250,7 @@ namespace Drakepg
 
         // --- The places ---
 
-        /// <summary>The bar leads there.</summary>
+        /// <summary>The strip leads there.</summary>
         void To(RoadPlace at)
         {
             if (at == RoadPlace.Heroes) { Heroes(-1); return; }
@@ -423,17 +423,13 @@ namespace Drakepg
         /// <summary>The game's name in the sky, for a moment and only when it has just been started.</summary>
         void MakeName()
         {
-            const float x = 590, y = 52, size = 66;
+            const float x = 640, y = 82, size = 58;
             title = Ui.Rect(Root, 0, 0, 1280, 200, Color.clear);
             title.pickingMode = PickingMode.Ignore;
             title.usageHints = UsageHints.DynamicTransform;
-            for (int i = 5; i >= 0; i--)
-            {
-                var l = RoadCut.Word(title, x, y + i, MaskClimbTitle.GameName, size, i == 0 ? Design.Hex(0xfff3dc) : RoadKit.Ink, .5f, true);
-                l.style.letterSpacing = 2.4f;
-                l.style.unityTextOutlineColor = RoadKit.Ink;
-                l.style.unityTextOutlineWidth = i == 0 ? .6f : 2.4f;
-            }
+            var l = RoadCut.Word(title, x, y, MaskClimbTitle.GameName, size, Design.Hex(0xfbf0d8), .5f, true);
+            l.style.letterSpacing = 3;
+            RoadKit.Hard(l, 2.4f);
         }
 
         public override void Tick(float dt)
@@ -486,7 +482,7 @@ namespace Drakepg
             int on = live && page == null ? Array.IndexOf(over, true) : -1;
             for (int i = 0; i < 3; i++)
             {
-                three[i].Pointed = i == on;
+                names[i].Lit = three[i].Pointed = i == on;
                 three[i].Step(dt, i == on);
             }
             if (told > 0 && time >= told) { told = 0; Names(); }
@@ -505,7 +501,7 @@ namespace Drakepg
                 going += dt;
                 float g = MaskClimbScreen.Smooth(0, 1, going / .55f);
                 to = new Vector3(640 + 60 * g, 360 + 40 * g, 1 + .25f * g);
-                dock.Gone = MaskClimbScreen.Smooth(0, .3f, going);
+                dock.Gone = paper.Gone = MaskClimbScreen.Smooth(0, .3f, going);
                 hud.style.opacity = 1 - MaskClimbScreen.Smooth(0, .16f, going);
                 if (title != null) title.style.opacity = 0;
             }
@@ -520,7 +516,7 @@ namespace Drakepg
 
         // --- The end of a climb ---
 
-        /// <summary>The red button: the next fight, and with all ten won the next climb.</summary>
+        /// <summary>The Fight banner: the next fight, and with all ten won the next climb.</summary>
         void Onward()
         {
             if (gains.Top) { if (Ready) Summit(); }
@@ -534,16 +530,18 @@ namespace Drakepg
             if (fresh) { gains.Told = 1; RoadStore.Save(); }
             if (page != null) Open(RoadPlace.Town);
             Sfx.Play(fresh ? "victory" : "page");
+            dock.Banner = false;
             summit = new RoadSummit(Root, gains, fresh, Stay, Again);
         }
 
-        /// <summary>He stays: the red button says "Climb 2" until he goes.</summary>
+        /// <summary>He stays: the banner says "Climb 2" until he goes.</summary>
         void Stay()
         {
             if (leaving || summit == null) return;
             Sfx.Play("page");
             summit.RemoveFromHierarchy();
             summit = null;
+            dock.Banner = true;
             quiet = time + .3f;
         }
 

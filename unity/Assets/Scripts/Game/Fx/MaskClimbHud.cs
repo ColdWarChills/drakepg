@@ -445,7 +445,7 @@ namespace Drakepg
             }
         }
 
-        // --- The painted block (2026-12-25): a dark frame, in it hard rays and the mask's inked face; two or three are one long block ---
+        // --- The painted block (2026-12-25): an inlaid tile, a dark frame, a calm field and the mask's inked face; two or three are one long tile with a rim of bronze ---
 
         /// <summary>Each mask's block picture (scripts/climb_paperblocks.py).</summary>
         public static string Key(int k) => "ui_" + MaskClimbScreen.MaskArtKeys[Mathf.Clamp(k, 0, Fills.Length - 1)].Replace("climb_mask_", "block_");
@@ -539,23 +539,23 @@ namespace Drakepg
             p.BeginPath();
             // At an open side it keeps back behind its own picture and comes out only under it: its soft edge drew a dark line on the next block's.
             float own_ = b - 1.5f, low = h + .3f;
-            if (capL) { p.MoveTo(new Vector2(0, c + 3.2f * u)); p.LineTo(new Vector2(c, 3.2f * u)); } else p.MoveTo(new Vector2(-own_, 3.2f * u));
-            if (capR) { p.LineTo(new Vector2(w - c, 3.2f * u)); p.LineTo(new Vector2(w, c + 3.2f * u)); p.LineTo(new Vector2(w, h - c + 3.2f * u)); p.LineTo(new Vector2(w - c, h + 3.2f * u)); }
-            else { p.LineTo(new Vector2(w + own_, 3.2f * u)); p.LineTo(new Vector2(w + own_, low)); p.LineTo(new Vector2(w + b, low)); p.LineTo(new Vector2(w + b, h + 3.2f * u)); }
-            if (capL) { p.LineTo(new Vector2(c, h + 3.2f * u)); p.LineTo(new Vector2(0, h - c + 3.2f * u)); }
-            else { p.LineTo(new Vector2(-b, h + 3.2f * u)); p.LineTo(new Vector2(-b, low)); p.LineTo(new Vector2(-own_, low)); }
+            if (capL) { p.MoveTo(new Vector2(0, c + 2.2f * u)); p.LineTo(new Vector2(c, 2.2f * u)); } else p.MoveTo(new Vector2(-own_, 2.2f * u));
+            if (capR) { p.LineTo(new Vector2(w - c, 2.2f * u)); p.LineTo(new Vector2(w, c + 2.2f * u)); p.LineTo(new Vector2(w, h - c + 2.2f * u)); p.LineTo(new Vector2(w - c, h + 2.2f * u)); }
+            else { p.LineTo(new Vector2(w + own_, 2.2f * u)); p.LineTo(new Vector2(w + own_, low)); p.LineTo(new Vector2(w + b, low)); p.LineTo(new Vector2(w + b, h + 2.2f * u)); }
+            if (capL) { p.LineTo(new Vector2(c, h + 2.2f * u)); p.LineTo(new Vector2(0, h - c + 2.2f * u)); }
+            else { p.LineTo(new Vector2(-b, h + 2.2f * u)); p.LineTo(new Vector2(-b, low)); p.LineTo(new Vector2(-own_, low)); }
             p.ClosePath();
             p.Fill();
             var two = Pair;
             if (two != null && !Art.Has(Key(kind) + "_bare")) two = null;
             var art = Art.Get(Key(kind, capL, capR, two != null, of));
-            // Without a gap between them each takes half of the row's gap into its picture where it runs on, so that rays and frame go on there.
+            // Without a gap between them each takes half of the row's gap into its picture where it runs on, so that field and frame go on there.
             float half = Close ? 3 / 87f : 0, from0 = capL ? 0 : -half, to1 = capR ? 1 : 1 + half;
             if (art != null)
             {
                 var tex = art.texture;
                 var from = art.textureRect;
-                float shade = lit || best || band.a > 0 ? 1 : .95f;
+                const float shade = 1;
                 var mesh = ctx.Allocate(n + 1, n * 3, tex);
                 var region = mesh.uvRegion;
                 void Put(Vector2 v)
@@ -576,31 +576,31 @@ namespace Drakepg
             if (lit || best || band.a > 0) Bright(ctx, line, w, h, u);
         }
 
-        // A broad band on the coloured edge of its picture, with that one's round corners, between the ink outside and the ink inside.
+        // A band on the coloured edge of its picture, with that one's cut corners, between the ink outside and the ink inside.
         void Bright(MeshGenerationContext ctx, Color c, float w, float h, float u)
         {
             var p = ctx.painter2D;
-            float i = 4.4f * u, r = 6.6f * u, l = capL ? i : -3.2f * u, e = capR ? w - i : w + 3.2f * u, f = h - i;
+            float i = 3.35f * u, r = 3.85f * u, l = capL ? i : -3.2f * u, e = capR ? w - i : w + 3.2f * u, f = h - i;
             p.strokeColor = c;
-            p.lineWidth = 3.4f * u;
+            p.lineWidth = 2.55f * u;
             p.lineCap = LineCap.Butt;
-            p.lineJoin = LineJoin.Round;
+            p.lineJoin = LineJoin.Miter;
             p.BeginPath();
             if (capL)
             {
                 p.MoveTo(new Vector2(e - (capR ? r : 0), f));
                 p.LineTo(new Vector2(l + r, f));
-                p.ArcTo(new Vector2(l, f), new Vector2(l, f - r), r);
+                p.LineTo(new Vector2(l, f - r));
                 p.LineTo(new Vector2(l, i + r));
-                p.ArcTo(new Vector2(l, i), new Vector2(l + r, i), r);
+                p.LineTo(new Vector2(l + r, i));
             }
             else p.MoveTo(new Vector2(l, i));
             p.LineTo(new Vector2(e - (capR ? r : 0), i));
             if (capR)
             {
-                p.ArcTo(new Vector2(e, i), new Vector2(e, i + r), r);
+                p.LineTo(new Vector2(e, i + r));
                 p.LineTo(new Vector2(e, f - r));
-                p.ArcTo(new Vector2(e, f), new Vector2(e - r, f), r);
+                p.LineTo(new Vector2(e - r, f));
                 if (!capL) p.LineTo(new Vector2(l, f));
             }
             else if (!capL) { p.MoveTo(new Vector2(l, f)); p.LineTo(new Vector2(e, f)); }

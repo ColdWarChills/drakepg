@@ -6,47 +6,43 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// What all of the road's menus are built from (2026-12-25, his six pictures of games that "are really clear and understandable", over ours that
-    /// looked "like it's a 5 year old kindergarden project ... it's not clear and it's confusing"): dark boards in a wooden rim with iron corners,
-    /// slots let into them, parchment for a choice, signs everybody knows (a heart, a sword, a lock) beside every number, all with one ink line and
-    /// the light from the upper right. The rules of it:
-    /// red goes to a fight, gold is the one press a page is for, green is better, bought or in use; each thing is said once; no letters under 15 px;
+    /// What all of the road's menus are built from. Their forms are those players know (2026-12-25, his six pictures of games that "are really clear and
+    /// understandable"); their dress is a PC game's since that evening (his "now it looks really good. still very mobiley, maybe slightly too childish"):
+    /// two materials, dark slate and paper, and one thin line of bronze; flat plates without a lip or a gloss; names in letters with serifs. Strong colour
+    /// and a thick ink line belong to the heroes and the monsters alone, and to the one thing to press. The rules of it:
+    /// red goes to a fight, gold is the one press a page is for, green is better, bought or in use; each thing is said once; no letters under 16 px;
     /// a press acts when the button goes down; and nothing is said only to who points at it.
+    /// Three voices: names and titles (Name), words to press and numbers (Say with `big`), everything else plain.
     /// Places are design px (1280 x 720); a word's place is the upper left of its line. Shapes are the painter's (RoadCut.Fill), signs are pictures
     /// (scripts/climb_kit.py).
     /// </summary>
     internal static class RoadKit
     {
-        public static readonly Color Ink = Design.Hex(0x1a1322), Panel = Design.Hex(0x2b2540), Head = Design.Hex(0x3a3256), Sign = Design.Hex(0x5a3826), Card = Design.Hex(0xecdcb4),
-            Text = Design.Hex(0xf3e9d2), Dim = Design.Hex(0xb9aecb), Gold = Design.Hex(0xf5c65a), Green = Design.Hex(0x8fd45c), Red = Design.Hex(0xff7a66), Dark = Design.Hex(0x2a1b20), Brown = Design.Hex(0x6d4a2f),
-            Shade = new Color(.051f, .035f, .078f, .45f), Veil = Design.Hex(0x0f0a18);
-        static readonly Color Deep = Design.Hex(0x1c1729), DeepEdge = Design.Hex(0x120d1a), DeepLit = Design.Hex(0x5a5074), Up = Design.Hex(0x3d3557), UpLit = Design.Hex(0x5c5180), On = Design.Hex(0x3f3a68);
+        /// <summary>Night round everything, slate for a board, the lighter field at its top, a hollow in it, the hair line that parts two things, the bronze line
+        /// round a board and the same one lit; paper; and the words: plain, quiet, what can be spent or chosen now, better, not enough; dark ones on paper.</summary>
+        public static readonly Color Ink = Design.Hex(0x120f17), Panel = Design.Hex(0x1f1b26), Head = Design.Hex(0x2a2533), Low = Design.Hex(0x17131d), Hair = Design.Hex(0x3c3549),
+            Bronze = Design.Hex(0xa8794a), Lit = Design.Hex(0xd9b377), Card = Design.Hex(0xe6d7b4), CardLine = Design.Hex(0xb89f73),
+            Text = Design.Hex(0xefe4cc), Dim = Design.Hex(0xa9a096), Gold = Design.Hex(0xe0b458), Green = Design.Hex(0xa5c46c), Red = Design.Hex(0xe0705e), Dark = Design.Hex(0x2c2118), Brown = Design.Hex(0x5f4630),
+            Shade = new Color(.035f, .027f, .055f, .5f), Veil = Design.Hex(0x0d0a12);
 
-        /// <summary>A rim: wood round a board, paler round a card, gold round what is gold.</summary>
-        public enum Rim { Wood, Card, Gold }
-        // Its light, middle and dark.
-        static readonly Color[][] Rims =
-        {
-            new[] { Design.Hex(0xc99355), Design.Hex(0xa06b3b), Design.Hex(0x6b4228) },
-            new[] { Design.Hex(0xd9a860), Design.Hex(0xb27a42), Design.Hex(0x744a2b) },
-            new[] { Design.Hex(0xffdf8c), Design.Hex(0xeeb03e), Design.Hex(0xb06f20) }
-        };
+        /// <summary>A slot: a hollow in the board, a plate on it that can be pressed, the chosen one.</summary>
+        public enum Slot { Deep, Up, On }
 
-        /// <summary>A slot: let into the board, raised out of it, the chosen one, a free place.</summary>
-        public enum Slot { Deep, Up, On, Free }
-
-        /// <summary>A button: red goes to a fight, gold is the page's one press, plain is all else, off cannot be pressed now.</summary>
-        public enum Push { Go, Pay, Plain, Off }
+        /// <summary>A button: gold is the page's one press, plain is all else, off cannot be pressed now. (Red is the banner that goes to a fight, RoadGo.)</summary>
+        public enum Push { Pay, Plain, Off }
 
         // --- Masks ---
 
         /// <summary>Six masks walk this road; what each is, in one word, and the sign beside it.</summary>
         public static string Role(int kind) => kind == 0 ? "Shooter" : kind == 1 ? "Striker" : kind == 3 ? "Healer" : kind == 5 ? "Freezer" : kind == 6 ? "Defender" : "Charger";
         public static string RoleSign(int kind) => kind == 0 ? "target" : kind == 1 ? "flame" : kind == 3 ? "leaf" : kind == 5 ? "flake" : kind == 6 ? "shield" : "breaker";
-        /// <summary>The ground behind his face, light and dark.</summary>
-        public static Color Ground(int kind, bool light) => Design.Hex(kind == 0 ? light ? 0x3f7fd6 : 0x2c5fae : kind == 1 ? light ? 0xe2733a : 0xbb4527 : kind == 3 ? light ? 0x5fa347 : 0x3f7d38 :
-            kind == 5 ? light ? 0x7cc6e8 : 0x4f9fce : kind == 6 ? light ? 0xa3a0ad : 0x7e7a8c : light ? 0xb98a4e : 0x96683a);
-        static readonly Color ShutLight = Design.Hex(0x3a3450), ShutDark = Design.Hex(0x2a2438);
+        /// <summary>The ground behind him: the pool of light he stands in, or the field round it.</summary>
+        public static Color Ground(int kind, bool light) => Design.Hex(kind == 0 ? light ? 0x3f6fb0 : 0x233f70 : kind == 1 ? light ? 0x9c3a2a : 0x5a2026 : kind == 3 ? light ? 0x4f7a42 : 0x28493a :
+            kind == 5 ? light ? 0x4f8fb8 : 0x28557a : kind == 6 ? light ? 0x6f6b80 : 0x45414f : light ? 0x9c7142 : 0x5d3d28);
+        /// <summary>What he stands on.</summary>
+        public static Color Floor(int kind) => Design.Hex(kind == 0 ? 0x16284a : kind == 1 ? 0x35151d : kind == 3 ? 0x183028 : kind == 5 ? 0x1a3550 : kind == 6 ? 0x2c2936 : 0x38241d);
+        /// <summary>The same three for who is not his yet.</summary>
+        public static readonly Color ShutLight = Design.Hex(0x332d40), ShutDark = Design.Hex(0x262130), ShutFloor = Design.Hex(0x1b1722);
         /// <summary>The name his pictures go by: ui_face_, ui_shape_, ui_talent_.</summary>
         public static string Key(int kind) => kind == 0 ? "ranger" : kind == 1 ? "fire" : kind == 3 ? "thorn" : kind == 5 ? "frost" : kind == 6 ? "stone" : "ram";
 
@@ -78,73 +74,83 @@ namespace Drakepg
             return pts;
         }
 
-        static void Fill(MeshGenerationContext ctx, Color c, params float[] xy) => RoadCut.Fill(ctx, Pts(xy), c);
+        public static void Fill(MeshGenerationContext ctx, Color c, params float[] xy) => RoadCut.Fill(ctx, Pts(xy), c);
+
+        /// <summary>A plain rectangle.</summary>
+        public static void Flat(MeshGenerationContext ctx, float x, float y, float w, float h, Color c) => Fill(ctx, c, x, y, x + w, y, x + w, y + h, x, y + h);
+
+        /// <summary>What of the shape lies inside this rectangle; the shape runs clockwise and has no dents. Null: nothing.</summary>
+        public static Vector2[] Within(Vector2[] shape, float x0, float y0, float x1, float y1)
+        {
+            var pts = new List<Vector2>(shape);
+            for (int side = 0; side < 4 && pts.Count > 0; side++)
+            {
+                float In(Vector2 p) => side == 0 ? p.x - x0 : side == 1 ? x1 - p.x : side == 2 ? p.y - y0 : y1 - p.y;
+                var to = new List<Vector2>(pts.Count + 4);
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    Vector2 a = pts[i], b = pts[(i + 1) % pts.Count];
+                    float da = In(a), db = In(b);
+                    if (da >= 0) to.Add(a);
+                    if (da >= 0 != db >= 0) to.Add(Vector2.Lerp(a, b, da / (da - db)));
+                }
+                pts = to;
+            }
+            return pts.Count < 3 ? null : pts.ToArray();
+        }
 
         // --- Boards ---
 
-        /// <summary>A board in its rim. `head`: how high the lighter field at its top is; `plates`: iron on its corners; `rim`: how wide the rim is.</summary>
-        public static VisualElement Frame(VisualElement on, float x, float y, float w, float h, Color? fill = null, Rim edge = Rim.Wood, bool plates = true, float head = 0, float rim = 6, bool shade = true, Color? headFill = null)
-        {
-            var e = RoadCut.Part(on, x, y, w, h);
-            var ink = fill ?? Panel;
-            var top = headFill ?? Head;
-            e.generateVisualContent += ctx => PaintFrame(ctx, w, h, ink, Rims[(int)edge], plates, head, top, rim, shade);
-            return e;
-        }
+        /// <summary>How far a corner is cut: of a board, of a button, of a slot or a card.</summary>
+        const float Cut = 8, KnobCut = 5, SlotCut = 4;
 
-        static void PaintFrame(MeshGenerationContext ctx, float w, float h, Color fill, Color[] edge, bool plates, float head, Color headFill, float wide, bool shade)
+        /// <summary>A board of slate with its line of bronze. `head`: how high the lighter field at its top is; `gold`: its line is gold, something can be had there.</summary>
+        public static VisualElement Frame(VisualElement on, float x, float y, float w, float h, bool gold = false, float head = 0) =>
+            RoadCut.Part(on, x, y, w, h, ctx => PaintFrame(ctx, w, h, gold ? Gold : Bronze, head));
+
+        static void PaintFrame(MeshGenerationContext ctx, float w, float h, Color line, float head)
         {
-            const float i = 2.5f, cut = 8;
-            float r = i + wide;
-            if (shade) RoadCut.Fill(ctx, RoadCut.Box(-5, 6, w, h, 9), Shade);
-            RoadCut.Fill(ctx, RoadCut.Box(0, 0, w, h, 9), Ink);
-            RoadCut.Fill(ctx, RoadCut.Box(i, i, w - 2 * i, h - 2 * i, cut), edge[1]);
-            Fill(ctx, Color.Lerp(edge[1], edge[0], .55f), w - i - cut, i, w - i, i + cut, w - i, h - i - cut, w - r, h - r, w - r, r);
-            Fill(ctx, Color.Lerp(edge[1], edge[2], .6f), i, i + cut, i + cut, i, r, r, r, h - r, i + cut, h - i, i, h - i - cut);
-            Fill(ctx, edge[0], i + cut, i, w - i - cut, i, w - r, r, r, r);
-            Fill(ctx, edge[2], r, h - r, w - r, h - r, w - i - cut, h - i, i + cut, h - i);
-            RoadCut.Fill(ctx, Round(r - 1, r - 1, w - 2 * r + 2, h - 2 * r + 2, 4), Ink);
-            RoadCut.Fill(ctx, Round(r + 1, r + 1, w - 2 * r - 2, h - 2 * r - 2, 3), fill);
+            const float night = 2, i = night + 1.5f, c = Cut - 1.4f;
+            RoadCut.Fill(ctx, RoadCut.Box(0, 0, w, h, Cut), Ink);
+            RoadCut.Fill(ctx, RoadCut.Box(night, night, w - 2 * night, h - 2 * night, Cut - .8f), line);
+            RoadCut.Fill(ctx, RoadCut.Box(i, i, w - 2 * i, h - 2 * i, c), Panel);
             if (head > 0)
             {
-                RoadCut.Fill(ctx, Round(r + 1, r + 1, w - 2 * r - 2, head - r - 1, 3, 0), headFill);
-                Fill(ctx, Ink, r + 1, head, w - r - 1, head, w - r - 1, head + 2, r + 1, head + 2);
+                Fill(ctx, Head, i + c, i, w - i - c, i, w - i, i + c, w - i, head, i, head, i, i + c);
+                Flat(ctx, i, head, w - 2 * i, 1.4f, Hair);
             }
-            if (!plates) return;
-            for (int k = 0; k < 4; k++) Plate(ctx, k % 2 == 0 ? 0 : w, k < 2 ? 0 : h, k % 2 == 0 ? 1 : -1, k < 2 ? 1 : -1);
-        }
-
-        static readonly Color Iron = Design.Hex(0x8d879f), IronLit = Design.Hex(0xc6c1d3), IronDark = Design.Hex(0x5d5775);
-        static readonly Vector2[] PlateEdge = Pts(-2, 9, 9, -2, 25, -2, 21, 11, 11, 11, 11, 21, -2, 25), PlateLit = Pts(.5f, 10, 10, .5f, 22, .5f, 21.5f, 3.5f, 11.5f, 3.5f, 3.5f, 11.5f, 3.5f, 22, .5f, 23);
-
-        /// <summary>The iron on one corner.</summary>
-        static void Plate(MeshGenerationContext ctx, float x, float y, int sx, int sy)
-        {
-            Vector2[] At(Vector2[] of)
+            // At each corner the line is doubled for a short way, as on an engraved plate.
+            if (w < 150 || h < 100) return;
+            var thin = Color.Lerp(Panel, line, .45f);
+            const float at = 7.5f, long_ = 30, cc = Cut - 3.6f;
+            for (int k = 0; k < 4; k++)
             {
-                var pts = new Vector2[of.Length];
-                // Turned over once, its outline would run the other way round.
-                for (int i = 0; i < pts.Length; i++) pts[sx * sy > 0 ? i : pts.Length - 1 - i] = new Vector2(x + of[i].x * sx, y + of[i].y * sy);
-                return pts;
+                float X(float a) => k % 2 == 0 ? a : w - a;
+                float Y(float a) => k < 2 ? a : h - a;
+                RoadCut.Line(ctx, thin, 1.1f, new Vector2(X(at + long_), Y(at)), new Vector2(X(at + cc), Y(at)), new Vector2(X(at), Y(at + cc)), new Vector2(X(at), Y(at + long_ * .62f)));
             }
-            var edge = At(PlateEdge);
-            RoadCut.Fill(ctx, edge, Iron);
-            RoadCut.Fill(ctx, At(PlateLit), sy > 0 ? IronLit : IronDark);
-            RoadCut.Rim(ctx, edge, Ink, 2.2f);
-            RoadCut.Fill(ctx, RoadCut.Circle(new Vector2(x + 8.5f * sx, y + 8.5f * sy), 2.2f, 16), Ink);
         }
+
+        /// <summary>A card of paper: an ink line, a thin one inside it, a hard shade under it.</summary>
+        public static VisualElement Paper(VisualElement on, float x, float y, float w, float h, Color? fill = null)
+        {
+            var ink = fill ?? Card;
+            return RoadCut.Part(on, x, y, w, h, ctx => PaintPaper(ctx, w, h, ink));
+        }
+
+        public static void PaintPaper(MeshGenerationContext ctx, float w, float h, Color fill)
+        {
+            RoadCut.Fill(ctx, RoadCut.Box(-2, 4, w, h, SlotCut), Shade);
+            RoadCut.Fill(ctx, RoadCut.Box(0, 0, w, h, SlotCut), Ink);
+            RoadCut.Fill(ctx, RoadCut.Box(2, 2, w - 4, h - 4, SlotCut - .8f), fill);
+            RoadCut.Rim(ctx, RoadCut.Box(6, 6, w - 12, h - 12, SlotCut - 1), Color.Lerp(fill, CardLine, .85f), 1.1f);
+        }
+
+        /// <summary>The line round a chosen card or slot, just outside of w x h.</summary>
+        public static void PaintChosen(MeshGenerationContext ctx, float w, float h, Color? c = null) => RoadCut.Rim(ctx, RoadCut.Box(-2, -2, w + 4, h + 4, SlotCut + 1.2f), c ?? Gold, 2.4f);
 
         /// <summary>A thin line across a board.</summary>
-        public static void Line(VisualElement on, float x, float y, float w, Color? c = null) => Ui.Rect(on, x, y, w, 2, c ?? Design.Hex(0x443b5e));
-
-        /// <summary>All the picture under it a little darker, for a page that lies over a place. It holds back every press.</summary>
-        public static VisualElement Dimmed(VisualElement on, float much, Action down = null)
-        {
-            var veil = Ui.Rect(on, 0, 0, 1280, 720, new Color(Veil.r, Veil.g, Veil.b, much));
-            veil.pickingMode = PickingMode.Position;
-            veil.RegisterCallback<PointerDownEvent>(e => { e.StopPropagation(); if (e.button == 0) down?.Invoke(); });
-            return veil;
-        }
+        public static void Line(VisualElement on, float x, float y, float w, Color? c = null) => Ui.Rect(on, x, y, w, 1.4f, c ?? Hair);
 
         // --- Slots ---
 
@@ -171,46 +177,12 @@ namespace Drakepg
 
             void Paint(MeshGenerationContext ctx)
             {
-                if (look == Slot.On)
-                {
-                    RoadCut.Fill(ctx, Round(-2, -2, w + 4, h + 4, 7), DeepEdge);
-                    RoadCut.Fill(ctx, Round(0, 0, w, h, 5), Text);
-                    RoadCut.Fill(ctx, Round(2, 2, w - 4, h - 4, 3.5f), Color.Lerp(On, Color.white, .1f * lit));
-                    return;
-                }
-                if (look == Slot.Free)
-                {
-                    RoadCut.Fill(ctx, Round(0, 0, w, h, 5), Color.Lerp(Deep, Up, .5f * lit));
-                    var p = ctx.painter2D;
-                    p.strokeColor = Design.Hex(0x6a5f86);
-                    p.lineWidth = 2;
-                    p.BeginPath();
-                    void Dashes(float x0, float y0, float x1, float y1)
-                    {
-                        float long_ = Mathf.Abs(x1 - x0) + Mathf.Abs(y1 - y0);
-                        int n = Mathf.Max(1, Mathf.RoundToInt(long_ / 10));
-                        for (int i = 0; i < n; i++)
-                        {
-                            p.MoveTo(Vector2.Lerp(new Vector2(x0, y0), new Vector2(x1, y1), (i + .2f) / n));
-                            p.LineTo(Vector2.Lerp(new Vector2(x0, y0), new Vector2(x1, y1), (i + .8f) / n));
-                        }
-                    }
-                    Dashes(5, 1, w - 5, 1);
-                    Dashes(w - 1, 5, w - 1, h - 5);
-                    Dashes(w - 5, h - 1, 5, h - 1);
-                    Dashes(1, h - 5, 1, 5);
-                    p.Stroke();
-                    return;
-                }
-                bool up = look == Slot.Up;
-                if (!up) RoadCut.Fill(ctx, Round(0, 1, w, h, 5), DeepLit);
-                RoadCut.Fill(ctx, Round(0, 0, w, h, 5), DeepEdge);
-                if (up)
-                {
-                    RoadCut.Fill(ctx, Round(2, 2, w - 4, h - 4, 3.5f), Color.Lerp(UpLit, Color.white, .15f * lit));
-                    RoadCut.Fill(ctx, Round(2, 4, w - 4, h - 6, 2, 3.5f), Color.Lerp(Up, UpLit, .7f * lit));
-                }
-                else RoadCut.Fill(ctx, Round(2, 2, w - 4, h - 4, 3.5f), Color.Lerp(Deep, Up, .8f * lit));
+                bool on = look == Slot.On;
+                Color edge = on ? Gold : Color.Lerp(look == Slot.Up ? Design.Hex(0x453d55) : Design.Hex(0x2c2637), RoadKit.Lit, .75f * lit),
+                    fill = look == Slot.Deep ? Color.Lerp(Low, Head, .6f * lit) : Color.Lerp(on ? Design.Hex(0x2f2939) : Head, Color.white, .06f * lit);
+                float line = on ? 2 : 1.3f;
+                RoadCut.Fill(ctx, RoadCut.Box(0, 0, w, h, SlotCut), edge);
+                RoadCut.Fill(ctx, RoadCut.Box(line, line, w - 2 * line, h - 2 * line, SlotCut - .6f * line), fill);
             }
         }
 
@@ -230,15 +202,14 @@ namespace Drakepg
 
         static readonly Dictionary<Push, Color[]> Pushes = new Dictionary<Push, Color[]>
         {
-            // Its face, the light along its top, the dark along its foot, its words.
-            { Push.Go, new[] { Design.Hex(0xcf3f2f), Design.Hex(0xf0775a), Design.Hex(0x8c2224), Design.Hex(0xfff3dc) } },
-            { Push.Pay, new[] { Design.Hex(0xf0b33c), Design.Hex(0xffdc85), Design.Hex(0xc17c22), Design.Hex(0x2a1608) } },
-            { Push.Plain, new[] { Design.Hex(0x51476f), Design.Hex(0x7a6e9c), Design.Hex(0x362e4e), Design.Hex(0xf3e9d2) } },
-            { Push.Off, new[] { Design.Hex(0x3a3350), Design.Hex(0x4a4163), Design.Hex(0x2a2438), Design.Hex(0x9b90ae) } }
+            // Its face, the thin light along its top, its edge at rest and with the pointer on it, its words.
+            { Push.Pay, new[] { Design.Hex(0xd9a441), Design.Hex(0xf0cd84), Design.Hex(0xa8742a), Design.Hex(0xfff0c4), Design.Hex(0x2a1c12) } },
+            { Push.Plain, new[] { Design.Hex(0x3a3446), Design.Hex(0x5a5169), Design.Hex(0x4c4459), Design.Hex(0xd9b377), Design.Hex(0xefe4cc) } },
+            { Push.Off, new[] { Design.Hex(0x2a2632), Design.Hex(0x322d3c), Design.Hex(0x383242), Design.Hex(0x383242), Design.Hex(0x8f8896) } }
         };
-        public static Color Words(Push of) => Pushes[of][3];
+        public static Color Words(Push of) => Pushes[of][4];
 
-        /// <summary>A button: what feels the pointer stays, its face sinks under the finger. What stands on it goes into Face.</summary>
+        /// <summary>A flat plate one presses: what feels the pointer stays, its face goes a px down. What stands on it goes into Face.</summary>
         internal sealed class Knob : VisualElement
         {
             readonly float w, h;
@@ -252,6 +223,8 @@ namespace Drakepg
             public readonly VisualElement Face;
             /// <summary>What it is pressed for; on one that is off it is asked all the same, to say why.</summary>
             public Action Act;
+            /// <summary>Its one word, if it has only that: it takes the colour that goes with the look.</summary>
+            public Label Word;
 
             public Knob(VisualElement on, float x, float y, float w, float h, Push look, string id, Action act)
             {
@@ -278,29 +251,29 @@ namespace Drakepg
                 schedule.Execute(Move).Every(0);
             }
 
-            public Push Look { get => look; set { if (look != value) { look = value; under.MarkDirtyRepaint(); } } }
+            public Push Look { get => look; set { if (look != value) { look = value; under.MarkDirtyRepaint(); if (Word != null) Word.style.color = Words(value); } } }
 
             void Move(TimerState t)
             {
                 float dt = Mathf.Min(t.deltaTime * .001f, .05f), to = (over || Lights) && look != Push.Off ? 1 : 0;
                 if (lit == to && down <= 0) return;
-                lit = Mathf.MoveTowards(lit, to, dt * 9);
+                lit = Mathf.MoveTowards(lit, to, dt * 11);
                 down = Mathf.Max(0, down - dt * 7);
-                Face.style.translate = new Translate(0, Sunk);
+                Face.style.translate = new Translate(0, 1.4f * Pressed);
                 under.MarkDirtyRepaint();
             }
 
-            float Sunk => 3 * Mathf.Clamp01(down * 1.6f) - 1.2f * lit * (1 - Mathf.Clamp01(down * 1.6f));
+            float Pressed => Mathf.Clamp01(down * 1.6f);
 
             void Paint(MeshGenerationContext ctx)
             {
                 var ink = Pushes[look];
-                Color Of(int i) => Color.Lerp(ink[i], Color.white, (Lights ? .26f : .13f) * lit);
-                float foot = look == Push.Go ? 6 : look == Push.Pay ? 5 : 4, y = Sunk;
-                RoadCut.Fill(ctx, Round(0, 0, w, h, 7), Ink);
-                RoadCut.Fill(ctx, Round(2.5f, 2.5f + y, w - 5, h - 5 - y, 4.6f), ink[2]);
-                RoadCut.Fill(ctx, Round(2.5f, 2.5f + y, w - 5, h - 5 - foot, 4.6f), Of(1));
-                RoadCut.Fill(ctx, Round(2.5f, 5.3f + y, w - 5, h - 7.8f - foot, 3.4f, 4.6f), Of(0));
+                float y = 1.4f * Pressed;
+                Color face = Color.Lerp(Color.Lerp(ink[0], Color.white, .09f * lit), Ink, .22f * Pressed);
+                RoadCut.Fill(ctx, RoadCut.Box(0, y, w, h - y, KnobCut), Ink);
+                RoadCut.Fill(ctx, RoadCut.Box(1.5f, 1.5f + y, w - 3, h - 3 - y, KnobCut - .6f), Color.Lerp(ink[2], ink[3], lit));
+                RoadCut.Fill(ctx, RoadCut.Box(3, 3 + y, w - 6, h - 6 - y, KnobCut - 1.2f), face);
+                if (Pressed < .5f) Flat(ctx, 7, 3, w - 14, 1.3f, ink[1]);
             }
         }
 
@@ -308,7 +281,7 @@ namespace Drakepg
         public static Knob Button(VisualElement on, float x, float y, float w, float h, Push look, string word, float size, string id, Action act)
         {
             var b = new Knob(on, x, y, w, h, look, id, act);
-            if (word != null) Row(b.Face, 0, -1.5f, w, h).Add(In(word, size, Words(look), true));
+            if (word != null) Row(b.Face, 0, 0, w, h).Add(b.Word = In(word, size, Words(look), true));
             return b;
         }
 
@@ -322,10 +295,10 @@ namespace Drakepg
             public Price(Knob on, float size, float w, float h)
             {
                 this.on = on;
-                var row = Row(on.Face, 0, -1.5f, w, h);
+                var row = Row(on.Face, 0, 0, w, h);
                 row.Add(word = In("", size, Words(on.Look), true));
-                row.Add(sign = SignIn("paper", size * 1.2f, size * .5f));
-                row.Add(much = In("", size * 1.08f, Words(on.Look), true, size * .3f));
+                row.Add(sign = SignIn("paper", size * 1.1f, size * .6f));
+                row.Add(much = In("", size, Words(on.Look), true, size * .3f));
             }
 
             /// <summary>`price` under 0: only the word.</summary>
@@ -344,14 +317,20 @@ namespace Drakepg
 
         // --- Words ---
 
-        /// <summary>One line of words, (x, y) the upper left of it. `big`: the strong face, for names and numbers. `w`: as wide as this, `to` which side of it.</summary>
-        public static Label Say(VisualElement on, float x, float y, string text, float size, Color c, bool big = false, float w = 0, TextAnchor to = TextAnchor.UpperLeft)
+        /// <summary>One line of plain words, (x, y) the upper left of it. `big`: the strong cut, for numbers and for what is pressed. `w`: as wide as this, `to` which
+        /// side of it.</summary>
+        public static Label Say(VisualElement on, float x, float y, string text, float size, Color c, bool big = false, float w = 0, TextAnchor to = TextAnchor.UpperLeft) =>
+            Put(on, In(text, size, c, big), x, y + .05f * size, w, to);
+
+        /// <summary>A name or a title: the letters with serifs. Its line stands as high as one of Say's of the same size.</summary>
+        public static Label Name(VisualElement on, float x, float y, string text, float size, Color c, float w = 0, TextAnchor to = TextAnchor.UpperLeft) =>
+            Put(on, NameIn(text, size, c), x, y - .066f * size, w, to);
+
+        static Label Put(VisualElement on, Label l, float x, float y, float w, TextAnchor to)
         {
-            var l = In(text, size, c, big);
             l.style.position = Position.Absolute;
             l.style.left = x;
-            // Measured in the engine: its letters stand a little higher in their line than the drawn ones did.
-            l.style.top = y + .05f * size;
+            l.style.top = y;
             if (w > 0) { l.style.width = w; l.style.unityTextAlign = to; }
             on.Add(l);
             return l;
@@ -371,15 +350,31 @@ namespace Drakepg
             return l;
         }
 
-        /// <summary>Words with a hard dark line under them, for those that stand on wood or on the picture.</summary>
-        public static T Hard<T>(T l, float far = 2, Color? c = null) where T : Label
+        /// <summary>Words that stand on the picture itself, without a board: a dark shade close behind them. (Unity's own line round a letter takes as much
+        /// from the letter as it adds outside: small words are eaten up by it.)</summary>
+        public static T Hard<T>(T l, float low = 1.4f) where T : Label
         {
-            l.style.textShadow = new TextShadow { offset = new Vector2(0, far), blurRadius = 0, color = c ?? Ink };
+            l.style.textShadow = new TextShadow { offset = new Vector2(0, low), blurRadius = 3, color = Ink };
             return l;
         }
 
         /// <summary>A word that has no place yet: for a row.</summary>
         public static Label In(string text, float size, Color c, bool big = false, float off = 0)
+        {
+            var l = Bare(text, size, c, off);
+            if (big) Fonts.Bold(l); else Fonts.Body(l);
+            return l;
+        }
+
+        /// <summary>A name for a row.</summary>
+        public static Label NameIn(string text, float size, Color c, float off = 0)
+        {
+            var l = Bare(text, size, c, off);
+            Fonts.Title(l);
+            return l;
+        }
+
+        static Label Bare(string text, float size, Color c, float off)
         {
             var l = new Label(text) { pickingMode = PickingMode.Ignore };
             l.style.fontSize = size;
@@ -388,7 +383,8 @@ namespace Drakepg
             l.style.marginLeft = off;
             l.style.paddingLeft = l.style.paddingRight = l.style.paddingTop = l.style.paddingBottom = 0;
             l.style.whiteSpace = WhiteSpace.NoWrap;
-            if (big) Fonts.Heavy(l); else l.style.unityFontStyleAndWeight = FontStyle.Bold;
+            // In hundredths of the letters' size: this face has narrow gaps, and before a 1 none was left ("Level1").
+            l.style.wordSpacing = 6;
             return l;
         }
 
@@ -400,6 +396,19 @@ namespace Drakepg
             row.style.justifyContent = how;
             row.style.alignItems = Align.Center;
             return row;
+        }
+
+        /// <summary>A key of the keyboard, `w` wide and 20 high: it does the same as what it stands beside.</summary>
+        public static VisualElement Cap(VisualElement on, float x, float y, string key, float w = 20)
+        {
+            var e = RoadCut.Part(on, x, y, w, 20, ctx =>
+            {
+                RoadCut.Fill(ctx, Round(0, 0, w, 20, 4), Ink);
+                RoadCut.Fill(ctx, Round(1.3f, 1.3f, w - 2.6f, 17.4f, 3), Design.Hex(0x2c2637));
+                RoadCut.Fill(ctx, Round(1.3f, 1.3f, w - 2.6f, 14.8f, 3), Design.Hex(0x4c4459));
+            });
+            Mid(e, 0, -.6f, w, key, 15, Text, true);
+            return e;
         }
 
         // --- Signs and pictures ---
@@ -456,8 +465,16 @@ namespace Drakepg
         /// <summary>His head. `shut`: not his yet, a dark shape.</summary>
         public static VisualElement Face(VisualElement on, int kind, float x, float y, float s, bool shut = false) => Pic(on, (shut ? "ui_shape_" : "ui_face_") + Key(kind), x, y, s, s);
 
+        /// <summary>A sign of one tone, drawn with a line (ui_ln_...): for the strip along the top and wherever a sign only stands beside its word.</summary>
+        public static VisualElement Mark(VisualElement on, string name, float x, float y, float s, Color c)
+        {
+            var e = Pic(on, "ui_ln_" + name, x, y, s, s);
+            e.style.unityBackgroundImageTintColor = c;
+            return e;
+        }
+
         /// <summary>His head on the ground of his colour.</summary>
-        public static VisualElement Tile(VisualElement on, int kind, float x, float y, float w, float h, float big = 1.08f, bool shut = false)
+        public static VisualElement Tile(VisualElement on, int kind, float x, float y, float w, float h, float big = .9f, bool shut = false)
         {
             var e = RoadCut.Part(on, x, y, w, h, ctx => PaintTile(ctx, w, h, shut ? ShutLight : Ground(kind, true), shut ? ShutDark : Ground(kind, false)));
             float s = Mathf.Min(w, h) * big;
@@ -465,42 +482,26 @@ namespace Drakepg
             return e;
         }
 
-        public static void PaintTile(MeshGenerationContext ctx, float w, float h, Color light, Color dark)
-        {
-            RoadCut.Fill(ctx, Round(0, 0, w, h, 5), Ink);
-            RoadCut.Fill(ctx, Round(2, 2, w - 4, h - 4, 3.5f), dark);
-            Fill(ctx, light, w * .38f, 2, w - 4, 2, w - 2, 4, w - 2, h * .72f);
-        }
+        /// <summary>A field with a pool of light in it whose edge is hard.</summary>
+        public static void PaintTile(MeshGenerationContext ctx, float w, float h, Color light, Color dark) => Pool(ctx, w, h, light, dark, new Vector2(w * .5f, h * .52f), Mathf.Min(w, h) * .43f);
 
-        /// <summary>The ground of a card's picture: rays of his colour that run out from behind him.</summary>
-        public static void Rays(MeshGenerationContext ctx, float w, float h, Color light, Color dark, Vector2 from, int n = 14)
+        /// <summary>The same for a bigger picture: the pool round `mid`, `r` wide, a little flatter than round; `floor`: what he stands on, from `at` down.</summary>
+        public static void Pool(MeshGenerationContext ctx, float w, float h, Color light, Color dark, Vector2 mid, float r, Color? floor = null, float at = 0)
         {
-            RoadCut.Fill(ctx, Round(0, 0, w, h, 4), Ink);
-            const float i = 2.5f;
-            RoadCut.Fill(ctx, Round(i, i, w - 2 * i, h - 2 * i, 2), dark);
-            float x0 = i + 1, y0 = i + 1, x1 = w - i - 1, y1 = h - i - 1;
-            // Where a line from there meets the edge.
-            Vector2 Out(float a)
-            {
-                float c = Mathf.Cos(a), s = Mathf.Sin(a), u = 1e9f;
-                if (c > 1e-4f) u = Mathf.Min(u, (x1 - from.x) / c); else if (c < -1e-4f) u = Mathf.Min(u, (x0 - from.x) / c);
-                if (s > 1e-4f) u = Mathf.Min(u, (y1 - from.y) / s); else if (s < -1e-4f) u = Mathf.Min(u, (y0 - from.y) / s);
-                return from + new Vector2(c, s) * u;
-            }
-            var corners = new[] { new Vector2(x0, y0), new Vector2(x1, y0), new Vector2(x1, y1), new Vector2(x0, y1) };
-            float each = Mathf.PI * 2 / n;
-            for (int k = 0; k < n; k++)
-            {
-                float a = (k + .12f) * each, b = a + each * .5f;
-                var pts = new List<Vector2> { from, Out(a) };
-                foreach (var p in corners)
-                {
-                    float at = Mathf.Repeat(Mathf.Atan2(p.y - from.y, p.x - from.x), Mathf.PI * 2);
-                    if (at > a && at < b) pts.Add(p);
-                }
-                pts.Add(Out(b));
-                RoadCut.Fill(ctx, pts.ToArray(), light);
-            }
+            const float i = 1.6f;
+            Flat(ctx, 0, 0, w, h, Ink);
+            Flat(ctx, i, i, w - 2 * i, h - 2 * i, dark);
+            var pool = RoadCut.Circle(mid, r, 48);
+            for (int k = 0; k < pool.Length; k++) pool[k].y = mid.y + (pool[k].y - mid.y) * .94f;
+            var seen = Within(pool, i, i, w - i, h - i);
+            if (seen != null) RoadCut.Fill(ctx, seen, light);
+            if (floor == null) return;
+            Flat(ctx, i, at, w - 2 * i, h - i - at, floor.Value);
+            // Where the pool lies on it.
+            var low = RoadCut.Circle(new Vector2(mid.x, at + (h - at) * .34f), r * .92f, 48);
+            for (int k = 0; k < low.Length; k++) low[k].y = at + (h - at) * .34f + (low[k].y - at - (h - at) * .34f) * .2f;
+            var lies = Within(low, i, at, w - i, h - i);
+            if (lies != null) RoadCut.Fill(ctx, lies, Color.Lerp(floor.Value, light, .55f));
         }
 
         /// <summary>His weapon on the ground of his colour.</summary>
@@ -516,18 +517,16 @@ namespace Drakepg
 
         // --- Small things ---
 
-        /// <summary>A bar that fills: the green one of what grows, the red one of health.</summary>
+        /// <summary>A bar that fills, flat: `ink` in a hollow.</summary>
         internal sealed class Meter : VisualElement
         {
             readonly float w, h;
-            readonly Color ink, lit;
+            readonly Color ink, line;
             float part;
 
-            public Meter(VisualElement on, float x, float y, float w, float h, float part, Color? c = null, Color? light = null)
+            public Meter(VisualElement on, float x, float y, float w, float h, float part, Color? c = null, Color? line = null)
             {
-                (this.w, this.h, this.part) = (w, h, part);
-                ink = c ?? Design.Hex(0x7ecb45);
-                lit = light ?? Color.Lerp(ink, Color.white, .42f);
+                (this.w, this.h, this.part, ink, this.line) = (w, h, part, c ?? Design.Hex(0x8fae5a), line ?? Design.Hex(0x4a4157));
                 pickingMode = PickingMode.Ignore;
                 Ui.Place(this, x, y);
                 Ui.Size(this, w, h);
@@ -539,18 +538,18 @@ namespace Drakepg
 
             void Paint(MeshGenerationContext ctx)
             {
-                float edge = Mathf.Clamp(h * .17f, 2, 3), long_ = (w - 2 * edge) * Mathf.Clamp01(part);
-                RoadCut.Fill(ctx, Round(0, 0, w, h, 4), Ink);
-                RoadCut.Fill(ctx, Round(edge, edge, w - 2 * edge, h - 2 * edge, 2), Design.Hex(0x3a2f45));
-                if (long_ < 1) return;
-                RoadCut.Fill(ctx, Round(edge, edge, long_, h - 2 * edge, Mathf.Min(2, long_ * .5f)), ink);
-                RoadCut.Fill(ctx, Round(edge, edge, long_, (h - 2 * edge) * .32f, Mathf.Min(1.5f, long_ * .5f)), lit);
+                const float edge = 1.4f;
+                float long_ = (w - 2 * edge) * Mathf.Clamp01(part);
+                Flat(ctx, 0, 0, w, h, line);
+                Flat(ctx, edge, edge, w - 2 * edge, h - 2 * edge, Low);
+                if (long_ >= 1) Flat(ctx, edge, edge, long_, h - 2 * edge, ink);
             }
         }
 
-        /// <summary>Ten small fields, so many of them gold: his level.</summary>
+        /// <summary>His level: one thin bar in ten parts, so many of them gold.</summary>
         internal sealed class Pips : VisualElement
         {
+            public const float High = 7;
             readonly float w;
             int on;
 
@@ -559,39 +558,37 @@ namespace Drakepg
                 (this.w, this.on) = (w, on);
                 pickingMode = PickingMode.Ignore;
                 Ui.Place(this, x, y);
-                Ui.Size(this, w, 13);
+                Ui.Size(this, w, High);
                 parent.Add(this);
                 generateVisualContent += ctx =>
                 {
-                    const float gap = 4;
+                    const float gap = 2.5f;
                     float s = (this.w - 9 * gap) / 10;
-                    for (int i = 0; i < 10; i++)
-                    {
-                        float at = i * (s + gap);
-                        RoadCut.Fill(ctx, Round(at, 0, s, 13, 2.5f), Ink);
-                        RoadCut.Fill(ctx, Round(at + 2, 2, s - 4, 9, 1), i < this.on ? Design.Hex(0xf0b33c) : Design.Hex(0x453c60));
-                        if (i < this.on) RoadCut.Fill(ctx, Round(at + 2, 2, s - 4, 3, 1), Design.Hex(0xffdc85));
-                    }
+                    for (int i = 0; i < 10; i++) Flat(ctx, i * (s + gap), 0, s, High, i < this.on ? Design.Hex(0xd9a441) : Design.Hex(0x3d3649));
                 };
             }
 
             public int On { set { if (on != value) { on = value; MarkDirtyRepaint(); } } }
         }
 
-        /// <summary>A small green plate with a word on it: something can be done there now. Its middle is at `cx`, its top at `y`.</summary>
+        /// <summary>A small label with a green word: something can be done there now, or has just been done. Its middle is at `cx`, its top at `y`; `hangs`: it hangs
+        /// from what is over it, so its upper edge has no line.</summary>
         internal sealed class Tag : VisualElement
         {
+            public const float High = 25;
             readonly Label word;
+            readonly bool hangs;
             float w;
 
-            public Tag(VisualElement on, float cx, float y)
+            public Tag(VisualElement on, float cx, float y, bool hangs = false)
             {
+                this.hangs = hangs;
                 pickingMode = PickingMode.Ignore;
-                Ui.Place(this, cx - 90, y);
-                Ui.Size(this, 180, 23);
+                Ui.Place(this, cx - 110, y);
+                Ui.Size(this, 220, High);
                 on.Add(this);
                 generateVisualContent += Paint;
-                word = Hard(Mid(this, 0, 2, 180, "", 15, Design.Hex(0xfffbe6), true), 1, Design.Hex(0x1f4a1c));
+                word = Mid(this, 0, hangs ? 2.4f : 3.4f, 220, "", 16, Green, true);
                 word.RegisterCallback<GeometryChangedEvent>(_ => Fit());
                 style.display = DisplayStyle.None;
             }
@@ -613,7 +610,7 @@ namespace Drakepg
             void Fit()
             {
                 if (string.IsNullOrEmpty(said)) return;
-                float now = word.MeasureTextSize(said, 0, MeasureMode.Undefined, 0, MeasureMode.Undefined).x + 20;
+                float now = word.MeasureTextSize(said, 0, MeasureMode.Undefined, 0, MeasureMode.Undefined).x + 22;
                 if (float.IsNaN(now) || Mathf.Abs(now - w) < .5f) return;
                 w = now;
                 MarkDirtyRepaint();
@@ -621,100 +618,59 @@ namespace Drakepg
 
             void Paint(MeshGenerationContext ctx)
             {
-                if (w < 21) return;
-                float x = 90 - w * .5f;
-                RoadCut.Fill(ctx, Round(x, 2, w, 21, 5), Shade);
-                RoadCut.Fill(ctx, Round(x, 0, w, 21, 5), Ink);
-                RoadCut.Fill(ctx, Round(x + 2, 2, w - 4, 17, 3.5f), Design.Hex(0x3f8f34));
-                RoadCut.Fill(ctx, Round(x + 2, 2, w - 4, 6, 3), Design.Hex(0x63b84a));
+                if (w < 23) return;
+                float x = 110 - w * .5f;
+                Vector2[] Plate(float in_, float cut) => hangs
+                    ? Pts(x + in_, 0, x + w - in_, 0, x + w - in_, High - in_ - cut, x + w - in_ - cut, High - in_, x + in_ + cut, High - in_, x + in_, High - in_ - cut)
+                    : RoadCut.Box(x + in_, in_, w - 2 * in_, High - 2 * in_, cut);
+                RoadCut.Fill(ctx, Plate(0, 5.4f), Ink);
+                RoadCut.Fill(ctx, Plate(1.2f, 5), Bronze);
+                RoadCut.Fill(ctx, Plate(2.5f, 4.4f), Panel);
             }
         }
 
-        /// <summary>A name on a small dark plate, as under everybody in the town: "Frost  Level 3" and a green arrow if he can be made stronger. Its middle is at
-        /// `cx`, its top at `y`.</summary>
+        /// <summary>A name on a strip of slate, as under everybody in the town: "Frost  Level 3". Its middle is at `cx`, its top at `y`.</summary>
         internal sealed class NamePlate : VisualElement
         {
-            readonly VisualElement row, up;
+            public const float High = 27;
             readonly Label name_, more;
             float w;
+            bool lit;
 
             public NamePlate(VisualElement on, float cx, float y)
             {
                 pickingMode = PickingMode.Ignore;
                 usageHints = UsageHints.DynamicTransform;
                 Ui.Place(this, cx - 130, y);
-                Ui.Size(this, 260, 29);
+                Ui.Size(this, 260, High + 2);
                 on.Add(this);
                 generateVisualContent += Paint;
-                row = Row(this, 0, 0, 260, 25);
                 var mid = new VisualElement { pickingMode = PickingMode.Ignore };
                 mid.style.flexDirection = FlexDirection.Row;
                 mid.style.alignItems = Align.Center;
-                row.Add(mid);
-                mid.Add(name_ = In("", 17, Text, true));
-                mid.Add(more = In("", 17, Gold, true, 9));
-                mid.Add(up = SignIn("up", 16, 8));
+                Row(this, 0, 0, 260, High).Add(mid);
+                mid.Add(name_ = In("", 18, Text, true));
+                mid.Add(more = In("", 16, Dim, false, 8));
                 mid.RegisterCallback<GeometryChangedEvent>(e => { if (Mathf.Abs(w - e.newRect.width) > .5f) { w = e.newRect.width; MarkDirtyRepaint(); } });
             }
 
-            /// <summary>`calm`: what is further said is not a level but where he is.</summary>
-            public void Say(string name, string further, bool rises, bool calm = false)
+            /// <summary>The pointer is on whom it names: a line of gold under it.</summary>
+            public bool Lit { set { if (lit != value) { lit = value; MarkDirtyRepaint(); } } }
+
+            /// <summary>`further`: his level, or where he is.</summary>
+            public void Say(string name, string further = null)
             {
-                more.style.color = calm ? Dim : Gold;
                 if (name_.text != name) name_.text = name;
                 if (more.text != (further ?? "")) more.text = further ?? "";
                 more.style.display = string.IsNullOrEmpty(further) ? DisplayStyle.None : DisplayStyle.Flex;
-                up.style.display = rises ? DisplayStyle.Flex : DisplayStyle.None;
             }
 
             void Paint(MeshGenerationContext ctx)
             {
                 if (w < 4) return;
-                float wide = w + 24, x = 130 - wide * .5f;
-                RoadCut.Fill(ctx, Round(x - 1, 3, wide, 26, 6), Shade);
-                RoadCut.Fill(ctx, Round(x, 0, wide, 26, 6), Ink);
-                RoadCut.Fill(ctx, Round(x + 2, 2, wide - 4, 22, 4.5f), Panel);
-                RoadCut.Fill(ctx, Round(x + 2, 2, wide - 4, 3, 2, 0), Design.Hex(0x4b4266));
-            }
-        }
-
-        /// <summary>A length of chain from y0 down to y1, for what hangs.</summary>
-        public static void Chain(VisualElement on, float x, float y0, float y1) => RoadCut.Part(on, x - 4, y0, 8, y1 - y0, ctx =>
-        {
-            float h = y1 - y0;
-            Fill(ctx, Ink, .5f, 0, 7.5f, 0, 7.5f, h, .5f, h);
-            for (float y = 0; y < h; y += 9) { float to = Mathf.Min(h, y + 6); Fill(ctx, Design.Hex(0xa7a1b8), 2.5f, y, 5.5f, y, 5.5f, to, 2.5f, to); }
-        });
-
-        /// <summary>Planks side by side, from edge to edge of w x h; `at`: where one row ends and the next begins.</summary>
-        public static void Planks(MeshGenerationContext ctx, float w, float h, float[] at, int seed, Func<float, float, bool> words = null)
-        {
-            var lot = new System.Random(seed);
-            Color wood = Design.Hex(0x5a3826), lit = Design.Hex(0x6d4630), grain = Design.Hex(0x432718);
-            var tones = new[] { wood, Design.Hex(0x523221), Design.Hex(0x61402c) };
-            Fill(ctx, wood, 0, 0, w, 0, w, h, 0, h);
-            for (int i = 0; i + 1 < at.Length; i++)
-            {
-                float y0 = at[i], y1 = at[i + 1], x = -lot.Next(200);
-                while (x < w)
-                {
-                    float long_ = 230 + lot.Next(190), mid = (y0 + y1) * .5f;
-                    // Behind words lies plain wood: a nail there is read as a full stop.
-                    while (words != null && x + long_ < w && (words(x + long_ - 10, mid) || words(x + long_, mid) || words(x + long_ + 8, mid))) long_ += 6;
-                    float l = Mathf.Max(0, x), r = Mathf.Min(w, x + long_);
-                    Fill(ctx, tones[lot.Next(3)], l, y0, r, y0, r, y1, l, y1);
-                    Fill(ctx, lit, l, y0, r, y0, r, y0 + 2.5f, l, y0 + 2.5f);
-                    for (int k = 0; k < 3; k++)
-                    {
-                        float gx = x + 20 + lot.Next((int)long_ - 110), gy = y0 + 9 + lot.Next(Mathf.Max(1, (int)(y1 - y0) - 15)), gl = 24 + lot.Next(46);
-                        if (gx > 0 && gx + gl < w && (words == null || !words(gx, gy) && !words(gx + gl, gy))) RoadCut.Line(ctx, grain, 2, new Vector2(gx, gy), new Vector2(gx + gl, gy));
-                    }
-                    float end = x + long_;
-                    if (end - 2 < w && end > 2) Fill(ctx, Ink, end - 2, y0, end + .5f, y0, end + .5f, y1, end - 2, y1);
-                    foreach (float nail in new[] { x + 8, end - 10 }) if (nail > 3 && nail < w - 3) RoadCut.Fill(ctx, RoadCut.Circle(new Vector2(nail, mid), 2.2f, 14), Ink);
-                    x += long_;
-                }
-                Fill(ctx, Ink, 0, y1 - 1.5f, w, y1 - 1.5f, w, y1 + 1, 0, y1 + 1);
+                float wide = w + 22, x = 130 - wide * .5f;
+                RoadCut.Fill(ctx, RoadCut.Box(x, 0, wide, High, 4), Panel);
+                if (lit) Flat(ctx, x + 4, High - 1, wide - 8, 2.4f, Gold);
             }
         }
     }

@@ -73,37 +73,5 @@ namespace Drakepg
                 done?.Invoke();
             });
         }
-
-        /// <summary>The shape of a round block.</summary>
-        public static void Round(MeshGenerationContext ctx, Vector2 mid, float r)
-        {
-            RoadCut.Fill(ctx, RoadCut.Circle(mid, r), Dark);
-            RoadCut.Rim(ctx, RoadCut.Circle(mid, r - 1), Rim, 2);
-        }
-
-        /// <summary>A card that lies face down: of what is on it nothing is told, only whose it is (an empty box read as something missing).</summary>
-        public static VisualElement Back(VisualElement parent, float w, float h, int kind)
-        {
-            var back = RoadCut.Part(parent, 0, 0, w, h + 6, ctx =>
-            {
-                var box = RoadCut.Box(0, 0, w, h, 6);
-                RoadCut.Cast(ctx, box, 6);
-                RoadCut.Fill(ctx, RoadCut.Moved(box, 0, 3), RoadBody.Ink);
-                RoadCut.Fill(ctx, box, Dark);
-                RoadCut.Rim(ctx, RoadCut.Box(1, 1, w - 2, h - 2, 5.4f), Rim, 2);
-            });
-            Face(back, w * .5f, h * .5f, h * .66f, kind);
-            return back;
-        }
-
-        /// <summary>The outline of his mask on a dark shape, `tall` px high, its middle at (x, y).</summary>
-        public static void Face(VisualElement on, float x, float y, float tall, int kind)
-        {
-            string key = MaskClimbScreen.MaskArtKeys[kind];
-            var cut = RoadBody.Cut(key, tall, dark: true);
-            if (cut == null) return;
-            float wide = tall * Art.Get(key).rect.width / Art.Get(key).rect.height + 2 * RoadBody.CutAir, high = tall + 2 * RoadBody.CutAir;
-            RoadCut.Part(on, x - wide * .5f, y - high * .5f, wide, high).style.backgroundImage = cut;
-        }
     }
 }

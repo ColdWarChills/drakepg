@@ -8,15 +8,14 @@ namespace Drakepg
     /// <summary>
     /// What the great tree is for: the next hero (2026-12-24, his "some other meta loop"). In its fork stands a bud that swells with every scrap that comes
     /// home, and from two of its boughs hangs a sign that says so in the way every game does (2026-12-25): "Next hero", a bar, "538 / 700" with the tree's own
-    /// sign, for what it has grown cannot be spent. When
-    /// enough has come home the bud opens and the sign turns gold: "New hero". A press on either, or on the tree, leads to its page, where he chooses whom. Whom he
+    /// sign, for what it has grown cannot be spent. When enough has come home the bud opens and the line round the sign turns gold: "New hero". A press on either, or on the tree, leads to its page, where he chooses whom. Whom he
     /// has chosen comes out of it (Taken), and it closes for the next one. When all of them are here blossom and sign are gone: the tree is whole.
     /// </summary>
     internal sealed class RoadTownBud
     {
         /// <summary>The heart of the crown; the sign's upper left and size.</summary>
         static readonly Vector2 At = new Vector2(701, 262), SignAt = new Vector2(478, 340);
-        const float Half = 90, SignW = 176, SignH = 78, Shake = .42f, Folds = .24f;
+        const float Half = 90, SignW = 172, SignH = 82, Shake = .42f, Folds = .24f;
 
         enum Is { Shut, Bursts, Open, Folds, Whole }
 
@@ -67,14 +66,14 @@ namespace Drakepg
             sign = RoadCut.Part(layer, SignAt.x, SignAt.y, SignW, SignH);
             sign.usageHints = UsageHints.DynamicTransform;
             sign.style.transformOrigin = new TransformOrigin(SignW * .5f, -60);
-            RoadKit.Frame(sign, 0, 0, SignW, SignH, RoadKit.Sign);
-            gold = RoadKit.Frame(sign, 0, 0, SignW, SignH, Design.Hex(0x7a4a1c), RoadKit.Rim.Gold, plates: false);
-            title = RoadKit.Hard(RoadKit.Mid(sign, 0, 10, SignW, "Next hero", 19, RoadKit.Text, true));
-            bar = new RoadKit.Meter(sign, 22, 36, SignW - 44, 15, 0);
+            RoadKit.Frame(sign, 0, 0, SignW, SignH);
+            gold = RoadKit.Frame(sign, 0, 0, SignW, SignH, gold: true);
+            title = RoadKit.Mid(sign, 0, 11, SignW, "Next hero", 18, RoadKit.Text, true);
+            bar = new RoadKit.Meter(sign, 20, 38, SignW - 40, 9, 0);
             // How much paper has come home, and how much it takes.
-            var row = RoadKit.Row(sign, 0, 51, SignW, 22);
-            row.Add(scrap = RoadKit.SignIn("tree", 21));
-            row.Add(much = RoadKit.Hard(RoadKit.In("", 16, RoadKit.Gold, true, 5), 1));
+            var row = RoadKit.Row(sign, 0, 50, SignW, 22);
+            row.Add(scrap = RoadKit.SignIn("tree", 18));
+            row.Add(much = RoadKit.In("", 16, RoadKit.Dim, false, 5));
         }
 
         void Closed()
@@ -82,7 +81,7 @@ namespace Drakepg
             shut = RoadCut.Part(layer, At.x - Half, At.y - Half, 2 * Half, 2 * Half);
             shut.usageHints = UsageHints.DynamicTransform;
             shut.style.transformOrigin = new TransformOrigin(Half, Half + 44);
-            RoadKit.Pic(shut, "ui_tree_bud", Half - 31, Half - 47, 62, 94);
+            RoadKit.Pic(shut, "ui_tree_bud", Half - 38, Half - 54, 76, 106);
             Feels(shut, 44);
         }
 
@@ -168,7 +167,11 @@ namespace Drakepg
             gold.style.display = open ? DisplayStyle.Flex : DisplayStyle.None;
             Tell(title, open ? "New hero" : "Next hero");
             int now = open ? -Away : Mathf.Min(Mathf.RoundToInt(has), Ripe);
-            if (now != said || of != Ripe) much.text = open ? Away > 1 ? "Choose one" : "Free" : $"{now} / {Ripe}";
+            if (now != said || of != Ripe)
+            {
+                much.text = open ? Away > 1 ? "Choose one" : "Free" : $"{now} / {Ripe}";
+                much.style.color = open ? RoadKit.Green : RoadKit.Dim;
+            }
             (said, of) = (now, Ripe);
             scrap.style.display = open ? DisplayStyle.None : DisplayStyle.Flex;
             bar.Part = open ? 1 : Mathf.Clamp01(has / Ripe);

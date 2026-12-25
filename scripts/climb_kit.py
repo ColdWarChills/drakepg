@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """The small signs of the road's menus (2026-12-25, after his six pictures of games that "are really clear and understandable"): a heart, a
 sword, a sheet of paper, a lock ... each a thing everybody knows, drawn by hand as a few filled shapes with an ink line round them, light from
-the upper right. Everything else of the menus (frames, buttons, the wooden bar) is painted by the game itself: Game/Ui/RoadKit.cs.
+the upper right. Their colours are calm since that evening (his "still very mobiley, maybe slightly too childish"): `calm` takes the shout out of
+every one of them, so the numbers beside them are read first. A second, smaller set is one line of one tone (LN), for the strip along the top; the
+game gives it its colour. Everything else of the menus (boards, buttons, the strip) is painted by the game itself: Game/Ui/RoadKit.cs.
 
-  python scripts/climb_kit.py               all of them: src/assets/art/ui_ic_<name>@2x.webp, 160 x 160 (then run unity_art.py)
+  python scripts/climb_kit.py               all of them: src/assets/art/ui_ic_<name>@2x.webp and ui_ln_<name>@2x.webp, 160 x 160 (then run unity_art.py)
   python scripts/climb_kit.py quake sap     only these
   python scripts/climb_kit.py look out.png  the whole set on one sheet, big and as small as they are used
   python scripts/climb_kit.py shapes        whoever is not his yet: ui_shape_<mask>, the outline of ui_face_<mask> (scripts/climb_flat.py) in the dark
 
 A sign is drawn on a field of 48 x 48; the picture shows one more on every side, so that no line is cut.
 """
+import colorsys
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -21,13 +25,30 @@ sys.path.insert(0, str(HERE))
 from climb_svg import shoot  # noqa: E402
 
 ART = HERE.parent / "src" / "assets" / "art"
-INK = "#1a1322"
+INK = "#120f17"
 SIDE = 160
+
+
+def calm(ink):
+    """The same colour without its shout: greens go to olive, violet to slate, all of it a little drier and darker. Greys, creams and ink stay."""
+    r, g, b = (int(ink[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, s, v = colorsys.rgb_to_hsv(r, g, b)
+    if s < .2:
+        return ink
+    if .17 < h < .42:
+        h, s, v = h - .035 * (h > .2), s * .74, v * .90
+    elif .55 < h < .82:
+        s, v = s * .70, v * .88
+    elif h > .88 and v > .85 and s < .5:
+        h, s, v = .985, s * 1.05, v * .80
+    else:
+        s, v = s * .82, v * .93
+    return "#%02x%02x%02x" % tuple(round(255 * c) for c in colorsys.hsv_to_rgb(h % 1, min(1, s), v))
 
 
 def P(d, fill, line=3):
     """A piece with its ink line."""
-    return f'<path d="{d}" fill="{fill}" stroke="{INK}" stroke-width="{line}" stroke-linejoin="round" stroke-linecap="round"/>'
+    return f'<path d="{d}" fill="{fill}" stroke="{INK}" stroke-width="{line * .86:.2f}" stroke-linejoin="round" stroke-linecap="round"/>'
 
 
 def F(d, fill):
@@ -154,6 +175,30 @@ IC["swap"] = P("M17 4L3 14L17 24V18H37V10H17Z", "#7ecb45") + F("M15.500 21L6 14H
 IC["crown"] = P("M4 38L2 13L14 23L24 6L34 23L46 13L44 38Z", "#f5c65a") + F("M6 36L4.500 17.500L15 26L22 13V36Z", "#c98a2a") + P("M4 38H44V44H4Z", "#e0a23a", 2.6) + P("M24 25A4 4 0 1 1 23.900 25Z", "#d8353f", 2)
 
 
+for _n in IC:
+    IC[_n] = re.sub(r"#[0-9a-f]{6}", lambda m: m.group(0) if m.group(0) == INK else calm(m.group(0)), IC[_n])
+
+# One line of one tone, on a field of 20 x 20: white here, the game gives them their colour (RoadKit.Mark).
+LN = {
+    "town": "M2 10L10 3L18 10M4 9V17H16V9M8.5 17V12H11.5V17",
+    "heroes": "M3 4C7 5.6 13 5.6 17 4C17.6 10 16 15.5 10 17.5C4 15.5 2.4 10 3 4ZM6 9.3L8.8 10.3M14 9.3L11.2 10.3M8 14H12",
+    "shop": "M3 3L13.5 13.5M17 3L6.5 13.5M12 15.5L15.5 12M8 15.5L4.5 12M14 14L17 17M6 14L3 17",
+    "tree": "M10 18V12M10 14L7 11.5M10 13L13 10.5M10 2.5C13 2.500 14.200 4.300 14.100 5.900C16.100 6.300 17.100 7.700 16.800 9.400C16.500 11.200 14.800 12.100 13 12H7C5.200 12.100 3.500 11.200 3.200 9.400C2.900 7.700 3.900 6.300 5.900 5.900C5.800 4.300 7 2.500 10 2.500Z",
+    "fights": "M2.500 4.500L7.500 3L12.500 4.500L17.500 3V15.500L12.500 17L7.500 15.500L2.500 17ZM7.500 3V15.500M12.500 4.500V17",
+    "lock": "M4.500 9H15.500V17.200H4.500ZM6.800 9V6.200A3.200 3.200 0 0 1 13.200 6.200V9M10 12V14.200",
+}
+
+
+def lines():
+    """The line signs, one picture each."""
+    body = "".join(f'<svg x="{i * SIDE}" width="{SIDE}" height="{SIDE}" viewBox="0 0 20 20"><path d="{d}" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>'
+                   for i, d in enumerate(LN.values()))
+    with tempfile.TemporaryDirectory() as t:
+        out = Path(t) / "lines.png"
+        shoot(f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(LN) * SIDE}" height="{SIDE}">{body}</svg>', out, len(LN) * SIDE, SIDE, 1, True)
+        return Image.open(out).convert("RGBA")
+
+
 def sheet(cell, scale, names, clear=True):
     """The signs side by side in one picture, ten in a row."""
     rows = -(-len(names) // 10)
@@ -169,9 +214,9 @@ def shapes():
     for key in ("stone", "fire", "ranger", "ram", "frost", "thorn"):
         out = Image.open(ART / f"ui_face_{key}@2x.webp").convert("RGBA").getchannel("A")
         deep = out.filter(ImageFilter.MinFilter(7))
-        im = Image.new("RGBA", out.size, (106, 95, 133, 0))
-        im.paste((106, 95, 133, 255), (0, 0), out)
-        im.paste((75, 67, 100, 255), (0, 0), deep)
+        im = Image.new("RGBA", out.size, (92, 84, 110, 0))
+        im.paste((92, 84, 110, 255), (0, 0), out)
+        im.paste((62, 56, 76, 255), (0, 0), deep)
         im.putalpha(out)
         im.save(ART / f"ui_shape_{key}@2x.webp", lossless=True, exact=False)
 
@@ -192,6 +237,10 @@ def main():
     for i, n in enumerate(names):
         x, y = i % 10 * SIDE, i // 10 * SIDE
         all_.crop((x, y, x + SIDE, y + SIDE)).save(ART / f"ui_ic_{n}@2x.webp", lossless=True, exact=False)
+    if len(names) == len(IC):
+        row = lines()
+        for i, n in enumerate(LN):
+            row.crop((i * SIDE, 0, (i + 1) * SIDE, SIDE)).save(ART / f"ui_ln_{n}@2x.webp", lossless=True, exact=False)
     print(len(names), "signs")
 
 

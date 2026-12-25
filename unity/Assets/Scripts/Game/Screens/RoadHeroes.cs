@@ -9,15 +9,16 @@ namespace Drakepg
 {
     /// <summary>
     /// The heroes (2026-12-24, his "a more general interface to see all the unlocked heroes and locked ones"; built anew 2026-12-25 after his six pictures of
-    /// games that "are really clear"): all six along the top (RoadRoster); on the left who he is and what the next level makes of him (RoadSheet), on the right what
+    /// games that "are really clear"): all six under the strip (RoadRoster); on the left who he is and what the next level makes of him (RoadSheet), on the right what
     /// he can do (RoadSkillSheet); between the two he stands on the fight's own road, a crowd before him, and does what is pressed or pointed at. It is the
     /// fight's rules and the fight's picture (RoadFight.ForYard, RoadScene), so what is seen here is what it does there. Another one stands a little farther along the
-    /// road, and the view runs there. Who is not his yet is a dark shape. Along the foot lies the bar that leads everywhere else (RoadDock).
+    /// road, and the view runs there. Who is not his yet is a dark shape. Along the top lies the strip that leads everywhere else (RoadDock); the foot is the
+    /// road's own: its stone edge and the dark earth under it (2026-12-25, evening).
     /// </summary>
     public sealed class RoadHeroes : GameScreen
     {
         /// <summary>How big he is seen (so that the big monster still stands beside the right board, not behind it), and where his feet are on the screen; how far along the road the next one stands: out of the picture of the one before.</summary>
-        const float Near = 1.3f, FeetX = 412, FeetY = 540, Apart = 1500, Lane = .10f;
+        const float Near = 1.3f, FeetX = 412, FeetY = 540, Apart = 1500, Lane = .10f, VeilFoot = RoadRoster.Foot + 32;
         /// <summary>Where the view looks from him, so that he stands there (RoadStage goes ahead of that by its own Ahead).</summary>
         float Shift => (640 - FeetX) / Near - scene.Stage.Ahead;
         const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8;
@@ -31,7 +32,7 @@ namespace Drakepg
         RoadSkillSheet skills;
         RoadPaper paper;
         RoadDock dock;
-        /// <summary>"Who stays home?" or "Choose a talent", over this screen.</summary>
+        /// <summary>"Who goes home?" or "Choose a talent", over this screen.</summary>
         RoadChoice panel;
         RoadMenu menu;
         RoadSettings settings;
@@ -94,12 +95,11 @@ namespace Drakepg
             ground.pickingMode = PickingMode.Position;
             Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && Ready) Home(); }, TrickleDown.TrickleDown);
             var bars = RoadCut.Part(Root, 0, 0, 1280, 720);
-            // The road is darker behind the six, in two flat steps, so that their words can be read.
-            Ui.Rect(Root, 0, 0, 1280, 34, new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .34f));
-            Ui.Rect(Root, 0, 0, 1280, 150, new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .34f));
+            // The road is darker behind the six, so that the words over them can be read: most under the strip, nothing any more a little below them.
+            RoadCut.Part(Root, 0, 40, 1280, VeilFoot - 40, ctx => RoadCut.Fade(ctx, 1280, VeilFoot - 40, new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .64f), new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, 0)));
             var layer = RoadCut.Part(Root, 0, 0, 1280, 720);
             scene.Write(bars, layer);
-            scene.Numbers.Least = RoadRoster.Foot + 24;
+            scene.Numbers.Least = RoadRoster.Foot + 38;
             Bring();
             sheet = new RoadSheet(Root, gains, Pay, Team, () => Go(RoadPlace.Tree));
             skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Choice);
@@ -421,6 +421,7 @@ namespace Drakepg
                 });
             }
             panel = new RoadChoice(Root, has > 0 ? "Change the talent" : "Choose a talent", "Free, and you can change it at any time", cards, Shut, 316);
+            skills.Under = true;
             RoadSheet.Still(panel, gains, about);
         }
 
@@ -464,6 +465,7 @@ namespace Drakepg
             if (!Ready || !gains.Owns(about)) return;
             Sfx.Play("page");
             panel = gains.Goes(about) ? RoadStay.Instead(Root, gains, about, k => Swaps(k, about), Shut) : RoadStay.Ask(Root, gains, about, false, k => Swaps(about, k), Shut);
+            skills.Under = true;
         }
 
         /// <summary>It is to be seen in the row of the six: the two leap past each other, and under each stands what has become of him.</summary>
@@ -496,6 +498,7 @@ namespace Drakepg
         {
             panel.RemoveFromHierarchy();
             panel = null;
+            skills.Under = false;
             quiet = time + .3f;
         }
 

@@ -8,18 +8,23 @@ namespace Drakepg
 {
     /// <summary>
     /// Who stays at home (2026-12-24, his "maybe some idle fishing or farming or whatever, like what can masks do"; made plain on 2026-12-25): they stand by
-    /// the great tree at ease, smaller than the three who fight, "At home" on the plate under each. What they brought in while the others
+    /// the great tree at ease, smaller than the three who fight, "At home" on the strip under each. What they brought in while the others
     /// fought flies from them to the count when he comes back. A press on one leads to his page. Whoever is not his yet is not in the street:
     /// the sign at the tree speaks of him. Whoever has just been left at home comes through the air to his place.
     /// </summary>
     internal sealed class RoadTownWork
     {
         /// <summary>How big they are here, farther back than the three.</summary>
-        const float Big = .71f;
+        const float Big = .62f;
         const int Order = 18600;
+        /// <summary>Their heads are this far over their feet.</summary>
+        const float Head = RoadTownStage.High * Big;
         /// <summary>The places, by his number among those at home (RoadGains.Rest): who goes home gets the number of the one who goes along for him, so everybody
-        /// else stays where he is. So far apart that their plates do not meet.</summary>
-        internal static readonly Vector2[] Places = { new Vector2(912, 537), new Vector2(1058, 533), new Vector2(768, 536) };
+        /// else stays where he is. So far apart that their plates do not meet, nor one's hammer the other's tail.</summary>
+        internal static readonly Vector2[] Places = { new Vector2(904, 537), new Vector2(1056, 533), new Vector2(752, 536) };
+
+        /// <summary>Their names lie on one line, whoever stands a little farther back.</summary>
+        const float Plates = 552;
 
         sealed class One
         {
@@ -55,9 +60,9 @@ namespace Drakepg
             hero.Big = Big;
             hero.Layer = Order + 100 * place;
             var one = new One { Kind = kind, Place = place, Hero = hero };
-            one.Hit = RoadCut.Feels(layer, feet.x - 52, feet.y - 146, 104, 184, "road-hero-" + kind, on => { one.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
-            one.Name = new RoadKit.NamePlate(layer, feet.x, feet.y + 9);
-            one.Name.Say(ClimbBook.MaskNames[kind], "At home", false, true);
+            one.Hit = RoadCut.Feels(layer, feet.x - 52, feet.y - Head, 104, Plates + RoadKit.NamePlate.High - feet.y + Head, "road-hero-" + kind, on => { one.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
+            one.Name = new RoadKit.NamePlate(layer, feet.x, Plates);
+            one.Name.Say(ClimbBook.MaskNames[kind], "At home");
             all.Add(one);
             return one;
         }
@@ -114,13 +119,20 @@ namespace Drakepg
         {
             var at = Places[one.Place];
             var row = RoadKit.Row(layer, at.x - 60, 0, 120, 30);
-            row.Add(RoadKit.Hard(RoadKit.In("+" + n, 24, RoadKit.Gold, true)));
-            row.Add(RoadKit.SignIn("paper", 24, 4));
+            // On a strip of its own, as his name is: roofs and sky behind it are light.
+            var strip = RoadKit.Row(row, 0, 0, 120, 30);
+            strip.style.position = Position.Relative;
+            strip.style.width = StyleKeyword.Auto;
+            strip.style.paddingLeft = strip.style.paddingRight = 9;
+            strip.style.backgroundColor = new Color(RoadKit.Panel.r, RoadKit.Panel.g, RoadKit.Panel.b, .86f);
+            strip.style.borderTopLeftRadius = strip.style.borderTopRightRadius = strip.style.borderBottomLeftRadius = strip.style.borderBottomRightRadius = 3;
+            strip.Add(RoadKit.In("+" + n, 21, RoadKit.Text, true));
+            strip.Add(RoadKit.SignIn("paper", 22, 4));
             row.style.opacity = 0;
             Anim.Float(0, 1, 2, u =>
             {
                 row.style.opacity = Mathf.Clamp01(u * 9) * (1 - MaskClimbScreen.Smooth(.82f, 1, u));
-                row.style.top = at.y - 182 - 22 * (1 - (1 - u) * (1 - u) * (1 - u));
+                row.style.top = at.y - Head - 34 - 22 * (1 - (1 - u) * (1 - u) * (1 - u));
             }, Ease.Linear, wait).OnComplete(() => row.RemoveFromHierarchy());
         }
 
@@ -131,7 +143,7 @@ namespace Drakepg
             {
                 one.Hero.Off = Off;
                 if (one.Flight != null && one.Flight.Step(dt)) one.Flight = null;
-                one.Hero.Pointed = live && one.Over;
+                one.Name.Lit = one.Hero.Pointed = live && one.Over;
                 one.Hero.Step(dt, live && one.Over);
             }
         }

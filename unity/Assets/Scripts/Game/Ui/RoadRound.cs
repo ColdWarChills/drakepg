@@ -4,8 +4,8 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// A mask's round block (2026-12-23, his wish, as in Crusaders Quest): a disc with a gold ring and a dark one, his
-    /// rays and his inked face in it (scripts/climb_paperblocks.py), so it is seen at once among the square ones. In the row and on the card that gives it.
+    /// A mask's round block (2026-12-23, his wish, as in Crusaders Quest): a disc with a ring of bronze and gold, his
+    /// colour and his inked face in it (scripts/climb_paperblocks.py), so it is seen at once among the square ones. In the row and on the card that gives it.
     /// </summary>
     internal sealed class RoadRound : VisualElement
     {
@@ -39,7 +39,7 @@ namespace Drakepg
             float w = contentRect.width, u = w / Wide, r = 47.5f * u;
             if (w <= 0) return;
             var mid = new Vector2(w * .5f, contentRect.height * .5f);
-            if (art != null) { Painted(ctx, mid, (bare ? 48 : 51.5f) * u, u); return; }
+            if (art != null) { Painted(ctx, mid, (bare ? 48 : 48.6f) * u, u); return; }
             var light = MaskClimbScreen.Light(kind);
             // Ram's is the ivory of his horns, as on his square ones: Fire is red already.
             var paper = kind == 8 ? Design.Hex(0xe0c79a) : PaperPiece.Fill(kind);
@@ -57,22 +57,21 @@ namespace Drakepg
             RoadCut.Rim(ctx, RoadCut.Circle(mid, inner, 72), Color.Lerp(GoldLow, Dark, .45f), 2 * u);
         }
 
-        // Its picture with a dark foot under it; pointed at, its gold ring is brighter and broader.
+        // Its picture with a dark foot under it; pointed at, its ring is bright.
         void Painted(MeshGenerationContext ctx, Vector2 mid, float r, float u)
         {
-            if (!bare) RoadCut.Fill(ctx, RoadCut.Circle(mid + new Vector2(0, 3.6f * u), r, 72), RoadBody.Ink);
+            if (!bare) RoadCut.Fill(ctx, RoadCut.Circle(mid + new Vector2(0, 2.4f * u), r, 72), RoadBody.Ink);
             var mesh = ctx.Allocate(4, 6, art.texture);
             var region = mesh.uvRegion;
             var tex = art.texture;
             var from = art.textureRect;
-            float shade = lit || bare ? 1 : .96f;
             foreach (var (x, y) in new[] { (-1f, -1f), (1f, -1f), (1f, 1f), (-1f, 1f) })
             {
                 var uv = new Vector2((from.x + (.5f + x * .5f) * from.width) / tex.width, (from.y + (.5f - y * .5f) * from.height) / tex.height);
-                mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x + x * r, mid.y + y * r, Vertex.nearZ), uv = region.min + Vector2.Scale(uv, region.size), tint = new Color(shade, shade, shade, 1) });
+                mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x + x * r, mid.y + y * r, Vertex.nearZ), uv = region.min + Vector2.Scale(uv, region.size), tint = Color.white });
             }
             foreach (int v in new[] { 0, 1, 2, 0, 2, 3 }) mesh.SetNextIndex((ushort)v);
-            if (lit) RoadCut.Rim(ctx, RoadCut.Circle(mid, r * .897f, 72), GoldTop, r * .10f);
+            if (lit) RoadCut.Rim(ctx, RoadCut.Circle(mid, r * .928f, 72), GoldTop, r * .058f);
         }
 
         // Pleats, every second one in the shade.

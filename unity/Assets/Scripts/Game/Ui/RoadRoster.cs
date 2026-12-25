@@ -7,18 +7,18 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// All six heroes in one row along the top of their screen (2026-12-25), in three groups with a sign and a word over each: who is in the team (the one in front
-    /// first), who is at home, who is locked. Each has his face, his name and his level; a green arrow says that he can be made stronger now or has a talent to
-    /// choose, a lock and a dark shape that he is not his yet. The one the page is about has a gold frame that points down to his board. When the
-    /// three change, the two leap past each other, and a green word under each says what has become of him.
+    /// All six heroes in one row under the strip of their screen (2026-12-25), in three groups with a word over each: who is in the team (the one in front first),
+    /// who is at home, who is locked. Each is a small plate of slate (that evening, his "still very mobiley"): his face on his ground, his name, his level under it;
+    /// a green arrow behind the level says that he can be made stronger now or has a talent to choose, a lock and a dark shape that he is not his yet. The one the
+    /// page is about has a gold line. When the three change, the two leap past each other, and a green word under each says what has become of him.
     /// </summary>
     internal sealed class RoadRoster
     {
-        const float Left = 20, Y = 34, W = 125, H = 108, Gap = 8, Apart = 20, LeapTime = .6f;
+        const float Left = 20, Y = 82, Words = 58, W = 125, H = 108, Gap = 8, Apart = 20, LeapTime = .6f, FieldW = W - 8, FieldH = 60, FaceS = 56;
         /// <summary>The lower edge of all of it.</summary>
-        public const float Foot = Y + H + 14;
+        public const float Foot = Y + H;
         const int N = 6;
-        static readonly Color Lit = Design.Hex(0x4b4278);
+        static readonly Color Edge = Design.Hex(0x453d55), On = Design.Hex(0x2f2939);
 
         sealed class Card
         {
@@ -43,7 +43,7 @@ namespace Drakepg
         {
             (this.gains, this.ready) = (gains, ready);
             var heads = RoadCut.Part(parent, 0, 0, 1280, Y);
-            row = RoadCut.Part(parent, 0, 0, 1280, 200);
+            row = RoadCut.Part(parent, 0, 0, 1280, 220);
             var order = Order();
             int was = -1;
             float x = Left;
@@ -53,8 +53,7 @@ namespace Drakepg
                 if (group != was)
                 {
                     if (was >= 0) x += Apart;
-                    RoadKit.Icon(heads, group == 0 ? "team" : group == 1 ? "town" : "lock", x + 1, 8, 21);
-                    RoadKit.Hard(RoadKit.Say(heads, x + 27, 9, group == 0 ? "In the team" : group == 1 ? "At home" : "Locked", 17, RoadKit.Text, true));
+                    RoadKit.Hard(RoadKit.Say(heads, x + 1, Words, group == 0 ? "In the team" : group == 1 ? "At home" : "Locked", 16, RoadKit.Text));
                     was = group;
                 }
                 xs[i] = x;
@@ -83,28 +82,28 @@ namespace Drakepg
             var c = new Card { Kind = kind, At = at, From = at };
             c.Box = RoadCut.Part(row, 0, Y, W, H, ctx => Paint(ctx, c));
             c.Box.usageHints = UsageHints.DynamicTransform;
-            RoadKit.Tile(c.Box, kind, 5, 5, W - 10, 66, 1.08f, !his);
-            RoadKit.Say(c.Box, 9, 76, ClimbBook.MaskNames[kind], 19, his ? RoadKit.Text : RoadKit.Dim, true);
-            if (!his) { RoadKit.Icon(c.Box, "lock", W - 34, 9, 26); return c; }
-            c.Level = RoadKit.Right(c.Box, 0, 79, W - 9, "", 15, RoadKit.Dim, true);
-            c.Rises = RoadKit.Icon(c.Box, "up", W - 31, 9, 21);
-            c.Tag = new RoadKit.Tag(c.Box, W * .5f, H - 8);
+            // The pool of light is wider than the field is high: behind a face as big as this a smaller one would not be seen.
+            RoadCut.Part(c.Box, 4, 4, FieldW, FieldH, ctx => RoadKit.Pool(ctx, FieldW, FieldH, his ? RoadKit.Ground(kind, true) : RoadKit.ShutDark, his ? RoadKit.Ground(kind, false) : RoadKit.ShutDark,
+                new Vector2(FieldW * .5f, FieldH * .62f), 41));
+            RoadKit.Face(c.Box, kind, (W - FaceS) * .5f, 4 + (FieldH - FaceS) * .5f, FaceS, !his);
+            RoadKit.Say(c.Box, 10, 66, ClimbBook.MaskNames[kind], 18, his ? RoadKit.Text : RoadKit.Dim, true);
+            if (!his) { RoadKit.Icon(c.Box, "lock", W - 27, 70, 17); return c; }
+            // Name and level on two lines: "Ranger", "Level 2" and the arrow are too long for one.
+            var line = RoadKit.Row(c.Box, 10, 84, W - 16, 20, Justify.FlexStart);
+            line.Add(c.Level = RoadKit.In("", 16, RoadKit.Dim));
+            line.Add(c.Rises = RoadKit.SignIn("up", 13, 5));
+            c.Tag = new RoadKit.Tag(c.Box, W * .5f, H - 10);
             return c;
         }
 
         void Paint(MeshGenerationContext ctx, Card c)
         {
             bool on = c.Kind == chosen;
-            RoadCut.Fill(ctx, RoadKit.Round(-4, 5, W, H, 7), RoadKit.Shade);
-            if (on)
-            {
-                RoadCut.Fill(ctx, RoadKit.Round(-4, -4, W + 8, H + 8, 10), RoadKit.Ink);
-                RoadCut.Fill(ctx, new[] { new Vector2(W * .5f - 15, H + 2), new Vector2(W * .5f + 15, H + 2), new Vector2(W * .5f, H + 17.5f) }, RoadKit.Ink);
-                RoadCut.Fill(ctx, RoadKit.Round(-2, -2, W + 4, H + 4, 8), RoadKit.Gold);
-                RoadCut.Fill(ctx, new[] { new Vector2(W * .5f - 10.5f, H + 1), new Vector2(W * .5f + 10.5f, H + 1), new Vector2(W * .5f, H + 13) }, RoadKit.Gold);
-            }
-            RoadCut.Fill(ctx, RoadKit.Round(0, 0, W, H, 6), RoadKit.Ink);
-            RoadCut.Fill(ctx, RoadKit.Round(2.5f, 2.5f, W - 5, H - 5, 4), on ? Lit : Color.Lerp(RoadKit.Panel, Lit, c.Over));
+            // They stand on the picture, so there is night outside their line.
+            RoadCut.Fill(ctx, RoadCut.Box(on ? -1.3f : 0, on ? -1.3f : 0, on ? W + 2.6f : W, on ? H + 2.6f : H, on ? 4.6f : 4), RoadKit.Ink);
+            float line = on ? 0 : 1.3f, wide = on ? 2 : 1.3f, i = line + wide;
+            RoadCut.Fill(ctx, RoadCut.Box(line, line, W - 2 * line, H - 2 * line, 4 - .6f * line), on ? RoadKit.Gold : Color.Lerp(Edge, RoadKit.Lit, .75f * c.Over));
+            RoadCut.Fill(ctx, RoadCut.Box(i, i, W - 2 * i, H - 2 * i, 4 - .6f * i), on ? On : Color.Lerp(RoadKit.Panel, On, c.Over));
         }
 
         /// <summary>Everything written there, as it is now. `kind`: whom the page is about.</summary>

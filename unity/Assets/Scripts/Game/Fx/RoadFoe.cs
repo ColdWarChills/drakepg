@@ -19,6 +19,8 @@ namespace Drakepg
         public Figure Fig { get; private set; }
         /// <summary>The block under the pointer will hit it.</summary>
         public bool Lit;
+        /// <summary>So much stands over it already, px of the screen: its numbers begin above that.</summary>
+        public float Sign;
         readonly Transform world;
         readonly RoadFx fx;
         readonly bool small;
@@ -32,6 +34,10 @@ namespace Drakepg
         double walked;
         bool white, shook;
         readonly List<Material> kept = new List<Material>();
+        /// <summary>No two of a crowd are quite alike (2026-12-25, evening: to fresh eyes it was one ball "copied many times"): as drawn, colder, warmer, darker, lighter.</summary>
+        static readonly Color[] Skins = { Color.white, new Color(.82f, .94f, 1.02f), new Color(1.1f, .93f, .84f), new Color(.84f, .82f, .9f), new Color(1.03f, 1.08f, .88f) };
+        readonly Color skin = Color.white;
+        readonly float grown = 1;
 
         public RoadFoe(Transform world, RoadUnit of, RoadFx fx)
         {
@@ -41,6 +47,9 @@ namespace Drakepg
             small = of.Of.Tall < 100;
             Tall = (float)of.Of.Tall;
             Feet = new Vector2((float)of.X, RoadStage.Y(of.Lane));
+            if (of.Of.Boss) return;
+            skin = Skins[of.Id * 7 % Skins.Length];
+            if (small) grown = .92f + .16f * (of.Id * 13 % 7) / 6f;
         }
 
         /// <summary>Its picture is loaded before it comes, and the sheet its loose pieces lie on, if it has one (PaperMonster.CutRigs.cs).</summary>
@@ -58,7 +67,7 @@ namespace Drakepg
             if (Made) return;
             // The small ones are painted looking left already, the big ones to the right.
             Fig = Figure.Create(world, Feet.x, Feet.y, new Look { Shape = "blob", Color = 0x6a8a4a, Accent = 0xf2e6c8, Art = new List<string> { Of.Of.Art } }, small ? 1 : -1);
-            Fig.SetScale((float)Of.Of.Tall / Mathf.Max(1, Fig.TopY));
+            Fig.SetScale((float)Of.Of.Tall * grown / Mathf.Max(1, Fig.TopY));
             Fig.SetLight(Color.white);
             // The road's own flat spot lies under it, not the soft round one.
             foreach (var r in Fig.Renderers) if (r != null && r.name == "shadow") { r.enabled = false; round = r; }
@@ -81,9 +90,10 @@ namespace Drakepg
 
         static float Smooth(float a, float b, float x) => MaskClimbScreen.Smooth(a, b, x);
 
-        /// <summary>Figure.SetTint without asking every part for its name: that leaves a string behind each time.</summary>
+        /// <summary>Figure.SetTint without asking every part for its name: that leaves a string behind each time. Its own shade stays in it.</summary>
         void Tint(Color c)
         {
+            c *= skin;
             foreach (var r in Fig.Renderers) if (r != null && r != round) r.color = new Color(c.r, c.g, c.b, r.color.a);
         }
 

@@ -4,12 +4,15 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    /// <summary>The road's one small board, for a stop in a fight and for the menu between two: a word, and one button under the other. The first is where he was.</summary>
+    /// <summary>The road's one small board, for a stop in a fight and for the menu between two: a word, a thin line, and one button under the other. The first is
+    /// where he was.</summary>
     internal sealed class RoadMenu : VisualElement
     {
-        const float W = 320, Head = 66, Each = 58;
+        const float W = 320, Side = 28, First = 88, Each = 58;
         readonly VisualElement board;
+        /// <summary>The lower edge of the last button.</summary>
         readonly float foot;
+        VisualElement plate;
         float shown;
         int small;
 
@@ -22,20 +25,34 @@ namespace Drakepg
             style.backgroundColor = new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .66f);
             RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
             parent.Add(this);
-            float high = Head + Each * lines.Length + 26;
-            foot = 330 + high * .5f;
-            board = RoadKit.Frame(this, 640 - W * .5f, 330 - high * .5f, W, high, head: Head);
+            foot = First + Each * lines.Length - 10;
+            board = RoadCut.Part(this, 0, 0, W, 0);
             board.usageHints = UsageHints.DynamicTransform;
-            RoadKit.Hard(RoadKit.Mid(board, 0, 14, W, title, 32, RoadKit.Text, true));
+            Fit();
+            RoadKit.Name(board, 0, 21, title, 32, RoadKit.Text, W, TextAnchor.UpperCenter);
+            RoadKit.Line(board, Side, 70, W - 2 * Side);
             for (int i = 0; i < lines.Length; i++)
-                RoadKit.Button(board, 32, Head + 15 + Each * i, W - 64, 48, lines[i].gold ? RoadKit.Push.Pay : RoadKit.Push.Plain, lines[i].text, 22, lines[i].id, lines[i].act);
+                RoadKit.Button(board, Side, First + Each * i, W - 2 * Side, 48, lines[i].gold ? RoadKit.Push.Pay : RoadKit.Push.Plain, lines[i].text, 20, lines[i].id, lines[i].act);
             Step(0);
         }
 
-        /// <summary>A small line under the board, for the editor and a -dev start only. `act` gives back what it says from now on.</summary>
+        /// <summary>The board is as high as what stands on it, its middle always in the same place.</summary>
+        void Fit()
+        {
+            float high = foot + (small == 0 ? 24 : 44 + 28 * small);
+            Ui.Place(board, 640 - W * .5f, Mathf.Round(372 - high * .5f));
+            Ui.Size(board, W, high);
+            plate?.RemoveFromHierarchy();
+            plate = RoadKit.Frame(board, 0, 0, W, high);
+            plate.SendToBack();
+        }
+
+        /// <summary>A plain small line at the foot of the board, under a thin one, for the editor and a -dev start only. `act` gives back what it says from now on.</summary>
         public void Small(string text, string id, Func<string> act)
         {
-            var l = RoadKit.Hard(RoadKit.Mid(this, 640 - W * .5f, foot + 16 + 28 * small++, W, text, 17, RoadKit.Dim, true));
+            if (small == 0) RoadKit.Line(board, Side, foot + 18, W - 2 * Side);
+            var l = RoadKit.Mid(board, Side, foot + 30 + 28 * small++, W - 2 * Side, text, 17, RoadKit.Dim);
+            Fit();
             l.name = id;
             l.pickingMode = PickingMode.Position;
             l.RegisterCallback<PointerEnterEvent>(_ => l.style.color = RoadKit.Text);

@@ -8,14 +8,15 @@ namespace Drakepg
     /// <summary>
     /// The one way anything is chosen on the road (2026-12-25, after his six pictures): all else goes dark, a title says what is chosen, and cards of the
     /// same size and form lie side by side, each with a picture of what it does, its name, one sentence and a button. The whole card can be pressed: the one
-    /// under the pointer rises and gets a light edge. Nothing is gold, for none of them is the right one, unless there is only one. It is used for a
-    /// talent, for a new hero and for who goes home (RoadStay).
+    /// under the pointer rises a little and gets a thin light line. No button is gold, for none of them is the right one, unless there is only one. It is used
+    /// for a talent, for a new hero and for who goes home (RoadStay). Flat paper cards on the dark since that evening (his "still very mobiley").
     /// </summary>
     internal sealed class RoadChoice : VisualElement
     {
         internal sealed class Card
         {
-            /// <summary>`Small`: one line under its name, `SmallSign` the sign before it; `Does`: one sentence; `Sign`: a round sign on the picture's lower edge; `Mark`: a green word at the top.</summary>
+            /// <summary>`Small`: one line under its name, `SmallSign` the sign before it; `Does`: one sentence; `Sign`: the sign before its name, the same as on the
+            /// heroes' page; `Mark`: a green word that hangs from its upper edge.</summary>
             public string Id, Name, Small, SmallSign, Does, Button = "Choose", Sign, Mark;
             /// <summary>Its picture by its key, or a hero as he stands.</summary>
             public string Key;
@@ -30,9 +31,12 @@ namespace Drakepg
             internal float Lift;
         }
 
-        const float Rim = 17;
+        /// <summary>From a card's edge to its picture and its button.</summary>
+        const float Pad = 14;
         /// <summary>So long no press counts: something else lay there a moment ago.</summary>
         const float Still = .45f;
+        /// <summary>How dark all else is.</summary>
+        const float Dark = .92f;
         readonly List<Card> cards;
         readonly Action back;
         float time;
@@ -46,85 +50,93 @@ namespace Drakepg
             pickingMode = PickingMode.Position;
             Ui.Place(this, 0, 0);
             Ui.Size(this, 1280, 720);
-            style.backgroundColor = new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .90f);
+            style.backgroundColor = new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, Dark);
             RegisterCallback<PointerDownEvent>(e => { e.StopPropagation(); if (!must && time > Still) back(); });
             on.Add(this);
 
-            bool drawn = cards[0].Key != null, does = cards.Exists(c => c.Does != null), signs = cards.Exists(c => c.Sign != null);
+            bool drawn = cards[0].Key != null, does = cards.Exists(c => c.Does != null);
             int n = cards.Count;
-            float cx = (left + 1280) * .5f, w = drawn ? 340 : n > 3 ? 264 : n == 3 ? 300 : 320, gap = drawn ? 48 : 26;
-            float high = drawn ? (w - 2 * Rim) * 196 / 310 : 214, named = Rim + high + (signs ? 32 : 10), h = named + 74 + (does ? 60 : 0) + 68;
-            float y = does ? 104 : why != null ? 152 : 136, x = cx - (n * w + (n - 1) * gap) * .5f;
-            var head = RoadKit.Frame(this, cx - 188, 24, 376, why != null ? 92 : 62, RoadKit.Head);
-            RoadKit.Hard(RoadKit.Mid(head, 0, 10, 376, title, 30, RoadKit.Text, true));
-            if (why != null) RoadKit.Mid(head, 0, 53, 376, why, 19, RoadKit.Gold, true);
+            float cx = (left + 1280) * .5f, w = drawn ? 330 : n > 3 ? 264 : 288, gap = drawn ? 36 : 26;
+            float high = drawn ? Mathf.Round((w - 2 * Pad) * 196 / 310) : 214, named = Pad + high + 12, h = named + (does ? 140 : 72) + 44 + Pad;
+            float y = why != null ? 150 : 126, x = cx - (n * w + (n - 1) * gap) * .5f;
+            RoadKit.Name(this, cx - 300, 66, title, 32, RoadKit.Text, 600, TextAnchor.UpperCenter);
+            if (why != null) RoadKit.Mid(this, cx - 300, 107, 600, why, 18, RoadKit.Dim);
             for (int i = 0; i < n; i++, x += w + gap) Make(cards[i], i, x, y, w, h, high, named, n == 1);
             if (line != null)
             {
-                var row = RoadKit.Row(this, cx - 320, y + h + 11, 640, 28);
-                row.Add(RoadKit.SignIn(lineSign, 22));
-                row.Add(RoadKit.Hard(RoadKit.In(line, 18, RoadKit.Text, true, 8)));
+                var row = RoadKit.Row(this, cx - 320, y + h + 14, 640, 28);
+                row.Add(RoadKit.SignIn(lineSign, 20));
+                row.Add(RoadKit.In(line, 18, RoadKit.Text, false, 8));
             }
-            var box = RoadKit.Frame(this, 1156, 14, 104, 46, plates: false, rim: 4);
-            RoadKit.Icon(box, "left", 11, 11, 23);
-            var word = RoadKit.Say(box, 43, 11, "Back", 19, RoadKit.Text, true);
-            RoadCut.Feels(box, 0, 0, 104, 46, "road-leave", o => { word.style.color = o ? Color.white : RoadKit.Text; if (o) Sfx.Once("tap", 1.2f, .05f); }, back);
+            // "Menu" stands in the same corner of the strip under the dark: the strip's own colour goes over it, or it would shine through.
+            RoadCut.Part(this, 1184, 0, 96, 44, ctx => RoadKit.Flat(ctx, 0, 0, 96, 44, Color.Lerp(RoadKit.Panel, RoadKit.Veil, Dark)));
+            RoadDock.Corner(this, "Back", "road-leave", back);
             Step(0);
         }
 
         void Make(Card c, int i, float x, float y, float w, float h, float high, float named, bool only)
         {
-            float wide = w - 2 * Rim;
+            float wide = w - 2 * Pad, lit = c.Kind < 0 ? 0 : RoadTownThing.Light(c.Kind, c.Arm, wide - 14, high - 38);
             c.Lifts = RoadCut.Part(this, x, y, w, h);
             c.Lifts.usageHints = UsageHints.DynamicTransform;
-            c.Edge = RoadCut.Part(c.Lifts, 0, 0, w, h, ctx => RoadCut.Fill(ctx, RoadCut.Box(-4.5f, -4.5f, w + 9, h + 9, 11), RoadKit.Text));
-            var sheet = RoadKit.Frame(c.Lifts, 0, 0, w, h, RoadKit.Card, RoadKit.Rim.Card, plates: false);
-            var hold = RoadCut.Part(sheet, Rim, Rim, wide, high, ctx =>
+            var sheet = RoadKit.Paper(c.Lifts, 0, 0, w, h);
+            var hold = RoadCut.Part(sheet, Pad, Pad, wide, high, ctx =>
             {
-                if (c.Key != null) RoadCut.Fill(ctx, RoadKit.Round(0, 0, wide, high, 4), RoadKit.Ink);
-                else RoadKit.Rays(ctx, wide, high, RoadKit.Ground(c.Kind, true), RoadKit.Ground(c.Kind, false), new Vector2(wide * .5f, high * .62f));
+                if (c.Key != null) RoadKit.Flat(ctx, 0, 0, wide, high, RoadKit.Ink);
+                else Stands(ctx, wide, high, lit, RoadKit.Ground(c.Kind, true), RoadKit.Ground(c.Kind, false), RoadKit.Floor(c.Kind));
             });
+            // A drawn picture lies inside its thin line of ink.
+            const float ink = 1.6f;
+            float pw = wide - 2 * ink, ph = high - 2 * ink;
             if (c.Key != null && c.Turns)
             {
                 // His shape in the dark, and then what he does.
-                var turns = RoadCut.Part(hold, 2.5f, 2.5f, wide - 5, high - 5);
-                var dark = RoadCut.Part(turns, 0, 0, wide - 5, high - 5, ctx => RoadKit.Rays(ctx, wide - 5, high - 5, Design.Hex(0x3a3450), Design.Hex(0x2a2438), new Vector2(wide * .5f, high * .62f)));
-                RoadTownThing.Picture(dark, (wide - 5) * .5f, high - 18, wide - 20, high - 30, c.Kind, c.Arm, true);
-                RoadShape.Turn(turns, dark, Fills(turns, c.Key, wide - 5, high - 5), .3f + .14f * i, "equip", 1 + .1f * i);
+                var turns = RoadCut.Part(hold, ink, ink, pw, ph);
+                var dark = RoadCut.Part(turns, 0, 0, pw, ph, ctx => Stands(ctx, pw, ph, lit, RoadKit.ShutLight, RoadKit.ShutDark, RoadKit.ShutFloor));
+                RoadTownThing.Picture(dark, pw * .5f, ph - Feet, pw - 14, ph - 38, c.Kind, c.Arm, true);
+                RoadShape.Turn(turns, dark, Fills(turns, c.Key, pw, ph), .3f + .14f * i, "equip", 1 + .1f * i);
             }
-            else if (c.Key != null) Fills(hold, c.Key, wide - 5, high - 5, 2.5f);
-            else if (c.Turns) RoadTownThing.Turns(hold, wide * .5f, high - 16, wide - 14, high - 26, c.Kind, c.Arm, .16f + .12f * i, 1 + .1f * i);
-            else RoadTownThing.Picture(hold, wide * .5f, high - 16, wide - 14, high - 26, c.Kind, c.Arm);
-            if (c.Sign != null)
-            {
-                RoadCut.Part(sheet, w * .5f - 30, Rim + high - 32, 60, 60, ctx =>
-                {
-                    var mid = new Vector2(30, 30);
-                    RoadCut.Fill(ctx, RoadCut.Circle(mid, 30), RoadKit.Ink);
-                    RoadCut.Fill(ctx, RoadCut.Circle(mid, 27.5f), Design.Hex(0xd9a860));
-                    RoadCut.Fill(ctx, RoadCut.Circle(mid, 23), RoadKit.Ink);
-                    RoadCut.Fill(ctx, RoadCut.Circle(mid, 21), RoadKit.Head);
-                });
-                RoadKit.Icon(sheet, c.Sign, w * .5f - 15, Rim + high - 17, 30);
-            }
-            RoadKit.Mid(sheet, 0, named, w, c.Name, 31, RoadKit.Dark, true);
+            else if (c.Key != null) Fills(hold, c.Key, pw, ph, ink);
+            else if (c.Turns) RoadTownThing.Turns(hold, wide * .5f, high - Feet, wide - 14, high - 38, c.Kind, c.Arm, .16f + .12f * i, 1 + .1f * i);
+            else RoadTownThing.Picture(hold, wide * .5f, high - Feet, wide - 14, high - 38, c.Kind, c.Arm);
+            var called = RoadKit.Row(sheet, 0, named, w, 34);
+            if (c.Sign != null) called.Add(RoadKit.SignIn(c.Sign, 24));
+            called.Add(RoadKit.NameIn(c.Name, 28, RoadKit.Dark, c.Sign != null ? 8 : 0));
             if (c.Small != null)
             {
-                var row = RoadKit.Row(sheet, 0, named + 40, w, 24);
-                if (c.SmallSign != null) row.Add(RoadKit.SignIn(c.SmallSign, 22));
-                row.Add(RoadKit.In(c.Small, 17, RoadKit.Brown, true, c.SmallSign != null ? 6 : 0));
+                var row = RoadKit.Row(sheet, 0, named + 35, w, 24);
+                if (c.SmallSign != null) row.Add(RoadKit.SignIn(c.SmallSign, 20));
+                row.Add(RoadKit.In(c.Small, 17, RoadKit.Brown, false, c.SmallSign != null ? 6 : 0));
             }
             if (c.Does != null)
             {
-                RoadKit.Line(sheet, 42, named + 69, w - 84, Design.Hex(0xc79a5c));
-                RoadKit.Lines(sheet, 20, named + 79, w - 40, c.Does, 19, RoadKit.Dark, false, TextAnchor.UpperCenter);
+                RoadKit.Line(sheet, 40, named + 68, w - 80, RoadKit.CardLine);
+                // One line or two: in the middle between the thin line and the button.
+                RoadKit.Lines(sheet, 20, named + 76, w - 40, Halves(c.Does), 19, RoadKit.Dark, false, TextAnchor.MiddleCenter).style.height = 50;
             }
-            if (c.Mark != null) new RoadKit.Tag(sheet, w * .5f, -10) { Word = c.Mark };
-            c.Knob = RoadKit.Button(sheet, 28, h - 68, w - 56, 48, only ? RoadKit.Push.Pay : RoadKit.Push.Plain, c.Button, 22, null, null);
+            if (c.Mark != null) new RoadKit.Tag(sheet, w * .5f, 2, true) { Word = c.Mark };
+            c.Knob = RoadKit.Button(sheet, Pad, h - Pad - 44, wide, 44, only ? RoadKit.Push.Pay : RoadKit.Push.Plain, c.Button, 20, null, null);
             c.Knob.pickingMode = PickingMode.Ignore;
+            c.Edge = RoadCut.Part(c.Lifts, 0, 0, w, h, ctx => RoadKit.PaintChosen(ctx, w, h, RoadKit.Lit));
             // What feels the pointer lies still over what moves: the whole card is the button.
             RoadCut.Feels(this, x, y, w, h, c.Id, o => { c.Over = o; if (o) Sfx.Once("tap", 1.2f, .05f); }, () => { if (time > Still) { Sfx.Play("click"); c.Press(); } });
         }
+
+        /// <summary>A sentence that is too long for one line is broken near its middle, so that no word stands alone on the second.</summary>
+        static string Halves(string text)
+        {
+            if (text.Length < 38) return text;
+            int at = -1;
+            for (int i = 0; i < text.Length; i++) if (text[i] == ' ' && (at < 0 || Mathf.Abs(2 * i - text.Length) < Mathf.Abs(2 * at - text.Length))) at = i;
+            return at < 0 ? text : text.Substring(0, at) + "\n" + text.Substring(at + 1);
+        }
+
+        /// <summary>His feet, so far over the lower edge of the picture.</summary>
+        const float Feet = 16;
+
+        /// <summary>What a hero stands in: one pool of light with a hard edge, `off` px right of the middle, and a floor.</summary>
+        static void Stands(MeshGenerationContext ctx, float w, float h, float off, Color light, Color dark, Color floor) =>
+            RoadKit.Pool(ctx, w, h, light, dark, new Vector2(w * .5f + off, h * .47f), h * .42f, floor, h - 34);
 
         /// <summary>A picture that fills its place to the edge.</summary>
         static VisualElement Fills(VisualElement on, string key, float w, float h, float at = 0)
@@ -147,7 +159,6 @@ namespace Drakepg
                 float up = 1 - Mathf.Pow(1 - Mathf.Clamp01((time - .035f * i) / .24f), 3);
                 c.Lift = Mathf.MoveTowards(c.Lift, c.Over ? 1 : 0, dt * 9);
                 c.Lifts.style.translate = new Translate(0, 26 * (1 - up) - 5 * c.Lift);
-                c.Lifts.style.scale = new Scale(Vector3.one * (1 + .025f * c.Lift));
                 c.Edge.style.opacity = c.Lift;
                 c.Knob.Lights = c.Over;
             }

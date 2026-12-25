@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from climb_cut import Table, leaf, oval, turned  # noqa: E402
 from climb_day import INK, SHOP, TREE, Pen, mix  # noqa: E402
-from climb_ink import inked  # noqa: E402
+from climb_ink import inked, rim  # noqa: E402
 from climb_svg import shoot  # noqa: E402
 
 ROOT = HERE.parent
@@ -35,14 +35,9 @@ FOOT = (699.1, 440.5)       # where the tree's foot stands on the screen (climb_
 SMALL, BASE = .8, 402        # SITS is laid out for a tree this much bigger, whose foot stood at this height
 
 
-def drawn(im, line, side):
-    """The ink pass, as the wood has it."""
-    return inked(im, wide=line, edge=4, lo=7, hi=20, side=side, shade=.24, light=.1, lit=4)
-
-
 # --- The clumps of leaves, drawn with the pen the town is drawn with ---
 
-FAR, NEAR = ("#1a5349", "#22675a"), ("#1f5f48", "#2f824e", "#5bab53", "#96cf67")
+FAR, NEAR = ("#1c3a44", "#27504f"), ("#22473f", "#3a6644", "#7c944a", "#cfae58")
 # How near it lies (0 far, in the shade; 1 the body; 2 in the light; 3 with blossoms), its seed, how big.
 CLUMPS = [(0, 1, 236, 134), (0, 5, 210, 122), (1, 2, 196, 112), (1, 7, 186, 110), (1, 9, 160, 98), (2, 3, 152, 92), (2, 11, 138, 88), (2, 17, 120, 80), (3, 4, 146, 90), (3, 8, 128, 84)]
 # The bunches a clump is made of: where, how big, in parts of the clump. The last lies on top.
@@ -106,7 +101,7 @@ def clump(p, cx, cy, w, h, kind, seed):
             x, y = b[0] + b[2] / 2 * k * math.cos(a), b[1] + b[3] / 2 * k * math.sin(a)
             p.line([(x - s * q, y - s * .35), (x, y + s * .4), (x + s * .9 * q, y - s * .5)], 1.25, line, .8, rough=0)
     if kind == 3:
-        for dx, dy, n, c in ((-.24, .03, 9, "#f49ab0"), (.12, -.12, 10, "#ffe1e4"), (.25, .16, 7.5, "#f49ab0"), (-.06, -.22, 7.5, "#fff0d2")):
+        for dx, dy, n, c in ((-.24, .03, 9, "#d98f80"), (.12, -.12, 10, "#f3ddc2"), (.25, .16, 7.5, "#d98f80"), (-.06, -.22, 7.5, "#f6e6c4")):
             fx, fy, t = cx + dx * w, cy + dy * h, r.uniform(0, 1.2)
             for ink, wide in ((INK, 2.4), (None, 0)):
                 for i in range(5):
@@ -128,7 +123,7 @@ def shot(draws, w, h):
 
 def shade():
     """The shadow the crown throws on the square, a leafy round, laid under the tree by RoadTownTree.cs."""
-    return shot(lambda p: p.curve(edge(random.Random(5), 280, 64, 520, 104, 26, 11), "#3d2c5c", None), 560, 130)
+    return shot(lambda p: p.curve(edge(random.Random(5), 280, 64, 520, 104, 26, 11), "#2b2450", None), 560, 130)
 
 
 # --- Where every clump sits: which (from 0), its middle across from the trunk and its height on the screen, how big, its layer (0 behind the
@@ -181,18 +176,18 @@ def petals(t, x, y, n, r0, long, wide, turn, dark, light):
 
 
 def blossom():
-    t = Table(150, 151, 2)
+    t = Table(150, 151, 4)
     x, y = 75, 76
     for a in (28, 100, 172, 244, 316):
         r = math.radians(a - 90)
         whole, half = leaf(40, 22, 0)
         at = (x + math.cos(r) * 30, y + math.sin(r) * 30)
-        t.lay(turned(whole, a, to=at), "2c7a56", shade=.3, drop=2)
-        t.lay(turned(half, a, to=at), "4b9f59", shade=0, lip=0, under=0)
-    petals(t, x, y, 10, 20, 52, 29, 0, "cf5f86", "e27a9b")
-    petals(t, x, y, 10, 14, 42, 26, 18, "ee93ab", "f7afbf")
-    petals(t, x, y, 8, 8, 30, 21, 0, "fbc3c6", "ffdcd8")
-    t.lay(oval(x, y, 14.5, 14.5), "f0983c", shade=.40, drop=2)
+        t.lay(turned(whole, a, to=at), "3a6644", shade=.3, drop=2)
+        t.lay(turned(half, a, to=at), "5f8248", shade=0, lip=0, under=0)
+    petals(t, x, y, 10, 20, 52, 29, 0, "a9854f", "c9a566")
+    petals(t, x, y, 10, 14, 42, 26, 18, "d3b478", "e6cd96")
+    petals(t, x, y, 8, 8, 30, 21, 0, "eddcae", "f8edcf")
+    t.lay(oval(x, y, 14.5, 14.5), "e08a34", shade=.40, drop=2)
     t.lay(oval(x + .6, y - .8, 11, 11), "ffc851", shade=.24, drop=1.2)
     for i in range(6):
         a = math.radians(i * 60 + 20)
@@ -202,20 +197,29 @@ def blossom():
 
 def bud():
     """Shut: petals folded up over each other, green leaves round the foot."""
-    t = Table(61, 92, 2)
-    x, b = 30.5, 86
+    t = Table(76, 106, 4)
+    x, b = 38, 95
 
     def petal(dx, turn, long, wide, dark, light):
         whole, half = leaf(long, wide, 0)
         t.lay(turned(whole, turn, to=(x + dx, b - 10)), dark, shade=.40, drop=2.2, lip=.22)
         t.lay(turned(half, turn, to=(x + dx, b - 10)), light, shade=0, lip=0, under=0)
-    for one in ((-4, -20, 60, 34, "cf5f86", "e27a9b"), (4, 20, 60, 34, "cf5f86", "e27a9b"), (-2, -9, 68, 34, "ee93ab", "f7afbf"), (2, 10, 66, 33, "ee93ab", "f7afbf"),
-                (0, 0, 62, 30, "fbc3c6", "ffdcd8")):
+    for one in ((-4, -20, 60, 34, "a9854f", "c9a566"), (4, 20, 60, 34, "a9854f", "c9a566"), (-2, -9, 68, 34, "d3b478", "e6cd96"), (2, 10, 66, 33, "d3b478", "e6cd96"),
+                (0, 0, 62, 30, "eddcae", "f8edcf")):
         petal(*one)
-    for a, c in ((-52, "1f5f54"), (52, "2c7a56"), (-24, "2c7a56"), (26, "4b9f59")):
+    for a, c in ((-52, "22473f"), (52, "3a6644"), (-24, "3a6644"), (26, "5f8248")):
         t.lay(turned(leaf(26, 15, 0)[0], a, to=(x, b - 4)), c, shade=.36, drop=1.8)
-    t.lay(oval(x, b - 4, 6.5, 5, n=30), "2c7a56", shade=.3, drop=1.4)
+    t.lay(oval(x, b - 4, 6.5, 5, n=30), "3a6644", shade=.3, drop=1.4)
     return t
+
+
+def fine(t):
+    """The ink pass at 4 px a design px, a line all round it, then half the size: no step is left in its edge."""
+    im = rim(inked(t.picture(), wide=6.4, edge=2, lo=3.5, hi=9, side=26, shade=.24, light=.1, lit=8), 6)
+    on = Image.new("RGBA", (t.W, t.H))
+    a, b = t.picture().getbbox(), im.getbbox()
+    on.paste(im, (a[0] - 14, a[1] - 14))
+    return on.convert("RGBa").resize((t.W // 2, t.H // 2), Image.LANCZOS).convert("RGBA")
 
 
 # --- Into the game ---
@@ -254,8 +258,8 @@ def bring():
         save(im, line["key"])
         lines.append(line)
     save(shade(), "ui_tree_shade")
-    save(drawn(bud().picture(), 3.2, 14), "ui_tree_bud")
-    save(drawn(blossom().picture(), 3.2, 14), "ui_tree_bud_open")
+    save(fine(bud()), "ui_tree_bud")
+    save(fine(blossom()), "ui_tree_bud_open")
     tree = {"w": TREE[2], "h": TREE[3], "footX": round(FOOT[0] - TREE[0], 1), "footY": round(FOOT[1] - TREE[1], 1), "k": SMALL}
     DATA.write_text('{"tree": ' + json.dumps(tree) + ',\n "sprites": [\n  ' + ",\n  ".join(json.dumps(x) for x in lines) + '],\n "clumps": [\n  '
                     + ",\n  ".join(json.dumps(c) for c in placed(lines)) + "]}\n")

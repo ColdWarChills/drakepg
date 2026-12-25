@@ -23,6 +23,14 @@ namespace Drakepg
             RoadShape.Turn(on, Picture(on, w * .5f, h, w, h, kind, arm, true), Picture(on, w * .5f, h, w, h, kind, arm), wait, "equip", pitch);
         }
 
+        /// <summary>How far to the right of that picture's middle the light behind him lies: two fifths of the way to his feet. Right over them it would be cut at the
+        /// frame's side when his weapon reaches far.</summary>
+        public static float Light(int kind, int arm, float w, float h)
+        {
+            var still = RoadBody.Portrait(kind, arm, h);
+            return still == null ? 0 : .4f * (still.Feet.x - still.Wide * .5f) * Mathf.Min(1, w / still.Wide, h / (still.Feet.y + 2));
+        }
+
         /// <summary>He stands with his feet at (x, foot), as big as he can be in a place `w` wide and `h` high. `dark`: only his shape.</summary>
         public static VisualElement Picture(VisualElement parent, float x, float foot, float w, float h, int kind, int arm, bool dark = false)
         {
@@ -31,7 +39,8 @@ namespace Drakepg
             // His feet are not the middle of the picture: a long weapon reaches far to one side.
             float k = Mathf.Min(1, w / still.Wide, h / (still.Feet.y + 2)), wide = still.Wide * k, high = still.High * k;
             var box = RoadCut.Part(parent, x - wide * .5f, foot - still.Feet.y * k, wide, high);
-            RoadCut.Part(box, 0, 0, wide, high, ctx => RoadCut.Oval(ctx, new Vector2(still.Feet.x * k - 4 * k * h / 200, still.Feet.y * k), 52 * k * h / 200, 8 * k * h / 200, RoadKit.Shade));
+            // The shade under him is flat and as wide as he is, as in the town.
+            RoadCut.Part(box, 0, 0, wide, high, ctx => RoadCut.Oval(ctx, new Vector2(still.Feet.x * k - 4 * k * h / 200, still.Feet.y * k), 62 * k * h / 200, 9 * k * h / 200, RoadKit.Shade));
             RoadCut.Part(box, 0, 0, wide, high).style.backgroundImage = still.Picture;
             return box;
         }

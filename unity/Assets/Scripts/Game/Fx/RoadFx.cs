@@ -342,8 +342,8 @@ namespace Drakepg
         // Each monster's own two colours (RoadKits.Foes, in that order).
         static readonly long[][] Skins =
         {
-            new long[] { 0xa8d838, 0x7fb524 }, new long[] { 0x8ed04a, 0x3f8f4a }, new long[] { 0xe07a3a, 0x7a52b8 }, new long[] { 0x7086ac, 0xc83a4a }, new long[] { 0x4fa854, 0x2f7a42 },
-            new long[] { 0x9560ea, 0x7444c4 }, new long[] { 0x3fb8aa, 0xf0a640 }, new long[] { 0x7044c0, 0xf0a640 }, new long[] { 0x4f9f8c, 0x2f7468 }, new long[] { 0x8580ac, 0xd8b050 }
+            new long[] { 0x7b983c, 0x4c7432 }, new long[] { 0x82993e, 0x356a3c }, new long[] { 0xa04e2b, 0x5e3897 }, new long[] { 0x5f7294, 0xa8413f }, new long[] { 0x3f6b3a, 0x28563f },
+            new long[] { 0x7650bd, 0x4b3090 }, new long[] { 0x2f8a7d, 0xbb7f40 }, new long[] { 0x5f4694, 0xbb7f40 }, new long[] { 0x3f8472, 0x246464 }, new long[] { 0x857ca3, 0xb48745 }
         };
 
         // --- What flies ---
@@ -550,23 +550,24 @@ namespace Drakepg
                 wallOf = fight.WallSize;
                 void Stand(bool pointed, float x, float lane, float size, float count, float wait)
                 {
-                    var p = Raise(PaperShape.Rocks, line + x, RoadStage.Y(lane) + 10, size, Stones, 1, Behind + 2 + wall.Count, count, wait: wait, more: new Vector4(pointed ? 1 : 0, 0), up: .05f);
+                    var p = Raise(PaperShape.Rocks, line + x, RoadStage.Y(lane) + 4, size, Stones, 1, Behind + 2 + wall.Count, count, wait: wait, more: new Vector4(pointed ? 1 : 0, 0), up: .05f);
                     p.Held = true;
                     wall.Add((p, new Vector2(x, 0)));
                 }
                 if (wallOf >= RoadFight.Round)
                 {
-                    Stand(true, 34, -1.1f, 228, 5, 0);
-                    Stand(true, 6, -.2f, 190, 4, .04f);
-                    Stand(true, 58, .3f, 205, 5, .07f);
-                    Stand(true, 26, 1.2f, 150, 5, .10f);
+                    // (It stands behind him: its foot is no lower on the road than his feet, or he would hang before it.)
+                    Stand(true, 34, -1.2f, 228, 5, 0);
+                    Stand(true, 6, -.7f, 190, 4, .04f);
+                    Stand(true, 58, -.4f, 205, 5, .07f);
+                    Stand(true, 26, .1f, 150, 5, .10f);
                 }
                 else
                 {
                     // One slab that hides nobody, then a taller one before it, then a rampart.
-                    if (wallOf == 3) Stand(false, 40, -1.2f, 218, 5, 0);
-                    if (wallOf >= 2) Stand(false, 24, -.4f, wallOf == 3 ? 196 : 184, 4, 0);
-                    Stand(false, 36, .7f, 146 + 8 * wallOf, 3, wallOf > 1 ? .03f : 0);
+                    if (wallOf == 3) Stand(false, 40, -1.1f, 218, 5, 0);
+                    if (wallOf >= 2) Stand(false, 24, -.6f, wallOf == 3 ? 196 : 184, 4, 0);
+                    Stand(false, 36, 0, 146 + 8 * wallOf, 3, wallOf > 1 ? .03f : 0);
                 }
             }
             // While none stands its place goes with the one in front: a blow may break on the next one before it is drawn.

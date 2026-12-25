@@ -3,10 +3,11 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    /// <summary>A bar over somebody on the road: the full part, and behind it what he has just lost, running after.</summary>
+    /// <summary>A bar over somebody on the road: the full part, and behind it what he has just lost, running after. Flat, with straight corners (2026-12-25, evening:
+    /// round ones with a light along their top belong to a phone).</summary>
     internal sealed class RoadBar
     {
-        public static readonly Color Foe = Design.Hex(0xe8593c);
+        public static readonly Color Foe = Design.Hex(0xcf4a38);
         public readonly VisualElement Box;
         readonly VisualElement fill, lost;
         readonly float wide, frame;
@@ -15,16 +16,16 @@ namespace Drakepg
         public RoadBar(VisualElement parent, float wide, float high)
         {
             this.wide = wide;
-            // Ink all round, and in it one solid colour with a lighter step along its top.
-            frame = high < 7 ? 1.6f : 2;
+            // Ink all round, and in it one solid colour.
+            frame = high < 7 ? 1.6f : 1.8f;
             // (What it is used for is said before it is on the panel.)
-            Box = Ui.Rect(null, 0, 0, wide, high, RoadBody.Ink, high * .3f);
+            Box = Ui.Rect(null, 0, 0, wide, high, RoadKit.Ink, 1);
             Box.usageHints = UsageHints.DynamicTransform;
             Box.pickingMode = PickingMode.Ignore;
             parent.Add(Box);
             float inner = high - 2 * frame;
-            lost = Ui.Rect(null, frame, frame, wide - 2 * frame, inner, new Color(1, .93f, .8f), 1);
-            fill = Ui.Rect(null, frame, frame, wide - 2 * frame, inner, inked, 1);
+            lost = Ui.Rect(null, frame, frame, wide - 2 * frame, inner, new Color(.94f, .87f, .74f));
+            fill = Ui.Rect(null, frame, frame, wide - 2 * frame, inner, inked);
             // Both keep their width and are drawn together towards their left end: a width that changes is laid out and drawn anew every frame.
             foreach (var e in new[] { lost, fill })
             {
@@ -32,9 +33,7 @@ namespace Drakepg
                 e.style.transformOrigin = new TransformOrigin(0, 0);
                 Box.Add(e);
             }
-            var top = Ui.Rect(fill, 0, 0, 0, Mathf.Max(1, inner * .36f), new Color(1, 1, 1, .38f), 1);
-            top.style.width = Length.Percent(100);
-            lost.pickingMode = fill.pickingMode = top.pickingMode = PickingMode.Ignore;
+            lost.pickingMode = fill.pickingMode = PickingMode.Ignore;
         }
 
         public void Set(float part, Color c, float dt)
@@ -62,7 +61,7 @@ namespace Drakepg
                 shone = value;
                 if (shine == null)
                 {
-                    shine = Ui.Rect(Box, frame, frame, wide - 2 * frame, Box.style.height.value.value - 2 * frame, Color.white, 1);
+                    shine = Ui.Rect(Box, frame, frame, wide - 2 * frame, Box.style.height.value.value - 2 * frame, Color.white);
                     shine.pickingMode = PickingMode.Ignore;
                 }
                 shine.style.opacity = value;

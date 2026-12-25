@@ -43,14 +43,14 @@ shows what the block under the pointer would hit. Then
 click 640 610
 wait 1.5
 ```
-casts it, and the strip shows the cast. On the road the blocks lie along y 636, the first at x 217, each 106 further, and the keys 1 to 9 press them too. After a fight a board stays until one presses: "Town" (168 567), "Heroes" (389 567) or the red button (660 567).
+casts it, and the strip shows the cast. On the road the blocks lie along y 634, the first at x 336, each 76 further, and the keys 1 to 9 written under them press them too. After a fight a board stays until one presses: "Town" (153 540), "Heroes" (315 540) or the red banner (670 540).
 
-Between two fights every page has the same bar along its foot: Town (82 660), Heroes (206 660, or the key H), Shop (330 660, locked until three fights are fought), Tree (454 660), Map (578 660) and the red button (1110 655, or Space in the town), which begins the next fight. A green word over a place says that something can be done there. The menu is at 1208 37 on every page, "Back" on a page of cards at 1210 37 (or Escape); Escape or a right click leads from a page to the town.
+Between two fights every page has the same strip along its top: Town (62 21), Heroes (172 21, or the key H), Shop (281 21, locked until three fights are fought), Tree (379 21), Map (474 21), and at the lower right the red banner (1128 672, or Space in the town), which begins the next fight. A small green word under a place says that something can be done there. The menu is at 1232 21 on every page, "Back" on a page of cards at 1236 21 (or Escape); Escape or a right click leads from a page to the town.
 
-- **Town:** a press on a hero (the three at x 100, 250 and 413, y 460; whoever is at home at x 768, 912 or 1058, y 460) opens his page, one on the shop (1180 420) or the tree (700 330) theirs.
-- **Tree:** a gold button on the board at the right (1064 430) when a new hero can be chosen: cards with "Choose" (or "Take Thorn" when only one is left, 640 495). Whom one takes is asked about at once, "Who goes home?": four cards, "Send home" on each (x 205, 495, 785, 1075, y 490), the first one is the new hero himself.
-- **Heroes:** all six along the top (y 87, x 83, 215, 350, 502, 635, 787); at the left his numbers, the gold "Level up" (158 419) and "Swap out" or "Take along" (158 537); at the right his blocks (y 207, x 943, 1064, 1184) and the round one (1063 317), which he shows on the road when they are pressed, his two weapons (y 416, x 973 and 1155) and his talent (1063 510, from level 3).
-- **Shop:** six cards (x 186, 437, 686, y 233 and 453), the chosen one on the board at the right with "Buy" (1064 513), or "To the tree" for a hero who is not here yet (1064 527).
-- **Map:** ten heads, fight 1 at the lower left; a press chooses one, and a won one then has "Fight again" on the board at the right (1064 523).
+- **Town:** a press on a hero (the three at x 110, 270 and 412, y 465; whoever is at home at x 752, 904 or 1056, y 470) opens his page, one on the shop (1180 420) or the tree (700 330) theirs.
+- **Tree:** a gold button on the board at the right (1064 334) when a new hero can be chosen: cards with "Choose" (or "Take Thorn" when only one is left, 640 504). Whom one takes is asked about at once, "Who goes home?": four cards, "Send home" on each (x 205, 495, 785, 1075, y 484), the first one is the new hero himself.
+- **Heroes:** all six along the top (y 133, x 83, 216, 348, 501, 635, 787); at the left his numbers, the gold "Level up" (157 445) and "Swap out" or "Take along" (157 556); at the right his blocks (y 200, x 944, 1064, 1184) and the round one (1063 317), which he shows on the road when they are pressed, his two weapons (y 428, x 973 and 1153) and his talents (1064 513 from level 3, 1064 563 from level 7).
+- **Shop:** six cards (x 171, 432, 693, y 216 and 516), the chosen one on the board at the right with "Buy" (1064 530), or "To the tree" for a hero who is not here yet (the same place).
+- **Map:** ten heads, fight 1 at the lower left; a press chooses one, and a won one then has "Fight again" on the board at the right (1064 536).
 
 In the Old climb (menu, "Old climb", then "Play") they lie along y 610, the first at x 182, each 93 further. `play S` knows only that one: on the road it presses nothing.

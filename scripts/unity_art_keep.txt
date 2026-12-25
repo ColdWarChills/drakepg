@@ -523,3 +523,10 @@ ui_town_chain_1
 ui_town_chain_2
 # kit, 2026-12-25
 ui_tree_shade
+# the strip along the top, 2026-12-25
+ui_ln_town
+ui_ln_heroes
+ui_ln_shop
+ui_ln_tree
+ui_ln_fights
+ui_ln_lock

@@ -2,10 +2,12 @@
 """The wood and the fen the heroes' road goes through, drawn in ink and flat colour (2026-12-25, his "it looks like it's a 5 year old kindergarden
 project"; the day before they were bare sheets of card). Three rows of trees: the farthest a flat shape without a line, each nearer row darker, with
 more in it (bark, knots, moss, ivy, broken boughs) and with a line round it that is thicker and darker. Then what hangs into the picture from above,
-the plants and things at the road's edge, the two gates the giants stand before, and the road itself. Drawn by hand
-here on the table of scripts/climb_cut.py; the line round everything and its light come last, from scripts/climb_ink.py.
+the plants and things at the road's edge, the two gates the giants stand before, and the road itself. The colours are quiet since the evening of that
+day (his "still very mobiley, maybe slightly too childish"): grey-green and brown wood, a dull earth road, few leaves, so that the heroes are the only
+strong colour in the fight. Drawn by hand here on the table of scripts/climb_cut.py; the line round everything and its light come last, from
+scripts/climb_ink.py.
 
-  python scripts/climb_wood.py                 all of it into src/assets/art, half a minute (then run unity_art.py)
+  python scripts/climb_wood.py                 all of it into src/assets/art, a minute (then run unity_art.py)
   python scripts/climb_wood.py some gate fern  only the keys with these words in them
   python scripts/climb_wood.py look <folder>   everything side by side, from the pictures that are there
 
@@ -13,7 +15,7 @@ What it makes (Game/Fx/RoadStage.cs has the rows, Resources/Fx/PaperRoad.shader 
   cut_wood_far_1 to 5, _mid_, _near_    the bare trees          cut_wood_top_1 to 3, cut_fen_top_1, _2     what hangs in from above
   cut_fen_far_1, _2, _mid_, _near_ 1-3  the willows             cut_wood_gate, cut_fen_gate                the gates
   cut_wood_fern_ bush_ grass_ stump rocks_ log fence mark, cut_fen_reeds_ tails_ grass_ stump post_ log    at the road's edge
-  cut_wood_road, cut_fen_road           the road, four strips
+  cut_wood_road, cut_fen_road           the road and the ground under it, on which the row of blocks lies: four strips
 """
 import math
 import sys
@@ -31,9 +33,12 @@ from climb_ink import inked, shift  # noqa: E402
 ART = HERE.parent / "src" / "assets" / "art"
 INK = "1a1322"
 # The rows' colours: the trunk, its lit plane, the light on that; its line. Far, middle, near.
-WOOD = {"far": ["234d68"], "mid": ["22375a", "2b456a", "365479"], "near": ["33284f", "473567", "5d4580"]}
-FEN = {"far": ["1b4f5e"], "mid": ["1b4050", "245767", "2e6b74"], "near": ["2a3444", "3a4a56", "506368"]}
-LINE = {"far": (0, INK), "mid": (1.5, "14203a"), "near": (2.5, INK)}
+# Greyed since the evening of 2026-12-25 (his "still very mobiley, maybe slightly too childish"): no blue, violet or pink wood, the figures are the colour.
+WOOD = {"far": ["42605f"], "mid": ["2a3f45", "35505a", "456068"], "near": ["2b2634", "3b3344", "544a5b"]}
+FEN = {"far": ["355853"], "mid": ["284344", "365452", "476763"], "near": ["2b2f39", "3b424a", "535d5e"]}
+LINE = {"far": (0, INK), "mid": (1.5, "17252c"), "near": (2.5, INK)}
+# What grows on them: ivy and vines, the moss, the last leaves in the twigs.
+IVY, IVY_MID, MOSS, MOSS_MID, LAST = ["28483f", "355a49", "4a7053"], ["2c4a4c", "365856"], "4d6345", "3f5f56", ["6b3a3c", "55303a"]
 
 
 def shade(c, f=.68):
@@ -335,7 +340,7 @@ def tree(kind, row):
         t.put(whole, tones[0], line=0, inside=over)
         return done(t, 0)
     in_ = 1.5 if near else 1.0
-    leaf_ = ["2a6457", "357a63"] if near else ["244f5e", "2b5c66"]
+    leaf_ = IVY[:2] if near else IVY_MID
     # Its own leaves and vines hang behind the boughs and before them.
     for n, (i, f, long) in enumerate(spec["vines"]):
         if near or n == 0:
@@ -366,22 +371,22 @@ def tree(kind, row):
             t.put(oval(x + a * w, b - c * h, rx * w * 1.30, ry * h * .78, 40, .10, 3), tones[1], line=in_, lit=1.6)
             t.put(oval(x + a * w - 1, b - c * h + 1.5, rx * w * .92, ry * h * .56, 40, .10, 3), hexed(mix(ink(tones[0]), ink("0c0a18"), .72)), line=in_ * .8)
     for i, f, side, long, thick in spec["stubs"]:
-        stub(t, main[i], f, side, long, thick, tones[0], tones[2] if not near else "8a6a86")
+        stub(t, main[i], f, side, long, thick, tones[0], tones[2] if not near else "857273")
     for i, a, c in spec["moss"]:
         lift = -main[i].w[int((a + c) / 2 * (len(main[i].c) - 1))] * .36
-        moss(t, main[i].at(a) + (0, lift), main[i].at(c) + (0, lift * .8), 11 if near else 9, "3c7a56" if near else "2c5f64", rnd)
+        moss(t, main[i].at(a) + (0, lift), main[i].at(c) + (0, lift * .8), 11 if near else 9, MOSS if near else MOSS_MID, rnd)
     if near:
         i, a, c = spec["ivy"]
-        ivy(t, main[i], rnd, a, c, ["2a6457", "357a63", "47906a"], 14, 26)
-        # The last leaves, at the ends of a few twigs.
+        ivy(t, main[i], rnd, a, c, IVY, 14, 26)
+        # The last leaves, at the ends of a few twigs: few and dull, or the wood is a children's picture book.
         for m in main:
             for q in m.polys[1:4]:
                 mid = (q[:len(q) // 2] + q[::-1][:len(q) // 2]) / 2
                 for j, f in enumerate((.52, .70, .84, .97)):
-                    if rnd.random() < .22:
+                    if rnd.random() < .66:
                         continue
                     p, s = mid[int(f * (len(mid) - 1))], -1 if j % 2 else 1
-                    one_leaf(t, p[0], p[1], rnd.uniform(12, 18), rnd.uniform(7, 9), s * rnd.uniform(50, 130), ["7a3f68", "643660"][int(rnd.integers(2))], 1.0)
+                    one_leaf(t, p[0], p[1], rnd.uniform(12, 18), rnd.uniform(7, 9), s * rnd.uniform(50, 130), LAST[int(rnd.integers(2))], 1.0)
     return done(t, line, edge)
 
 
@@ -435,11 +440,11 @@ def willow(kind, row):
     """A willow: a bent trunk with roots, and long curtains of leaves."""
     w, h, far, near = 380, 420, row == "far", row == "near"
     tones, (line, edge) = FEN[row], LINE[row]
-    edge = "10242c" if row == "mid" else edge
+    edge = "15272b" if row == "mid" else edge
     t, rnd, x, b, side = Drawing(w, h, 3 if near else 2), np.random.default_rng(12 + kind), w / 2, h - 4, -1 if kind % 2 else 1
     t.line_ink = edge
     over = ground(t, b)
-    green = {"far": [tones[0]] * 3, "mid": ["1c4854", "20535c", "276164"], "near": ["1a464c", "1f5856", "2d6e62"]}[row]
+    green = {"far": [tones[0]] * 3, "mid": ["2b4c4e", "325756", "3d6560"], "near": ["21403f", "2b514a", "3e6653"]}[row]
     in_ = 1.4 if near else 1.0
     wide = (1, .88, 1.08)[kind % 3]
 
@@ -466,12 +471,12 @@ def willow(kind, row):
         p = main[0].at(.30, 0)
         knot(t, p[0], p[1], 11 if near else 8, tones[1])
         if near:
-            moss(t, main[0].at(.10, -.2), main[0].at(.10, -.2) + (w * .10, -6), 10, "3c7a56", rnd)
+            moss(t, main[0].at(.10, -.2), main[0].at(.10, -.2) + (w * .10, -6), 10, MOSS, rnd)
     curtain(-.20, .82, .13, .33, 6, 1)
     curtain(.20, .76, .13, .37, 6, 1)
     curtain(.01, .90, .13, .25, 6, 2)
     if not far:
-        mound(t, x, b, w * .40, [shade(green[0], .8), green[0], green[1]], rnd)
+        mound(t, x, b, w * .40, [hexed(ink(green[0]) * .82), green[0], green[1]], rnd)
     return done(t, line, edge)
 
 
@@ -480,27 +485,27 @@ def willow(kind, row):
 def canopy(kind, place):
     w, h, rnd = 560, 200, np.random.default_rng(70 + kind + 10 * place)
     t = Drawing(w, h, 3)
-    t.line_ink = "0b1020"
+    t.line_ink = "0c1016"
     if place == 0:
-        tones = ["131d38", "1a2947", "223658"]
+        tones = ["161d28", "1e2934", "2a3841"]
         for x, long in ((90 + 40 * kind, 104), (236 - 30 * kind, 132), (404, 92 + 14 * kind)):
             vine(t, x, 30, long, rnd, tones[1:], 8 * (-1) ** kind, 13)
         for i, x in enumerate(np.linspace(74, w - 74, 6)):
             leaves(t, x + rnd.uniform(-8, 8), 14 + 12 * rnd.random(), 62, 34 + 30 * rnd.random(), rnd, tones, 26, 1.1, up=-.5)
     else:
-        tones = ["0f2530", "15323c", "1c4048"]
+        tones = ["13242a", "1a3034", "243f3f"]
         for i, x in enumerate(np.linspace(64, w - 64, 6)):
-            strands(t, x + rnd.uniform(-14, 14), 0, 46, 64 + 80 * rnd.random(), 5, tones[i % 2], rnd, 1.0, "0a141c", tip=.2, plain=True)
+            strands(t, x + rnd.uniform(-14, 14), 0, 46, 64 + 80 * rnd.random(), 5, tones[i % 2], rnd, 1.0, "0a1216", tip=.2, plain=True)
         for x in np.linspace(70, w - 70, 4):
-            strands(t, x + rnd.uniform(-10, 10), -6, 54, 38 + 20 * rnd.random(), 6, tones[2], rnd, 1.0, "0a141c", tip=.2, plain=True)
+            strands(t, x + rnd.uniform(-10, 10), -6, 54, 38 + 20 * rnd.random(), 6, tones[2], rnd, 1.0, "0a1216", tip=.2, plain=True)
     return done(t, 0)
 
 
 # --- At the road's edge: as big as they stand there ---
 
-GREEN = ["1f4f4a", "2a6a55", "3f8460"]
-SEDGE = ["1d4f50", "2b6d62", "4a8a6c"]
-WOODEN = ["5b4252", "775a5e", "9a7a6c"]
+GREEN = ["28473f", "375c49", "4d7354"]
+SEDGE = ["274a48", "3a6254", "587a5a"]
+WOODEN = ["4d3d41", "66524f", "887161"]
 
 
 def fern(seed=1, n=9, w=190, h=112):
@@ -550,12 +555,12 @@ def grass(tones, seed=1, w=120, h=84, heads=3, n=15):
     for i in range(heads):
         u = (i - (heads - 1) / 2) * 1.0
         q = [(x + u * 9, b), (x + u * 15, b - h * .5), (x + u * 24 + 5, b - h * (.90 - .08 * abs(u)))]
-        t.put(strip(q, [2.2, 1.8, 1.2]), "8d7f5c", line=1.0)
+        t.put(strip(q, [2.2, 1.8, 1.2]), "7d7255", line=1.0)
         c = curve(q, 20, closed=False)
         for f in np.linspace(.72, 1, 6):
             p = c[int(f * (len(c) - 1))]
             for s in (-1, 1):
-                t.put(turned(leaf(9, 4.4, 0)[0], 20 + s * 26, to=p), "a8935f", line=.9)
+                t.put(turned(leaf(9, 4.4, 0)[0], 20 + s * 26, to=p), "958559", line=.9)
     blades(t, x, b, n, h * .78, w * .40, tones, rnd, 5.4, 1.2)
     blades(t, x, b, 7, h * .42, w * .46, tones[-2:], rnd, 5, 1.2)
     return done(t, 1.4)
@@ -576,7 +581,7 @@ def reeds(tones, seed=1, w=130, h=132, tails=0):
         t.put(strip(q, [3, 2.6, 1.6]), tones[2], line=1.2)
         c = curve(q, 20, closed=False)
         a, e = c[int(len(c) * .70)], c[int(len(c) * .88)]
-        t.put(strip([tuple(a), tuple((a + e) / 2), tuple(e)], [9, 10.5, 8]), "7a4c3c", line=1.5, side=3, lit=1.6)
+        t.put(strip([tuple(a), tuple((a + e) / 2), tuple(e)], [9, 10.5, 8]), "6a4638", line=1.5, side=3, lit=1.6)
     blades(t, x, b, 9, h * .34, w * .44, tones[:2], rnd, 5.4, 1.2)
     return done(t, 1.4)
 
@@ -594,7 +599,7 @@ def stump(place, w=136, h=78):
         t.put(oval(x + 1, b - 54, 34 * f, 10.5 * f, 36, .05, 4), shade(e, .74), line=0)
         t.put(oval(x + 1, b - 54, 34 * f - 1.3, 10.5 * f - 1.1, 36, .05, 4), e, line=0)
     t.stroke([(x + 4, b - 54), (x + 16, b - 50), (x + 26, b - 49)], 1.4)
-    moss(t, (x - 38, b - 44), (x - 6, b - 45), 15, "3c7a56" if place == 0 else "3f8460", rnd)
+    moss(t, (x - 38, b - 44), (x - 6, b - 45), 15, MOSS, rnd)
     blades(t, x - 44, b, 6, 24, 16, GREEN if place == 0 else SEDGE, rnd, 4.4, 1.2)
     blades(t, x + 48, b, 5, 18, 12, GREEN if place == 0 else SEDGE, rnd, 4.4, 1.2)
     return done(t, 2.2)
@@ -619,14 +624,14 @@ def rocks(kind, w=130, h=62):
     """Stones beside the road, moss on the biggest."""
     rnd, t, b = np.random.default_rng(21 + kind), Drawing(w, h, 3), h - 3
     if kind == 0:
-        rock(t, 48, b, 66, 50, "686a7e", rnd)
-        rock(t, 94, b, 46, 30, "5a5c72", rnd, 1)
-        rock(t, 17, b, 24, 15, "5a5c72", rnd, 0)
-        moss(t, (28, b - 45), (62, b - 47), 13, "3c7a56", rnd)
+        rock(t, 48, b, 66, 50, "64646d", rnd)
+        rock(t, 94, b, 46, 30, "565760", rnd, 1)
+        rock(t, 17, b, 24, 15, "565760", rnd, 0)
+        moss(t, (28, b - 45), (62, b - 47), 13, MOSS, rnd)
     else:
-        rock(t, 84, b, 58, 40, "62647a", rnd)
-        rock(t, 38, b, 50, 27, "6e7084", rnd, 1)
-        moss(t, (66, b - 35), (96, b - 37), 11, "3c7a56", rnd)
+        rock(t, 84, b, 58, 40, "5e5f68", rnd)
+        rock(t, 38, b, 50, 27, "696a72", rnd, 1)
+        moss(t, (66, b - 35), (96, b - 37), 11, MOSS, rnd)
     blades(t, w * .55, b, 7, 20, 18, GREEN, rnd, 4.2, 1.2)
     blades(t, w * .92, b, 5, 16, 9, GREEN, rnd, 4.2, 1.2)
     return done(t, 2.2)
@@ -647,7 +652,7 @@ def log(place, w=216, h=64):
     for f in (.66, .32):
         t.put(oval(184, y - 2, 10 * f, r * f, 30, .04, 3), shade(e, .74), line=0)
         t.put(oval(184, y - 2, 10 * f - 1.1, r * f - 1.3, 30, .04, 3), e, line=0)
-    moss(t, (88, y - 17), (146, y - 18), 15, "3c7a56", rnd)
+    moss(t, (88, y - 17), (146, y - 18), 15, MOSS, rnd)
     tones = GREEN if place == 0 else SEDGE
     for x, n, high in ((14, 7, 26), (118, 7, 17), (200, 7, 22)):
         blades(t, x, b, n, high, 15, tones, rnd, 4.4, 1.2)
@@ -712,14 +717,14 @@ def post(kind, w=112, h=128):
         t.put(l.polys, a, line=1.4, side=6, lit=1.6, inside=over)
         bark(t, l, rnd, 6, .04, .96, 1.3)
         t.put(oval(x + lean, b - high, wide * .47, 4.2, 26), e, line=1.5, side=1.6)
-        moss(t, (x + lean - wide * .55, b - high + 7), (x + lean + wide * .30, b - high + 5), 12, "3f8460", rnd)
+        moss(t, (x + lean - wide * .55, b - high + 7), (x + lean + wide * .30, b - high + 5), 12, MOSS, rnd)
         tops.append(l.at(.62))
     p, q = sorted((tuple(v) for v in tops))
     way = [p, ((p[0] + q[0]) / 2, max(p[1], q[1]) + 17), q]
-    t.put(strip(way, [4.4, 4.4, 4.4]), "a08a62", line=1.4)
+    t.put(strip(way, [4.4, 4.4, 4.4]), "877756", line=1.4)
     for v in (p, q):
         for j in (-4, 0, 4):
-            t.put(strip([(v[0] - 11, v[1] + j + 1), (v[0], v[1] + j + 2.4), (v[0] + 11, v[1] + j - 1)], [3.8, 4, 3.8]), "a08a62", line=1.2)
+            t.put(strip([(v[0] - 11, v[1] + j + 1), (v[0], v[1] + j + 2.4), (v[0] + 11, v[1] + j - 1)], [3.8, 4, 3.8]), "877756", line=1.2)
     for x, n, high in ((14, 7, 34), (54, 7, 24), (98, 7, 38)):
         blades(t, x, b, n, high, 14, SEDGE, rnd, 4.8, 1.2)
     return done(t, 2.2)
@@ -739,7 +744,7 @@ def bramble(t, pts, wide, tone, rnd, every=26, tones=None):
     n = max(2, int(len(l.c) * np.mean(np.linalg.norm(np.diff(l.c, axis=0), axis=1)) / every))
     for i in range(n):
         f, s = (i + .5) / n, -1 if i % 2 else 1
-        thorn(t, l.at(f, s * .3), l.turn(f) + s * 74, wide * 1.25, wide * .85, "9a7a7c")
+        thorn(t, l.at(f, s * .3), l.turn(f) + s * 74, wide * 1.25, wide * .85, "85736a")
     t.put(l.polys, tone, line=1.8, side=wide * .30, lit=1.5)
     bark(t, l, rnd, 3, .03, .95, 1.1)
     if tones:
@@ -753,8 +758,8 @@ def gate(kind, w=680, h=560):
     """Two old trunks that lean together over the dark. The wood's is wound with thorns; the fen's are bog oaks with a log laid over them."""
     t, x, b, rnd = Drawing(w, h, 3), w / 2, h - 4, np.random.default_rng(7 + kind)
     over = ground(t, b)
-    tones = ["33254a", "46325c", "5f4570"] if kind == 0 else ["2c3a44", "3b4e55", "526a68"]
-    dark = ["1a1430", "130e24", "0c0918"] if kind == 0 else ["132a34", "0e2029", "0a161e"]
+    tones = ["2d2633", "3f3643", "5a4d57"] if kind == 0 else ["2b343a", "3b484b", "54625e"]
+    dark = ["262a31", "1c2027", "14171d"] if kind == 0 else ["1f3034", "17262b", "111c21"]
     u = np.linspace(math.pi, 0, 40)
     for rx, top, c in ((176, 392, dark[0]), (146, 344, dark[1]), (112, 290, dark[2])):
         t.put(np.concatenate([[(x - rx, b)], np.stack([x + rx * np.cos(u), b - top + rx * 1.02 - rx * 1.02 * np.sin(u)], 1), [(x + rx, b)]]), c, line=0)
@@ -771,7 +776,7 @@ def gate(kind, w=680, h=560):
                         [(.46, s, 116, 30, .16), (.62, s, 120, 26, .14), (.74, -s, 70, 18, .1), (.84, s, 80, 18, .1)])
             foot = [strip([(x + s * p, b - 46), (x + s * (p + q) / 2, b - 20), (x + s * q, b + 8)], [40, 30, 5]) for p, q in ((236, 326), (206, 146), (226, 262))]
             for f, e in ((.22, -1), (.31, 1), (.40, -1), (.52, 1), (.58, -1), (.70, -1), (.80, 1)):
-                thorn(t, main.at(f, e * .40), main.turn(f) + e * 68, 40, 24, "94757e")
+                thorn(t, main.at(f, e * .40), main.turn(f) + e * 68, 40, 24, "85736a")
             t.put(main.polys + foot, tones[0], line=1.4, side=17, lit=2.2, bright=tones[2], inside=over)
             face = Limb(at([(228 * k, 0), (200 * k, 84), (194, 190), (160, 296), (96, 368)], s), [30, 34, 32, 24, 3])
             t.put(face.polys, tones[1], line=1.1, side=5, edge=shade(tones[0], .6), inside=over, on=True)
@@ -779,13 +784,13 @@ def gate(kind, w=680, h=560):
             bark(t, main, rnd, 5, .04, .6, 2, tones[2])
             p = main.at(.34, -.05)
             knot(t, p[0], p[1], 17, tones[1])
-            stub(t, main, .20, s, 34, 26, tones[0], "8f6c80")
-        plum = ["352043", "4a2a4e", "643a5a"]
+            stub(t, main, .20, s, 34, 26, tones[0], "857273")
+        plum = ["2f2228", "412b30", "553a3a"]
         for px, py, rx, ry in ((-262, 372, 58, 34), (252, 388, 66, 40), (-168, 432, 84, 46), (-46, 478, 88, 40), (92, 466, 92, 46), (188, 420, 62, 38)):
             leaves(t, x + px, b - py, rx, ry, rnd, plum, 30, 1.6, up=.3)
-        bramble(t, [(x - 300, b - 8), (x - 236, b - 120), (x - 168, b - 214), (x - 214, b - 330), (x - 140, b - 400)], 17, "6b4256", rnd, 34, ["5a3358", "74405f"])
-        bramble(t, [(x + 296, b - 4), (x + 262, b - 90), (x + 186, b - 150), (x + 212, b - 270), (x + 146, b - 372)], 17, "6b4256", rnd, 34, ["5a3358", "74405f"])
-        bramble(t, [(x - 176, b - 372), (x - 70, b - 338), (x + 50, b - 372), (x + 170, b - 350)], 15, "6b4256", rnd, 32)
+        bramble(t, [(x - 300, b - 8), (x - 236, b - 120), (x - 168, b - 214), (x - 214, b - 330), (x - 140, b - 400)], 17, "574146", rnd, 34, LAST)
+        bramble(t, [(x + 296, b - 4), (x + 262, b - 90), (x + 186, b - 150), (x + 212, b - 270), (x + 146, b - 372)], 17, "574146", rnd, 34, LAST)
+        bramble(t, [(x - 176, b - 372), (x - 70, b - 338), (x + 50, b - 372), (x + 170, b - 350)], 15, "574146", rnd, 32)
         for px, high in ((-318, 34), (-196, 26), (-150, 20), (158, 22), (206, 28), (322, 32)):
             blades(t, x + px, b, 9, high, 20, GREEN[:2], rnd, 5.6, 1.4)
         return done(t, 3)
@@ -804,13 +809,13 @@ def gate(kind, w=680, h=560):
         p = main.at(.40, -.04)
         knot(t, p[0], p[1], 17, tones[1])
         stub(t, main, .24, s, 36, 26, tones[0], "7d8a78")
-    green = ["1a464c", "1f5856", "2d6e62"]
+    green = ["21403f", "2b514a", "3e6653"]
     for px, py, r, long in ((-262, 300, 44, 150), (262, 306, 44, 156)):
         strands(t, x + px, b - py, r, long, 7, green[0], rnd, 1.5, INK)
     # The log over them, a thinner one under it, tied with rope.
-    for y, ends, wide, c in ((334, (-216, 214), 26, "3a4a4e"), (398, (-300, 296), 50, "47585a")):
+    for y, ends, wide, c in ((334, (-216, 214), 26, "384346"), (398, (-300, 296), 50, "454f4f")):
         l = Limb([(x + ends[0], b - y + 8), (x - 80, b - y - 5), (x + 90, b - y - 3), (x + ends[1], b - y + 6)], [wide * .9, wide, wide, wide * .92])
-        t.put(l.polys, c, line=2.2, side=wide * .28, lit=2.4, bright="6c8078")
+        t.put(l.polys, c, line=2.2, side=wide * .28, lit=2.4, bright="68756c")
         bark(t, l, rnd, 7, .03, .95, 1.6)
         for f in (.02, .98):
             p = l.at(f)
@@ -818,10 +823,10 @@ def gate(kind, w=680, h=560):
             t.put(oval(p[0], p[1], wide * .10, wide * .24, 24), shade("7d8a78", .7), line=0)
     for px, y in ((-176, 398), (172, 398)):
         for j in range(5):
-            t.put(strip([(x + px - 26 + j * 11, b - y - 30), (x + px - 24 + j * 11, b - y), (x + px - 28 + j * 11, b - y + 34)], [8, 8.4, 8]), "9a845e", line=1.6, side=2.4)
-        t.put(strip([(x + px + 14, b - y + 30), (x + px + 20, b - y + 54), (x + px + 14, b - y + 78)], [6, 5.4, 4]), "9a845e", line=1.5)
-    moss(t, (x - 120, b - 424), (x - 30, b - 427), 24, "3f8460", rnd, 1.7)
-    moss(t, (x + 46, b - 424), (x + 116, b - 421), 21, "3f8460", rnd, 1.7)
+            t.put(strip([(x + px - 26 + j * 11, b - y - 30), (x + px - 24 + j * 11, b - y), (x + px - 28 + j * 11, b - y + 34)], [8, 8.4, 8]), "7f7053", line=1.6, side=2.4)
+        t.put(strip([(x + px + 14, b - y + 30), (x + px + 20, b - y + 54), (x + px + 14, b - y + 78)], [6, 5.4, 4]), "7f7053", line=1.5)
+    moss(t, (x - 120, b - 424), (x - 30, b - 427), 24, MOSS, rnd, 1.7)
+    moss(t, (x + 46, b - 424), (x + 116, b - 421), 21, MOSS, rnd, 1.7)
     for px, py, r, long, c in ((-92, 372, 34, 78, 1), (4, 376, 40, 58, 0), (94, 372, 34, 84, 1), (-286, 384, 36, 160, 1), (284, 386, 36, 150, 1), (-232, 396, 26, 116, 2), (228, 398, 28, 96, 2)):
         strands(t, x + px, b - py, r, long, 6, green[c], rnd, 1.5, INK)
     for px, high in ((-322, 62), (-276, 44), (-160, 34), (-190, 50), (186, 48), (156, 32), (286, 48), (326, 66)):
@@ -832,16 +837,23 @@ def gate(kind, w=680, h=560):
 # --- The road ---
 # One strip of ROAD px that joins its own beginning, from `TOP` down (stage px, as in Game/Fx/RoadStage.cs), cut into three rows of one picture; the
 # fourth row is what lies under it, down to the edge of the screen. Resources/Fx/PaperRoad.shader lays them side by side. A row has a few px of its neighbours at
-# both ends, so nothing shows where they meet.
-ROAD, TOP, DEEP, EDGE, SEAM = 3048, 404, 256, 200, 8
-FAR, NEAR = 448, 560
+# both ends, so nothing shows where they meet. The fourth row comes back every ROAD / 3, twice in one picture: so nothing in it draws the eye, and
+# whatever goes down into it (roots, piles) crosses its upper edge at the same places in all three rows (CROSS).
+# Since 2026-12-25, evening, there is no wooden floor under the blocks any more: from the wall down it is the ground they lie on, calm and dark.
+ROAD, TOP, DEEP, EDGE, SEAM, ROOM = 3048, 404, 256, 200, 8, 16
+FAR, NEAR, CROSS = 448, 560, 660
 
 
 class Lane(Drawing):
-    """The strip with some room at both ends: whatever stands near one end is drawn at the other one too."""
-    def __init__(self, long):
-        super().__init__(long + 2 * EDGE, DEEP, 2)
-        self.long = long
+    """The strip with some room at both ends: whatever stands near one end is drawn at the other one too. And with some over and under it, so that
+    a thing which goes on in the next row has no edge there. Heights are counted from `top`, stage px."""
+    def __init__(self, long, top=TOP):
+        super().__init__(long + 2 * EDGE, DEEP + 2 * ROOM, 2)
+        self.long, self.top = long, top
+
+    def put(self, polys, *a, **k):
+        polys = polys if isinstance(polys, list) else [polys]
+        super().put([np.asarray(p, float) + (0, ROOM) for p in polys], *a, **k)
 
     def swell(self, x, *waves):
         """A line that wavers and joins its own beginning: (how high, how often along the strip, where it begins)."""
@@ -851,7 +863,13 @@ class Lane(Drawing):
         """All along the strip, between two lines."""
         x = np.arange(-EDGE - 8, self.long + EDGE + 9, 4.0)
         a, b = np.broadcast_to(top(x), x.shape), np.broadcast_to(low(x), x.shape)
-        self.put(np.concatenate([np.stack([x + EDGE, a - TOP], 1), np.stack([x + EDGE, b - TOP], 1)[::-1]]), colour, line=line, **k)
+        self.put(np.concatenate([np.stack([x + EDGE, a - self.top], 1), np.stack([x + EDGE, b - self.top], 1)[::-1]]), colour, line=line, **k)
+
+    def below(self, line):
+        """Where on the table it is lower than this line."""
+        x = np.arange(self.W) / self.k - EDGE
+        y = np.arange(self.H)[:, None] / self.k - ROOM + self.top
+        return np.clip((y - np.broadcast_to(line(x), x.shape)) * self.k + .5, 0, 1).astype(np.float32)
 
     def each(self, x, seed, draw):
         """`draw(x on the table, chance)` for one thing at `x` of the strip."""
@@ -863,7 +881,7 @@ class Lane(Drawing):
     def rows(self, n):
         im = self.picture()
         wide = self.long * self.k // n
-        return [im.crop((EDGE * self.k + i * wide - SEAM, 0, EDGE * self.k + (i + 1) * wide + SEAM, DEEP * self.k)) for i in range(n)]
+        return [im.crop((EDGE * self.k + i * wide - SEAM, ROOM * self.k, EDGE * self.k + (i + 1) * wide + SEAM, (ROOM + DEEP) * self.k)) for i in range(n)]
 
 
 def stones(rnd, long, least, most):
@@ -875,15 +893,52 @@ def stones(rnd, long, least, most):
     return zip(np.concatenate([[0], np.cumsum(w)[:-1]]) + w / 2, w)
 
 
-def block(t, x, y, w, h, tone, rnd, line=1.5, lit=2, edge=INK):
-    """A rough stone set in a wall, `y`: its middle."""
-    a = np.linspace(0, 2 * math.pi, 10, endpoint=False) + .3 + rnd.uniform(-.12, .12, 10)
-    c, s, r = np.cos(a), np.sin(a), rnd.uniform(.93, 1.04, 10)
+def block(t, x, y, w, h, tone, rnd, line=1.5, lit=2, edge=INK, plane=.09, crack=.5, inside=None):
+    """A rough stone set in a wall or lying in the earth, `y`: its middle. `plane`: how much lighter its upper face is."""
+    a = np.linspace(0, 2 * math.pi, 10, endpoint=False) + .3 + rnd.uniform(-.14, .14, 10)
+    c, s, r = np.cos(a), np.sin(a), rnd.uniform(.91, 1.04, 10)
     p = np.stack([x + w / 2 * r * np.sign(c) * np.abs(c) ** .55, y + h / 2 * r * np.sign(s) * np.abs(s) ** .55], 1)
-    t.put(curve([tuple(v) for v in p], 4), tone, line=line, side=4.5, lit=lit, edge=edge)
-    if w > 34 and rnd.random() < .5:
-        q = x + rnd.uniform(-.25, .25) * w
-        t.stroke([(q, y - h * .42), (q + 3, y - h * .1), (q - 1, y + h * .16)], 1.1, edge)
+    t.put(curve([tuple(v) for v in p], 4), tone, line=line, side=min(4.5, h * .2), lit=lit, edge=edge, inside=inside)
+    if plane and w > 20 and h > 13:
+        u, v = rnd.uniform(-.32, -.05), rnd.uniform(.02, .16)
+        q = [(x + u * w, y - h * .34), (x + w * .20, y - h * .38), (x + w * .39, y - h * .22), (x + w * .33, y + h * v), (x + (u + .22) * w, y - h * .08)]
+        t.put(curve([(*q[0], 1), q[1], q[2], (*q[3], 1), q[4]], 4), light(tone, plane), line=0, inside=inside)
+    if w > 30 and rnd.random() < crack:
+        q = x + rnd.uniform(-.28, .22) * w
+        t.stroke([(q, y - h * .42), (q + 3, y - h * .12), (q - 1, y + h * .14)], 1.1, edge, inside=inside)
+
+
+# What lies under the wall: earth in layers, each darker than the one over it; the last is the colour the picture ends in (15111b).
+EARTH = [(640, "2f2428"), (690, "271e24"), (742, "201920"), (794, "1a151d"), (842, "15111b")]
+
+
+def layers(t, bands, waves):
+    """The layers as lines on this table: (its line, its colour). No line comes near CROSS, where one row goes over into the other."""
+    return [(lambda x, y=y, i=i: y + t.swell(x, *[(a, n + (i * 2) % 5, f + i * .37) for a, n, f in waves]), c) for i, (y, c) in enumerate(bands)]
+
+
+# How the roots go on in the deep, each in its own way: the root itself from CROSS + 36 on, then what branches off it (for a root that leans to the right).
+DOWN = (([(8, 696), (0, 722), (15, 752), (9, 790)], [([(2, 672), (-14, 694), (-20, 724), (-44, 750), (-50, 772)], (7.5, 6.4, 4.4, 2.8, .8)), ([(5, 702), (28, 718), (36, 744), (60, 760)], (5.6, 4.4, 2.8, .8))]),
+        ([(-3, 694), (6, 712), (1, 730), (6, 748)], []),
+        ([(12, 692), (26, 710), (24, 734), (40, 762)], [([(4, 682), (-6, 706), (-3, 728), (-14, 742)], (5.6, 4.4, 2.6, .8))]))
+
+
+def old_root(t, x, s, big, up, lay, kind, tone="4a393b"):
+    """A root of the wood over the road: it comes out between the wall's stones and goes down into the dark. `s`: the side it leans to, `up`: how it
+    runs over CROSS - 24; under that it is the same wherever it stands. Every layer it goes through takes a part of its colour."""
+    top = [(x + up[0], 562), (x + up[1], 584), (x + up[2], 606), (x + up[3], 622)]
+    low = [(x + 3 * s, 636), (x, 648), (x - s, 660), (x + s, 672)] + [(x + a * s, y) for a, y in DOWN[kind][0]]
+    v = big / 14
+    out = [strip(top + low, [13 * v, 14.5 * v, 14 * v, 13 * v, 12.4 * v, 12 * v, 11.6 * v, 11 * v, 8.8 * v, 6 * v, 3.4 * v, .8], 10)]
+    out += [strip([(x + a * s, y) for a, y in way], [w * v for w in wide], 10) for way, wide in DOWN[kind][1]]
+    out = [p - (0, t.top) for p in out]
+    t.put(out, tone, line=1.4, side=big * .26, lit=1.1)
+    for f in (-.2, .16) if big > 8 else (0,):
+        t.stroke([(x + up[1] + f * big, 590 - t.top), (x + up[3] + f * big, 622 - t.top), (x + 2 * s + f * big, 640 - t.top), (x + f * big, 656 - t.top)], 1.1)
+        t.stroke([(x + f * big, 664 - t.top), (x + DOWN[kind][0][0][0] * s + f * big, 692 - t.top), (x + DOWN[kind][0][1][0] * s + f * big * .5, 714 - t.top)], 1.0)
+    for i, (line, c) in enumerate(lay):
+        if i:
+            t.put(out, hexed(mix(ink(tone), ink(c), (0, .46, .70, .88, 1)[i])), line=0, inside=t.below(line), on=True)
 
 
 def wood_road():
@@ -894,84 +949,142 @@ def wood_road():
     # The grass behind it.
     for i in range(300):
         x = (i + rnd.uniform(0, 1)) * ROAD / 300
-        t.each(x, 1000 + i, lambda X, r: blades(t, X, bank(X - EDGE) - TOP + 5, 5, r.uniform(7, 16), 10, ["1f4a45", "255650"], r, 3.6, 1.5))
-    t.band(bank, lambda x: far(x) + 8, "255650", 0)
-    t.band(lambda x: bank(x) + 10 + t.swell(x, (3, 31, .1), (2, 47, .5)), lambda x: far(x) + 8, "1c423f", 0)
+        t.each(x, 1000 + i, lambda X, r: blades(t, X, bank(X - EDGE) - TOP + 5, 5, r.uniform(7, 16), 10, ["233c38", "2a463e"], r, 3.6, 1.5))
+    t.band(bank, lambda x: far(x) + 8, "2a463e", 0)
+    t.band(lambda x: bank(x) + 10 + t.swell(x, (3, 31, .1), (2, 47, .5)), lambda x: far(x) + 8, "213632", 0)
     for i in range(170):
         x, y = rnd.uniform(0, ROAD), rnd.uniform(2, 13)
-        t.each(x, 2000 + i, lambda X, r: [t.stroke([(X + d, bank(X - EDGE) - TOP + y + 5), (X + d * 1.6, bank(X - EDGE) - TOP + y - 1)], 1.4, "3a7560" if i % 3 else "14302f") for d in (-3, 0, 3)])
-    # Its front: a wall of rough stones, darker the lower.
-    t.band(near, lambda x: 0 * x + TOP + DEEP + 4, "3a2730", 0)
-    t.band(lambda x: 616 + t.swell(x, (3, 13, .2), (2, 37, .1)), lambda x: 0 * x + TOP + DEEP + 4, "281b26", 0)
-    t.band(lambda x: 642 + t.swell(x, (3, 11, .7), (2, 29, .4)), lambda x: 0 * x + TOP + DEEP + 4, "1b1420", 0)
-    walls = (["80604f", "745648", "8a6a55", "6f5a5c"], ["5c4440", "543d3c", "644b44", "51444c"], ["38292f", "33262e", "3e2d32"])
-    n = 0
-    for tones, y, high, least, most, miss in ((walls[0], 580, 23, 30, 62, 0), (walls[1], 605, 22, 26, 58, .07), (walls[2], 632, 20, 28, 56, .34)):
-        for x, w in stones(rnd, ROAD, least, most):
-            n += 1
-            if rnd.random() < miss:
-                continue
-            dy, h, tone = rnd.uniform(-1.5, 1.5), high + rnd.uniform(-3, 1), tones[int(rnd.integers(len(tones)))]
-            t.each(x, 3000 + n, lambda X, r: block(t, X, y + dy + near(x) - NEAR - TOP, w - 3.6, h, tone, r, 1.4, 1.8 if y < 620 else 0))
-    # Under its edge it is dark.
-    t.band(near, lambda x: near(x) + 9 + t.swell(x, (1.2, 41, .3)), "2a1b28", 0)
-    # Roots that come out between the stones.
-    for i, x in enumerate((210, 655, 930, 1410, 1905, 2260, 2790)):
-        def root(X, r, s=1 if i % 2 else -1):
-            y = near(x) - TOP + 4
-            for a, long, w in ((0, 78, 11), (s * 16, 52, 8)):
-                t.put(strip([(X + a, y - 6), (X + a + s * 7, y + long * .3), (X + a - s * 5, y + long * .62), (X + a + s * 15, y + long)], [w, w * .8, w * .55, 1.2]), "5a4152", line=1.5, side=w * .3, lit=1.2)
-        t.each(x, 4000 + i, root)
-    # The road: warm earth, hardly any difference in its tones where they fight.
-    t.band(far, near, "a87443", 2.0)
-    for i in range(46):
-        x, y, w = (i + rnd.uniform(.1, .9)) * ROAD / 46, rnd.uniform(FAR + 24, NEAR - 16), rnd.uniform(60, 190)
-        tone = "b07c49" if i % 2 else "a06d3f"
+        t.each(x, 2000 + i, lambda X, r: [t.stroke([(X + d, bank(X - EDGE) - TOP + y + 5), (X + d * 1.6, bank(X - EDGE) - TOP + y - 1)], 1.4, "42604c" if i % 3 else "182826") for d in (-3, 0, 3)])
+    # Its front: a wall laid without mortar, every stone fitted to the next; it stands in the earth.
+    t.band(near, lambda x: 0 * x + TOP + DEEP + ROOM + 4, "1f171e", 0)
+    lay, n = layers(t, EARTH, ((2.6, 11, .7), (1.8, 29, .4))), 0
+    caps, upper, lower = ["655449", "5d4d47", "6b5a4b", "594f54"], ["534543", "4c3f41", "594a45", "49434a"], ["40363a", "3a3136", "453a3b", "39343b"]
+
+    def stone(x, y, w, h, tones, lit, moss_=False):
+        nonlocal n
+        n += 1
+        tone = tones[int(rnd.integers(len(tones)))]
+
+        def draw(X, r):
+            dy = float(near(x)) - NEAR - TOP
+            block(t, X, y + dy, w - 3.2, h - 3, tone, r, 1.4, lit)
+            if moss_:
+                moss(t, (X - w * .34, y + dy - h * .33), (X + w * r.uniform(.0, .3), y + dy - h * .36), 10, "475640", r, 1.1)
+        t.each(x, 3000 + n, draw)
+    for x, w in stones(rnd, ROAD, 26, 72):
+        stone(x, 580, w, 26, caps, 1.8, rnd.random() < .12)
+    for x, w in stones(rnd, ROAD, 32, 66):
+        kind, cut, low = rnd.random(), rnd.uniform(612, 621), 645
+        half = x + rnd.uniform(-.14, .14) * w
+        ends = (x - w / 2, x + w / 2)
+        if kind < .24:
+            stone(x, (594 + low) / 2, w, low - 594, upper, 1.5)
+        for y0, y1, two, tones in ((594, cut, .56 < kind < .80, upper), (cut, low, kind >= .74, lower)) if kind >= .24 else ():
+            for a, b in ((ends[0], half), (half, ends[1])) if two else (ends,):
+                if rnd.random() > (.0 if y0 == 594 else .07):
+                    stone((a + b) / 2, (y0 + y1) / 2, b - a, y1 - y0, tones, 1.3 if y0 == 594 else 0)
+    # Under the road's edge it is dark; the earth lies against the wall's foot.
+    t.band(near, lambda x: near(x) + 9 + t.swell(x, (1.2, 41, .3)), "231820", 0)
+    t.band(*(lay[0][0], lambda x: 0 * x + TOP + DEEP + ROOM + 4), lay[0][1], 0)
+    x = 0
+    while x < ROAD - 40:
+        x, w = x + rnd.uniform(26, 150), rnd.uniform(11, 34)
+        t.each(x, 3600 + int(x), lambda X, r: block(t, X, lay[0][0](X - EDGE) - TOP + r.uniform(-2, 4), w, w * .45 + 3, "3d3235", r, 1.2, 0, plane=.05, crack=0))
+    # Old roots of the wood, the same ones in every row where they go down into the next; and a few that end in the wall.
+    places = ((86, 15, 1), (331, 7, -1), (795, 10, -1))
+    for i in range(3):
+        for j, (x, big, s) in enumerate(places):
+            up = rnd.uniform(-1, 1, 3) * (34, 24, 9)
+            up = (up[0], up[1], up[2], up[2] * .4 + 3 * s)
+            t.each(x + i * ROAD // 3, 4000 + 10 * i + j, lambda X, r: old_root(t, X, s, big, up, lay[:1], j))
+    for i, x in enumerate((205, 580, 1240, 1700, 2290, 2560)):
+        def short(X, r):
+            s, long = 1 if i % 2 else -1, r.uniform(44, 74)
+            t.put(strip([(X, 560 - TOP), (X + 6 * s, 566 + long * .35 - TOP), (X - 4 * s, 566 + long * .7 - TOP), (X + 10 * s, 566 + long - TOP)], [8, 7, 4.4, .8]), "4a393b", line=1.3, side=2, lit=1)
+        t.each(x, 4100 + i, short)
+    # The road: trodden earth, dull and darker than any figure on it; hardly any difference in its tones where they fight.
+    t.band(far, near, "7f5e47", 2.0)
+    for i in range(52):
+        x, y, w = (i + rnd.uniform(.1, .9)) * ROAD / 52, rnd.uniform(FAR + 22, NEAR - 14), rnd.uniform(60, 210)
+        tone = ("86644b", "775741", "836049")[i % 3]
         t.each(x, 5000 + i, lambda X, r: t.put(curve([(X - w / 2, y - TOP), (X - w * .2, y - TOP - r.uniform(2, 5)), (X + w * .25, y - TOP - r.uniform(1, 4)), (X + w / 2, y - TOP + 1), (X + w * .1, y - TOP + r.uniform(2, 5))], 8), tone, line=0))
-    t.band(lambda x: far(x) + 1.6, lambda x: far(x) + 8.5 + t.swell(x, (1.6, 43, .2), (1.1, 77, .6)), "85593a", 0)
-    t.band(lambda x: near(x) - 6 + t.swell(x, (1.2, 53, .1), (.8, 91, .3)), near, "bd8950", 0)
+    t.band(lambda x: far(x) + 1.6, lambda x: far(x) + 9.5 + t.swell(x, (1.6, 43, .2), (1.1, 77, .6)), "634638", 0)
+    t.band(lambda x: near(x) - 6 + t.swell(x, (1.2, 53, .1), (.8, 91, .3)), near, "8c694e", 0)
     # Flat stones lie in it, most of them near its edges.
-    for i in range(150):
-        x, v = rnd.uniform(0, ROAD), rnd.beta(.75, .75)
+    for i in range(130):
+        x, v = rnd.uniform(0, ROAD), rnd.beta(.62, .62)
         y = FAR + 15 + v * (NEAR - FAR - 27)
-        w = rnd.uniform(9, 22) * (.7 + .6 * v) * (1.25 if i % 5 == 0 else 1)
-        tone = ["94643f", "b98a58", "8c6247", "9f7550"][int(rnd.integers(4))]
-        t.each(x, 6000 + i, lambda X, r: t.put(oval(X, y - TOP, w / 2 * 1.1, w * .17, 26, .12, i), tone, line=1.1, side=1.2, edge="5f3f2f"))
-    for i in range(80):
+        w = rnd.uniform(8, 21) * (.7 + .6 * v) * (1.3 if i % 6 == 0 else 1)
+        tone = ["6d5041", "8d6e56", "6f5850", "7b6251"][int(rnd.integers(4))]
+        t.each(x, 6000 + i, lambda X, r: t.put(oval(X, y - TOP, w / 2 * 1.1, w * .17, 26, .12, i), tone, line=1.0, side=1.2, edge="4e3831"))
+    for i in range(90):
         x, y = rnd.uniform(0, ROAD), rnd.uniform(FAR + 14, NEAR - 10)
-        t.each(x, 7000 + i, lambda X, r: t.stroke([(X - 7, y - TOP), (X, y - TOP - 1.4), (X + 9, y - TOP + .6)], 1.2, "83573a"))
+        t.each(x, 7000 + i, lambda X, r: t.stroke([(X - 7, y - TOP), (X, y - TOP - 1.4), (X + 9, y - TOP + .6)], 1.2, "654838"))
     # Tufts over both of its edges, never where they would hide feet.
     for i in range(64):
         x = (i + rnd.uniform(.1, .9)) * ROAD / 64
         big = rnd.uniform(8, 17)
-        t.each(x, 8000 + i, lambda X, r: blades(t, X, far(X - EDGE) - TOP + 4, 7, big, 11, ["255650", "2f6a58", "3a7a5e"], r, 3.6, 1.2))
-    for i in range(40):
-        x = (i + rnd.uniform(.1, .9)) * ROAD / 40
-        wide = rnd.uniform(16, 44)
+        t.each(x, 8000 + i, lambda X, r: blades(t, X, far(X - EDGE) - TOP + 4, 7, big, 11, ["2a463e", "33543f", "3f6249"], r, 3.6, 1.2))
+    for i in range(34):
+        x = (i + rnd.uniform(.0, 1)) * ROAD / 34
+        wide = rnd.uniform(14, 52)
 
         def tuft(X, r):
             y = near(X - EDGE) - TOP
             m = max(4, int(wide / 6))
-            low = [(X + wide * (.5 - j / (2 * m)), y + (2 if j % 2 == 0 else r.uniform(8, 17) * math.sin(math.pi * (.12 + .76 * j / (2 * m))))) for j in range(2 * m + 1)]
-            t.put(np.array([(X - wide / 2, y - 2), (X, y - 5), (X + wide / 2, y - 2)] + low), "2f6a58", line=1.4, side=2)
-            blades(t, X, y + 1, 7, r.uniform(7, 12), wide * .7, ["2f6a58", "3a7a5e", "4a8c66"], r, 3.6, 1.2)
+            low = [(X + wide * (.5 - j / (2 * m)), y + (2 if j % 2 == 0 else r.uniform(7, 15) * math.sin(math.pi * (.12 + .76 * j / (2 * m))))) for j in range(2 * m + 1)]
+            t.put(np.array([(X - wide / 2, y - 2), (X, y - 5), (X + wide / 2, y - 2)] + low), "33503f", line=1.4, side=2)
+            blades(t, X, y + 1, 7, r.uniform(6, 11), wide * .7, ["33503f", "3e5e47", "4b6b4d"], r, 3.6, 1.2)
         t.each(x, 9000 + i, tuft)
-    under = Lane(ROAD // 3)
-    under.band(lambda x: 0 * x + TOP - 4, lambda x: 0 * x + TOP + DEEP + 4, "1b1420", 0)
-    for i in range(20):
-        x, y = rnd.uniform(0, ROAD // 3), 16 + 150 * rnd.random() ** 1.6
-        w = rnd.uniform(24, 58)
-        under.each(x, 9500 + i, lambda X, r: block(under, X, y, w, rnd.uniform(15, 22), "231a27", r, 1.3, 0, "130e18"))
-    return sheet(t, under)
+    return sheet(t, under_wood(places))
+
+
+def under_wood(places):
+    """The earth under the wall: layers, stones that lie deep, the ends of the old roots. The deeper, the closer everything is to the earth's own colour."""
+    t, rnd = Lane(ROAD // 3, CROSS), np.random.default_rng(17)
+    end = lambda x: 0 * x + CROSS + DEEP + ROOM + 4
+    lay = layers(t, EARTH, ((4.0, 3, .7), (2.2, 8, .4)))
+    t.band(lambda x: 0 * x + CROSS - ROOM - 4, end, EARTH[0][1], 0)
+    for line, c in lay[1:]:
+        t.band(line, end, c, 0)
+    earth = lambda x, y: [c for line, c in lay if y >= min(line(np.array(float(x))), 652)][-1]
+    # Crumbs of earth along every layer, small stones, a few big ones: evenly strewn, none of them stands out.
+    for i in range(110):
+        x, y = (i * .618034 % 1) * t.long, 668 + 190 * rnd.random() ** 1.25
+        t.each(x, 100 + i, lambda X, r: t.stroke([(X - 6, y - CROSS), (X, y - CROSS - 1.2), (X + 7, y - CROSS + .6)], 1.5, hexed(mix(ink(earth(x, y)), ink("0c0910" if i % 3 else "6a5650"), .34 if i % 3 else .20))))
+    laid = []
+    for i in range(400):
+        x, y = rnd.uniform(0, t.long), 676 + 168 * rnd.random() ** 1.2
+        w = rnd.uniform(12, 30) if len(laid) % 3 else rnd.uniform(34, 62)
+        if any(math.hypot(min(abs(x - a), t.long - abs(x - a)), (y - b) * 2.0) < 40 + (w + c) * .66 for a, b, c in laid) or len(laid) > 25 \
+                or any(abs((x - a + t.long / 2) % t.long - t.long / 2) < big * 2.2 + w / 2 and y < 770 for a, big, _ in places):
+            continue
+        laid.append((x, y, w))
+        g = earth(x, y)
+        t.each(x, 300 + i, lambda X, r: block(t, X, y - CROSS, w, w * r.uniform(.40, .56) + 3, hexed(mix(ink(g), ink("8a705f"), max(.06, .27 - (y - 660) * .0013))), r, 1.0, 0, hexed(mix(ink(g), ink("08060b"), .36)), plane=.04, crack=.4))
+    for j, (x, big, s) in enumerate(places):
+        t.each(x, 500 + j, lambda X, r: old_root(t, X, s, big, (0, 0, 0, 0), lay, j))
+    return t
+
+
+# The water's layers under the boards; the last is the colour the picture ends in there (08141a).
+WATER = [(603, "21444a"), (620, "183840"), (641, "122b34"), (692, "0e222b"), (742, "0b1b23"), (794, "08141a")]
+
+
+def pile(t, x, lean, lay, tone="4b3f3d", w=17):
+    """A post under the boards and what one sees of it under water: a shape without a line, a little moved, fainter in every layer."""
+    way = [(x - lean, 566), (x - lean * .6, 590), (x - lean * .2, 618), (x, 640), (x, 660), (x, 680), (x + 2, 715), (x + 3, 760), (x + 3, 810)]
+    wet = strip([(a + (3 if 610 < b < 630 else 0), b - t.top) for a, b in way], [w * 1.06] * 6 + [w * .96, w * .84, w * .7], 10)
+    for i, (line, c) in enumerate(lay):
+        t.put(wet, hexed(mix(ink(tone), ink(c), (.50, .60, .70, .82, .92, 1)[i])), line=0, inside=t.below(line), on=True)
 
 
 def fen_road():
     t, rnd = Lane(ROAD), np.random.default_rng(9)
     far = lambda x: FAR + t.swell(x, (1.0, 7, .1), (.8, 21, .4))
     near = lambda x: NEAR + t.swell(x, (1.0, 8, .3), (.7, 25, .2))
-    water = lambda x: 603 + 0 * x
+    end = lambda x: 0 * x + TOP + DEEP + ROOM + 4
     # Sedge behind it, with the water between.
-    n = 0
     for i in range(27):
         x, wide = (i + rnd.uniform(.2, .8)) * ROAD / 27, rnd.uniform(50, 110)
 
@@ -979,37 +1092,43 @@ def fen_road():
             out = [(X - wide / 2, FAR - TOP + 6), (X - wide * .40, 434 - TOP), (X - wide * .1, 429 - TOP), (X + wide * .3, 432 - TOP), (X + wide / 2, FAR - TOP + 6)]
             for j in range(int(wide / 7)):
                 u = (j + .5) / int(wide / 7) * 2 - 1
-                blades(t, X + u * wide * .42, 437 - TOP, 5, r.uniform(12, 30) * (1 - .4 * abs(u)), 10, ["1d4b4e", "235a58"], r, 3.8, 1.4)
-            t.put(curve(out, 6), "1d4b4e", line=0)
+                blades(t, X + u * wide * .42, 437 - TOP, 5, r.uniform(12, 30) * (1 - .4 * abs(u)), 10, ["234240", "2b4f49"], r, 3.8, 1.4)
+            t.put(curve(out, 6), "234240", line=0)
             for j in range(int(wide / 12)):
-                blades(t, X + r.uniform(-.4, .4) * wide, 446 - TOP, 5, r.uniform(8, 18), 10, ["235a58", "2d6d64"], r, 3.6, 1.1)
+                blades(t, X + r.uniform(-.4, .4) * wide, 446 - TOP, 5, r.uniform(8, 18), 10, ["2b4f49", "385f51"], r, 3.6, 1.1)
         t.each(x, 1000 + i, island)
-    # Under the boards: the dark, posts, a beam; then the water.
-    t.band(near, lambda x: 0 * x + TOP + DEEP + 4, "10222b", 0)
-    t.band(water, lambda x: 0 * x + TOP + DEEP + 4, "1a4650", 0)
-    t.band(lambda x: 622 + t.swell(x, (2, 17, .2), (1.4, 39, .1)), lambda x: 0 * x + TOP + DEEP + 4, "13343f", 0)
-    t.band(lambda x: 642 + t.swell(x, (2, 13, .6), (1.4, 31, .3)), lambda x: 0 * x + TOP + DEEP + 4, "0d212b", 0)
+    # Under the boards: the dark, posts, a beam; then the water, dark within a hand's depth.
+    t.band(near, end, "0f1c22", 0)
+    lay = layers(t, WATER, ((1.6, 14, .2), (1.2, 33, .1)))
+    lay[0] = (lambda x: 603 + 0 * x, WATER[0][1])
+    for line, c in lay[:3]:
+        t.band(line, end, c, 0)
     for i in range(120):
         x, y, w = rnd.uniform(0, ROAD), 607 + 44 * rnd.random(), rnd.uniform(14, 60)
-        c = "2f7076" if y < 620 else "20525c" if y < 640 else "163a45"
+        c = "3a6062" if y < 618 else "264a50" if y < 638 else "1a3840"
         t.each(x, 2000 + i, lambda X, r: t.put(strip([(X - w / 2, y - TOP), (X, y - TOP - .8), (X + w / 2, y - TOP + .3)], [.8, 2.4, .8], 6), c, line=0))
-    for i, (x, w) in enumerate(stones(rnd, ROAD, 118, 176)):
-        lean = rnd.uniform(-5, 5)
+    spots = [(x, w) for x, w in stones(np.random.default_rng(5), ROAD // 3, 108, 186)]
+    for i in range(3):
+        for j, (x, w) in enumerate(spots):
+            lean = rnd.uniform(-7, 7)
 
-        def pile(X, r):
-            l = Limb([(X, 566 - TOP), (X + lean * .5, 590 - TOP), (X + lean, 622 - TOP)], [17, 18, 18])
-            t.put(l.polys, "5b4a47", line=1.7, side=6, lit=1.6)
-            bark(t, l, r, 5, .1, .95, 1.2)
-            t.put(oval(X + lean, 622 - TOP, 17, 3.6, 30), "2f7076", line=0)
-            t.put(oval(X + lean, 623.5 - TOP, 13, 3.4, 30), "13343f", line=0)
-        t.each(x, 3000 + i, pile)
-    t.band(lambda x: 574 + t.swell(x, (1, 9, .1)), lambda x: 588 + t.swell(x, (1.2, 11, .5)), "6b5548", 1.7, side=5)
+            def post_(X, r):
+                pile(t, X, lean, lay[:3])
+                l = Limb([(X - lean, 566 - TOP), (X - lean * .6, 590 - TOP), (X - lean * .3, 613 - TOP)], [17, 18, 18])
+                t.put(l.polys, "4b3f3d", line=1.7, side=6, lit=1.6)
+                bark(t, l, r, 5, .1, .95, 1.2)
+                # Wet and green as high as the water stands at times.
+                t.put(strip([(X - lean * .45, 601 - TOP), (X - lean * .3, 613 - TOP)], [17.6, 18]), "37443c", line=0, on=True)
+                t.put(oval(X - lean * .3, 613.5 - TOP, 17, 3.2, 30), "3a6062", line=0)
+                t.put(oval(X - lean * .3, 615 - TOP, 13, 3.0, 30), "1b3b42", line=0)
+            t.each(x + i * ROAD // 3, 3000 + 20 * i + j, post_)
+    t.band(lambda x: 574 + t.swell(x, (1, 9, .1)), lambda x: 588 + t.swell(x, (1.2, 11, .5)), "54463f", 1.7, side=5)
     for i in range(110):
         x, y = rnd.uniform(0, ROAD), rnd.uniform(577, 585)
         t.each(x, 3500 + i, lambda X, r: t.stroke([(X - 16, y - TOP), (X, y - TOP + r.uniform(-1, 1)), (X + 18, y - TOP)], 1.1))
-    # The boards: they lie along the road, narrow at the back, wide in front, so that it lies flat before the eye.
-    t.band(far, lambda x: near(x) + 9, "3b2c30", 2.0)
-    tones, n, a = ["9c754a", "946e46", "a27b4f", "8d6a47"], 0, 0.
+    # The boards: they lie along the road, narrow at the back, wide in front, so that it lies flat before the eye. Old grey-brown wood, no gold.
+    t.band(far, lambda x: near(x) + 9, "2c2226", 2.0)
+    tones, n = ["6e5747", "675143", "745d4a", "62504a"], 0
     deep = np.array([12, 14.5, 17.5, 21, 24, 28.])
     deep = np.concatenate([[0], np.cumsum(deep / deep.sum())])
     for row in range(6):
@@ -1024,51 +1143,81 @@ def fen_road():
                 up, low = hi + (lo - hi) * deep[row] + .8, hi + (lo - hi) * deep[row + 1] - .8
                 hand = r.uniform(-.7, .7, 12)
                 up, low = up + hand, low + r.uniform(-.7, .7, 12)
-                t.put(np.concatenate([np.stack([q, up], 1), np.stack([q, low], 1)[::-1]]), tones[k], line=.8, edge="523a33")
-                t.put(np.concatenate([np.stack([q, up], 1), np.stack([q, up + 1.8], 1)[::-1]]), light(tones[k], .13), line=0)
+                t.put(np.concatenate([np.stack([q, up], 1), np.stack([q, low], 1)[::-1]]), tones[k], line=.8, edge="3a2c2c")
+                t.put(np.concatenate([np.stack([q, up], 1), np.stack([q, up + 1.8], 1)[::-1]]), light(tones[k], .10), line=0)
                 high = float((low - up).mean())
                 for j in range(int(w / 52)):
                     g, u, l = X + r.uniform(-.40, .36) * w, r.uniform(.3, .85), r.uniform(18, 50)
                     y = float(np.interp(g, q, up)) + high * u
-                    t.stroke([(g - l / 2, y), (g - l * .1, y + r.uniform(-1, 1)), (g + l / 2, y)], 1.1, "76553c")
+                    t.stroke([(g - l / 2, y), (g - l * .1, y + r.uniform(-1, 1)), (g + l / 2, y)], 1.1, "523f38")
                 if r.random() < .3:
                     g = X + r.uniform(-.3, .3) * w
-                    t.put(oval(g, float(np.interp(g, q, up)) + high * .5, 4.2, high * .16, 20), "76553c", line=0)
+                    t.put(oval(g, float(np.interp(g, q, up)) + high * .5, 4.2, high * .16, 20), "523f38", line=0)
                 for e in (0, -1):
                     for u in (.3, .72):
-                        t.put(oval(q[e] + (5 if e == 0 else -5), up[e] + high * u, 1.5, 1.1, 12), "4a342f", line=0)
+                        t.put(oval(q[e] + (5 if e == 0 else -5), up[e] + high * u, 1.5, 1.1, 12), "33272a", line=0)
                 if row == 5:
                     t.put(np.concatenate([np.stack([q, low + .4], 1), np.stack([q, low + 8], 1)[::-1]]), shade(tones[k], .62), line=1.6)
             t.each(x, 4000 + n, plank)
-    t.band(lambda x: far(x) + 1.4, lambda x: far(x) + 6.5 + t.swell(x, (1.2, 43, .2)), "6f5340", 0)
+    t.band(lambda x: far(x) + 1.4, lambda x: far(x) + 6.5 + t.swell(x, (1.2, 43, .2)), "4c3b36", 0)
     # Moss on it, sedge at its edges.
-    for i in range(30):
-        x, y = (i + rnd.uniform(.1, .9)) * ROAD / 30, rnd.choice([FAR + 9, NEAR - 7])
-        w = rnd.uniform(16, 40)
-        t.each(x, 5000 + i, lambda X, r: t.put(oval(X, y - TOP, w / 2, 3.4, 30, .3, i), "5f7f55", line=1.0, side=1.6, edge="3a4a3c"))
+    for i in range(26):
+        x, y = (i + rnd.uniform(0, 1)) * ROAD / 26, rnd.choice([FAR + 9, NEAR - 7])
+        w = rnd.uniform(16, 44)
+        t.each(x, 5000 + i, lambda X, r: t.put(oval(X, y - TOP, w / 2, 3.4, 30, .3, i), "4f5c45", line=1.0, side=1.6, edge="2f3830"))
     for i in range(46):
         x, big = (i + rnd.uniform(.1, .9)) * ROAD / 46, rnd.uniform(9, 22)
-        t.each(x, 6000 + i, lambda X, r: blades(t, X, far(X - EDGE) - TOP + 4, 7, big, 11, ["235a58", "2d6d64", "3f8069"], r, 3.6, 1.2))
-    for i in range(30):
-        x, big = (i + rnd.uniform(.1, .9)) * ROAD / 30, rnd.uniform(26, 40)
-        t.each(x, 7000 + i, lambda X, r: blades(t, X, 612 - TOP, 8, big, 16, ["2d6d64", "3f8069", "235a58"], r, 4.6, 1.4))
+        t.each(x, 6000 + i, lambda X, r: blades(t, X, far(X - EDGE) - TOP + 4, 7, big, 11, ["2b4f49", "385f51", "49705a"], r, 3.6, 1.2))
+    # Reeds stand in the water, their feet under it.
+    for i in range(24):
+        x, big = (i + rnd.uniform(0, 1)) * ROAD / 24, rnd.uniform(22, 40)
+
+        def reed(X, r):
+            for j in range(5):
+                a = X + (j - 2) * 3.2
+                foot = strip([(a, 610 - TOP), (a + 2, 622 - TOP), (a + r.uniform(-3, 3), 640 - TOP + r.uniform(-6, 10))], [3.2, 2.8, .8], 6)
+                for f, (line, c) in zip((.30, .20, .13), lay[:3]):
+                    t.put(foot, hexed(mix(ink(c), ink("5a7a5e"), f)), line=0, inside=t.below(line), on=True)
+            blades(t, X, 612 - TOP, 8, big, 16, ["33584d", "426652", "2b4f49"], r, 4.6, 1.3)
+        t.each(x, 7000 + i, reed)
     # Lily leaves.
-    for i in range(26):
-        x, y, w = (i + rnd.uniform(0, 1)) * ROAD / 26, rnd.uniform(612, 634), rnd.uniform(9, 15)
+    for i in range(18):
+        x, y, w = (i + rnd.uniform(0, 1)) * ROAD / 18, rnd.uniform(613, 632), rnd.uniform(9, 15)
 
         def lily(X, r):
             a = np.linspace(.35, 2 * math.pi - .1, 26)
-            t.put(np.concatenate([[(X, y - TOP)], np.stack([X + w * np.cos(a - .5), y - TOP + w * .30 * np.sin(a - .5)], 1)]), "2d6d64" if y < 624 else "1f5054", line=1.2, side=1.6)
+            t.put(np.concatenate([[(X, y - TOP)], np.stack([X + w * np.cos(a - .5), y - TOP + w * .30 * np.sin(a - .5)], 1)]), "33584d" if y < 624 else "264743", line=1.1, side=1.6)
         t.each(x, 8000 + i, lily)
-    under = Lane(ROAD // 3)
-    under.band(lambda x: 0 * x + TOP - 4, lambda x: 0 * x + TOP + DEEP + 4, "0d212b", 0)
-    under.band(lambda x: 676 + under.swell(x, (3, 3, .2), (2, 11, .1)), lambda x: 0 * x + TOP + DEEP + 4, "0a1822", 0)
-    under.c[:], under.a[:] = ink("0a1822"), 1
-    under.band(lambda x: 0 * x + TOP - 4, lambda x: TOP + 26 + under.swell(x, (4, 3, .2), (2.4, 8, .1)), "0d212b", 0)
-    for i in range(22):
-        x, y, w = rnd.uniform(0, ROAD // 3), 6 + 90 * rnd.random() ** 1.5, rnd.uniform(18, 64)
-        under.each(x, 9500 + i, lambda X, r: under.put(strip([(X - w / 2, y), (X, y - .8), (X + w / 2, y + .3)], [.8, 2.4, .8], 6), "14303b", line=0))
-    return sheet(t, under)
+    return sheet(t, under_fen(spots))
+
+
+def under_fen(spots):
+    """The deep water: its layers, the feet of the piles, weed that grows up from below."""
+    t, rnd = Lane(ROAD // 3, CROSS), np.random.default_rng(23)
+    end = lambda x: 0 * x + CROSS + DEEP + ROOM + 4
+    lay = layers(t, WATER, ((3.4, 3, .2), (2.0, 7, .1)))
+    t.band(lambda x: 0 * x + CROSS - ROOM - 4, end, WATER[2][1], 0)
+    for line, c in lay[3:]:
+        t.band(line, end, c, 0)
+    lay[:3] = [(lambda x: 0 * x + CROSS - ROOM - 4, c) for _, c in lay[:3]]
+    for j, (x, w) in enumerate(spots):
+        t.each(x, 500 + j, lambda X, r: pile(t, X, 0, lay))
+    # Weed in a few clumps, tall, hardly lighter than the water it stands in.
+    for i, (x, high, n) in enumerate(((70, 176, 4), (430, 204, 5), (790, 150, 3))):
+        def weed(X, r):
+            foot = 925 - CROSS
+            for j in range(n):
+                a, h, s = X + (j - n / 2) * 14, high * r.uniform(.5, 1), 1 if i % 2 else -1
+                q = strip([(a, foot), (a + 7 * s, foot - h * .3), (a - 5 * s, foot - h * .65), (a + 9 * s, foot - h)], [8, 7.4, 5, .8])
+                for f, k in ((.07, 3), (.055, 4), (.035, 5)):
+                    t.put(q, hexed(mix(ink(lay[k][1]), ink("7a9a86"), f)), line=0, inside=t.below(lay[k][0]), on=True)
+        t.each(x, 600 + i, weed)
+    for i in range(34):
+        x, y, w = (i * .618034 % 1) * t.long, 668 + 110 * rnd.random() ** 1.5, rnd.uniform(16, 60)
+        t.each(x, 9500 + i, lambda X, r: t.put(strip([(X - w / 2, y - CROSS), (X, y - CROSS - .8), (X + w / 2, y - CROSS + .3)], [.8, 2.2, .8], 6), "1a3740" if y < 690 else "142c35" if y < 742 else "102630", line=0))
+    return t
+
+
 
 
 def sheet(t, under):
@@ -1089,7 +1238,7 @@ for _i in range(3):
 JOBS.update({
     "cut_fen_top_1": (canopy, (0, 1)), "cut_fen_top_2": (canopy, (1, 1)),
     "cut_wood_fern_1": (fern, ()), "cut_wood_fern_2": (fern, (4, 7, 150, 88)),
-    "cut_wood_bush_1": (bush, (["4a2850", "6b3860", "8c4c70"], 2)), "cut_wood_bush_2": (bush, (GREEN, 5, 164, 78)),
+    "cut_wood_bush_1": (bush, (["36272d", "4c3436", "664843"], 2)), "cut_wood_bush_2": (bush, (GREEN, 5, 164, 78)),
     "cut_wood_grass_1": (grass, (GREEN, 1)), "cut_wood_grass_2": (grass, (GREEN, 6, 96, 62, 0, 13)),
     "cut_wood_stump": (stump, (0,)), "cut_wood_rocks_1": (rocks, (0,)), "cut_wood_rocks_2": (rocks, (1,)), "cut_wood_log": (log, (0,)),
     "cut_wood_fence": (fence, ()), "cut_wood_mark": (mark, ()),
@@ -1099,6 +1248,10 @@ JOBS.update({
     "cut_wood_gate": (gate, (0,)), "cut_fen_gate": (gate, (1,)), "cut_wood_road": (wood_road, ()), "cut_fen_road": (fen_road, ())})
 
 
+# How wide these two have always been, their dropped leaves counted.
+WIDE = {"cut_wood_near_1": 804, "cut_wood_near_4": 692}
+
+
 def standing(im, key=""):
     """Without its empty border at the sides and over it; the foot line and the middle stay where they are. The broken tree keeps the room over it: the
     game makes a tree by its height, and this one must not grow thicker than the others."""
@@ -1106,7 +1259,7 @@ def standing(im, key=""):
         return im
     x0, y0, x1, y1 = im.getbbox()
     y0 = 0 if key.startswith("cut_wood_") and key.endswith("_5") or "_top_" in key else y0
-    half = max(im.width / 2 - x0, x1 - im.width / 2)
+    half = max(im.width / 2 - x0, x1 - im.width / 2, WIDE.get(key, 0) / 2)
     x0, x1 = int(im.width / 2 - half), int(im.width / 2 + half)
     return im.crop((x0, y0 - y0 % 2, x1 + (x1 - x0) % 2, y1 + (y1 - y0 + y0 % 2) % 2))
 

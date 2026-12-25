@@ -249,7 +249,7 @@ namespace Drakepg
                 h.Pivot.position = Design.World(h.At.x, h.At.y);
                 h.R.sprite = body.sprite;
                 h.R.flipX = body.flipX;
-                h.R.color = Color.white;
+                h.R.color = skin;
                 h.R.sharedMaterial = MaskClimbScreen.CardMaterial;
                 Fx.BindTexture(h.R);
                 h.R.transform.SetPositionAndRotation(body.transform.position, body.transform.rotation);

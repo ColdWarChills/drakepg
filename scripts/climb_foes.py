@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """The road's monsters, cut from flat paper (2026-12-24, night, his "art direction needs a little help looks a bit AI ish"): the painted ones were
 airbrushed fur and moss with a rim of any width; here each is a few big sheets of one flat colour laid on one another by hand (climb_cut.py), at
-most four tones of a colour, one kind of eye, nothing smaller than an eye except claws and teeth. The eight jointed ones (`mon_cut_`) come without a
+most four tones of a colour, one kind of eye, nothing smaller than an eye except claws and teeth. Since the evening of 2026-12-25 (his "still very
+mobiley, maybe slightly too childish") their colours are dry and a step darker, for the six heroes are the bright ones, and nobody has a white button
+eye or a smile any more: a flat yellow eye with a narrow upright pupil, a brow over it, teeth. The eight jointed ones (`mon_cut_`) come without a
 rim, because the game lays that round the moving figure itself, once whole and once in loose parts, each part drawn complete under its neighbour;
 Resources/Data/foes.json says where a part belongs and how it swings (read by Game/World/PaperMonster.CutRigs.cs). The two small painted ones
-(`mini_cut_`) stay as they are and only get the same even rim.
+(`mini_cut_`) keep their bodies; colours, eyes, brows, mouths and thorns are laid over them (faced), then they get the same ink.
 
   python scripts/climb_foes.py                 all of it into src/assets/art and foes.json, half a minute (then run unity_art.py)
   python scripts/climb_foes.py look <folder>   old and new side by side, and the figures put together from their parts in five poses
   python scripts/climb_foes.py boar <folder>   draws only this one, beside the old one
+  python scripts/climb_foes.py cards <folder>  all ten whole, with a thin line round them, as foe_<name>.png: what `climb_cards.py take` fetches
 """
 import json
 import math
@@ -155,11 +158,11 @@ def blob(pts, n=12):
     return curve(pts, n)
 
 
-def eye(t, x, y, r, look=(.25, .1), lid=None, tilt=0, lidc='2f7d4a', white='fff6df', ry=1.0, over=1.14, pupil=.50, plain=False):
-    """The one kind of eye all of them have, the small green ones' own: a flat pale round, a dark pupil, one straight lid. `lid`: how far down it
-    hangs (-1 open, 0 half)."""
+def eye(t, x, y, r, look=(.25, .1), lid=None, tilt=0, lidc='2f7d4a', white='ffd04f', ry=1.0, over=1.14, pupil=.46, plain=False):
+    """The one kind of eye all of them have: a flat yellow round, a narrow upright pupil, one straight lid. No white ball with a big black dot, that
+    is a toy's eye. `lid`: how far down it hangs (-1 open, 0 half)."""
     t.lay(oval(x, y, r, r * ry, n=60), white, shade=.36, drop=1.5, lip=0, under=.10)
-    t.lay(oval(x + look[0] * r, y + look[1] * r, r * pupil, r * pupil * 1.08, n=44), DARK, shade=0, lip=0, under=0)
+    t.lay(oval(x + look[0] * r, y + look[1] * r, r * pupil * .62, r * pupil * 1.35, n=44), DARK, shade=0, lip=0, under=0)
     if lid is not None:
         a = math.asin(lid / over)
         q = np.linspace(math.pi - a, 2 * math.pi + a, 40)
@@ -283,11 +286,29 @@ def fist(t, x, y, w, h, c, c2, fingers=4, nail=TAN):
 
 # --- The eight big ones, each in the parts that swing ---
 
+def core(t, x, y):
+    """The knot in the hollow: a lump of dark red root, one strand wound over it and lit. Three thorny bands come out of the hollow's edge, each from
+    another side, bend over the lump and end on it in a point: they hold it. (Side by side they looked like a mouth, end to end like a road sign.)"""
+    P = lambda *q: blob([(x + p[0], y + p[1], *p[2:]) for p in q])
+    hollow = torn(x, y, 47, 51, 11)
+    t.lay(hollow, '0c0a16', shade=0, lip=0, under=0)
+    keep = t.cover(hollow)
+    t.lay(P((-10, -38), (14, -36), (31, -20), (35, 6), (24, 30), (0, 39), (-25, 30), (-35, 8), (-30, -20)), '7c1f2e', shade=0)
+    t.lay(P((-24, -20), (-4, -32), (20, -24), (29, 0), (18, 22), (-4, 28), (-18, 18), (-6, 10), (8, 8), (10, -6), (-4, -12)), 'aa383a', shade=.5, drop=2.4)
+    for line, thorns in (([(-56, -30), (-30, -32), (-6, -17), (8, 6)], ((-30, -33, -4, 18), (-8, -20, 38, 16))),
+                         ([(58, -20), (40, -2), (18, 14), (-10, 14)], ((38, 0, 128, 18), (13, 15, 176, 15))),
+                         ([(-40, 50), (-32, 26), (-28, 4), (-14, -10)], ((-31, 22, -76, 18),))):
+        for dx, dy, a, long in thorns:
+            claw(t, x + dx, y + dy, a, long, 13)
+        t.lay(strip([(x + u, y + v) for u, v in line], [17, 15, 11, 0]), '6d574e', shade=.55, drop=3, inside=keep)
+
+
 def thornheart(t):
-    """The giant of the fifth fight: heaps of leaves, lighter to the middle, and there a hollow with its heart."""
+    """The giant of the fifth fight: heaps of leaves, lighter to the middle, his face and paws the lightest, and in the
+    middle a black hollow where a dark red knot of root sits, held by three thorny bands: his weak spot, and no greeting card's heart any more."""
     rnd = np.random.default_rng(4)
     b = 492
-    G = ['17493f', '23704a', '3f963f', '74b83c', 'a6d653']
+    G = ['1b4238', '28563f', '3f6b3a', '7c9442']
     for part, x, c in (('far leg', 240, G[0]), ('near leg', 134, G[1])):
         t.part = part
         t.lay(blob([(x - 44, b - 130), (x, b - 168), (x + 44, b - 130), (x + 44, b - 80), (x + 41, b - 34), (x + 50, b - 6, 1), (x + 50, b, 1), (x - 50, b, 1),
@@ -307,14 +328,7 @@ def thornheart(t):
     for rx, ry, dx, dy, c, n, big, wide in ((144, 158, -4, 0, G[0], 14, 82, 56), (112, 122, 6, 8, G[1], 11, 68, 52), (74, 80, 24, 16, G[2], 9, 50, 42)):
         t.lay(leafy(rx, ry, 186 + dx, 286 + dy, n, big, wide, rnd, core=.86, jit=4), c, shade=.44, drop=4.2, lip=.13)
     hx, hy = 216, 306
-    t.lay(oval(hx, hy, 41, 45, n=70), '0f2036', shade=0, lip=0, under=0)
-    t.lay(oval(hx + 2, hy + 2, 34, 38, n=70), '1a2f49', shade=0, lip=0, under=0)
-    heart = lambda s: curve([(hx + x * s, hy + y * s, *r) for x, y, *r in ((0, 34, 1), (-26, 8), (-29, -14), (-14, -25), (0, -11, 1), (14, -25), (29, -14), (26, 8))], 12)
-    t.lay(heart(1), 'b5283a', shade=.55, drop=3, lip=.22)
-    t.lay(heart(.70) + np.array([2, -2]), 'dc4048', shade=.22, drop=1.4, lip=.1)
-    for a in (52, 128, 232, 308):
-        r = math.radians(a)
-        claw(t, hx + 49 * math.cos(r), hy + 53 * math.sin(r), a - 90, 32, 15)
+    core(t, hx, hy)
     # The near arm.
     t.part = 'near arm'
     claw(t, 66, 208, -58, 52, 28)
@@ -338,8 +352,8 @@ def thornheart(t):
         claw(t, x + dx, 167, 0, 18, 13, CREAM)
     for dx in (-9, 9):
         claw(t, x + dx, 143, 180, 10, 10, CREAM)
-    eye(t, x - 23, 120, 17.5, (.30, .12), white='ffe9a0')
-    eye(t, x + 23, 120, 17.5, (.10, .12), white='ffe9a0')
+    eye(t, x - 23, 120, 17.5, (.30, .12))
+    eye(t, x + 23, 120, 17.5, (.10, .12))
     t.lay(np.array([(x - 56, 88), (x - 28, 96), (x, 117), (x + 28, 96), (x + 56, 88), (x + 51, 107), (x + 26, 114), (x + 1, 133), (x - 26, 114), (x - 51, 107)]), G[0],
           shade=.44, drop=2.6, lip=.12)
 
@@ -348,8 +362,8 @@ def bogmother(t):
     """The giant of the tenth fight: a round back of stacked sheets, one huge sulking lip, half shut eyes."""
     rnd = np.random.default_rng(7)
     S = ['2f2b4c', '47416a', '635b86', '857ca3']
-    O = ['b57b35', 'd49d48', 'ecc56a', 'f6dc93']
-    M = ['1f5c49', '3f9150', '86c252']
+    O = ['8a6434', 'b48745', 'cba65a', 'dcc386']
+    M = ['1c473c', '37633f', '6f8a42']
     for part, x, c, b in (('leg 2', 186, S[0], 462), ('leg 4', 334, S[0], 462), ('leg 1', 120, S[1], 470), ('leg 3', 270, S[1], 470)):
         t.part = part
         t.lay(blob([(x - 28, 372), (x, 350), (x + 28, 372), (x + 25, b - 22), (x + 34, b - 5, 1), (x + 34, b, 1), (x - 32, b, 1), (x - 32, b - 5, 1), (x - 25, b - 22)]), c)
@@ -361,9 +375,7 @@ def bogmother(t):
                              (322, 84, 92, 19, 6, M[1]), (344, 92, 66, 16, 24, M[0]), (392, 130, 62, 16, 38, M[1])):
         t.lay(turned(leaf(L * 1.15, w, .12)[0], a, to=(x, y)), c, shade=.36, drop=2.2)
     t.lay(strip([(138, 104), (134, 78), (136, 52)], [18, 15, 16]), 'cfa368', shade=.36, drop=2.2)
-    t.lay(blob([(98, 60, 1), (102, 34), (134, 14), (166, 32), (172, 60, 1), (136, 68)]), 'c5303c', shade=.40, drop=2.4, lip=.2)
-    t.lay(oval(121, 42, 10, 8), CREAM, shade=0, lip=0, under=0)
-    t.lay(oval(148, 35, 8, 6.5), CREAM, shade=0, lip=0, under=0)
+    t.lay(blob([(98, 60, 1), (102, 34), (134, 14), (166, 32), (172, 60, 1), (136, 68)]), '8a2c35', shade=.40, drop=2.4, lip=.2)
     # Its back, sheet on sheet; the last one is its face.
     for x, rx, ry, c in ((216, 210, 180, S[1]), (262, 166, 164, S[3])):
         t.lay(oval(x, 250, rx, ry, n=120), c, shade=.46, drop=4.2, lip=.15)
@@ -380,7 +392,7 @@ def bogmother(t):
     t.lay(band([(172, 268), (228, 240), (306, 226), (380, 240)], [8, 24, 28, 14]), O[3], shade=0, lip=0, under=0)
     # Eyes under heavy lids.
     for x, y, r, s in ((226, 166, 33, 1), (362, 162, 29, -1)):
-        eye(t, x, y, r, (.20, .20), pupil=.46)
+        eye(t, x, y, r, (.20, .34), pupil=.46)
         t.lay(turned(blob([(-1.46, .02, 1), (-1.38, -.50), (-.80, -1.12), (0, -1.30), (.80, -1.12), (1.38, -.50), (1.46, .02, 1)]) * r, 13 * s, to=(x, y)), S[1], shade=.46, drop=3, lip=.14)
     for x in (290, 314):
         t.lay(oval(x, 186, 5.5, 4, n=20), S[1], shade=0, lip=0, under=0)
@@ -397,14 +409,14 @@ def bogmother(t):
 
 
 def mossling(t):
-    """The round friendly one, liked as it was: the same few stacked sheets from dark to light, two toadstools, its small smile."""
-    M = ['0f5a4c', '1b7b55', '35994c', '66b540', 'a4cc35']
+    """The round one: the same few stacked sheets from dark to light, two dark red toadstools, a mossy brow low over its eyes and a mouth with teeth."""
+    M = ['143c38', '1f5243', '356a3c', '567f3b', '82993e']
     for part, x, y, tilt, s in (('toadstool 1', 206, 92, -13, 1.0), ('toadstool 2', 284, 92, 5, .80)):
         t.part = part
         T = lambda q: turned(np.array(q, float) * s, tilt, to=(x, y))
         t.lay(T([(-10, 60), (-7, -36), (7, -36), (12, 60)]), 'cfa368', shade=.36, drop=2)
-        t.lay(T(oval(0, -36, 32, 11)), 'a62c3c', shade=.40, drop=2)
-        t.lay(T(np.concatenate([oval(0, -36, 33, 46, n=80)[40:], [(33, -36)], oval(0, -36, 33, 10, n=80)[40:][::-1]])), 'e4443d', shade=.36, drop=2, lip=.2)
+        t.lay(T(oval(0, -36, 32, 11)), '611f31', shade=.40, drop=2)
+        t.lay(T(np.concatenate([oval(0, -36, 33, 46, n=80)[40:], [(33, -36)], oval(0, -36, 33, 10, n=80)[40:][::-1]])), '9c3034', shade=.36, drop=2, lip=.2)
     for part, x, s in (('leg 1', 128, -1), ('leg 3', 356, 1), ('leg 2', 256, 1)):
         t.part = part
         q = blob([(-24, -100), (0, -118), (24, -100), (23, -40), (25, -24), (40, -14), (42, 0, 1), (-28, 0, 1), (-24, -30)])
@@ -416,18 +428,20 @@ def mossling(t):
     for x, y, rx, ry, c, seed in ((250, 266, 222, 182, M[0], 1), (261, 260, 206, 170, M[1], 2), (273, 252, 189, 156, M[2], 3), (287, 244, 171, 140, M[3], 4), (302, 234, 151, 119, M[4], 5)):
         t.lay(torn(x, y, rx, ry, seed), c, shade=.44, drop=3, lip=.2)
     t.part = 'face'
-    for x, rx in ((222, 42), (392, 38)):
-        t.lay(oval(x - 1.5, 221, rx + 1.5, 44, n=60), DARK, shade=0, lip=0, under=0)
-        t.lay(oval(x + .5, 224, rx, 42, n=60), 'fdf6e6', shade=0, lip=0, under=0)
-        t.lay(oval(x - 1, 223, rx * .45, 19.5, n=44), DARK, shade=0, lip=0, under=0)
-    q = np.linspace(0, math.pi, 14)
-    for x in (298, 325):
-        t.lay(band(np.stack([x - 13.5 * np.cos(q), 236 + 10 * np.sin(q)], 1), [5, 5], n=2), DARK, shade=0, lip=0, under=0)
+    t.lay(blob([(172, 216), (196, 196), (306, 206), (412, 194), (436, 214), (432, 248), (394, 268), (340, 258), (306, 250), (272, 258), (218, 270), (180, 250)]), DARK, shade=0, lip=0, under=0)
+    eye(t, 224, 232, 26, (.16, .02), pupil=.44)
+    eye(t, 388, 230, 24, (.10, .02), pupil=.44)
+    t.lay([blob([(148, 206), (160, 168), (226, 150), (306, 172), (384, 148), (446, 164), (458, 200), (420, 212), (366, 224), (306, 246), (244, 226), (190, 216)])] +
+          [turned(leaf(L, 34, .06)[0], a, to=(x, y)) for x, y, L, a in ((172, 192, 48, 200), (272, 212, 38, 178), (340, 212, 38, 184), (440, 190, 48, 160))],
+          M[2], shade=.44, drop=3, lip=.2)
+    t.lay(blob([(226, 318, 1), (262, 298), (306, 292), (352, 296), (394, 314, 1), (356, 334), (306, 340), (260, 336)]), DARK, shade=0, lip=0, under=0)
+    for x, h, a in ((256, 24, 0), (292, 15, 0), (326, 15, 0), (362, 24, 0)):
+        claw(t, x, 338, a, h, 17, CREAM)
 
 
 def revenant(t):
     """Drowned armour: a barrel with a helmet, two yellow eyes in the dark of it, shells on its shoulders, a rusty cleaver."""
-    V = ['17494f', '23706a', '3f9779', '7cc08e']
+    V = ['17434a', '246464', '3f8472', '7fae8b']
     R, R2, R3 = 'b9683f', '8a4a35', '6b3a35'
     W = ['4f7f3a', '93ba49']
     # The arm with the cleaver.
@@ -487,13 +501,13 @@ def revenant(t):
     t.lay(blob([(306, 2, 1), (342, 2, 1), (350, 26), (350, 56, 1), (300, 56, 1), (298, 26)]), V[3], shade=.36, drop=2.4, lip=.18)
     t.lay(blob([(250, 64), (260, 48), (318, 42), (378, 48), (390, 64), (386, 104), (370, 118), (318, 124), (268, 118), (254, 104)]), V[0], shade=.36, drop=2.4)
     t.lay(blob([(264, 70), (270, 60), (318, 55), (370, 60), (377, 70), (373, 98), (362, 106), (318, 111), (276, 106), (268, 98)]), DARK, shade=0, lip=0, under=0)
-    eye(t, 296, 84, 20, (.24, .06), lid=-.38, tilt=10, lidc=DARK, white='ffd04f', pupil=.42, plain=True)
-    eye(t, 349, 83, 18.5, (.10, .06), lid=-.38, tilt=-10, lidc=DARK, white='ffd04f', pupil=.42, plain=True)
+    eye(t, 296, 84, 20, (.24, .06), lid=-.38, tilt=10, lidc=DARK, pupil=.46, plain=True)
+    eye(t, 349, 83, 18.5, (.10, .06), lid=-.38, tilt=-10, lidc=DARK, pupil=.46, plain=True)
 
 
 def bandit(t):
     """A fox in a mask of one violet leaf and a cloak of more of them, a thorn for a blade."""
-    F = ['a34a20', 'dd7424', 'f49c3c']
+    F = ['642e22', 'a04e2b', 'c67a42']
     P = ['3f2769', '5e3897', '855cc4']
     C, D = 'f1d6a2', '33203a'
     t.part = 'tail'
@@ -544,8 +558,8 @@ def bandit(t):
     t.lay(blob(chin + [(160, 158), (212, 156), (258, 140), (300, 134), (326, 146), (328, 162), (304, 182)]), C, shade=.36, drop=3, lip=.12)
     t.lay(blob([(108, 128, 1), (134, 110), (142, 84, 1), (172, 96), (196, 90), (222, 100), (246, 88), (266, 70, 1), (276, 92), (306, 94, 1), (296, 122), (270, 142), (240, 134), (222, 142),
                 (206, 160, 1), (180, 154), (146, 146)]), P[1], shade=.42, drop=3, lip=.16)
-    eye(t, 188, 124, 21, (.30, .10), lid=-.30, tilt=16, lidc=P[0], pupil=.48)
-    eye(t, 256, 116, 18, (.24, .10), lid=-.30, tilt=-14, lidc=P[0], pupil=.48)
+    eye(t, 188, 124, 21, (.30, .16), lid=-.08, tilt=16, lidc=P[0], pupil=.48)
+    eye(t, 256, 116, 18, (.24, .16), lid=-.08, tilt=-14, lidc=P[0], pupil=.48)
     t.lay(blob([(306, 140), (322, 132), (340, 138), (340, 152), (324, 162), (308, 154)]), DARK, shade=.36, drop=2)
     # The grin.
     grin = blob([(216, 172, 1), (244, 184), (280, 180), (306, 164, 1), (296, 184), (262, 202), (232, 194)])
@@ -557,9 +571,9 @@ def bandit(t):
 
 
 def boar(t):
-    """All shoulder and head: a slate boar with a mane of red thorns."""
+    """All shoulder and head: a slate boar with a mane of brick red thorns."""
     S = ['2e3850', '435271', '5f7294', '8799b7']
-    R = ['8f2634', 'd8433f']
+    R = ['6e2434', 'a8413f']
     K = '2a2138'
 
     def leg(part, x, y, c, w=1.0, top=150):
@@ -602,19 +616,19 @@ def boar(t):
     eye(t, 630, 222, 26, (.30, .12), pupil=.46)
     t.lay(turned(blob([(-1.42, .04, 1), (-1.30, -.50), (-.70, -1.10), (.10, -1.22), (.90, -.96), (1.36, -.40), (1.42, .04, 1)]) * 26, 24, to=(630, 222)), S[0], shade=.44, drop=2.6, lip=.14)
     t.lay(blob([(676, 262), (712, 252), (742, 266), (752, 306), (742, 350), (708, 366), (676, 352), (662, 308)]), S[2], shade=.40, drop=3, lip=.16)
-    t.lay(turned(oval(0, 0, 25, 47), 7, to=(738, 308)), R[1], shade=.44, drop=3, lip=.18)
+    t.lay(turned(oval(0, 0, 25, 47), 7, to=(738, 308)), '9c4450', shade=.44, drop=3, lip=.18)
     for y in (288, 326):
-        t.lay(turned(oval(0, 0, 7.5, 11), 7, to=(742, y)), R[0], shade=0, lip=0, under=0)
-    t.lay(band([(584, 330), (622, 350), (668, 354), (706, 358)], [6, 9, 9, 6]), S[0], shade=0, lip=0, under=0)
+        t.lay(turned(oval(0, 0, 7.5, 11), 7, to=(742, y)), '5a2234', shade=0, lip=0, under=0)
+    t.lay(band([(596, 353), (628, 349), (668, 351), (706, 358)], [6, 9, 9, 6]), S[0], shade=0, lip=0, under=0)
     horn(t, [(640, 380), (680, 352), (694, 306), (674, 244)], [44, 38, 26, 3], bands=0)
     t.lay(blob([(600, 356), (636, 362), (676, 362), (712, 360), (700, 380), (656, 398), (612, 388)]), S[3], shade=.40, drop=2.6, lip=.16)
 
 
 def toad(t):
     """A fat teal toad with a few big warts, and all of its tongue."""
-    T = ['14606c', '1f8d8d', '36b3a2', '86dcb9']
-    A = ['c9702a', 'f5a63c']
-    PK = ['d25f6b', 'f48f95']
+    T = ['124652', '1b686c', '2f8a7d', '9dbf86']
+    A = ['95582f', 'bb7f40']
+    PK = ['8e2f48', 'c25566']
 
     def foot(x, y, c, s=1.0):
         t.lay([blob([(x - 24 * s, y - 34), (x + 20 * s, y - 34), (x + 42 * s, y - 10), (x + 44 * s, y, 1), (x - 30 * s, y, 1), (x - 28 * s, y - 12)])], c, shade=.4, drop=2.4)
@@ -633,10 +647,10 @@ def toad(t):
     for x, y, rx, ry, c in ((452, 306, 134, 72, T[1]), (462, 300, 120, 56, T[3])):
         t.lay(oval(x, y, rx, ry), c, shade=.36, drop=3, lip=.12)
     t.lay([oval(388, 106, 76, 72), oval(534, 108, 62, 62), blob([(300, 190), (330, 130), (450, 96), (560, 118), (600, 190), (560, 240), (430, 252), (320, 236)])], T[2], shade=.42, drop=4, lip=.17)
-    mouth = blob([(308, 196, 1), (380, 220), (458, 226), (536, 218), (598, 190, 1), (586, 238), (530, 270), (446, 280), (356, 256)])
+    mouth = blob([(300, 250, 1), (350, 222), (446, 208), (536, 212), (590, 234, 1), (578, 260), (530, 278), (446, 284), (356, 272)])
     t.lay(mouth, '4a1d38', shade=0, lip=0, under=.2)
-    for x, y, r, lk in ((386, 100, 55, (.22, .10)), (534, 104, 45, (.16, .10))):
-        eye(t, x, y, r, lk, lid=-.46, tilt=0, lidc=T[1], over=1.16, pupil=.42)
+    for x, y, r, lk in ((390, 112, 46, (.22, .22)), (536, 114, 38, (.16, .22))):
+        eye(t, x, y, r, lk, lid=-.02, tilt=12 if x < 460 else -12, lidc=T[1], over=1.30, pupil=.46)
     for x in (462, 486):
         t.lay(oval(x, 176, 6, 4.5, n=20), T[0], shade=0, lip=0, under=0)
     for x, y, r in ((176, 226, 27), (252, 160, 21), (262, 268, 23), (104, 292, 20), (322, 326, 17)):
@@ -654,8 +668,8 @@ def toad(t):
 
 def lurker(t):
     """A long violet crocodile that is mostly mouth."""
-    L = ['34205f', '51308c', '7049b3', '9a78d6']
-    A = ['c9702a', 'ef9a3a']
+    L = ['2a1f4a', '432f72', '5f4694', '8871b4']
+    A = ['95582f', 'bb7f40']
 
     def leg(part, x, y, c, w=1.0, top=170):
         t.part = part
@@ -706,7 +720,7 @@ def lurker(t):
     for x, y, r, lk in ((1042, 92, 56, (.26, .10)), (926, 96, 70, (.28, .10))):
         x, y = P(x, y)
         t.lay(oval(x, y, r * 1.24, r * 1.22), L[2], shade=.42, drop=3.4, lip=.17)
-        eye(t, x + 4, y - 2, r, lk, lid=-.34, tilt=9 + up / 2, lidc=L[1], over=1.16, pupil=.46)
+        eye(t, x + 8, y + 8, r * .80, lk, lid=.0, tilt=16 + up / 2, lidc=L[1], over=1.34, pupil=.46)
 
 
 # name: the old picture's file, how high it is on the road, how it is drawn, and how its parts move (joint, pivot on the drawing, pull, strike, sway)
@@ -739,7 +753,7 @@ FOES = {
 
 # --- From the table to the pictures ---
 
-def inkd(c, a, name, dark=None):
+def inkd(c, a, name, dark=None, shade=.30):
     """The last thing that is done to a figure or to one of its parts: its ink (climb_flat.py, inky), as wide on the road for all of them, wider on
     the two giants. Done before the picture is turned back: the shade lies at the lower left on the road."""
     from climb_flat import inky
@@ -747,7 +761,7 @@ def inkd(c, a, name, dark=None):
     k = HIGH / tall
     im = Image.fromarray(np.dstack([(np.clip(c, 0, 1) * 255 + .5).astype('uint8'), (np.clip(a, 0, 1) * 255 + .5).astype('uint8')]), 'RGBA')
     big = 1.75 if tall > 400 else 1
-    q = np.asarray(inky(im, 1.35 * k * big, 1.25 * k * big, max(3.4, tall * .024) * k, lit=1.6 * k * big, light=.20, least=14,
+    q = np.asarray(inky(im, 1.35 * k * big, 1.25 * k * big, max(3.4, tall * .024) * k, shade, lit=1.6 * k * big, light=.20, least=14,
                               lo=9 if big == 1 else 3.5, hi=26 if big == 1 else 10), np.float32) / 255
     c = q[..., :3]
     if dark is not None:
@@ -774,7 +788,7 @@ def laid(name, px=HIGH, room=14):
     for part in rough.parts:
         t = Sheet(box, f['tall'], scale, px, only=part)
         f['draw'](t)
-        c, a = inkd(t.c, t.a, name, t.dark)
+        c, a = inkd(t.c, t.a, name, t.dark, 0 if part in f.get('flat', ()) else .30)      # a face lies flat: its teeth keep their light
         tables.append((part, c, a))
         low = a if low is None else a + low * (1 - a)
     return tables, box, scale, low
@@ -898,8 +912,60 @@ def made(name):
 SMALL = {'sprout': ('mini_climb_sprout@2x', 96, 26, (0, .38, .30, .62)), 'tadpole': ('mini_climb_tadpole', 92, 60, (0, .22, .20, .54))}
 
 
-def small(name):
-    """The two small painted ones: their broad old border is cut off, then they get the flat tones, the ink and the dark line all others have."""
+def faced(name, c, a):
+    """What is changed on the two painted ones before their ink: their colours, thorns on the back, and a new face over the old one with its white eyes. In px
+    of the picture as it is here (they look left, and are turned back at the end)."""
+    t = Table(a.shape[1], a.shape[0], 1)
+    for was, now in PAINT[name]:
+        c = np.where((np.abs(c - ink(was)).max(-1) < .13)[..., None], ink(now), c)
+    t.c, t.a = c.astype(np.float32), a.astype(np.float32)
+    skin, air = a.copy(), grown(a < .5, 15).astype(np.float32)      # a thorn's foot goes a little way over the back
+
+    def lay(q, col, **kw):
+        t.lay(q, col, shade=0, lip=0, under=0, **kw)
+
+    def yellow(x, y, rx, ry, p, inside):
+        lay(oval(x, y, rx, ry), 'ffd04f', inside=inside)
+        lay(oval(x - rx * .22, y - ry * .05, p, p * 2.1), DARK, inside=inside)
+
+    if name == 'sprout':
+        G = ['7b983c', '4c7432', '2f5230']
+        for x, y, r, L in ((548, 402, 18, 104), (650, 474, 36, 104), (716, 564, 48, 82)):
+            lay(turned(curve([(-40, 26, 1), (-17, -L * .5), (6, -L, 1), (17, -L * .5), (40, 26, 1)], 8), r, to=(x, y)), TAN, inside=air)
+        lay(blob([(120, 470), (190, 462), (300, 500), (440, 465), (475, 500), (470, 620), (370, 645), (300, 690), (190, 690), (128, 620)]), G[0], inside=skin)
+        yellow(180, 552, 42, 52, 13, skin)
+        yellow(368, 556, 72, 62, 17, skin)
+        lay(blob([(130, 452, 1), (170, 468), (232, 540, 1), (222, 566, 1), (170, 532), (128, 512, 1)]), G[2], inside=skin)
+        lay(blob([(266, 566, 1), (356, 516), (468, 474, 1), (452, 420), (340, 440), (256, 500)]), G[0])
+        lay(blob([(264, 562, 1), (350, 500), (488, 448, 1), (396, 536), (282, 592, 1)]), G[2])
+        lay(blob([(160, 716, 1), (188, 654), (246, 634), (306, 652), (352, 730, 1), (290, 712), (222, 708)]), DARK, inside=skin)
+        for x, y, L in ((212, 644, 54), (292, 646, 54)):
+            lay(turned(np.array([(-25, -4), (0, L), (25, -4)]), -6, to=(x, y)), CREAM)
+    else:
+        V = ['7650bd', '4b3090', '35206a']
+        for x, y, r, L in ((800, 212, 28, 72), (905, 276, 38, 92), (1000, 372, 50, 88)):
+            lay(turned(curve([(-46, 24, 1), (-18, -L * .5), (16, -L, 1), (20, -L * .4), (46, 24, 1)], 8), r, to=(x, y)), V[1], inside=air)
+        lay(blob([(135, 420), (215, 330), (330, 420), (440, 430), (680, 360), (715, 480), (660, 620), (560, 640), (535, 740), (380, 710), (220, 700), (200, 600), (140, 540)]), V[0], inside=skin)
+        for x, y, rx, ry in ((800, 420, 62, 44), (905, 560, 44, 34), (760, 640, 34, 26)):
+            lay(oval(x, y, rx, ry, wob=.14, seed=x), V[1], inside=skin)
+        yellow(232, 462, 72, 80, 19, skin)
+        yellow(572, 498, 104, 92, 25, skin)
+        lay(blob([(196, 306, 1), (262, 344), (352, 454, 1), (336, 490, 1), (250, 440), (160, 400, 1)]), V[2], inside=skin)
+        lay(blob([(424, 506, 1), (550, 442), (696, 388, 1), (670, 320), (540, 350), (410, 430)]), V[0])
+        lay(blob([(414, 496, 1), (540, 424), (722, 352, 1), (596, 468), (436, 538, 1)]), V[2])
+        lay(blob([(218, 672, 1), (268, 604), (366, 588), (470, 622), (536, 716, 1), (430, 690), (320, 682)]), DARK)
+        for x, y, L in ((290, 600, 62), (370, 592, 46), (448, 614, 66)):
+            lay(turned(np.array([(-27, -4), (0, L), (27, -4)]), -8, to=(x, y)), CREAM)
+    return t.c, t.a
+
+
+# their old flat colours and what each becomes
+PAINT = {'sprout': (('93c21f', '7b983c'),), 'tadpole': (('8f55ea', '7650bd'), ('3d0f68', '35206a'))}
+
+
+def painted(name, line=LINE):
+    """The two small painted ones: their broad old border is cut off, then they get the flat tones, their new face, the ink and the dark line all
+    others have, `line` px of the road wide."""
     old, tall, near, spare = SMALL[name]
     q = np.asarray(Image.open(ART + old + '.webp').convert('RGBA'), np.float32)
     # The old border is one flat colour: everything like it that can be reached from outside goes, and a little of the edge under it.
@@ -929,15 +995,46 @@ def small(name):
     c, a = c[:c.shape[0] // 2 * 2, :c.shape[1] // 2 * 2], a[:a.shape[0] // 2 * 2, :a.shape[1] // 2 * 2]
     flat_ = piece(np.dstack([half(c), half(a[..., None])]), .008, 7, 10)
     c = np.asarray(Image.fromarray((np.clip(flat_, 0, 1) * 255 + .5).astype('uint8'), 'RGB').resize((c.shape[1], c.shape[0]), Image.BICUBIC), np.float32) / 255
+    c, a = faced(name, c, a)
     c, a = inkd(c, a, name)
-    line = LINE * k
+    line = line * k
     big = np.clip(line - far(a > .5, int(line + 6)) + .5, 0, 1)
     c, a = c * a[..., None] + ink('1a1322') * (1 - a[..., None]), a + big * (1 - a)
     ys, xs = np.where(a > .3)
     y0 = ys.max() + 1 + PAD - HIGH
     c, a = c[y0:y0 + HIGH, xs.min() - PAD:xs.max() + 1 + PAD], a[y0:y0 + HIGH, xs.min() - PAD:xs.max() + 1 + PAD]
-    bled(image(c[:, ::-1], a[:, ::-1])).save(f'{ART}mini_cut_{name}@2x.webp', quality=95, method=6, exact=True)
-    return name, (a.shape[1], a.shape[0]), round(float(ys.min() - y0), 1)
+    return bled(image(c[:, ::-1], a[:, ::-1])), round(float(ys.min() - y0), 1)
+
+
+def small(name):
+    """One of them into its file."""
+    im, top = painted(name)
+    im.save(f'{ART}mini_cut_{name}@2x.webp', quality=95, method=6, exact=True)
+    return name, im.size, top
+
+
+# --- For the pictures on cards, shop and map ---
+
+# as large as these have always been: their places on the cards are reckoned from it
+CARD = {'bog_lurker': (2945, 993), 'bogmother': (881, 996), 'bramble_bandit': (868, 993), 'mire_toad': (1409, 997), 'mossling': (975, 994), 'sprout': (780, 995),
+        'sunken_revenant': (1489, 993), 'tadpole': (1522, 994), 'thornback_boar': (1468, 995), 'thornheart': (891, 994)}
+
+
+def for_cards(name, folder):
+    """One of the ten whole and at rest, a dark line 13 px wide round it, its feet at the picture's foot."""
+    from climb_ink import rim
+    if name in SMALL:
+        im = painted(name, 0)[0]
+    else:
+        tables, *_ = laid(name, room=4)
+        im = image(*over(tables))
+    im, (w, h) = im.crop(im.getchannel('A').point(lambda v: 255 * (v > 76)).getbbox()), CARD[name]
+    q = min((w - 42) / im.width, (h - 42) / im.height)
+    im = rim(im.convert('RGBa').resize((round(im.width * q), round(im.height * q)), Image.LANCZOS).convert('RGBA'), 13)
+    page = Image.new('RGBA', (w, h))
+    page.paste(im, ((w - im.width) // 2, h - im.height))
+    page.save(Path(folder) / f'foe_{name}.png')
+    return name
 
 
 # --- To look at ---
@@ -1081,6 +1178,9 @@ if __name__ == '__main__':
         one(named[0], sys.argv[2])
     elif word == 'look':
         look(sys.argv[2])
+    elif word == 'cards':
+        with ProcessPoolExecutor(6) as pool:
+            print(*pool.map(for_cards, CARD, [sys.argv[2]] * len(CARD)))
     else:
         t0 = time.time()
         with ProcessPoolExecutor(6) as pool:

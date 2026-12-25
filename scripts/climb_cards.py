@@ -4,9 +4,13 @@ monsters, the shop's table and the map. Drawn here as SVG round our own inked pi
 
   python scripts/climb_cards.py                     all of them, six at a time
   python scripts/climb_cards.py ui_talent_ram_1 ... only these (the start of a name is enough)
-  python scripts/climb_cards.py take <folder>       fetch the inked pictures again from a folder of hero_*.png, foe_*.png, block_*.png
+  python scripts/climb_cards.py take                fetch the monsters and the blocks again from src/assets/art, after climb_foes.py and climb_paperblocks.py
+  python scripts/climb_cards.py take <folder>       or whatever lies in a folder of hero_*.png, foe_*.png, block_*.png
+  (to try something: CARDS_INK = another folder of inked pictures, CARDS_OUT = where the pictures go)
 
-A picture is a ground of hard rays in the hero's colours, a dark floor, big figures and one thing that happens. Light: upper right."""
+A picture is a flat field in the hero's calm colour, one pool of light with a hard edge behind who matters, a floor with a little of its place, big
+figures and one thing that happens. No rays and one cream for every arrow and sign (his "still very mobiley, maybe slightly too childish",
+2026-12-25): only the heroes and what they do are strong in colour. Light: upper right."""
 import math
 import os
 import random
@@ -20,20 +24,24 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from climb_ink import rim  # noqa: E402
+from climb_ink import near, rim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-FROM = Path(__file__).resolve().parent / 'climb_cards_ink'
-OUT = ROOT / 'src' / 'assets' / 'art'
-TMP = Path(tempfile.gettempdir()) / 'climb_cards'
+ART = ROOT / 'src' / 'assets' / 'art'
+FROM = Path(os.environ.get('CARDS_INK') or Path(__file__).resolve().parent / 'climb_cards_ink')
+OUT = Path(os.environ.get('CARDS_OUT') or ART)
+TMP = Path(tempfile.gettempdir()) / ('climb_cards' + ('' if FROM.name == 'climb_cards_ink' else '_' + FROM.name))
 EDGE = next((p for p in (r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', r'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
                          r'C:/Program Files/Google/Chrome/Application/chrome.exe') if os.path.exists(p)), None)
 INK = '#1a1322'
-CREAM = '#fff0cf'
+CREAM = '#ead8ae'       # every arrow, sign and line of speed
 Z = 4       # drawn at four times, kept at two
-# the two rays and the floor of every hero
-RAYS = {'stone': ('#8f8ba3', '#77728d', '#4c4862'), 'ram': ('#cf9f60', '#ae7b46', '#6f472c'), 'frost': ('#5fb2e2', '#4396cf', '#2a5f97'),
-        'fire': ('#b8442f', '#962f30', '#571d2c'), 'thorn': ('#46914c', '#337444', '#1f4a38'), 'ranger': ('#4a86d8', '#336bbd', '#214579')}
+# a hero's ground: the pool of light, the field, the floor
+GROUND = {'stone': ('#6f6b80', '#45414f', '#2c2936'), 'ram': ('#9c7142', '#5d3d28', '#38241d'), 'frost': ('#4f8fb8', '#28557a', '#1a3550'),
+          'fire': ('#9c3a2a', '#5a2026', '#35151d'), 'thorn': ('#4f7a42', '#28493a', '#183028'), 'ranger': ('#3f6fb0', '#233f70', '#16284a')}
+SIGN = (CREAM, '#b39a6c', '#f8ecca')      # the same cream as a solid thing
+HOT = ('#cc5228', '#e9a63c', '#f8e6a8')   # a bang, from outside in
+HIT = ('#d99a3c', '#f6e9c6')              # and a blow
 WOOD, WOODD, WOODL = '#9a6238', '#6b3f27', '#c68a52'
 STEEL, STEELD, STEELL = '#a9adc0', '#6d6f88', '#e2e6f0'
 
@@ -89,6 +97,11 @@ class Pen:
 def poly(pts, close=True): return 'M' + 'L'.join(f'{x:.2f} {y:.2f}' for x, y in pts) + ('Z' if close else '')
 
 
+def mix(a, b, t):
+    """From colour a towards colour b."""
+    return '#' + ''.join(f'{round(int(a[i:i + 2], 16) * (1 - t) + int(b[i:i + 2], 16) * t):02x}' for i in (1, 3, 5))
+
+
 def turn(x, y, a):
     c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
     return x * c - y * s, x * s + y * c
@@ -122,23 +135,172 @@ def band(line, wide):
 
 
 # ---------------------------------------------------------------- the ground
-def ground(p, k, cx=.5, cy=.55, n=18, floor=None):
-    a, b, f = RAYS[k]
-    p.raw(f'<rect width="{p.w}" height="{p.h}" fill="{b}"/>')
-    x, y, r = p.w * cx, p.h * cy, p.w * 1.2
-    for i in range(n):
-        g = 2 * math.pi * i / n + .05
-        e = g + math.pi / n
-        p.path(poly([(x, y), (x + r * math.cos(g), y + r * math.sin(g)), (x + r * math.cos(e), y + r * math.sin(e))]), a)
-    if floor is None: floor = p.h * .76
+def ground(p, k, cx=.5, cy=.55, floor=None, rx=.36, ry=.56):
+    """A flat field, one pool of light behind who stands at cx, cy, and the floor. Far behind stands a little of the hero's place, without a line."""
+    a, b, f = GROUND[k]
     w, h = p.w, p.h
-    p.path(f'M-5 {floor + 5}Q{w * .5} {floor - 7} {w + 5} {floor + 3}V{h + 5}H-5Z', f, 2.2)
-    # a few flat stones in it
-    r = random.Random(p.w + ord(k[1]))
-    for i in range(6):
-        X = w * (i + r.uniform(.2, .8)) / 6
-        Y = r.uniform(floor + 15, h - 7)
-        p.oval(X, Y, r.uniform(6, 12), r.uniform(1.6, 2.6), 'none', 1.3, INK, .5)
+    r = random.Random(f'{k}{cx}{cy}{w}')
+    if floor is None: floor = h * .76
+    p.raw(f'<rect width="{w}" height="{h}" fill="{b}"/>')
+    x, y = w * cx, h * cy
+    # the pool's edge is cut by hand, not turned
+    rim_ = [(x + w * rx * q * math.cos(g), y + h * ry * q * math.sin(g)) for g, q in ((2 * math.pi * i / 11, r.uniform(.955, 1.045)) for i in range(11))]
+    k0 = p.clip(poly(curve(rim_[-2:] + rim_ + rim_[:2], 8)[16:104]))
+    p.raw(f'<g clip-path="url(#{k0})"><rect width="{w}" height="{h}" fill="{a}"/></g>')
+    # what stands far behind, a tone under the field, and in the light a tone under the light
+    n = len(p.o)
+    BEHIND[k](p, r, floor + 4, 'FAR')
+    far = ''.join(p.o[n:])
+    del p.o[n:]
+    p.raw(far.replace('FAR', mix(b, f, .5)))
+    p.raw(f'<g clip-path="url(#{k0})">' + far.replace('FAR', mix(a, b, .34)) + '</g>')
+    d = f'M-5 {floor + 5}Q{w * .5} {floor - 7} {w + 5} {floor + 3}V{h + 5}H-5Z'
+    p.path(d, f)
+    k1 = p.clip(d)
+    p.raw(f'<g clip-path="url(#{k1})">')
+    p.oval(x, floor + (h - floor) * .42, w * rx * .92, (h - floor) * .5, mix(f, a, .2))
+    p.raw('</g>')
+    p.path(d, 'none', 2.2)
+    LYING[k](p, r, floor, mix(f, a, .42), mix(f, INK, .55))
+
+
+# what stands behind, by hero: p, chance, the foot's y, colour
+def behind_stone(p, r, y, c):
+    """Old standing stones."""
+    X = -r.uniform(0, 26)
+    while X < p.w:
+        b, t = r.uniform(24, 40), r.uniform(38, 92) * p.h / 196
+        p.path(poly([(X, y), (X + 3, y - t * .8), (X + b * .3, y - t), (X + b * .8, y - t * r.uniform(.86, .98)), (X + b, y - t * .55), (X + b + 3, y)]), c)
+        X += b + r.uniform(12, 52)
+
+
+def behind_ram(p, r, y, c):
+    """A dry hill with a broken fence on it."""
+    q = r.uniform(.2, .8) * p.w
+    p.path(f'M-10 {y}V{y - 16}Q{q * .6:.0f} {y - 44} {q + 30:.0f} {y - 34}T{p.w + 10} {y - 14}V{y}Z', c)
+    X = r.uniform(-10, 18)
+    while X < p.w:
+        t, a = r.uniform(44, 62) * p.h / 196, r.uniform(-7, 7)
+        if r.random() < .8:
+            p.raw(f'<path d="M{X:.1f} {y}L{X + a:.1f} {y - t:.1f}l3.500 -5l3.500 5L{X + 8:.1f} {y}Z" fill="{c}"/>')
+            if r.random() < .75: p.path(f'M{X + 2:.1f} {y - t * .72:.1f}L{X + 34:.1f} {y - t * .72 + r.uniform(-6, 6):.1f}', 'none', 5, c, cap='butt')
+        X += 32
+
+
+def behind_frost(p, r, y, c):
+    """Pillars of ice."""
+    X = -r.uniform(0, 20)
+    while X < p.w:
+        b, t, e = r.uniform(18, 34), r.uniform(44, 118) * p.h / 196, r.uniform(-8, 8)
+        p.path(poly([(X, y), (X + b * .16 + e * .5, y - t * .62), (X + b * .52 + e, y - t), (X + b * .86 + e * .5, y - t * .7), (X + b, y)]), c)
+        X += b * r.uniform(.8, 1.9)
+
+
+def behind_fire(p, r, y, c):
+    """Burnt trunks."""
+    X = r.uniform(-12, 20)
+    while X < p.w:
+        t, a, b = r.uniform(70, 128) * p.h / 196, r.uniform(-16, 16), r.uniform(6, 10)
+        p.path(f'M{X - b * 1.5:.1f} {y}Q{X - b * .4:.1f} {y - t * .4:.1f} {X + a - 1:.1f} {y - t:.1f}L{X + a + 4:.1f} {y - t * .93:.1f}Q{X + b * .9:.1f} {y - t * .4:.1f} {X + b * 1.7:.1f} {y}Z', c)
+        for q in (.45, .66):
+            v = r.choice((-1, 1))
+            p.path(f'M{X + a * q:.1f} {y - t * q:.1f}q{v * 9} -4 {v * r.uniform(13, 22):.1f} {-r.uniform(14, 24):.1f}', 'none', 3.6, c)
+        X += r.uniform(44, 82)
+
+
+def behind_thorn(p, r, y, c):
+    """Ferns, and a root that arches over."""
+    X = r.uniform(-10, 30)
+    b = r.uniform(80, 130)
+    p.path(f'M{X:.0f} {y}C{X + 6:.0f} {y - 96} {X + b:.0f} {y - 104} {X + b + 12:.0f} {y}', 'none', 11, c)
+    X = r.uniform(0, 24)
+    while X < p.w + 10:
+        t = r.uniform(34, 62) * p.h / 196
+        for g in (-62, -34, -8, 20, 46):
+            u, v = turn(0, -t * r.uniform(.8, 1.1), g + r.uniform(-6, 6))
+            p.path(f'M{X - 2:.1f} {y}Q{X + u * .2 - 5:.1f} {y + v * .8:.1f} {X + u:.1f} {y + v * .92:.1f}Q{X + u * .45 + 5:.1f} {y + v * .5:.1f} {X + 3:.1f} {y}Z', c)
+        X += r.uniform(38, 74)
+
+
+def behind_ranger(p, r, y, c):
+    """Tall trunks: he shoots from the wood."""
+    X = r.uniform(-14, 14)
+    while X < p.w:
+        b, a = r.uniform(9, 19), r.uniform(-9, 9)
+        p.path(f'M{X - b * .5:.1f} {y}Q{X + b * .2:.1f} {y - 26} {X + a:.1f} -6H{X + a + b:.1f}Q{X + b * .9:.1f} {y - 26} {X + b * 1.6:.1f} {y}Z', c)
+        q, v = r.uniform(.45, .75), r.choice((-1, 1))
+        p.path(f'M{X + b * .5 + a * .5:.1f} {y * q:.1f}q{v * 14} -6 {v * 22} -26', 'none', 4, c)
+        X += r.uniform(36, 72)
+
+
+BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger}
+
+
+# what lies on the floor: p, chance, where it begins, a lit tone, a dark tone
+def crack(p, r, x, y, l, c, sw=1.5):
+    d, X, Y = f'M{x:.1f} {y:.1f}', x, y
+    for i in range(4):
+        X, Y = X + l / 4, Y + r.uniform(1, 4.5) * (1 if i % 2 else -1)
+        d += f'L{X:.1f} {Y:.1f}'
+    p.path(d + f'M{x + l * .5:.1f} {y:.1f}l{l * .12:.1f} 6', 'none', sw, c)
+
+
+def pebbles(p, r, floor, lit, dark, n):
+    for i in range(n):
+        X, Y, s = p.w * (i + r.uniform(.15, .85)) / n, r.uniform(floor + 14, p.h - 6), r.uniform(4, 8)
+        p.path(poly([(X - s, Y), (X - s * .6, Y - s * .5), (X + s * .4, Y - s * .6), (X + s, Y - s * .1), (X + s * .8, Y + s * .25), (X - s * .8, Y + s * .25)]), lit, 1.3)
+
+
+def tufts(p, r, floor, c, n, h=9):
+    for i in range(n):
+        X, Y = p.w * (i + r.uniform(.1, .9)) / n, r.choice((floor + 1, r.uniform(floor + 12, p.h - 4)))
+        for g in (-26, -6, 18): p.path(f'M{X + g * .1:.1f} {Y:.1f}l{h * g / 34:.1f} {-h * (1 - abs(g) / 70):.1f}', 'none', 1.9, c)
+
+
+def lying_stone(p, r, floor, lit, dark):
+    # paving, its joints nearly gone
+    for q in (.36, .72): p.path(f'M0 {floor + (p.h - floor) * q:.1f}H{p.w}', 'none', 1.4, dark)
+    for q0, q1, n in ((.02, .36, 6), (.36, .72, 5), (.72, 1.05, 4)):
+        for i in range(n):
+            X = p.w * (i + r.uniform(.3, .7)) / n
+            Y0, Y1 = floor + (p.h - floor) * q0, floor + (p.h - floor) * q1
+            p.path(f'M{X:.1f} {Y0:.1f}L{X + (X - p.w / 2) * .07:.1f} {Y1:.1f}', 'none', 1.4, dark)
+    pebbles(p, r, floor, lit, dark, 3)
+
+
+def lying_ram(p, r, floor, lit, dark):
+    for i in range(3): crack(p, r, p.w * (i + r.uniform(.1, .6)) / 3, r.uniform(floor + 14, p.h - 8), r.uniform(28, 48), dark)
+    pebbles(p, r, floor, lit, dark, 3)
+    tufts(p, r, floor, lit, 5)
+
+
+def lying_frost(p, r, floor, lit, dark):
+    for i in range(3):
+        X, Y, l = p.w * (i + r.uniform(.1, .7)) / 3, r.uniform(floor + 14, p.h - 8), r.uniform(22, 40)
+        p.path(f'M{X:.1f} {Y:.1f}h{l:.1f}M{X + l * .3:.1f} {Y + 4:.1f}h{l * .4:.1f}', 'none', 1.8, lit)
+    crack(p, r, p.w * r.uniform(.2, .6), p.h - 12, 60, dark)
+
+
+def lying_fire(p, r, floor, lit, dark):
+    # the ground still glows in its cracks
+    for i in range(3): crack(p, r, p.w * (i + r.uniform(.1, .6)) / 3, r.uniform(floor + 14, p.h - 8), r.uniform(26, 44), '#b4502c')
+    pebbles(p, r, floor, mix(lit, INK, .45), dark, 4)
+
+
+def lying_thorn(p, r, floor, lit, dark):
+    # a root breaks the ground twice
+    X = p.w * r.uniform(.3, .6)
+    for x0, b in ((X, 34), (X + 46, 20)): p.path(f'M{x0:.1f} {p.h - 7}q{b * .4:.1f} -11 {b} -1', 'none', 4.6, dark)
+    for x0, b in ((X, 34), (X + 46, 20)): p.path(f'M{x0 + 2:.1f} {p.h - 8}q{b * .4:.1f} -10 {b - 4} -1', 'none', 1.8, mix(lit, '#6b4a33', .6))
+    tufts(p, r, floor, lit, 7, 10)
+
+
+def lying_ranger(p, r, floor, lit, dark):
+    tufts(p, r, floor, lit, 6, 10)
+    pebbles(p, r, floor, lit, dark, 2)
+
+
+LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger}
 
 
 def foot(p, x, y, w): p.oval(x, y, w / 2, w * .075 + 1, '#170d20', op=.62)
@@ -176,68 +338,78 @@ def fig(p, name, x, y, h, rot=0, flip=False, oval=True, wide=2.7, clip=None, sx=
     return w
 
 
+def shut(p, x0, y0, x1, y1, w):
+    """An eye pressed shut: one slanting line."""
+    p.path(f'M{x0} {y0}Q{(x0 + x1) / 2 + (y1 - y0) * .10:.0f} {(y0 + y1) / 2 - (x1 - x0) * .10:.0f} {x1} {y1}', 'none', w)
+
+
 def sprout(p, x, y, h=56, rot=0, mood='angry', oval=True, flip=False, sx=1, sy=1, wide=2.7):
-    """The small green one, drawn here: in our pictures it still has a pale paper rim. It looks left."""
+    """The small green one, drawn here because it has more than one face: thorns on its back, yellow slit eyes under a heavy brow, or shut ones. It looks left."""
     if oval: foot(p, x, y - 1, h * .72)
     q = h / 900
     s, t = wide / q, 1.35 / q
+    a, b, c = '#7fa331', '#4c7432', '#2f5230'
     p.raw(f'<g transform="translate({x} {y}) rotate({rot}) scale({-q * sx if flip else q * sx} {q * sy}) translate(-390 -935)">')
-    p.solid('M618 800Q640 770 672 775Q700 800 690 846Q670 866 640 846Q612 850 618 800Z', '#5b5068', '#3a3148', None, s, 14)
-    for a in (205, 365): p.solid(f'M{a} 850H{a + 145}V925Q{a + 60} 945 {a + 5} 930Q{a - 14} 890 {a} 850Z', '#5b5068', '#3a3148', None, s, 18)
-    p.solid('M238 330Q196 270 207 195Q222 105 335 58Q308 100 310 190Q304 260 262 322Z', '#9fd136', '#6ea324', '#d2f06a', s, 26, 14)
-    p.solid('M92 400C180 310 300 282 400 294C600 315 722 450 722 610C722 790 560 884 390 884C180 884 58 740 58 575C58 510 70 450 92 400Z',
-            '#9fd136', '#6ea324', '#d2f06a', s, 58, 26)
+    p.solid('M618 800Q640 770 672 775Q700 800 690 846Q670 866 640 846Q612 850 618 800Z', '#4a4252', '#302a3a', None, s, 14)
+    for X in (205, 365): p.solid(f'M{X} 850H{X + 145}V925Q{X + 60} 945 {X + 5} 930Q{X - 14} 890 {X} 850Z', '#4a4252', '#302a3a', None, s, 18)
+    for d in ('M452 330L548 196L556 380Z', 'M582 398L720 300L672 474Z', 'M664 520L812 480L716 612Z'): p.solid(d, '#d8b98a', '#a58258', None, s, 16)
+    p.solid('M238 330Q196 270 207 195Q222 105 335 58Q308 100 310 190Q304 260 262 322Z', a, b, '#a0bd58', s, 26, 14)
+    p.solid('M92 400C180 310 300 282 400 294C600 315 722 450 722 610C722 790 560 884 390 884C180 884 58 740 58 575C58 510 70 450 92 400Z', a, b, '#a0bd58', s, 58, 22)
     if mood == 'angry':
-        p.path('M108 415L172 470C176 520 130 548 100 535C78 524 72 500 76 470Z', '#fffaf0', t)
-        p.oval(122, 480, 22, 30, INK)
-        p.path('M205 472L396 414C400 500 350 566 288 562C240 558 208 520 205 472Z', '#fffaf0', t)
-        p.oval(270, 480, 34, 40, INK)
-        p.path('M100 402L172 470M196 476L412 408', 'none', s * .8)
-        p.path('M132 604Q140 548 182 550Q226 560 232 606Q180 580 132 604Z', '#7c2430', t)
+        p.oval(124, 494, 40, 50, '#ffd04f', t)
+        p.oval(312, 498, 70, 60, '#ffd04f', t)
+        p.oval(116, 492, 13, 32, INK)
+        p.oval(296, 494, 17, 40, INK)
+        p.path('M72 420L98 384L176 474L166 512Z', c, t)
+        p.path('M206 506L212 466L404 372L424 428L300 478Z', c, t)
     else:
-        for a, b, r in ((122, 480, 40), (290, 480, 58)): p.path(f'M{a - r} {b - r}L{a + r} {b + r}M{a + r} {b - r}L{a - r} {b + r}', 'none', s * .9)
-        p.oval(190, 610, 40, 34, '#7c2430', t)
+        shut(p, 84, 440, 172, 510, s * 1.15)
+        shut(p, 226, 512, 392, 436, s * 1.15)
+    p.path('M100 662L132 584Q180 560 236 574L292 676Q196 636 100 662Z', INK, t)
+    for X in (142, 220): p.path(f'M{X} 578L{X + 22} 632L{X + 42} 574Z', '#efe4cc')
     p.raw('</g>')
 
 
 def tadpole(p, x, y, h=56, rot=0, mood='angry', oval=True, flip=False, sx=1, sy=1, wide=2.7, short=False):
-    """The small violet one, drawn here for the same reason."""
+    """The small violet one, drawn here for the same reason: a spiny back, dark spots, the same yellow eyes."""
     if oval: foot(p, x, y - 1, h * 1.05)
     q = h / 880
     s, t = wide / q, 1.35 / q
-    a, b, c = '#8f55ea', '#6536b4', '#bd90ff'
+    a, b, c, l = '#7650bd', '#4b3090', '#35206a', '#9a78d0'
     p.raw(f'<g transform="translate({x} {y}) rotate({rot}) scale({-q * sx if flip else q * sx} {q * sy}) translate(-640 -935)">')
-    p.solid('M900 330Q1060 250 1090 90Q1220 260 1160 430Q1110 560 960 600Z' if short else 'M960 380Q1220 330 1465 500Q1240 580 985 605Z', a, b, c, s, 50, 20)
+    p.solid('M900 330Q1060 250 1090 90Q1220 260 1160 430Q1110 560 960 600Z' if short else 'M960 380Q1220 330 1465 500Q1240 580 985 605Z', a, b, l, s, 50, 20)
     for d in ('M190 730L75 755Q60 780 110 800Q80 830 130 835Q140 870 195 868Q220 800 275 785Z', 'M455 820L500 880Q520 905 550 890Q590 900 582 870L560 820Z'): p.solid(d, a, b, None, s, 24)
-    p.solid('M135 245C230 110 350 60 480 62C760 70 1000 260 1010 500C1016 720 840 830 600 830C420 832 250 790 150 670C60 560 50 400 135 245Z', a, b, c, s, 62, 28)
-    p.solid('M705 800Q700 700 775 702Q830 710 822 800L880 805Q930 860 925 890Q880 905 890 930Q840 940 826 890Q730 890 705 800Z', a, b, c, s, 26, 14)
+    for d in ('M700 130L800 26L812 210Z', 'M826 204L950 116L930 310Z', 'M926 330L1046 262L996 430Z')[:2 if short else 3]: p.solid(d, b, c, None, s, 20)
+    p.solid('M135 245C230 110 350 60 480 62C760 70 1000 260 1010 500C1016 720 840 830 600 830C420 832 250 790 150 670C60 560 50 400 135 245Z', a, b, l, s, 62, 24)
+    p.solid('M705 800Q700 700 775 702Q830 710 822 800L880 805Q930 860 925 890Q880 905 890 930Q840 940 826 890Q730 890 705 800Z', a, b, l, s, 26, 14)
+    for X, Y, u, v in ((764, 352, 60, 42), (862, 500, 42, 33), (724, 566, 34, 25)): p.oval(X, Y, u, v, b, tr=f'rotate(-14 {X} {Y})')
     if mood == 'angry':
-        p.path('M140 262L262 390C250 460 200 484 160 478C100 460 75 400 90 340Z', '#ffefa6', t)
-        p.oval(182, 382, 52, 62, INK)
-        p.oval(160, 356, 15, 15, '#fffaf0')
-        p.path('M384 392L590 312C650 360 625 520 508 526C430 526 384 470 384 392Z', '#ffefa6', t)
-        p.oval(478, 418, 66, 70, INK)
-        p.oval(450, 390, 17, 17, '#fffaf0')
-        p.path('M130 240L268 384M360 386L612 302', 'none', s * .9)
+        p.oval(180, 414, 66, 80, '#ffd04f', t)
+        p.oval(512, 462, 100, 78, '#ffd04f', t)
+        p.oval(164, 408, 20, 50, INK)
+        p.oval(490, 456, 25, 62, INK)
+        p.path('M108 340L160 264L292 420L276 468L206 392Z', c, t)
+        p.path('M370 474L384 404L632 300L656 372L508 420Z', c, t)
     else:
-        for A, B, r in ((175, 370, 66), (500, 400, 86)): p.path(f'M{A - r} {B - r}L{A + r} {B + r}M{A + r} {B - r}L{A - r} {B + r}', 'none', s * .95)
-    p.path('M152 606Q160 510 262 506Q420 512 448 655Q300 590 152 606Z', '#3a1450', t)
-    p.path('M236 510L350 518L346 578H290L236 562Z', '#fff0cf', t * .8)
+        shut(p, 106, 336, 252, 444, s * 1.2)
+        shut(p, 372, 470, 636, 352, s * 1.2)
+    p.path('M156 628Q190 530 262 520Q370 512 420 552L484 676Q330 606 156 628Z', INK, t)
+    for X, Y, L in ((214, 536, 66), (300, 518, 58), (384, 536, 74)): p.path(f'M{X} {Y}L{X + 28} {Y + L}L{X + 56} {Y - 2}Z', '#efe4cc')
     p.raw('</g>')
 
 
 def mossling(p, x, y, h, rot=0, oval=True, turn_about=False):
-    """The round green one with crosses for eyes: he has been hit."""
+    """The round green one, hit: the moss of his brow is down over his eyes, one slanting line where each was."""
     f, w, H = picture('foe_mossling', h)
     if oval: foot(p, x, y - 1, w * .8)
+    q = H / 480
     p.raw(f'<g transform="translate({x} {y})' + (f' rotate({rot} 0 {-H / 2})' if turn_about else f' rotate({rot})') + '">')
     p.raw(f'<image href="{f.as_uri()}" x="{-w / 2}" y="{-H}" width="{w}" height="{H}"/>')
-    q = H / 480
-    for a in (201, 370):
-        X, Y, R = (a - 235) * q, (222 - 480) * q, 27 * q
-        p.oval(X, Y, 45 * q, 47 * q, '#fffaf0', 1.6)
-        p.path(f'M{X - R} {Y - R}L{X + R} {Y + R}M{X + R} {Y - R}L{X - R} {Y + R}', 'none', 3)
-    p.raw('</g>')
+    p.raw(f'<g transform="scale({q:.4f}) translate(-235 -480)">')
+    p.solid('M150 204Q146 166 186 154Q240 146 296 172Q350 146 412 150Q458 158 452 206Q458 262 430 272L410 262L394 284L362 270L340 272L306 256L284 274L262 268L236 288L212 272L186 282L172 262Q150 250 150 204Z', '#34743f', '#1d5a48', None, 1.8 / q, 12)
+    shut(p, 172, 206, 254, 246, 3 / q)
+    shut(p, 338, 246, 424, 206, 3 / q)
+    p.raw('</g></g>')
 
 
 # ---------------------------------------------------------------- what happens
@@ -250,14 +422,14 @@ def spikes(cx, cy, n, r1, r2, r, a0=0, sq=1, wob=.16):
     return out
 
 
-def burst(p, x, y, r, n=11, cols=('#e8542c', '#ffb52e', '#fff0a8'), sq=1, sw=2.8, seed=0):
+def burst(p, x, y, r, n=11, cols=HOT, sq=1, sw=2.8, seed=0):
     """A hit or a bang: a hard star in three steps."""
     R = random.Random(int(x * 7 + y * 3 + r) + seed)
     for k, (c, q) in enumerate(zip(cols, (1, .72, .42))):
         p.path(poly(spikes(x, y, n, r * q * .62, r * q, R, .2 * k, sq)), c, sw if k == 0 else 0)
 
 
-def hit(p, x, y, r, seed=0): burst(p, x, y, r, 7, ('#ffb52e', '#fff6d8'), sw=2.4, seed=seed)
+def hit(p, x, y, r, seed=0): burst(p, x, y, r, 7, HIT, sw=2.4, seed=seed)
 
 
 def dashes(p, x, y, a, n=3, l=16, gap=8, c=CREAM, sw=3.2):
@@ -309,7 +481,7 @@ def wall(p, x, y, cols, rows, bw=24, bh=20, seed=3, moss=True, sw=2.4):
     if moss:
         for a, b, q in ((.12, rows - .15, 9), (.72, rows * .45, 7)):
             X, Y = x + cols * bw * a, y - b * bh
-            p.path(f'M{X} {Y}q{q * .4} {-q * .7} {q} {-q * .3}q{q * .7} {-q * .2} {q} {q * .4}q{-q * .2} {q * .9} {-q * .7} {q * .3}q{-q * .5} {q * .9} {-q * .8} 0Z', '#8a9a2e', 1.4)
+            p.path(f'M{X} {Y}q{q * .4} {-q * .7} {q} {-q * .3}q{q * .7} {-q * .2} {q} {q * .4}q{-q * .2} {q * .9} {-q * .7} {q * .3}q{-q * .5} {q * .9} {-q * .8} 0Z', '#7c8a34', 1.4)
 
 
 def chips(p, x, y, n, r0, r1, seed=1, size=7, cols=GREYS[0], a=(200, 340)):
@@ -321,7 +493,7 @@ def chips(p, x, y, n, r0, r1, seed=1, size=7, cols=GREYS[0], a=(200, 340)):
         p.solid(poly(rock(x + q * math.cos(g), y + q * math.sin(g), s, s * .85, r, .2)), cols[0], cols[1], cols[2], 1.8, 1.4, .8)
 
 
-def puff(p, x, y, s, c=('#e8d9bd', '#b79f86')):
+def puff(p, x, y, s, c=('#d9c6a2', '#a08a70')):
     """Dust: three round lobes."""
     d = f'M{x - s} {y}a{s * .5} {s * .5} 0 0 1 {s * .35} {-s * .75}a{s * .55} {s * .55} 0 0 1 {s * .95} {-s * .1}a{s * .45} {s * .45} 0 0 1 {s * .5} {s * .85}Z'
     p.solid(d, c[0], c[1], None, 2.2, s * .2)
@@ -343,7 +515,7 @@ def shard(p, x, y, l, w, a=-90, sw=2.4, c=('#a9def6', '#5fb0df', '#effaff')):
     p.path(poly(q), 'none', sw)
 
 
-def spike(p, x, y, l, w, a, c=('#7ed13c', '#3f8f2e', '#d6f78a')):
+def spike(p, x, y, l, w, a, c=('#7da341', '#466f33', '#a9c36a')):
     """A green thorn that flies, its point at x, y."""
     q = [turn(X, Y, a) for X, Y in ((0, 0), (-l * .45, -w * .5), (-l, -w * .28), (-l * .84, 0), (-l, w * .28), (-l * .45, w * .5))]
     p.solid(poly([(x + X, y + Y) for X, Y in q]), c[0], c[1], c[2], 2.4, w * .22, w * .14)
@@ -360,18 +532,18 @@ def flame(p, x, y, h, lean=0, sw=2.6):
                 f'C{x + W * .3 + L * .7} {y - H * .7 - u} {x + W * 1.0 + L * .4} {y - H * .6 - u} {x + W * .85 + L * .3} {y - H * .4 - u}'
                 f'C{x + W * 1.0} {y - H * .45 - u} {x + W * 1.05 + L * .3} {y - H * .55 - u} {x + W * 1.1 + L * .3} {y - H * .6 - u}'
                 f'C{x + W * 1.5} {y - H * .3 - u} {x + W * 1.3} {y - u} {x + W * .7} {y - u}Z')
-    p.path(d(1, 0), '#e23d22', sw)
-    p.path(d(.72, h * .02), '#ff8a24')
-    p.path(d(.44, h * .03), '#ffd84a')
+    p.path(d(1, 0), '#c8402a', sw)
+    p.path(d(.72, h * .02), '#e2802c')
+    p.path(d(.44, h * .03), '#f3c95c')
 
 
 def ball(p, x, y, r, a, sw=2.8):
     """A ball of fire that flies towards a."""
     p.raw(f'<g transform="translate({x} {y}) rotate({a}) scale({r / 20})">')
     s = sw * 20 / r
-    p.path('M20 0C20 12 10 21 -2 21C-14 21 -22 17 -34 22C-31 15 -40 14 -52 16C-42 9 -52 5 -70 4C-54 0 -48 -4 -58 -10C-44 -8 -38 -12 -40 -20C-28 -14 -14 -21 -2 -21C10 -21 20 -12 20 0Z', '#e23d22', s)
-    p.path('M16 0C16 9 8 16 -2 16C-14 16 -18 11 -28 13C-27 8 -36 6 -46 5C-34 1 -34 -4 -36 -7C-26 -7 -14 -16 -2 -16C8 -16 16 -9 16 0Z', '#ff8a24')
-    p.path('M12 -2C12 6 6 11 -2 11C-12 11 -14 5 -26 3C-16 0 -12 -12 -2 -12C6 -12 12 -8 12 -2Z', '#ffd84a')
+    p.path('M20 0C20 12 10 21 -2 21C-14 21 -22 17 -34 22C-31 15 -40 14 -52 16C-42 9 -52 5 -70 4C-54 0 -48 -4 -58 -10C-44 -8 -38 -12 -40 -20C-28 -14 -14 -21 -2 -21C10 -21 20 -12 20 0Z', '#c8402a', s)
+    p.path('M16 0C16 9 8 16 -2 16C-14 16 -18 11 -28 13C-27 8 -36 6 -46 5C-34 1 -34 -4 -36 -7C-26 -7 -14 -16 -2 -16C8 -16 16 -9 16 0Z', '#e2802c')
+    p.path('M12 -2C12 6 6 11 -2 11C-12 11 -14 5 -26 3C-16 0 -12 -12 -2 -12C6 -12 12 -8 12 -2Z', '#f3c95c')
     p.oval(1, -3, 6.5, 6, '#fff8d8')
     p.raw('</g>')
 
@@ -388,11 +560,11 @@ def bolt(p, pts, w=6, sw=2.6):
         ln.append(b)
     d = poly(ln, False)
     p.raw('<g stroke-linejoin="miter" stroke-miterlimit="5">')
-    for q, c in ((w + sw * 2, INK), (w, '#ffc21f'), (w * .3, '#fffbe0')): p.path(d, 'none', q, c)
+    for q, c in ((w + sw * 2, INK), (w, '#e6b640'), (w * .3, '#fbf0cc')): p.path(d, 'none', q, c)
     p.raw('</g>')
 
 
-def shaft(p, x, y, a, l=52, stuck=False, sw=2.4, feather=('#3f8df0', '#1f56b0', '#8fc4ff'), z=1.0):
+def shaft(p, x, y, a, l=52, stuck=False, sw=2.4, feather=('#4d86c6', '#28508c', '#9dc0e4'), z=1.0):
     """An arrow, its point at x, y, flying towards a. A stuck one shows no head."""
     l, sw = l / z, sw / z
     p.raw(f'<g transform="translate({x} {y}) rotate({a}) scale({z})">')
@@ -424,12 +596,13 @@ def root(p, pts, w0, w1, seed=1, sw=2.6, c=('#8a5a3c', '#583326', '#b88256'), th
         p.path(poly(ln[k:m], False), 'none', 1.2, c[1])
 
 
-def heart(p, x, y, s, c=('#e0424a', '#9d2236', '#ff9d92'), sw=2.8, rot=0):
-    d = f'M0 {s}C{-s * .95} {s * .3} {-s * 1.15} {-s * .1} {-s * 1.05} {-s * .45}C{-s * .95} {-s * .95} {-s * .25} {-s * 1.0} 0 {-s * .42}C{s * .25} {-s * 1.0} {s * .95} {-s * .95} {s * 1.05} {-s * .45}C{s * 1.15} {-s * .1} {s * .95} {s * .3} 0 {s}Z'
-    p.solid(d, c[0], c[1], c[2], sw, s * .2, s * .13, f'translate({x} {y}) rotate({rot})')
+def health(p, x, y, s):
+    """The sign for health: a cross, two leaves under it."""
+    for a in (-152, -28): leaf(p, x, y + s * 1.22, s * 1.7, a, sw=2.5)
+    plus(p, x, y, s, sw=2.9)
 
 
-def plus(p, x, y, s, c=('#8fe04a', '#4c9c2c', '#dcfaa0'), sw=2.6):
+def plus(p, x, y, s, c=SIGN, sw=2.6):
     a = s * .34
     p.solid(poly([(x - a, y - s), (x + a, y - s), (x + a, y - a), (x + s, y - a), (x + s, y + a), (x + a, y + a), (x + a, y + s), (x - a, y + s), (x - a, y + a), (x - s, y + a), (x - s, y - a), (x - a, y - a)]),
             c[0], c[1], c[2], sw, s * .22, s * .12)
@@ -453,15 +626,15 @@ def chain(p, pts, size=9, sw=2.2):
             k += 1
 
 
-def flower(p, x, y, h, col=('#f0669a', '#b03a72', '#ffb0cc'), lean=6):
+def flower(p, x, y, h, col=('#b8506c', '#7c2e4e', '#d98a96'), lean=6):
     """A flower on the road, its mouth to the right."""
     X, Y = x + lean, y - h
     st = curve([(x, y), (x - 3, y - h * .5), (X - 4, Y)], 10)
     p.path(poly(st, False), 'none', 8.6)
-    p.path(poly(st, False), 'none', 4, '#5fae3a')
+    p.path(poly(st, False), 'none', 4, '#5d8438')
     for v, q in ((-1, .3), (1, .42)):
         a, b = x - 2, y - h * q * .6
-        p.solid(f'M{a} {b}Q{a + v * 9} {b - 13} {a + v * 21} {b - 6}Q{a + v * 12} {b + 4} {a} {b}Z', '#7cc944', '#478f30', None, 2.2, 2.4)
+        p.solid(f'M{a} {b}Q{a + v * 9} {b - 13} {a + v * 21} {b - 6}Q{a + v * 12} {b + 4} {a} {b}Z', '#7da341', '#466f33', None, 2.2, 2.4)
     R = h * .3
     for i in range(7):
         g = 2 * math.pi * i / 7 + .2
@@ -469,12 +642,12 @@ def flower(p, x, y, h, col=('#f0669a', '#b03a72', '#ffb0cc'), lean=6):
         p.solid(f'M{cx - R * .5} {cy}a{R * .5} {R * .5} 0 1 0 {R} 0a{R * .5} {R * .5} 0 1 0 {-R} 0Z', col[0], col[1], col[2], 2.4, 2.2, 1.2)
     p.oval(X + 1, Y, R * .7, R * .74, '#5e3522', 2.4)
     p.oval(X + 2, Y - 1, R * .52, R * .56, '#8a5530')
-    for a, b in ((0, 0), (.3, -.22), (.3, .22), (-.28, -.2), (-.28, .22), (.02, .38), (.02, -.38)): p.oval(X + 2 + a * R, Y + b * R, 1.7, 1.5, '#ffcf4a')
+    for a, b in ((0, 0), (.3, -.22), (.3, .22), (-.28, -.2), (-.28, .22), (.02, .38), (.02, -.38)): p.oval(X + 2 + a * R, Y + b * R, 1.7, 1.5, '#e0b458')
 
 
 def seed(p, x, y, a=0, s=6):
-    dashes(p, x - math.cos(math.radians(a)) * s * 1.9, y - math.sin(math.radians(a)) * s * 1.9, a, 1, 17, 6, '#ffe27a', 3)
-    p.solid(f'M{s * 1.5} 0Q{s * .3} {-s} {-s} {-s * .5}Q{-s * 1.4} 0 {-s} {s * .5}Q{s * .3} {s} {s * 1.5} 0Z', '#ffcf4a', '#c5822a', '#fff0a8', 2.3, 2, 1, f'translate({x} {y}) rotate({a})')
+    dashes(p, x - math.cos(math.radians(a)) * s * 1.9, y - math.sin(math.radians(a)) * s * 1.9, a, 1, 17, 6, CREAM, 3)
+    p.solid(f'M{s * 1.5} 0Q{s * .3} {-s} {-s} {-s * .5}Q{-s * 1.4} 0 {-s} {s * .5}Q{s * .3} {s} {s * 1.5} 0Z', '#e0b458', '#9c6c2c', '#f3dfa6', 2.3, 2, 1, f'translate({x} {y}) rotate({a})')
 
 
 def stars(p, x, y, w, n=3):
@@ -483,7 +656,7 @@ def stars(p, x, y, w, n=3):
         g = math.pi * (.15 + .7 * i / max(1, n - 1)) + math.pi
         X, Y = x + w * math.cos(g), y + w * .42 * math.sin(g)
         q = [(X + (5.2 if k % 2 == 0 else 2.3) * math.sin(k * math.pi / 5), Y - (5.2 if k % 2 == 0 else 2.3) * math.cos(k * math.pi / 5)) for k in range(10)]
-        p.path(poly(q), '#ffd84a', 1.9)
+        p.path(poly(q), CREAM, 1.9)
 
 
 def ice(p, d, op=.55, sw=3, glints=(), light=None):
@@ -507,7 +680,7 @@ def stone_1(p):
     ground(p, 'stone', .62, .5)
     fig(p, 'foe_thornheart', 252, 206, 206, -7, oval=150)
     wall(p, 146, 182, 2, 5, 25, 19, 5)
-    burst(p, 199, 78, 27, 9, ('#ffb52e', '#fff6d8'))
+    burst(p, 199, 78, 27, 9, HIT)
     chips(p, 190, 84, 6, 26, 44, 4, 8, a=(150, 285))
     fig(p, 'hero_stone', 48, 186, 118)
     arrow(p, [(172, 72), (150, 30), (104, 14), (62, 26), (54, 52)], 2, 6, 20)
@@ -547,12 +720,13 @@ def stone_2(p):
 def ram_1(p):
     ground(p, 'ram', .78, .5)
     foot(p, 224, 184, 128)
-    # three blocks, three ways, each longer
-    for i, (e, c) in enumerate(((62, ('#ffd84a', '#d69a22', '#fff3b0')), (100, ('#ff9a2e', '#c85e1c', '#ffd08a')), (148, ('#f04a26', '#a5261f', '#ff9a78')))):
+    # three blocks, three ways, each longer and thicker
+    for i, (e, v) in enumerate(((62, 4.5), (100, 8), (148, 12.5))):
         y = 37 + i * 58
         x0 = 44
-        d = f'M{x0} {y - 10}H{e}V{y - 23}L{e + 29} {y}L{e} {y + 23}V{y + 10}H{x0}L{x0 + 9} {y}Z'
-        p.solid(d, c[0], c[1], c[2], 2.8, 3.4, 2.2)
+        u = v + 9
+        d = f'M{x0} {y - v}H{e}V{y - u}L{e + u * 1.3} {y}L{e} {y + u}V{y + v}H{x0}Z'
+        p.solid(d, *SIGN, 2.8, v * .34, 1.8)
         block(p, 'ram_1', 33, y, 52)
     for X, s in ((166, 15), (148, 9)): puff(p, X, 189, s)
     fig(p, 'hero_ram', 214, 190, 162, 12, oval=False)
@@ -562,7 +736,7 @@ def ram_2(p):
     ground(p, 'ram', .66, .45)
     fig(p, 'foe_thornback_boar', 224, 186, 114, 0, True, wide=2.9)
     arrow(p, [(94, 92), (112, 40), (150, 18), (188, 30), (206, 62)], 2, 6.5, 22)
-    burst(p, 192, 90, 27, 9, ('#e8542c', '#ffb52e', '#fff0a8'))
+    burst(p, 192, 90, 27, 9, HOT)
     fig(p, 'hero_ram', 60, 188, 146, 6)
     sprout(p, 108, 78, 48, -28, 'hurt', False)
     sprout(p, 160, 52, 48, 34, 'hurt', False)
@@ -653,7 +827,7 @@ def fire_2(p):
 
 
 def thorn_1(p):
-    ground(p, 'thorn', .6, .4, floor=128)
+    ground(p, 'thorn', .55, .42, floor=128)
     fig(p, 'hero_thorn', 54, 184, 142)
     root(p, [(118, 176), (140, 116), (182, 100), (206, 124), (226, 150)], 8, 3, 6, thorns=8, tl=11)
     root(p, [(310, 176), (300, 116), (276, 78), (246, 70), (232, 86)], 8, 2, 4, thorns=8, tl=11)
@@ -669,8 +843,7 @@ def thorn_2(p):
     fig(p, 'hero_thorn', 52, 186, 146)
     fig(p, 'foe_bramble_bandit', 266, 188, 112, 9, True)
     tadpole(p, 232, 66, 54, 16, 'hurt', False)
-    heart(p, 142, 88, 35, ('#74cf3c', '#3b8a30', '#d2f58a'), 3)
-    plus(p, 142, 84, 14, ('#fffbe4', '#cfe8a8', None), 2.2)
+    health(p, 142, 86, 27)
     for x, y, a, l in ((206, 72, -14, 36), (222, 158, 30, 46), (176, 34, -48, 34), (172, 170, 62, 40)): spike(p, x, y, l, 17, a)
     hit(p, 232, 114, 20)
     hit(p, 208, 48, 14)
@@ -682,7 +855,7 @@ def ranger_1(p):
     foot(p, 160, 184, 190)
     k = p.clip('M-20 -20H330V150H-20Z')
     p.raw(f'<g clip-path="url(#{k})">')
-    burst(p, 164, 88, 106, 15, ('#f2622e', '#ffb52e', '#ffe67a'), sq=.84)
+    burst(p, 164, 88, 106, 15, HOT, sq=.84)
     p.raw('</g>')
     fig(p, 'foe_mire_toad', 158, 188, 126, 0, True, False, wide=3)
     for x, y, a in ((164, 82, 106), (190, 86, 128), (212, 100, 150), (226, 122, 172), (222, 148, 194)):
@@ -691,7 +864,7 @@ def ranger_1(p):
 
 
 def ranger_2(p):
-    ground(p, 'ranger', .72, 0)
+    ground(p, 'ranger', .56, .48, rx=.42)
     fig(p, 'foe_bramble_bandit', 258, 180, 108, 6, True)
     mossling(p, 160, 180, 88, -4)
     sprout(p, 46, 184, 64, -8, 'hurt')
@@ -727,16 +900,16 @@ def way(p, pts, c, w=7, head=17, dash=15, gap=9, sw=2.6):
 def shade(p, name, x, y, h, rot, flip=False):
     """Where he was a moment ago: himself in two browns, the ink line kept."""
     k = p.key()
-    p.raw(f'<filter id="{k}" color-interpolation-filters="sRGB"><feColorMatrix values=".2 .4 .1 0 .36  .16 .32 .08 0 .24  .1 .2 .05 0 .16  0 0 0 1 0"/></filter><g filter="url(#{k})">')
+    p.raw(f'<filter id="{k}" color-interpolation-filters="sRGB"><feColorMatrix values=".16 .32 .08 0 .27  .12 .25 .06 0 .17  .08 .16 .04 0 .11  0 0 0 1 0"/></filter><g filter="url(#{k})">')
     fig(p, name, x, y, h, rot, flip, oval=False)
     p.raw('</g>')
 
 
-def leaf(p, x, y, l, a, c=('#8fdc44', '#4a9a30', '#d8f78c'), sw=2.3):
+def leaf(p, x, y, l, a, c=('#7da341', '#466f33', '#a9c36a'), sw=2.3):
     """A leaf, its stalk at x, y."""
     p.solid(f'M0 0Q{l * .3} {-l * .42} {l} 0Q{l * .3} {l * .42} 0 0Z', c[0], c[1], c[2], sw, l * .12, l * .07, f'translate({x} {y}) rotate({a})')
     X, Y = turn(l * .68, 0, a)
-    p.path(f'M{x} {y}L{x + X:.1f} {y + Y:.1f}', 'none', 1.3, '#2f6d2a')
+    p.path(f'M{x} {y}L{x + X:.1f} {y + Y:.1f}', 'none', 1.3, '#35542c')
 
 
 def clod(p, x, y, w, h, a, c=('#8b86a2', '#5b5672', '#b9b4c9')):
@@ -749,9 +922,9 @@ def lick(p, x, y, h, a=0, sw=2.6):
     """A small flame that sits on something: round below, its foot at x, y."""
     q = h / 27
     p.raw(f'<g transform="translate({x} {y}) rotate({a}) scale({q:.3f}) translate(-9 -26)">')
-    p.path('M10 0C11 6 18 9 18 17C18 23 14 27 9 27C4 27 0 23 0 17C0 13 3 11 4 6C6 7.500 7 9 7 11C9.500 8.500 10.500 4 10 0Z', '#ee6a2c', sw / q)
+    p.path('M10 0C11 6 18 9 18 17C18 23 14 27 9 27C4 27 0 23 0 17C0 13 3 11 4 6C6 7.500 7 9 7 11C9.500 8.500 10.500 4 10 0Z', '#d9602c', sw / q)
     p.path('M4 9C3 12 1.500 14 1.500 17.500C1.500 22 5 25.500 9 25.500C4.500 22 4.500 15 4 9Z', '#c23a22')
-    p.path('M10 11C13.500 15 14.500 18 14 20.500C13.500 23.800 11 25 9 25C6 25 4.500 22.500 5 20C5.500 17 9 15.500 10 11Z', '#ffd84a')
+    p.path('M10 11C13.500 15 14.500 18 14 20.500C13.500 23.800 11 25 9 25C6 25 4.500 22.500 5 20C5.500 17 9 15.5 10 11Z', '#f3c95c')
     p.raw('</g>')
 
 
@@ -760,7 +933,7 @@ def stone_3(p):
     fig(p, 'foe_thornheart', 166, 178, 150, -6, oval=110)
     fig(p, 'hero_stone', 38, 186, 106)
     wall(p, 80, 184, 2, 5, 22, 18, 5)
-    burst(p, 124, 104, 24, 9, ('#ffb52e', '#fff6d8'))
+    burst(p, 124, 104, 24, 9, HIT)
     # the road breaks open from the wall on, and who stood there flies
     for x, w, h, a in ((226, 32, 34, 12), (258, 36, 50, 4), (294, 38, 38, 14)): clod(p, x, 176, w, h, a)
     for x, w, h, a in ((140, 26, 18, 16), (166, 30, 26, 10), (200, 34, 34, 14), (236, 32, 26, 4), (270, 38, 36, 12), (304, 30, 24, 8)): clod(p, x, 196, w, h, a, ('#77728d', '#484460', '#aaa5bd'))
@@ -779,11 +952,11 @@ def stone_4(p):
     for x, y, a, s in ((164, 114, -18, 25), (190, 100, 24, 24), (166, 82, 34, 23), (194, 66, -28, 22), (164, 48, 12, 18), (220, 84, 44, 15), (214, 48, 20, 13)):
         m, d, l = r.choice(GREYS)
         p.solid(poly(rock(0, 0, s, s * .78, r)), m, d, l, 2.4, 3, 1.7, f'translate({x} {y}) rotate({a})')
-    burst(p, 206, 140, 25, 9, ('#ffb52e', '#fff6d8'))
+    burst(p, 206, 140, 25, 9, HIT)
     # the new one comes up
     wall(p, 90, 187, 2, 3, 21, 15, 5)
     for x, w, h, a in ((84, 18, 15, -16), (104, 17, 11, -4), (124, 17, 12, 6), (140, 18, 15, 18)): clod(p, x, 192, w, h, a, ('#77728d', '#484460', '#aaa5bd'))
-    p.solid('M111 58L131 84H120V122H102V84H91Z', '#ffd84a', '#d69a22', '#fff3b0', 2.8, 3.4, 2)
+    p.solid('M111 58L131 84H120V122H102V84H91Z', *SIGN, 2.8, 3.4, 2)
 
 
 def ram_3(p):
@@ -792,19 +965,17 @@ def ram_3(p):
     sprout(p, 196, 186, 64, -34, 'hurt')
     tadpole(p, 262, 186, 60, 10, 'hurt')
     hit(p, 178, 126, 17)
-    for pts in (((204, 118), (186, 72), (146, 48), (106, 40)), ((264, 114), (244, 44), (176, 16), (106, 24))): arrow(p, pts, 2.5, 6.5, 17, '#8fe04a')
-    heart(p, 72, 30, 25, ('#74cf3c', '#3b8a30', '#d2f58a'), 3)
-    plus(p, 72, 27, 11, ('#fffbe4', '#cfe8a8', None), 2.2)
+    for pts in (((204, 118), (186, 72), (146, 48), (106, 40)), ((264, 114), (244, 44), (176, 16), (106, 24))): arrow(p, pts, 2, 5.5, 17)
+    health(p, 70, 28, 19)
     for x, y, s in ((228, 98, 10), (284, 96, 10), (214, 62, 8), (284, 54, 8)): plus(p, x, y, s, sw=2.3)
 
 
 def ram_4(p):
     ground(p, 'ram', .75, .5)
-    Y, R = ('#ffd84a', '#d69a22', '#fff3b0'), ('#f04a26', '#a5261f', '#ff9a78')
     foot(p, 50, 186, 84)
     shade(p, 'hero_ram', 48, 188, 124, 10)
-    way(p, [(268, 58), (246, 24), (170, 12), (92, 16), (52, 36), (40, 56)], Y, 9, 22, 17, 9)
-    way(p, [(92, 158), (130, 158), (178, 158)], R, 11, 22, 17, 8)
+    way(p, [(268, 58), (246, 24), (170, 12), (92, 16), (52, 36), (40, 56)], SIGN, 6, 18, 15, 9)
+    way(p, [(92, 158), (130, 158), (178, 158)], SIGN, 11, 23, 17, 8)
     foot(p, 214, 188, 100)
     sprout(p, 276, 100, 54, 40, 'hurt', False)
     tadpole(p, 284, 188, 52, 12, 'hurt', short=True)
@@ -820,7 +991,7 @@ def frost_3(p):
     front = [(x0, y0 + 6), (x0 + 7, y0), (x1 - 7, y0), (x1, y0 + 6), (x1, y1), (x0, y1)]
     top = [(x0 + 5, y0), (x0 + 5 + X, y0 - Y), (x1 - 4 + X, y0 - Y), (x1 - 4, y0)]
     side = [(x1, y0 + 4), (x1 + X, y0 - Y + 5), (x1 + X, y1 - Y), (x1, y1)]
-    p.path(poly(front), '#3b8cc6')
+    p.path(poly(front), '#3a7399')
     k = p.clip(poly(front))
     p.raw(f'<g clip-path="url(#{k})">')
     fig(p, 'foe_sunken_revenant', 190, 182, 116, 12, True, oval=False)
@@ -854,7 +1025,7 @@ def fire_3(p):
     for x, y, h, a in ((106, 80, 50, -26), (208, 80, 50, 26), (134, 54, 48, -10), (184, 54, 48, 10)): lick(p, x, y, h, a)
     fig(p, 'foe_bogmother', 155, 188, 158, 0, True)
     for x, y, h, a in ((158, 56, 56, 0), (110, 92, 36, -14), (208, 98, 40, 12), (90, 146, 42, -8), (222, 150, 44, 8), (186, 130, 32, 0), (126, 182, 36, -4), (180, 186, 40, 4)): lick(p, x, y, h, a)
-    for x, y, s in ((62, 78, 5), (42, 120, 4), (254, 66, 5), (272, 108, 4), (80, 34, 4), (232, 28, 4.4), (288, 52, 3.4), (26, 52, 3.4)): p.path(f'M{x} {y - s * 1.7}L{x + s} {y}L{x} {y + s * 1.7}L{x - s} {y}Z', '#ffd84a', 2)
+    for x, y, s in ((62, 78, 5), (42, 120, 4), (254, 66, 5), (272, 108, 4), (80, 34, 4), (232, 28, 4.4), (288, 52, 3.4), (26, 52, 3.4)): p.path(f'M{x} {y - s * 1.3}L{x + s * .7} {y}L{x} {y + s * 1.3}L{x - s * .7} {y}Z', '#e2802c', 1.8)
 
 
 def fire_4(p):
@@ -865,19 +1036,17 @@ def fire_4(p):
     for f, x, y, h, a, F in ((tadpole, 40, 100, 46, -6, False), (sprout, 270, 98, 50, 8, False), (sprout, 44, 190, 52, -4, True), (tadpole, 266, 190, 48, 4, False)):
         f(p, x, y, h, a, 'hurt', y > 150, flip=F)
     for x, y, h, a in ((38, 66, 42, -6), (270, 62, 44, 6), (44, 152, 42, -6), (258, 154, 42, 6)): lick(p, x, y, h, a)
-    for pts in (((118, 76), (98, 42), (64, 48)), ((192, 76), (212, 38), (246, 42)), ((112, 130), (92, 114), (68, 132)), ((198, 130), (214, 112), (236, 130))): arrow(p, pts, 2, 5, 16, '#ffd84a')
+    for pts in (((118, 76), (98, 42), (64, 48)), ((192, 76), (212, 38), (246, 42)), ((112, 130), (92, 114), (68, 132)), ((198, 130), (214, 112), (236, 130))): arrow(p, pts, 2, 5, 16)
 
 
 def thorn_3(p):
     ground(p, 'thorn', .64, .42)
     fig(p, 'hero_thorn', 48, 186, 132)
     foot(p, 214, 184, 170)
-    burst(p, 212, 70, 72, 13, ('#5fbf38', '#c4f064', '#fbffe4'))
     fig(p, 'hero_fire', 266, 172, 116, -72, oval=False)
     bandage(p, 188, 142, 11, -30)
-    heart(p, 212, 58, 41, ('#74cf3c', '#3b8a30', '#d2f58a'), 3.2)
-    plus(p, 212, 53, 19, ('#fffbe4', '#cfe8a8', None), 2.6)
-    for x, y, s in ((142, 112, 9), (290, 100, 11), (130, 42, 8), (290, 36, 9)): plus(p, x, y, s, ('#f4ffd0', '#a9d874', '#ffffff'), 2.3)
+    health(p, 212, 58, 32)
+    for x, y, s in ((142, 112, 9), (290, 100, 11), (130, 42, 8), (290, 36, 9)): plus(p, x, y, s, SIGN, 2.3)
 
 
 def thorn_4(p):
@@ -889,7 +1058,7 @@ def thorn_4(p):
         # twice as fast
         for k in (0, 1):
             X, Y = wx - 25 + k * 21, 36
-            p.solid(f'M{X - 5} {Y - 17}H{X + 8}L{X + 23} {Y}L{X + 8} {Y + 17}H{X - 5}L{X + 9} {Y}Z', '#ffd84a', '#d69a22', '#fff3b0', 2.7, 3, 1.8)
+            p.solid(f'M{X - 5} {Y - 17}H{X + 8}L{X + 23} {Y}L{X + 8} {Y + 17}H{X - 5}L{X + 9} {Y}Z', *SIGN, 2.7, 3, 1.8)
 
 
 def ranger_3(p):
@@ -934,8 +1103,8 @@ def thunder(p):
     bolt(p, [(158, 94), (220, 118)], 6)
     bolt(p, [(158, 94), (196, 48), (246, 44), (290, 96)], 7)
     bolt(p, [(166, 146), (216, 180), (282, 172)], 6)
-    for x, y, r in ((218, 118, 15), (288, 98, 16), (282, 172, 16)): burst(p, x, y, r, 8, ('#ffc928', '#fffbe0'), sw=2.4)
-    burst(p, 158, 94, 15, 8, ('#ffc928', '#fffbe0'), sw=2.4)
+    for x, y, r in ((218, 118, 15), (288, 98, 16), (282, 172, 16)): burst(p, x, y, r, 8, HIT, sw=2.4)
+    burst(p, 158, 94, 15, 8, HIT, sw=2.4)
 
 
 def lantern(p):
@@ -945,7 +1114,7 @@ def lantern(p):
     sprout(p, 228, 172, 74, -12, 'hurt', False)
     tadpole(p, 306, 194, 66, -8)
     for x, y, h in ((154, 204, 56), (194, 208, 66), (236, 206, 58), (270, 210, 46)): flame(p, x, y, h, 3)
-    for x, y, s in ((206, 96, 3), (252, 88, 2.4), (272, 112, 2.6), (186, 124, 2.4)): p.path(f'M{x} {y - s * 2}L{x + s} {y}L{x} {y + s * 2}L{x - s} {y}Z', '#ffd84a', 1.8)
+    for x, y, s in ((206, 96, 3), (252, 88, 2.4), (272, 112, 2.6), (186, 124, 2.4)): p.path(f'M{x} {y - s * 1.7}L{x + s} {y}L{x} {y + s * 1.7}L{x - s} {y}Z', '#e2802c', 1.6)
 
 
 def crossbow(p):
@@ -957,7 +1126,7 @@ def crossbow(p):
     tadpole(p, 236, 178, 78, 6, 'hurt')
     sprout(p, 290, 188, 92, 6, 'hurt')
     for x, r in ((150, 17), (204, 17), (260, 17)): hit(p, x, y, r)
-    burst(p, 316, y, 15, 7, ('#ffb52e', '#fff6d8'), sw=2.4)
+    burst(p, 316, y, 15, 7, HIT, sw=2.4)
     shaft(p, 350, y, 0, 40)
 
 
@@ -979,7 +1148,7 @@ def hook(p):
 def rod(p):
     ground(p, 'frost', .72, .72)
     fig(p, 'hero_frost_rod', 66, 206, 164)
-    burst(p, 250, 172, 78, 13, ('#ffb52e', '#ffe67a', '#fffbe0'), sq=.5)
+    burst(p, 250, 172, 78, 13, HOT, sq=.5)
     sprout(p, 180, 188, 62, -34, 'hurt', False)
     sprout(p, 318, 188, 62, 34, 'hurt', False, flip=True)
     tadpole(p, 246, 206, 50, 0, 'hurt', False, sx=1.2, sy=.55)
@@ -995,11 +1164,11 @@ def seeds(p):
     fig(p, 'hero_thorn_seeds', 58, 206, 166)
     tadpole(p, 304, 104, 64, 10, 'hurt', False)
     fig(p, 'foe_bramble_bandit', 304, 208, 108, 8, True)
-    flower(p, 184, 176, 90, ('#ffa53a', '#c9672a', '#ffd98f'))
-    flower(p, 138, 198, 84)
-    flower(p, 198, 208, 56, ('#b98cff', '#7a4cc4', '#e2cbff'))
-    for x, y, a in ((226, 82, -4), (254, 79, -2), (206, 112, 4), (244, 118, 6), (242, 160, 0)): seed(p, x, y, a, 8.5)
-    hit(p, 284, 78, 15)
+    for x, y, h, w, c in ((186, 178, 90, 17, ('#cf8a3c', '#935628', '#e8bd78')), (138, 200, 86, 18, ('#b8506c', '#7c2e4e', '#d98a96')), (202, 209, 56, 14, ('#8f78b8', '#5c4888', '#b9a6d4'))):
+        flower(p, x, y, h, c)
+        p.solid(f'M{x - w} {y + 5}Q{x - w * .8} {y - 6} {x - w * .2} {y - 7}Q{x + w * .7} {y - 7} {x + w} {y + 5}Q{x} {y + 9} {x - w} {y + 5}Z', '#7a5438', '#523527', '#9c7350', 2.6, 3, 1.6)
+    for x, y, a in ((236, 84, -4), (278, 80, -2), (205, 113, 4), (248, 119, 6), (246, 161, 0)): seed(p, x, y, a, 8.5)
+    hit(p, 292, 76, 15)
     hit(p, 282, 128, 15)
     hit(p, 280, 164, 13)
 
@@ -1007,8 +1176,8 @@ def seeds(p):
 def ram_storm(p):
     ground(p, 'ram', .62, .55)
     # the wind behind him
-    for y, x0, x1, h, c in ((74, 40, 150, 11, ('#ffd84a', '#d69a22', '#fff3b0')), (118, 8, 158, 16, ('#ff9a2e', '#c85e1c', '#ffd08a')), (162, 30, 140, 11, ('#f04a26', '#a5261f', '#ff9a78'))):
-        p.solid(f'M{x0} {y}L{x1} {y - h}V{y + h}Z', c[0], c[1], c[2], 2.8, 3, 2)
+    for y, x0, x1, h in ((74, 46, 150, 7), (118, 8, 158, 13), (162, 30, 140, 8)):
+        p.solid(f'M{x0} {y}L{x1} {y - h}V{y + h}Z', *SIGN, 2.8, 3, 2)
     foot(p, 166, 203, 130)
     for X, s in ((100, 19), (74, 12)): puff(p, X, 206, s)
     fig(p, 'foe_bramble_bandit', 312, 204, 104, 12, True)
@@ -1040,45 +1209,42 @@ def bandage(p, x, y, w, rot):
 
 
 def thorn_heal(p):
-    keep = RAYS['thorn']
-    RAYS['thorn'] = ('#8fd84c', '#4f9f45', '#2c6240')
-    ground(p, 'thorn', .61, .33, 16, floor=166)
-    RAYS['thorn'] = keep
+    ground(p, 'thorn', .48, .5, floor=166, rx=.42, ry=.62)
     fig(p, 'hero_ranger', 64, 204, 132)
     fig(p, 'hero_stone', 296, 204, 132)
-    burst(p, 214, 76, 42, 12, ('#5fbf38', '#c4f064', '#fbffe4'))
+    burst(p, 214, 76, 36, 12, ('#7da341', '#c9d68a', '#f6f0cc'))
     fig(p, 'hero_thorn', 170, 210, 168)
     bandage(p, 56, 98, 13, 20)
     bandage(p, 276, 92, 13, -12)
-    for x, y, s in ((28, 44, 13), (112, 44, 10), (262, 30, 11), (326, 46, 14), (120, 150, 9), (246, 146, 10)): plus(p, x, y, s, ('#f4ffd0', '#a9d874', '#ffffff'))
+    for x, y, s in ((28, 44, 13), (112, 44, 10), (262, 30, 11), (326, 46, 14), (120, 150, 9), (246, 146, 10)): plus(p, x, y, s, SIGN)
 
 
 # ---------------------------------------------------------------- the two pages, 1280 x 720
 def boards(p, seed=2):
-    """The table from above: dark boards, their grain, nails and knots."""
+    """The table from above: dark quiet planks. Their grain is nearly gone; the joints, one long crack and a few nails say what it is."""
     r = random.Random(seed)
-    hs = [0, 88, 186, 270, 372, 462, 560, 642, 720]
+    hs = [0, 104, 214, 306, 424, 522, 634, 720]
     for i, (a, b) in enumerate(zip(hs, hs[1:])):
-        c = ('#54362a', '#5c3c2c', '#4d3127', '#583a2b')[i % 4]
+        c = ('#2b2019', '#2f231b', '#291e18', '#2d211a')[(i + seed) % 4]
         p.raw(f'<rect x="0" y="{a}" width="1280" height="{b - a}" fill="{c}"/>')
-        p.path(f'M0 {a + 3}H1280', 'none', 2.4, '#7a5239')
-        p.path(f'M0 {b - 4}H1280', 'none', 5, '#3a241f')
-        knots = [(r.uniform(60, 1220), r.uniform(a + 28, b - 26)) for _ in range(2)]
-        for _ in range(16):
-            l, x, y = r.uniform(60, 260), r.uniform(-40, 1240), r.uniform(a + 12, b - 12)
+        knots = [(r.uniform(880, 1230), r.uniform(a + 34, b - 30))] if i % 2 else []
+        for _ in range(9):
+            l, x, y = r.uniform(120, 380), r.uniform(-60, 1240), r.uniform(a + 14, b - 14)
             # the grain runs round a knot, never through it
             if any(abs(y - ky) < 15 and x - 20 < kx < x + l + 20 for kx, ky in knots): continue
-            p.path(f'M{x:.1f} {y:.1f}q{l * .3:.1f} {r.uniform(-3, 3):.1f} {l * .55:.1f} 0t{l * .45:.1f} 0', 'none', r.choice((1.3, 1.3, 2)), '#38231f')
+            p.path(f'M{x:.1f} {y:.1f}q{l * .3:.1f} {r.uniform(-3, 3):.1f} {l * .55:.1f} 0t{l * .45:.1f} 0', 'none', r.choice((1.2, 1.2, 1.8)), '#231914')
         for x, y in knots:
-            p.oval(x, y, 17, 8, 'none', 1.4, '#38231f')
-            p.oval(x, y, 9, 4.4, '#38231f')
-        X = r.uniform(200, 1100)
-        p.path(f'M{X} {a + 1}V{b}', 'none', 3)
-        for x in (X - 15, X + 15):
+            p.oval(x, y, 18, 7.5, 'none', 1.2, '#231914')
+            p.oval(x, y, 9, 3.6, '#211713')
+        X = r.uniform(880, 1240) if i % 2 else r.uniform(60, 840)
+        p.path(f'M{X:.1f} {a}V{b}', 'none', 3, '#1d1510')
+        for x in (X - 14, X + 14):
             for y in (a + 20, b - 20):
-                p.oval(x, y, 4.2, 4.2, INK)
-                p.oval(x + .8, y - .8, 2.5, 2.5, '#9a8da0')
-        p.path(f'M0 {b}H1280', 'none', 3)
+                p.oval(x, y, 3.4, 3.4, '#1d1510')
+                p.oval(x + .6, y - .7, 1.7, 1.7, '#57483f')
+        p.path(f'M0 {b}H1280', 'none', 4.5, '#1d1510')
+        p.path(f'M0 {b + 3}H1280', 'none', 1, '#382a21')
+    p.path('M1280 566q-60 -7 -112 1t-86 -3l-40 4', 'none', 2, '#1d1510')
 
 
 def edge(x0, y0, x1, y1, r, step, amp, corner=8):
@@ -1097,123 +1263,75 @@ def edge(x0, y0, x1, y1, r, step, amp, corner=8):
 
 def under(p, pts, d=9):
     """The hard shade a sheet throws to the lower left."""
-    p.path(poly([(x - d, y + d) for x, y in pts]), '#1d1220', op=.62)
-
-
-def scissors(p, x, y, a, s=1.0):
-    p.raw(f'<g transform="translate({x} {y}) rotate({a}) scale({s})">')
-    p.path('M-88 12L0 4L62 28L60 42L-10 20Z', '#1d1220', op=.5)
-    for v in (1, -1):
-        p.solid(f'M-96 {-1 * v}L-8 {-9 * v}L16 {3 * v}L10 {12 * v}L-20 {7 * v}Z' if v < 0 else 'M-94 9L-10 -7L18 -1L12 10L-10 8Z', STEEL, STEELD, STEELL, 2.8, 2.6, 1.6)
-        d = f'M10 {2 * v}C24 {4 * v} 26 {12 * v} 34 {12 * v}'
-        p.path(d, 'none', 13)
-        p.path(d, 'none', 7.5, '#c0392f')
-        p.raw(f'<ellipse cx="56" cy="{21 * v}" rx="24" ry="14" fill="none" stroke="{INK}" stroke-width="13" transform="rotate({14 * v} 56 {21 * v})"/>'
-              f'<ellipse cx="56" cy="{21 * v}" rx="24" ry="14" fill="none" stroke="#c0392f" stroke-width="7.5" transform="rotate({14 * v} 56 {21 * v})"/>'
-              f'<ellipse cx="57" cy="{21 * v - 1.6}" rx="24" ry="14" fill="none" stroke="#f0806a" stroke-width="2" stroke-dasharray="26 200" stroke-dashoffset="-86" transform="rotate({14 * v} 56 {21 * v})"/>')
-    p.oval(4, 2, 5.5, 5.5, '#d8a445', 2.6)
-    p.raw('</g>')
-
-
-def thread(p, x, y, s=1.0, c=('#c0392f', '#7c2430', '#ea7a62')):
-    """A reel of thread, lying."""
-    p.raw(f'<g transform="translate({x} {y}) rotate(-24) scale({s})">')
-    p.path('M-34 -4H22V38H-34Z', '#1d1220', op=.55)
-    p.solid('M-26 -19H26V19H-26Z', c[0], c[1], c[2], 2.8, 6, 4)
-    for X in range(-18, 24, 7): p.path(f'M{X} -18Q{X + 4} 0 {X} 18', 'none', 1.4, c[1])
-    for X in (-31, 25): p.solid(f'M{X} -26H{X + 8}V26H{X}Z', WOODL, WOODD, None, 2.8, 2.6)
-    p.path('M20 19C30 40 60 24 66 46', 'none', 5)
-    p.path('M20 19C30 40 60 24 66 46', 'none', 2, c[0])
-    p.raw('</g>')
+    p.path(poly([(x - d, y + d) for x, y in pts]), '#0f0a0c', op=.6)
 
 
 def shop_table(p):
+    """One heavy cloth on the planks, a single woven line of bronze along its edge. Six cards lie on it, in cells of 262 x 300 from (40, 84): that field stays empty."""
     boards(p, 2)
     r = random.Random(11)
-    # small things: only where neither the title, the money, the menu nor the board hides half of them
-    scissors(p, 640, 30, 4, .72)
-    thread(p, 850, 34, .86)
-    # the cloth
-    x0, y0, x1, y1 = 14, 66, 852, 604
-    e = edge(x0, y0, x1, y1, r, 74, 3.2)
-    turned_ = [(x0, y1 - 74), (x0 + 78, y1)]
-    e = [q for q in e if not (q[0] < x0 + 80 and q[1] > y1 - 76)]
-    k = next(i for i, q in enumerate(e) if q[0] < x0 + 60 and q[1] > y1 - 200 and q[1] < y1 - 70)
-    e[k:k] = [turned_[1], turned_[0]]
-    under(p, e, 10)
-    p.path(poly(e), '#2f4a68')
+    x0, y0, x1, y1 = 14, 62, 852, 704
+    F = 45      # the lower right corner is turned over: just clear of the last card
+    e = edge(x0, y0, x1, y1, r, 92, 2.6)
+    k = next(i for i, q in enumerate(e) if q[1] > y1 - F - 40 and q[0] > x1 - 9)
+    e = [q for q in e if not (q[0] > x1 - F - 14 and q[1] > y1 - F - 40)]
+    e[k:k] = [(x1, y1 - F), (x1 - F, y1)]
+    under(p, e, 9)
+    p.path(poly(e), '#2c4358')
     c = p.clip(poly(e))
     p.raw(f'<g clip-path="url(#{c})">')
-    # it was folded: some fields lie a tone lighter
-    fx, fy = (14, 226, 434, 642, 860), (66, 246, 424, 612)
-    for j in range(3):
-        for i in range(4):
-            if (i + j) % 2 == 0: p.path(poly([(fx[i], fy[j]), (fx[i + 1], fy[j]), (fx[i + 1], fy[j + 1]), (fx[i], fy[j + 1])]), '#34516f')
-    for x in fx[1:4]:
-        p.path(f'M{x} 60V612', 'none', 2.4, '#27405c')
-        p.path(f'M{x + 2.4} 60V612', 'none', 1.5, '#46688a')
-    for y in fy[1:3]:
-        p.path(f'M8 {y}H860', 'none', 2.4, '#27405c')
-        p.path(f'M8 {y - 2.4}H860', 'none', 1.5, '#46688a')
-    # woven sprigs
-    for j in range(9):
-        for i in range(14):
-            x, y = 86 + i * 61 + (j % 2) * 30, 141 + j * 48.5
-            if x > 790 or y > 540: continue
-            p.path(f'M{x} {y - 8}L{x + 6} {y}L{x} {y + 8}L{x - 6} {y}Z', '#40607f')
-    # the border: a dark band with gold in it
-    a, b = 16, 20
-    X0, Y0, X1, Y1 = x0 + a, y0 + a, x1 - a, y1 - a
-    p.path(f'M{X0} {Y0}H{X1}V{Y1}H{X0}ZM{X0 + b} {Y0 + b}V{Y1 - b}H{X1 - b}V{Y0 + b}Z', '#23344d')
-    for q, w in ((0, 3), (b, 3), (b + 5, 1.4)): p.path(f'M{X0 + q} {Y0 + q}H{X1 - q}V{Y1 - q}H{X0 + q}Z', 'none', w, '#cfa14c')
-    m = b / 2
-    def gem(x, y, s=5.8):
-        p.path(f'M{x} {y - s}L{x + s} {y}L{x} {y + s}L{x - s} {y}Z', '#e3b95e')
-        p.path(f'M{x} {y - s * .4}L{x + s * .4} {y}L{x} {y + s * .4}L{x - s * .4} {y}Z', '#a83f38')
-    nx, ny = 30, 18
-    for i in range(nx + 1):
-        x = X0 + m + (X1 - X0 - b) * i / nx
-        for y in (Y0 + m, Y1 - m):
-            if i % 2 == 0: gem(x, y)
-            else: p.oval(x, y, 2.4, 2.4, '#cfa14c')
-    for i in range(1, ny):
-        y = Y0 + m + (Y1 - Y0 - b) * i / ny
-        for x in (X0 + m, X1 - m):
-            if i % 2 == 0: gem(x, y)
-            else: p.oval(x, y, 2.4, 2.4, '#cfa14c')
-    # shade side and lit side of the hem, its stitches
-    p.path(poly([(x0 - 6, y0), (x0 + 8, y0), (x0 + 8, y1 - 8), (x1, y1 - 8), (x1, y1 + 8), (x0 - 6, y1 + 8)]), '#243a55')
-    p.path(f'M{x0} {y0 + 5}H{x1 - 5}V{y1}', 'none', 5, '#58799a')
-    p.path(f'M{x0 + 10} {y0 + 10}H{x1 - 10}V{y1 - 10}H{x0 + 10}Z', 'none', 1.8, '#7d9dbb')
+    # it was folded: the creases lie in the gaps between the cards
+    for x in (302, 564):
+        p.path(f'M{x} 50Q{x + 2.5} 380 {x - 1} 716', 'none', 5, '#273c50')
+        p.path(f'M{x + 3.4} 50Q{x + 5.9} 380 {x + 2.4} 716', 'none', 1.6, '#365067')
+    p.path('M4 384Q430 387 864 383', 'none', 5, '#273c50')
+    p.path('M4 380.600Q430 383.600 864 379.600', 'none', 1.6, '#365067')
+    # the weave, only here and there
+    for _ in range(170):
+        x, y = r.uniform(30, 840), r.uniform(74, 694)
+        if r.random() < .5: p.path(f'M{x:.1f} {y:.1f}h{r.uniform(7, 16):.1f}', 'none', 1.2, '#314a60')
+        else: p.path(f'M{x:.1f} {y:.1f}v{r.uniform(6, 13):.1f}', 'none', 1.2, '#283d51')
+    # the hem: its shade side, its lit side, small stitches
+    p.path(poly([(x0 - 6, y0), (x0 + 5, y0), (x0 + 5, y1 - 5), (x1, y1 - 5), (x1, y1 + 8), (x0 - 6, y1 + 8)]), '#1f3143')
+    p.path(f'M{x0} {y0 + 3}H{x1 - 3}V{y1}', 'none', 3, '#456079')
+    # the woven line: a cord of bronze, thread by thread
+    X0, Y0, X1, Y1 = x0 + 13, y0 + 11, x1 - 13, y1 - 11
+    g = 27      # and across the turned corner it follows the fold
+    line = [(X0, Y0), (X1, Y0), (X1, Y1 - g), (X1 - g, Y1), (X0, Y1)]
+    p.path(poly(line), 'none', 6.4, '#1f3143')
+    p.path(poly(line), 'none', 3.8, '#a8794a')
+    for (ax, ay), (bx, by) in zip(line, line[1:] + line[:1]):
+        L = math.dist((ax, ay), (bx, by))
+        ux, uy = (bx - ax) / L, (by - ay) / L
+        d = ''
+        for i in range(1, int(L / 7)):
+            q = i * 7
+            d += f'M{ax + ux * (q - 1.6) + uy * 1.9:.1f} {ay + uy * (q - 1.6) - ux * 1.9:.1f}L{ax + ux * (q + 1.6) - uy * 1.9:.1f} {ay + uy * (q + 1.6) + ux * 1.9:.1f}'
+        p.path(d, 'none', 1.3, '#6b4a30')
     p.raw('</g>')
-    p.path(poly(e), 'none', 3.4)
-    # the corner turned over
-    t0, t1, tip = turned_[0], turned_[1], (x0 + 82, y1 - 82)
-    p.path(poly([(t0[0], t0[1]), (tip[0] - 5, tip[1] + 12), (t1[0], t1[1])]), '#1a2a40')
-    d = f'M{t0[0]} {t0[1]}Q{x0 + 34} {y1 - 88} {tip[0]} {tip[1]}Q{x0 + 88} {y1 - 34} {t1[0]} {t1[1]}Q{x0 + 44} {y1 - 30} {t0[0]} {t0[1]}Z'
-    p.solid(d, '#7f9fbe', '#56769a', '#a9c4dc', 3.4, 6, 3)
-    p.path(f'M{t0[0] + 12} {t0[1] - 1}Q{x0 + 40} {y1 - 80} {tip[0] - 8} {tip[1] + 8}Q{x0 + 80} {y1 - 40} {t1[0] - 2} {t1[1] - 14}', 'none', 1.5, '#dbe8f2')
+    p.path(poly(e), 'none', 3)
+    # the corner turned over: its paler back
+    a, b, t = (x1, y1 - F), (x1 - F, y1), (x1 - F + 2, y1 - F + 3)
+    p.path(poly([(a[0] - 2, a[1] - 1), (t[0] - 6, t[1] + 1), (b[0] - 1, b[1] - 3), (b[0] + 4, b[1] - 6)]), '#1a2937')
+    p.solid(f'M{a[0]} {a[1]}Q{x1 - 22} {y1 - F - 3} {t[0]} {t[1]}Q{x1 - F - 3} {y1 - 20} {b[0]} {b[1]}Q{x1 - 25} {y1 - 24} {a[0]} {a[1]}Z', '#56718a', '#3d566c', '#7690a6', 2.8, 4, 1.8)
 
 
-SEP, SEPL, SEPT = '#5a3826', '#8b6242', '#73543a'      # the map's two inks
+# the map's inks (outline, thin line, wood) and the middle of its ten places: RoadFightsPage.cs sets its heads on them
+SEP, SEPL, SEPT = '#4a3323', '#8a6a48', '#5f4732'
+PLACES = [(92, 492), (174, 322), (246, 470), (323, 300), (400, 484), (477, 312), (554, 492), (631, 304), (708, 470), (780, 318)]
 
 
 def map_table(p):
+    """An old map on the same table, drawn in brown ink with thin washes: town, wood, river, fen, and the way through the ten places."""
     boards(p, 7)
     r = random.Random(23)
-    x0, y0, x1, y1 = 14, 66, 852, 604
-    at = [(92 + 77 * i, 262 if i % 2 else 420) for i in range(10)]
+    x0, y0, x1, y1 = 14, 62, 852, 704
+    at = PLACES
     big = lambda i: i in (4, 9)
-    # what lies beside it
-    p.raw('<g transform="translate(560 28) rotate(4)">')
-    p.path('M-6 12L170 14L236 8L170 26L-6 28Z', '#1d1220', op=.5)
-    p.solid('M0 2Q80 -34 190 -8Q208 -2 236 2Q206 12 190 14Q80 36 0 10Z', '#f1e2c2', '#bfa07c', '#fffaf0', 2.8, 4, 2.4)
-    for i in range(6): p.path(f'M{40 + i * 24} {-14 - (i % 3)}L{52 + i * 24} 3M{44 + i * 24} {22 - i}L{54 + i * 24} 6', 'none', 1.5)
-    p.path('M-34 8L236 2', 'none', 3)
-    p.raw('</g>')
+    PAPER = '#dccaa0'
     # the sheet, torn here and there
-    e = edge(x0, y0, x1, y1, r, 38, 3.4)
-    tears = [((300, y0), 15, 9), ((655, y0), 20, 8), ((x1, 214), 17, 10), ((x1, 452), 24, 9), ((520, y1), 17, 10), ((210, y1), 11, 7), ((x0, 168), 11, 8), ((x0, 540), 15, 8)]
+    e = edge(x0, y0, x1, y1, r, 38, 2.8)
+    tears = [((300, y0), 11, 7), ((x1, 236), 13, 8), ((x1, 560), 17, 7), ((588, y1), 14, 8), ((x0, 590), 11, 7)]
     out = []
     for q, nx in zip(e, e[1:] + e[:1]):
         out.append(q)
@@ -1228,147 +1346,199 @@ def map_table(p):
                 z = dp if lef else -dp
                 out += [(tx, ty - wd * v * .7), (tx + z, ty - 1), (tx + z * .8, ty + 2 * v), (tx, ty + wd * v * .6)]
     # the upper right corner is folded down
-    F = 46
+    F = 40
     out = [q for q in out if not (q[0] > x1 - F - 4 and q[1] < y0 + F + 4)]
     k = max(i for i, q in enumerate(out) if q[1] < y0 + 24 and q[0] < x1 - F and i < len(out) // 2) + 1
     out[k:k] = [(x1 - F, y0 + 1), (x1 - 1, y0 + F)]
-    under(p, out, 10)
-    p.path(poly(out), '#dfc48c')
+    under(p, out, 9)
+    p.path(poly(out), PAPER)
     c = p.clip(poly(out))
     p.raw(f'<g clip-path="url(#{c})">')
-    # folded once into twelve: every second field a tone off
-    fx, fy = (x0, 224, 433, 643, x1), (y0, 246, 425, y1)
-    for j in range(3):
-        for i in range(4):
-            if (i + j) % 2: p.path(poly([(fx[i], fy[j]), (fx[i + 1], fy[j]), (fx[i + 1], fy[j + 1]), (fx[i], fy[j + 1])]), '#e6cd98')
     # its rim is darker, with old stains
-    p.path(f'M0 50H870V620H0Z' + 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in reversed(edge(x0 + 15, y0 + 15, x1 - 15, y1 - 15, r, 26, 5))) + 'Z', '#c9a368')
-    p.path(f'M0 50H870V620H0Z' + 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in reversed(edge(x0 + 6, y0 + 6, x1 - 6, y1 - 6, r, 20, 3))) + 'Z', '#a97c48')
-    # ---- the land: the wood's ground at the left, the fen's at the right, the water between
-    wood = curve([(20, 140), (110, 118), (230, 104), (360, 112), (424, 150), (430, 230), (418, 330), (438, 440), (430, 540), (330, 574), (180, 572), (60, 566), (24, 500), (20, 380)], 10)
-    p.path(poly(wood), '#c9bd80')
-    fen = curve([(476, 176), (560, 150), (680, 156), (790, 190), (838, 270), (836, 420), (820, 530), (700, 572), (560, 574), (474, 548), (466, 420), (456, 330), (462, 240)], 10)
-    p.path(poly(fen), '#c4bd92')
-    river = curve([(452, 60), (446, 110), (458, 150), (440, 200), (436, 262), (446, 330), (440, 400), (462, 460), (448, 530), (460, 612)], 12)
-    wide = lambda t: 8 + 6 * t
-    p.path(poly(band(river, lambda t: wide(t) + 2)), SEP)
-    p.path(poly(band(river, wide)), '#93b3a4')
-    for i in range(6, len(river) - 6, 9):
+    for m, st, am, col in ((13, 24, 4.5, '#cdb684'), (5, 19, 2.6, '#b39763')):
+        p.path('M0 40H870V720H0Z' + 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in reversed(edge(x0 + m, y0 + m, x1 - m, y1 - m, r, st, am))) + 'Z', col)
+    # ---- the land: washes, one tone each
+    IN = (32, 80, 834, 686)     # the drawing's own frame
+    fr = p.clip(f'M{IN[0]} {IN[1]}H{IN[2]}V{IN[3]}H{IN[0]}Z')
+    p.raw(f'<g clip-path="url(#{fr})">')
+    wood = curve([(20, 190), (110, 168), (230, 158), (350, 160), (418, 190), (420, 270), (404, 360), (434, 470), (424, 570), (404, 700), (200, 720), (20, 700)], 10)
+    p.path(poly(wood), '#cbbf8c')
+    fen = curve([(470, 214), (560, 186), (680, 190), (790, 216), (850, 290), (850, 470), (850, 600), (790, 622), (690, 604), (600, 626), (520, 604), (470, 560), (466, 470), (438, 370), (442, 280)], 10)
+    p.path(poly(fen), '#c9c19a')
+    river = curve([(452, 60), (446, 120), (458, 172), (438, 226), (420, 286), (406, 338), (407, 376), (423, 400), (450, 415), (471, 440), (475, 480), (466, 522), (450, 566), (454, 610), (446, 670)], 12)
+    wide = lambda t: 6 + 8 * t
+    # it runs into a lake that fills the lower right corner
+    lake = curve([(424, 720), (427, 684), (430, 652), (448, 638), (482, 634), (540, 648), (610, 642), (684, 652), (742, 640), (800, 652), (870, 636), (870, 740), (640, 760), (424, 720)], 10)
+    WATER, RIPPLE = '#a9bba9', '#6d8a80'
+    p.path(poly(band(river, lambda t: wide(t) + 1.6)), SEP)
+    p.path(poly(lake), WATER, 3.2, SEP)
+    p.path(poly(band(river, wide)), WATER)
+    p.path(poly(lake), WATER)
+    for i in range(6, len(river) - 14, 9):
         x, y = river[i]
-        p.path(f'M{x - 4} {y - 5}q3 5 0 10M{x + 4} {y + 2}q3 5 0 9', 'none', 1.3, '#5f8a80')
+        p.path(f'M{x - 4:.1f} {y - 5:.1f}q3 5 0 10M{x + 4:.1f} {y + 2:.1f}q3 5 0 9', 'none', 1.1, RIPPLE)
+    # water lines along the shore, shorter the farther out
+    for k in range(4):
+        # (None begins under the other: hand-drawn water has no margin.)
+        shore = [(x, y + 6 + k * 6.5) for x, y in lake if x > 474 and y < 660][(0, 7, 3, 10)[k]:]
+        for i in range(0, len(shore) - 10, 14 + k * 5):
+            n = r.randint(6, 12 - k)
+            p.path(poly(shore[i:i + n], False), 'none', 1.1, RIPPLE)
     # ---- the road: out of the town, through the ten places
-    way = [(64, 336), (70, 372), at[0]]
-    road = curve(way, 12)
+    road = curve([(66, 398), (74, 440), at[0]], 12)
     for (ax, ay), (bx, by) in zip(at, at[1:]):
         for i in range(1, 31):
             t = i / 30
             q = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
             road.append((q[0] * ax + q[1] * (ax + 58) + q[2] * (bx - 58) + q[3] * bx, q[0] * ay + q[1] * (ay - 2) + q[2] * (by + 2) + q[3] * by))
+    ROSE = (782, 146)
     # ---- where nothing may stand
     def free(x, y, m=0, words=True):
         for i, (a, b) in enumerate(at):
             if math.hypot(x - a, y - b) < (63 if big(i) else 50) + m: return False
-            if words and abs(x - a) < 46 + m and b + 40 < y < b + 82 + m: return False
+            if words and abs(x - a) < 46 + m and b + 40 < y < b + 84 + m: return False
         if any(math.hypot(x - a, y - b) < 13 + m for a, b in road[::3]): return False
         if any(math.hypot(x - a, y - b) < 19 + m for a, b in river[::3]): return False
-        if 14 < x < 128 and 190 < y < 352 + m: return False
-        if math.hypot(x - 782, y - 134) < 50 + m: return False
+        if 14 < x < 132 and 246 < y < 420 + m: return False
+        if math.hypot(x - ROSE[0], y - ROSE[1]) < 48 + m: return False
         return True
-    p.path(poly(road, False), 'none', 12, SEP)
-    p.path(poly(road, False), 'none', 8.6, '#f0dcae')
-    p.raw(f'<path d="{poly(road, False)}" fill="none" stroke="#b58f5c" stroke-width="1.6" stroke-dasharray="7 6"/>')
+    p.path(poly(road, False), 'none', 10, SEPL)
+    p.path(poly(road, False), 'none', 7.4, '#ecdfba')
+    p.raw(f'<path d="{poly(road, False)}" fill="none" stroke="{SEPL}" stroke-width="1.4" stroke-dasharray="6 7"/>')
     # ---- the things on it, from the back to the front
     todo = []
-    def hill(x, y, w, h, snow=False):
+    def ridge(x, y, w, h):
+        """A mountain as an engraver draws it: one bent ridge, the lee side in strokes."""
+        a, b = r.uniform(-.16, .04), r.uniform(-.06, .1)
+        k = [r.uniform(.8, 1.15) for _ in range(9)]
         def f():
-            d = f'M{x - w} {y}Q{x - w * .5} {y - h * .45} {x - w * .12} {y - h}Q{x + w * .1} {y - h * 1.04} {x + w * .3} {y - h * .66}Q{x + w * .6} {y - h * .3} {x + w} {y}Z'
-            p.solid(d, '#cdab74', '#a58353', '#e7cf98', 1.7, w * .3, 2, line=SEP)
-            if snow: p.path(f'M{x - w * .12} {y - h}L{x - w * .3} {y - h * .68}L{x - w * .12} {y - h * .76}L{x} {y - h * .62}L{x + w * .12} {y - h * .74}L{x + w * .26} {y - h * .7}Q{x + w * .08} {y - h * 1.04} {x - w * .12} {y - h}Z', '#f6ead0', 1.4, SEP)
-            for q in (.2, .42, .62): p.path(f'M{x - w * q} {y - 3}L{x - w * q * .75} {y - h * (.6 - q * .5)}', 'none', 1.1, SEP)
+            X, Y = x + w * a, y - h
+            left = [(x - w, y), (x - w * .72, y - h * .24 * k[0]), (x - w * .5, y - h * .5 * k[1]), (x - w * .3, y - h * .66 * k[2]), (X, Y)]
+            right = [(X, Y), (x + w * .16, y - h * .78 * k[3]), (x + w * .34, y - h * .5 * k[4]), (x + w * .62, y - h * .3 * k[5]), (x + w, y)]
+            spine = [(X, Y), (x + w * (b - .1), y - h * .72), (x + w * (b + .06), y - h * .5), (x + w * (b - .06), y - h * .26), (x + w * (b + .08), y)]
+            p.path(poly(left + right[1:]), PAPER)
+            p.path(poly(left + spine[1:]), '#c3ac7a')
+            p.path(poly(left + right[1:], False), 'none', 1.8, SEP)
+            p.path(poly(spine[:4], False), 'none', 1.2, SEP)
+            # strokes that fall off the ridge into the shade
+            for i in range(9):
+                t = (i + .7) / 10
+                sx, sy = x - w * t + (X - x) * (1 - t), y - h * (1 - t) * .93
+                p.path(f'M{sx + 2:.1f} {sy + 4:.1f}L{sx + w * .10:.1f} {min(y - 1, sy + h * (.34 - .16 * t)):.1f}', 'none', 1, SEPL)
+            for t in (.3, .55): p.path(f'M{x + w * t:.1f} {y - h * (.62 - t * .7):.1f}l{w * .08:.1f} {h * .16:.1f}', 'none', 1, SEPL)
         todo.append((y, f))
-    def pine(x, y, s):
-        dark = r.random() < .45
+    def fir(x, y, s):
+        q = [r.uniform(.85, 1.15) for _ in range(6)]
+        dark = r.random() < .4
         def f():
-            p.oval(x - 2, y, s * .42, s * .11, '#9a8a55')
-            p.path(f'M{x} {y}V{y - s * .3}', 'none', 3, SEPT)
-            m, d = ('#90a068', '#748557') if dark else ('#a2ae70', '#83935c')
-            t = ''.join(('M' if i == 0 else 'L') + f'{x + a * s:.1f} {y - b * s:.1f}' for i, (a, b) in enumerate(((0, 1.05), (.2, .7), (.12, .7), (.3, .42), (.18, .42), (.38, .14), (-.38, .14), (-.18, .42), (-.3, .42), (-.12, .7), (-.2, .7)))) + 'Z'
-            p.solid(t, m, d, None, 1.35, s * .13, line=SEPT)
+            p.path(f'M{x - s * .5:.1f} {y + 1:.1f}h{s * .62:.1f}M{x - s * .36:.1f} {y + 3.6:.1f}h{s * .3:.1f}', 'none', 1, SEPL)
+            p.path(f'M{x:.1f} {y:.1f}v{-s * .3:.1f}', 'none', 2.2, SEPT)
+            t = [(0, 1.08), (.13 * q[0], .74), (.07, .76), (.22 * q[1], .46), (.12, .48), (.30 * q[2], .15), (.06, .2), (-.05, .14), (-.28 * q[3], .17), (-.14, .47), (-.23 * q[4], .45), (-.08, .75), (-.14 * q[5], .73)]
+            d = poly([(x + a * s, y - b * s) for a, b in t])
+            m, dk = ('#7f8c62', '#66734f') if dark else ('#94a074', '#7a875e')
+            p.solid(d, m, dk, None, 1.2, s * .12, line=SEPT)
         todo.append((y, f))
     def oak(x, y, s):
+        """A broad old crown of uneven lumps on a forked trunk."""
+        n = 9
+        lump = [r.uniform(.86, 1.16) for _ in range(n)]
         def f():
-            p.oval(x - 2, y, s * .4, s * .11, '#9a8a55')
-            p.path(f'M{x} {y}V{y - s * .4}', 'none', 3.4, SEPT)
-            t = f'M{x - s * .34} {y - s * .3}a{s * .2} {s * .2} 0 0 1 0 {-s * .34}a{s * .24} {s * .24} 0 0 1 {s * .34} {-s * .26}a{s * .24} {s * .24} 0 0 1 {s * .34} {s * .26}a{s * .2} {s * .2} 0 0 1 0 {s * .34}Z'
-            p.solid(t, '#acb371', '#8a975e', None, 1.35, s * .14, line=SEPT)
-            p.path(f'M{x - s * .1} {y - s * .52}q{s * .1} {s * .1} {s * .2} 0', 'none', 1.1, SEPT)
+            p.path(f'M{x - s * .6:.1f} {y + 1:.1f}h{s * .8:.1f}M{x - s * .4:.1f} {y + 3.6:.1f}h{s * .4:.1f}', 'none', 1, SEPL)
+            p.path(f'M{x - 2:.1f} {y:.1f}L{x - 1:.1f} {y - s * .34:.1f}L{x - s * .2:.1f} {y - s * .56:.1f}M{x + 1.5:.1f} {y:.1f}V{y - s * .3:.1f}L{x + s * .18:.1f} {y - s * .54:.1f}', 'none', 2.2, SEPT)
+            ring = [(x + s * .56 * lump[i] * math.cos(2 * math.pi * i / n + .3), y - s * .68 + s * .34 * lump[i] * math.sin(2 * math.pi * i / n + .3)) for i in range(n)]
+            d = f'M{ring[0][0]:.1f} {ring[0][1]:.1f}'
+            for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+                R = math.dist((ax, ay), (bx, by)) * .56
+                d += f'A{R:.1f} {R:.1f} 0 0 1 {bx:.1f} {by:.1f}'
+            p.solid(d + 'Z', '#a3a878', '#848c60', None, 1.2, s * .15, line=SEPT)
+            p.path(f'M{x - s * .22:.1f} {y - s * .62:.1f}q{s * .1:.1f} {s * .1:.1f} {s * .2:.1f} 0M{x + s * .08:.1f} {y - s * .82:.1f}q{s * .1:.1f} {s * .08:.1f} {s * .19:.1f} 0', 'none', 1, SEPT)
         todo.append((y, f))
     def reed(x, y, s):
-        n = r.randint(3, 5)
-        k = [(r.uniform(-.34, .34), r.uniform(.65, 1.1), r.random() < .5) for _ in range(n)]
+        n = r.randint(3, 6)
+        k = [(r.uniform(-.36, .36), r.uniform(.55, 1.1), r.random() < .34) for _ in range(n)]
         def f():
             for a, b, head_ in k:
                 X, Y = x + a * s * 1.3, y - b * s
-                p.path(f'M{x + a * s * .5} {y}Q{x + a * s * .6} {y - b * s * .6} {X} {Y}', 'none', 1.6, '#7c8654')
-                if head_: p.path(f'M{X} {Y}l{a * 2} -6', 'none', 3.8, '#84603f')
-            p.path(f'M{x - s * .4} {y + 1}h{s * .8}', 'none', 1.3, SEPL)
+                p.path(f'M{x + a * s * .5:.1f} {y:.1f}Q{x + a * s * .6:.1f} {y - b * s * .6:.1f} {X:.1f} {Y:.1f}', 'none', 1.3, '#737a52')
+                if head_: p.path(f'M{X:.1f} {Y:.1f}l{a * 2:.1f} -5', 'none', 3, '#77583c')
+            p.path(f'M{x - s * .7:.1f} {y + 1.5:.1f}h{s * 1.1:.1f}M{x - s * .3:.1f} {y + 4.5:.1f}h{s * .8:.1f}', 'none', 1, SEPL)
         todo.append((y, f))
-    def pool(x, y, w, eyes=False):
+    def pool(x, y, w):
         def f():
-            h = w * .3
-            p.path(f'M{x - w} {y}Q{x - w * .8} {y - h * 1.2} {x - w * .1} {y - h}Q{x + w * .7} {y - h * 1.2} {x + w} {y - h * .1}Q{x + w * .8} {y + h * 1.1} {x + w * .1} {y + h * .9}Q{x - w * .7} {y + h * 1.2} {x - w} {y}Z', '#8fae9e', 1.7, SEP)
-            p.path(f'M{x - w * .5} {y + h * .4}h{w * .5}M{x + w * .1} {y - h * .3}h{w * .5}', 'none', 1.3, '#5f8a80')
-            if eyes:
-                p.solid(f'M{x - 15} {y + 3}Q{x - 16} {y - 13} {x - 7} {y - 13}Q{x} {y - 13} {x} {y - 6}Q{x} {y - 13} {x + 7} {y - 13}Q{x + 16} {y - 13} {x + 15} {y + 3}Z', '#7d6f96', '#574a70', None, 1.6, 2.4, line=SEP)
-                for q in (-7, 7):
-                    p.oval(x + q, y - 6, 4.4, 4.4, '#f6e9a8', 1.3, SEP)
-                    p.oval(x + q - 1, y - 5.4, 1.8, 2, SEP)
-        todo.append((y - 30, f))
+            h = w * .27
+            d = f'M{x - w} {y}Q{x - w * .8} {y - h * 1.2} {x - w * .1} {y - h}Q{x + w * .7} {y - h * 1.2} {x + w} {y - h * .1}Q{x + w * .8} {y + h * 1.1} {x + w * .1} {y + h * .9}Q{x - w * .7} {y + h * 1.2} {x - w} {y}Z'
+            p.path(d, WATER, 1.5, SEP)
+            p.path(f'M{x - w * .6} {y - h * .2}h{w * .5}M{x - w * .3} {y + h * .35}h{w * .8}M{x + w * .2} {y - h * .45}h{w * .4}', 'none', 1.1, RIPPLE)
+        todo.append((y - 24, f))
     def dead(x, y, s):
         def f():
-            p.path(f'M{x} {y}Q{x - 2} {y - s * .5} {x + 2} {y - s}M{x} {y - s * .45}Q{x + s * .2} {y - s * .6} {x + s * .34} {y - s * .9}M{x - 1} {y - s * .6}Q{x - s * .2} {y - s * .7} {x - s * .3} {y - s * .95}M{x + s * .22} {y - s * .68}l{s * .2} {-s * .04}', 'none', 2.8, SEPT)
-            p.path(f'M{x - s * .16} {y}h{s * .34}', 'none', 1.5, SEP)
+            p.path(f'M{x} {y}Q{x - 2} {y - s * .5} {x + 2} {y - s}M{x} {y - s * .45}Q{x + s * .2} {y - s * .6} {x + s * .34} {y - s * .9}M{x - 1} {y - s * .6}Q{x - s * .2} {y - s * .7} {x - s * .3} {y - s * .95}M{x + s * .22} {y - s * .68}l{s * .2} {-s * .04}', 'none', 2.2, SEPT)
+            p.path(f'M{x - s * .4} {y + 1}h{s * .7}', 'none', 1.1, SEPL)
         todo.append((y, f))
-    for x, y, w, h, z in ((96, 142, 50, 36, 0), (162, 126, 52, 42, 1), (236, 136, 58, 48, 1), (312, 128, 50, 40, 1), (380, 142, 46, 34, 0), (520, 130, 44, 28, 0), (584, 142, 50, 32, 0), (662, 128, 40, 24, 0)): hill(x, y, w, h, z)
-    POOLS = ((512, 186, 25, 0), (557, 176, 0, 0), (522, 560, 38, 0), (636, 552, 48, 1), (750, 558, 38, 0), (704, 178, 26, 0), (800, 396, 28, 0), (631, 470, 25, 0), (708, 252, 0, 0))
-    for x, y, w, e_ in POOLS:
-        if w: pool(x, y, w, e_)
-    # trees where there is room
+    for x, y, w, h in ((70, 176, 44, 38), (134, 154, 54, 58), (206, 168, 50, 46), (268, 150, 60, 62), (338, 164, 48, 44), (396, 176, 40, 30), (520, 170, 46, 30), (580, 158, 52, 42), (650, 172, 44, 28)): ridge(x, y, w, h)
+    POOLS = ((520, 232, 26), (712, 226, 30), (806, 442, 24), (626, 420, 24), (560, 604, 34), (674, 588, 28), (804, 592, 25))
+    for x, y, w in POOLS: pool(x, y, w)
+    # three old marks of men: stones in a ring, a mill on the river's far bank, a broken tower in the fen
+    def ring_():
+        for a in range(8):
+            X, Y = 318 + 27 * math.cos(a * math.pi / 4 + .2), 592 + 10 * math.sin(a * math.pi / 4 + .2)
+            p.solid(f'M{X - 3.4:.1f} {Y:.1f}L{X - 2.6:.1f} {Y - 13 - a % 3:.1f}L{X + 2.4:.1f} {Y - 14:.1f}L{X + 3.4:.1f} {Y:.1f}Z', '#c9b893', '#9b8763', None, 1.2, 1.8, line=SEP)
+        p.path('M288 606h58M304 610h30', 'none', 1, SEPL)
+    todo.append((606, ring_))
+    def tower():
+        p.raw('<g transform="translate(-9 0)">')
+        p.solid('M735 594L738 552L742 548L746 554L751 544L757 551L760 594Z', '#cdbc95', '#9b8763', None, 1.4, 5, line=SEP)
+        p.path('M745 594v-9q3.500 -5 7 0v9ZM746 566h4v6h-4Z', SEP)
+        p.path('M764 594l6 -5l7 1l3 4ZM728 595l-8 -1l-2 -4l6 -1Z', '#b7a37c', 1.2, SEP)
+        p.path('M714 598h70M730 602h36', 'none', 1, SEPL)
+        p.raw('</g>')
+    todo.append((597, tower))
+    LANDMARKS = ((318, 590, 44), (739, 580, 46))
+    # trees where there is room: thick in some places, thin in others
     spots = []
+    groves = [(r.uniform(40, 420), r.uniform(200, 680), r.uniform(50, 95)) for _ in range(15)]
     for _ in range(5200):
-        x, y = r.uniform(34, 424), r.uniform(150, 582)
+        x, y = r.uniform(42, 420), r.uniform(192, 680)
         if not free(x, y - 6, 3) or not free(x, y - 18, 0): continue
-        if y < 162 and r.random() < .5: continue
-        if any(math.hypot((x - a) * 1.0, (y - b) * 1.7) < 17.5 for a, b in spots): continue
+        if any(math.hypot(x - a, (y - b) * 1.3) < w for a, b, w in LANDMARKS): continue
+        if x > 392 and y > 610: continue
+        inside = any(math.hypot(x - a, y - b) < c for a, b, c in groves)
+        if any(math.hypot(x - a, (y - b) * 1.6) < (18.5 if inside else 40) for a, b in spots): continue
         spots.append((x, y))
-        (pine if r.random() < .78 else oak)(x, y, r.uniform(24, 33))
+        (fir if r.random() < .8 else oak)(x, y, r.uniform(23, 32))
     n = 0
     for _ in range(3000):
-        x, y = r.uniform(476, 834), r.uniform(168, 584)
+        x, y = r.uniform(478, 828), r.uniform(204, 626)
         if not free(x, y - 6, 2) or not free(x, y - 18, 0): continue
-        if any(w and abs(x - a) < w + 7 and -w * .4 - 3 < y - b < w * .4 + 38 for a, b, w, _ in POOLS): continue
-        if any(math.hypot((x - a), (y - b) * 1.4) < 26 for a, b in spots): continue
+        if any(abs(x - a) < w + 9 and -w * .4 - 3 < y - b < w * .4 + 36 for a, b, w in POOLS): continue
+        if any(math.hypot(x - a, (y - b) * 1.3) < w for a, b, w in LANDMARKS): continue
+        if any(math.hypot((x - a), (y - b) * 1.4) < 33 for a, b in spots): continue
         spots.append((x, y))
         n += 1
-        if n % 9 == 0: dead(x, y, r.uniform(26, 36))
-        else: reed(x, y, r.uniform(15, 22))
-    # the town: four roofs and a tower behind a wall
+        # (No bare tree right under the mountains: its branches run into their lines.)
+        if n % 8 == 0 and y > 232: dead(x, y, r.uniform(24, 33))
+        else: reed(x, y, r.uniform(13, 20))
+    # the town: gables behind a wall, a watch tower over them
     def town():
+        p.raw('<g transform="translate(9 0)">')
         def house(x, y, w, h, c, d):
-            p.solid(f'M{x} {y}V{y - h}H{x + w}V{y}Z', '#f0dcae', '#c7a672', None, 1.6, w * .2, line=SEP)
-            p.solid(f'M{x - 3} {y - h}L{x + w * .5} {y - h - w * .62}L{x + w + 3} {y - h}Z', c, d, None, 1.6, w * .16, line=SEP)
-            p.path(f'M{x + w * .36} {y}v{-h * .5}h{w * .28}v{h * .5}Z', SEP)
-        p.oval(66, 326, 50, 12, '#b9ab6c')
-        p.solid('M60 300V232H80V300Z', '#e4cb96', '#b18f61', None, 1.6, 5, line=SEP)
-        p.solid('M55 232L70 200L85 232Z', '#6b7fa0', '#48597c', None, 1.6, 4, line=SEP)
-        p.path('M70 200V190', 'none', 1.8, SEP)
-        p.path('M70 190L84 194L70 199Z', '#b5483a', 1.4, SEP)
-        p.path('M67 252h6v9h-6Z', SEP)
-        house(34, 306, 24, 22, '#c0604a', '#8c3f3a')
-        house(84, 306, 24, 20, '#c0604a', '#8c3f3a')
-        house(52, 318, 26, 20, '#c98a4c', '#94603a')
-        p.solid('M22 330V312H30V317H38V312H46V317H54V330ZM78 330V317H86V312H94V317H102V312H110V330Z', '#d9c294', '#a68a60', None, 1.6, 3, line=SEP)
-    todo.append((331, town))
+            p.solid(f'M{x} {y}V{y - h}L{x + w * .5} {y - h - w * .7}L{x + w} {y - h}V{y}Z', '#e6d7b0', '#bda67a', None, 1.4, w * .22, line=SEP)
+            p.path(f'M{x - 2.5} {y - h + 2}L{x + w * .5} {y - h - w * .74}L{x + w + 2.5} {y - h + 2}', 'none', 5, SEP)
+            p.path(f'M{x - 2} {y - h + 2}L{x + w * .5} {y - h - w * .74}L{x + w + 2} {y - h + 2}', 'none', 2.4, c)
+            p.path(f'M{x + w * .38} {y - h * .35}v{-h * .4}h{w * .24}v{h * .4}Z', d)
+        p.path('M20 394h100M34 398h80M50 402h40', 'none', 1.1, SEPL)
+        p.solid('M62 372V292H82V372Z', '#dccba2', '#a8926a', None, 1.4, 6, line=SEP)
+        p.solid('M58 292V284H63V288H69V284H75V288H81V284H86V292Z', '#dccba2', '#a8926a', None, 1.4, 2, line=SEP)
+        p.solid('M61 284L72 256L83 284Z', '#7d6457', '#5a463f', None, 1.4, 5, line=SEP)
+        p.path('M69 304h5v9h-5ZM69 328h5v9h-5Z', SEP)
+        p.path('M64 318h6M76 346h5M64 352h5', 'none', 1, SEPL)
+        house(32, 380, 24, 26, '#94604a', SEP)
+        house(90, 380, 24, 24, '#94604a', SEP)
+        house(50, 388, 27, 22, '#8a6a48', SEP)
+        p.solid('M22 394V376H29V381H36V376H43V381H50V394ZM82 394V381H89V376H96V381H103V376H110V394Z', '#cdbc95', '#94805c', None, 1.4, 3, line=SEP)
+        p.path('M28 387h7M40 389h6M90 388h8', 'none', 1, SEPL)
+        p.raw('</g>')
+    todo.append((398, town))
     # the bridge: some of its planks are gone
     def bridge():
         q = min(range(len(road)), key=lambda i: min(math.hypot(road[i][0] - a, road[i][1] - b) for a, b in river))
@@ -1376,44 +1546,55 @@ def map_table(p):
         g = math.degrees(math.atan2(by - ay, bx - ax))
         x, y = road[q]
         p.raw(f'<g transform="translate({x:.1f} {y:.1f}) rotate({g:.1f})">')
-        p.path('M-27 -9H27V9H-27Z', '#93b3a4')
-        for i, X in enumerate(range(-26, 24, 7)):
-            if i in (3, 5): continue
-            a = {2: 9, 4: -14}.get(i, 0)
-            p.solid(f'M{X} -9H{X + 5.5}V9H{X}Z', '#b98552', '#7f5535', None, 1.4, 1.6, tr=f'rotate({a} {X} 0)', line=SEP)
-        for v in (-10, 10):
-            p.path(f'M-28 {v}H{-4 if v < 0 else 28}' + (f'M8 {v}H28' if v < 0 else ''), 'none', 3.4, SEP)
-            for X in (-28, 28): p.oval(X, v, 3, 3, '#d9b77e', 1.5, SEP)
+        p.path('M-16 -8H16V8H-16Z', WATER)
+        for i, X in enumerate(range(-17, 14, 6)):
+            if i == 3: continue
+            a = {1: 8, 4: -11}.get(i, 0)
+            p.solid(f'M{X} -8H{X + 4.8}V8H{X}Z', '#a88058', '#74543a', None, 1.2, 1.4, tr=f'rotate({a} {X} 0)', line=SEP)
+        for v in (-9, 9): p.path(f'M-19 {v}H19', 'none', 2.6, SEP)
         p.raw('</g>')
     todo.append((9000, bridge))
     for _, f in sorted(todo, key=lambda q: q[0]): f()
+    # ---- the folds, over all that is drawn; the ten places lie on them like coins
+    for X in (224, 433, 643):
+        p.path(f'M{X} 50V716', 'none', 1.4, '#a88c60', .7)
+        p.path(f'M{X + 1.8} 50V716', 'none', 1.1, '#efe4c4', .6)
+    for Y in (276, 490):
+        p.path(f'M4 {Y}H864', 'none', 1.4, '#a88c60', .7)
+        p.path(f'M4 {Y - 1.8}H864', 'none', 1.1, '#efe4c4', .6)
     # ---- the ten places, empty
     for i, (x, y) in enumerate(at):
         R = 44 if big(i) else 33
         if big(i):
-            p.path(poly([(x + (R + (8 if k % 2 == 0 else 1)) * math.cos(math.pi * (k + .5) / 22), y + (R + (8 if k % 2 == 0 else 1)) * math.sin(math.pi * (k + .5) / 22)) for k in range(44)]), '#b5593f', 1.8, SEP)
-        p.oval(x, y, R, R, '#e9d3a0', 2.4, SEP)
-        p.oval(x, y, R - 5, R - 5, '#f3e2b8', 1.3, SEPL)
+            # the two giants: a second ring in rust, notched like a coin
+            p.oval(x, y, R + 6.5, R + 6.5, '#8f4a38', 1.6, SEP)
+            p.path(''.join(f'M{x + (R + 2.5) * math.cos(math.pi * k / 18):.1f} {y + (R + 2.5) * math.sin(math.pi * k / 18):.1f}L{x + (R + 5.5) * math.cos(math.pi * k / 18):.1f} {y + (R + 5.5) * math.sin(math.pi * k / 18):.1f}' for k in range(36)), 'none', 1.3, SEP)
+        p.oval(x, y, R, R, '#d2bd8c', 2, SEP)
+        p.oval(x, y, R - 5, R - 5, '#e6d7b4', 1.1, SEPL)
     # ---- a compass rose
-    x, y = 782, 134
-    p.oval(x, y, 33, 33, 'none', 1.8, SEP)
-    p.oval(x, y, 28, 28, '#ead5a2', 1.2, SEP)
-    for k in range(16): p.path(f'M{x + 28 * math.cos(math.pi * k / 8):.1f} {y + 28 * math.sin(math.pi * k / 8):.1f}L{x + 33 * math.cos(math.pi * k / 8):.1f} {y + 33 * math.sin(math.pi * k / 8):.1f}', 'none', 1.3, SEP)
-    for a, L, w in [(45 + 90 * k, 24, 6) for k in range(4)] + [(90 * k, 41, 8) for k in range(4)]:
+    x, y = ROSE
+    p.oval(x, y, 27, 27, 'none', 1.4, SEP)
+    p.oval(x, y, 23, 23, 'none', 1, SEPL)
+    p.path(''.join(f'M{x + 23 * math.cos(math.pi * k / 16):.1f} {y + 23 * math.sin(math.pi * k / 16):.1f}L{x + 27 * math.cos(math.pi * k / 16):.1f} {y + 27 * math.sin(math.pi * k / 16):.1f}' for k in range(32)), 'none', 1, SEP)
+    for a, L, w in [(45 + 90 * k, 19, 4.6) for k in range(4)] + [(90 * k, 36, 6.4) for k in range(4)]:
         T, A, B = turn(L, 0, a), turn(w, 0, a - 45), turn(w, 0, a + 45)
-        p.path(f'M{x} {y}L{x + A[0]:.1f} {y + A[1]:.1f}L{x + T[0]:.1f} {y + T[1]:.1f}Z', '#b5593f' if a == 270 else '#f3e2b8', 1.4, SEP)
-        p.path(f'M{x} {y}L{x + B[0]:.1f} {y + B[1]:.1f}L{x + T[0]:.1f} {y + T[1]:.1f}Z', '#7e3a30' if a == 270 else SEPL, 1.4, SEP)
-    # ---- the folds, over all of it
-    for X in fx[1:4]:
-        p.path(f'M{X} 60V612', 'none', 1.8, '#b08d5a', .8)
-        p.path(f'M{X + 2} 60V612', 'none', 1.4, '#f3e2b8', .8)
-    for Y in fy[1:3]:
-        p.path(f'M8 {Y}H860', 'none', 1.8, '#b08d5a', .8)
-        p.path(f'M8 {Y - 2}H860', 'none', 1.4, '#f3e2b8', .8)
+        p.path(f'M{x} {y}L{x + A[0]:.1f} {y + A[1]:.1f}L{x + T[0]:.1f} {y + T[1]:.1f}Z', '#a05844' if a == 270 else '#ecdfba', 1.2, SEP)
+        p.path(f'M{x} {y}L{x + B[0]:.1f} {y + B[1]:.1f}L{x + T[0]:.1f} {y + T[1]:.1f}Z', '#6e3a30' if a == 270 else SEPL, 1.2, SEP)
     p.raw('</g>')
-    p.path(poly(out), 'none', 3.2)
-    p.path(poly([(x1 - F, y0 + 1), (x1 - F - 7, y0 + F + 7), (x1 - 1, y0 + F)]), '#8a6238', op=.75)
-    p.solid(f'M{x1 - F} {y0 + 1}L{x1 - F + 3} {y0 + F - 3}L{x1 - 1} {y0 + F}Z', '#ecd7a6', '#b8925a', None, 3, 5)
+    # ---- the drawing's frame: two lines, the outer strip measured off in light and dark
+    a, b, c_, d = IN
+    p.path(f'M{a} {b}H{c_}V{d}H{a}Z', 'none', 1.8, SEP)
+    p.path(f'M{a - 5} {b - 5}H{c_ + 5}V{d + 5}H{a - 5}Z', 'none', 1.1, SEP)
+    for i in range(0, 20, 2):
+        X, w = a + (c_ - a) * i / 20, (c_ - a) / 20
+        p.path(f'M{X:.1f} {b - 2.500}h{w:.1f}M{X + w:.1f} {d + 2.500}h{w:.1f}', 'none', 3, SEPL, cap='butt')
+    for i in range(0, 14, 2):
+        Y, w = b + (d - b) * i / 14, (d - b) / 14
+        p.path(f'M{a - 2.500} {Y:.1f}v{w:.1f}M{c_ + 2.500} {Y + w:.1f}v{w:.1f}', 'none', 3, SEPL, cap='butt')
+    p.raw('</g>')
+    p.path(poly(out), 'none', 2.8)
+    p.path(poly([(x1 - F, y0 + 1), (x1 - F - 6, y0 + F + 6), (x1 - 1, y0 + F)]), '#6e5236', op=.7)
+    p.solid(f'M{x1 - F} {y0 + 1}L{x1 - F + 3} {y0 + F - 3}L{x1 - 1} {y0 + F}Z', '#e6d7b4', '#b89f73', None, 2.6, 5)
 
 
 # ---------------------------------------------------------------- the ten heads
@@ -1426,8 +1607,17 @@ CUT = {
     'bog_lurker': [(1398, 0), (2373, 0), (2373, 700), (1560, 700), (1530, 610), (1484, 560), (1440, 500), (1385, 470), (1350, 420), (1332, 330), (1348, 250), (1400, 190)],
     'sunken_revenant': [(0, 0), (950, 0), (950, 250), (908, 284), (830, 296), (752, 290), (704, 332), (640, 374), (590, 350), (540, 420), (490, 352), (440, 376), (384, 326), (330, 296), (290, 310), (200, 330), (80, 326), (20, 292), (0, 240)],
     'bogmother': [(0, 0), (720, 0), (720, 540), (640, 612), (560, 668), (470, 702), (360, 716), (240, 702), (130, 652), (50, 560), (0, 460)],
-    'thornheart': [(170, 0), (580, 0), (560, 150), (554, 190), (548, 214), (526, 232), (534, 253), (492, 261), (502, 296), (474, 302), (470, 338), (430, 322), (404, 370), (378, 340), (352, 372), (334, 334), (322, 342), (306, 320), (274, 334), (273, 294), (250, 304), (257, 272), (212, 271), (206, 240), (199, 214), (186, 200), (170, 150)],
+    'thornheart': [(188, 0), (620, 0), (612, 140), (562, 206), (590, 276), (584, 287), (521, 291), (521, 357), (471, 349), (455, 397), (425, 378), (396, 346), (384, 342), (364, 373), (325, 402), (308, 352), (305, 319), (237, 318), (236, 288), (206, 286), (181, 270), (214, 226), (192, 196)],
 }
+
+
+def bare_edge(im, by):
+    """Without the line round it: its edge moved in by so many px, still smooth."""
+    a = np.pad(np.asarray(im.getchannel('A')), 2)
+    d = near(a <= 128, by + 3)[2:-2, 2:-2]
+    im = im.copy()
+    im.putalpha(ImageChops.multiply(im.getchannel('A'), Image.fromarray((np.clip(d - by + .5, 0, 1) * 255).astype(np.uint8))))
+    return im
 
 
 def head(name):
@@ -1441,7 +1631,8 @@ def head(name):
         k = min(796 / im.width, 796 / im.height)
         im = im.resize((round(im.width * k / 2), round(im.height * k / 2)), Image.LANCZOS)
     else:
-        im = Image.open(FROM / f'foe_{name}.webp').convert('RGBA')
+        # its own line goes first (12 px, `framed`), or the head has two of them where it is not cut
+        im = bare_edge(Image.open(FROM / f'foe_{name}.webp').convert('RGBA'), 12)
         if CUT[name]:
             m = Image.new('L', (im.width * 2, im.height * 2))
             ImageDraw.Draw(m).polygon([(x * 2, y * 2) for x, y in CUT[name]], fill=255)
@@ -1500,9 +1691,35 @@ def make(key):
     return key
 
 
-def take(folder):
-    """The inked pictures small enough to be kept with the script."""
+def framed(im):
+    """One of the game's monsters as this script keeps it: 800 high, with the ink line round it that the game else lays itself. The heads' cuts are in this measure."""
+    solid = lambda q: q.getchannel('A').point(lambda v: 255 * (v > 128)).getbbox()
+    b = solid(im)
+    k = 766 / (b[3] - b[1])
+    im = im.crop(b)
+    im = rim(im.resize((round(im.width * k), 766), Image.LANCZOS), 12)
+    b = solid(im)
+    on = Image.new('RGBA', (b[2] - b[0] + 10, 800))
+    on.paste(im, (5 - b[0], 796 - b[3]))
+    return on
+
+
+def take(folder=None):
+    """The inked pictures small enough to be kept with the script: the monsters and blocks as the game has them now, or whatever a folder has."""
     FROM.mkdir(exist_ok=True)
+    if folder is None:
+        for n in FOES:
+            f = ART / f'mon_cut_{n}@2x.webp'
+            if f.exists(): im = framed(Image.open(f).convert('RGBA'))
+            else:       # the two small ones bring their line along
+                im = Image.open(ART / f'mini_cut_{n}@2x.webp').convert('RGBA')
+                im = im.crop(im.getbbox())
+                im = im.resize((round(im.width * 800 / im.height), 800), Image.LANCZOS)
+            im.save(FROM / f'foe_{n}.webp', quality=94, method=5)
+        for n in GROUND:
+            im = Image.open(ART / f'ui_block_{n}@2x.webp').convert('RGBA')
+            im.crop(im.getbbox()).save(FROM / f'block_{n}_1.webp', quality=94, method=5)
+        return
     f = Path(folder)
     for n in sorted([*f.glob('hero_*.png'), *f.glob('foe_*.png'), *f.glob('block_*_1.png')]):
         im = Image.open(n).convert('RGBA')
@@ -1518,7 +1735,7 @@ def take(folder):
 
 def main():
     a = sys.argv[1:]
-    if a[:1] == ['take']: return take(a[1])
+    if a[:1] == ['take']: return take(*a[1:2])
     keys = [*CARDS, *[f'ui_foe_{i + 1}' for i in range(10)], *PAGES]
     if a: keys = [k for k in keys if any(k == q or (q not in keys and k.startswith(q)) for q in a)]
     with ProcessPoolExecutor(6) as pool:

@@ -14,8 +14,8 @@ namespace Drakepg
             Side = { -17, -20, -10, -20, -10, 15.8f, -11, 15, -17, 18 }, Fold = { 7, -20, 17, -10, 7, -10 };
         static readonly float[][] Lines = { new float[] { -5, -5, 11, -5, 11, -2, -5, -2 }, new float[] { -5, 1.5f, 11, 1.5f, 11, 4.5f, -5, 4.5f } };
         // The sheet, its shade, the fold, the lines, and the ink round it.
-        static readonly Color[] Bright = { Design.Hex(0xf9dc8c), Design.Hex(0xd9a441), Design.Hex(0xfff3cb), Design.Hex(0xb07a2a), Design.Hex(0x1a1322) },
-            Faint = { Design.Hex(0xb5ab98), Design.Hex(0x8d8371), Design.Hex(0xcfc6b2), Design.Hex(0x7d725f), Design.Hex(0x1a1322) };
+        static readonly Color[] Bright = { Design.Hex(0xe9d18d), Design.Hex(0xc99a52), Design.Hex(0xf6ecd0), Design.Hex(0xa1763f), Design.Hex(0x120f17) },
+            Faint = { Design.Hex(0xb5ab98), Design.Hex(0x8d8371), Design.Hex(0xcfc6b2), Design.Hex(0x7d725f), Design.Hex(0x120f17) };
         const float Turned = -9 * Mathf.Deg2Rad;
         bool dim;
 
@@ -75,7 +75,7 @@ namespace Drakepg
             public Action Landed;
         }
 
-        const float Side = 22, BoxW = 122, BoxH = 46;
+        const float Side = 22;
         /// <summary>The sign beside the number: what flies to the count flies there.</summary>
         public readonly Vector2 Home;
         readonly VisualElement layer, count;
@@ -91,7 +91,8 @@ namespace Drakepg
         /// <summary>It counts what this fight brings, "+84 paper", and is there as soon as the first scrap is: in the town that flies to what he has.</summary>
         readonly bool brings;
 
-        /// <summary>`have`: how much he has already, in a box beside the menu's; under 0: only what comes now is counted, in a box at the upper left.</summary>
+        /// <summary>`have`: how much he has already, on the strip along the top beside the menu's word (RoadDock); under 0: only what comes now is counted, at the upper
+        /// left of the picture itself.</summary>
         public RoadPaper(VisualElement root, RoadStage stage, int have)
         {
             this.stage = stage;
@@ -99,13 +100,14 @@ namespace Drakepg
             shown = Mathf.Max(0, have);
             layer = Ui.Rect(root, 0, 0, 1280, 720, Color.clear);
             layer.pickingMode = PickingMode.Ignore;
-            float x = brings ? 16 : 1022, y = 14;
-            Home = new Vector2(x + 26, y + BoxH * .5f);
-            count = RoadKit.Frame(root, x, y, BoxW, BoxH, plates: false, rim: 4);
+            Home = brings ? new Vector2(38, 26) : new Vector2(1121, 22);
+            count = RoadCut.Part(root, Home.x - 18, Home.y - 18, 110, 36);
             count.usageHints = UsageHints.DynamicTransform;
-            count.style.transformOrigin = new TransformOrigin(26, BoxH * .5f);
-            RoadKit.Icon(count, "paper", 10, 7, 31);
-            words = RoadKit.Say(count, 46, 8, "", 25, RoadKit.Text, true);
+            count.style.transformOrigin = new TransformOrigin(18, 18);
+            float sign = brings ? 27 : 23;
+            RoadKit.Icon(count, "paper", 18 - sign * .5f, 18 - sign * .5f, sign);
+            words = RoadKit.Say(count, brings ? 39 : 36, brings ? 3.6f : 5.4f, "", brings ? 23 : 20, RoadKit.Text, true);
+            if (brings) RoadKit.Hard(words);
             Say();
         }
 
@@ -166,6 +168,9 @@ namespace Drakepg
             }
             Say();
         }
+
+        /// <summary>It goes with the strip it lies on (RoadDock.Gone), 0 to 1.</summary>
+        public float Gone { set => count.style.translate = new Translate(0, -90 * value); }
 
         /// <summary>The board after a fight says it itself: the count and what is still on its way make room for it.</summary>
         public void Away() => off = true;
@@ -239,13 +244,6 @@ namespace Drakepg
                 s.Lies = false;
                 s.E.style.opacity = 1;
             }
-        }
-
-        /// <summary>Over what was opened since: how much he has stays to be read.</summary>
-        public void Front()
-        {
-            layer.BringToFront();
-            count.BringToFront();
         }
 
         public bool On { set => count.style.display = value ? DisplayStyle.Flex : DisplayStyle.None; }

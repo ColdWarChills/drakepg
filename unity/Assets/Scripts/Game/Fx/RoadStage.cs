@@ -62,8 +62,8 @@ namespace Drakepg
         /// <summary>The road itself comes before the trees and what hangs from above, and behind what stands at its edge.</summary>
         const int RoadOrder = -14230, HangOrder = -14236;
 
-        // The nearer a row stands, the darker it is, with more ink in it (scripts/climb_wood.py): the road is the brightest thing there. No picture is
-        // turned round: the light comes from the right in all of them. One thing stands twice in the last list only half of it apart.
+        // The nearer a row stands, the darker it is, with more ink in it (scripts/climb_wood.py): the light lies far behind the trees, and the heroes are the
+        // strongest colour there. No picture is turned round: the light comes from the right in all of them. One thing stands twice in the last list only half of it apart.
         static Line[] Wood() => new[]
         {
             new Line { By = .20f, Y = 392, Every = 170, Low = 330, High = 400, Salt = 53, Keys = new[] { "cut_wood_far_1", "cut_wood_far_2", "cut_wood_far_3", "cut_wood_far_4", "cut_wood_far_5" }, Wide = true },
@@ -140,24 +140,26 @@ namespace Drakepg
             root = new GameObject("road").transform;
             root.SetParent(world, false);
             Light(lead);
+            // Here every figure has its own colours; the town has a warmer light.
+            Shader.SetGlobalVector("_PaperFigure", Vector4.one);
             Vector4 Of(long hex, float a = 1) { Vector4 c = Design.Hex(hex); c.w = a; return c; }
             var far = Lay(0, "Fx/PaperFar", Top, 470, -32000);
             if (far != null)
             {
-                far.SetVectorArray("_Sky", fen ? new[] { Of(0x35786f, .10f), Of(0x1f5a61, .04f), Of(0x15404c, .07f), Of(0x0f2836, .11f) }
-                    : new[] { Of(0x3d7484, .12f), Of(0x2a5876, .04f), Of(0x1d3a5e, .07f), Of(0x16294a, .11f) });
+                far.SetVectorArray("_Sky", fen ? new[] { Of(0xc4b478, .10f), Of(0x688268, .04f), Of(0x355857, .07f), Of(0x1c3240, .11f) }
+                    : new[] { Of(0xd0a97a, .10f), Of(0x6f8282, .04f), Of(0x3f5a6a, .07f), Of(0x25354c, .11f) });
                 far.SetVectorArray("_Arch", new[] { Vector4.zero, new Vector4(-10, .0010f, 110, 120), new Vector4(-165, .0008f, 170, 170), new Vector4(-280, .0006f, 240, 230) });
-                far.SetVectorArray("_Ground", fen ? new[] { Of(0x1a4654, .20f), Of(0x1c5560, .36f) } : new[] { Of(0x1f4560, .20f), Of(0x1d3450, .36f) });
-                far.SetVector("_GroundInk", Of(0x172a42, fen ? 0 : 1.2f));
-                far.SetVector("_Shine", Of(0x2c7275));
+                far.SetVectorArray("_Ground", fen ? new[] { Of(0x4c6a58, .20f), Of(0x365a58, .36f) } : new[] { Of(0x4e6670, .20f), Of(0x2d4250, .36f) });
+                far.SetVector("_GroundInk", Of(0x1b2b31, fen ? 0 : 1.2f));
+                far.SetVector("_Shine", Of(0x86906a));
             }
             var face = Art.Get(fen ? "cut_fen_road" : "cut_wood_road");
             var road = face == null ? null : Lay(1, "Fx/PaperRoad", RoadTop - 34, Floor + (720 - FloorAt) / Least + 60, RoadOrder);
             if (road != null)
             {
                 road.mainTexture = face.texture;
-                road.SetVector("_Bank", Of(0x1f4a47, fen ? 0 : .60f));
-                road.SetVector("_BankInk", Of(0x14282f, 1.8f));
+                road.SetVector("_Bank", Of(0x263f3b, fen ? 0 : .60f));
+                road.SetVector("_BankInk", Of(0x15231f, 1.8f));
             }
             cam = lead + Ahead;
             Step(0, lead);

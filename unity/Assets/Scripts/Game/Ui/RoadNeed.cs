@@ -7,7 +7,7 @@ namespace Drakepg
     /// <summary>
     /// What the giant's heavy blow asks for (2026-12-24; one block of Stone's let most of it through and nothing said why): a small board over the three,
     /// a shield and the very piece that holds the blow, three of Stone's joined, or his round one once he has it. As long as it does not lie in the row
-    /// it says to stop him; once it does the rim turns gold and it says to press it. It is there while the ring closes and goes once he has held one whole.
+    /// it says to stop him; once it does its line turns gold and it says to press it. It is there while the ring closes and goes once he has held one whole.
     /// </summary>
     internal sealed class RoadNeed
     {
@@ -33,14 +33,14 @@ namespace Drakepg
             sheet.name = "road-need";
             sheet.usageHints = UsageHints.DynamicTransform;
             sheet.style.transformOrigin = new TransformOrigin(W * .5f, H);
-            RoadKit.Frame(sheet, 0, 0, W, H, plates: false, rim: 4);
-            gold = RoadKit.Frame(sheet, 0, 0, W, H, edge: RoadKit.Rim.Gold, plates: false, rim: 4, shade: false);
+            RoadKit.Frame(sheet, 0, 0, W, H);
+            gold = RoadKit.Frame(sheet, 0, 0, W, H, gold: true);
             var row = RoadKit.Row(sheet, 0, 9, W, 30);
-            row.Add(RoadKit.SignIn("shield", 25));
+            row.Add(RoadKit.SignIn("shield", 22));
             row.Add(word = RoadKit.In("Stop it", 20, RoadKit.Text, true, 7));
             if (round)
             {
-                RoadKit.Mid(sheet, Three - 14, PieceY + 15, 28, "or", 18, RoadKit.Dim, true);
+                RoadKit.Mid(sheet, Three - 14, PieceY + 15, 28, "or", 17, RoadKit.Dim);
                 new RoadRound(sheet, Three + 14, PieceY - 1, 57, 57, kind, true);
             }
             float left = (Three - 3 * PieceW) * .5f - (round ? 4 : 0);

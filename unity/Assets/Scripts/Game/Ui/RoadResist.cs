@@ -6,8 +6,8 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// Who takes next to nothing from whom (2026-12-25, RoadStop.Dull): from the eighth fight on the big one resists two of the six heroes. Said with one sign, a
-    /// monster's shield, and the faces of those it resists: on the map, on the red button and over the monster itself, there only of those who go.
+    /// Who takes next to nothing from whom (2026-12-25, RoadStop.Dull): from the eighth fight on the big one resists two of the six heroes. Said with one word
+    /// and the faces of those it resists: on the map, on the Fight banner and over the monster itself, there only of those who go.
     /// </summary>
     internal static class RoadResist
     {
@@ -26,8 +26,9 @@ namespace Drakepg
             return who + (who.EndsWith("s") ? " resist" : " resists");
         }
 
-        /// <summary>A small dark plate: the sign, maybe words, and their faces. Its middle is at `cx`, its top at `y`.</summary>
-        public static VisualElement Plate(VisualElement on, float cx, float y, string words, List<int> kinds, float s = 26)
+        /// <summary>A small plate of slate with a line of bronze: the sign (over a monster it would be too small to be read), a word, and their faces. Its middle is at
+        /// `cx`, its top at `y`.</summary>
+        public static VisualElement Plate(VisualElement on, float cx, float y, string words, List<int> kinds, float s = 26, bool sign = true)
         {
             var row = RoadKit.Row(on, cx - 180, y, 360, s + 6);
             row.usageHints = UsageHints.DynamicTransform;
@@ -36,15 +37,18 @@ namespace Drakepg
             st.flexDirection = FlexDirection.Row;
             st.alignItems = Align.Center;
             st.height = s + 6;
-            st.paddingLeft = st.paddingRight = 5;
-            st.backgroundColor = Design.Hex(0x5a2230);
-            st.borderTopWidth = st.borderBottomWidth = st.borderLeftWidth = st.borderRightWidth = 2;
-            st.borderTopColor = st.borderBottomColor = st.borderLeftColor = st.borderRightColor = RoadKit.Ink;
-            st.borderTopLeftRadius = st.borderTopRightRadius = st.borderBottomLeftRadius = st.borderBottomRightRadius = 6;
+            st.paddingLeft = st.paddingRight = 7;
+            plate.generateVisualContent += ctx =>
+            {
+                float w = plate.layout.width, h = s + 6;
+                RoadCut.Fill(ctx, RoadCut.Box(0, 0, w, h, 5.4f), RoadKit.Ink);
+                RoadCut.Fill(ctx, RoadCut.Box(1.2f, 1.2f, w - 2.4f, h - 2.4f, 5), RoadKit.Bronze);
+                RoadCut.Fill(ctx, RoadCut.Box(2.5f, 2.5f, w - 5, h - 5, 4.4f), RoadKit.Panel);
+            };
             row.Add(plate);
-            plate.Add(RoadKit.SignIn("resist", s - 3));
-            if (words != null) plate.Add(RoadKit.In(words, 17, RoadKit.Text, true, 6));
-            Faces(plate, kinds, s, words != null ? 7 : 3);
+            if (sign) plate.Add(RoadKit.SignIn("resist", s - 3));
+            plate.Add(RoadKit.In(words, 17, RoadKit.Text, false, sign ? 6 : 1));
+            Faces(plate, kinds, s, 7);
             return row;
         }
 

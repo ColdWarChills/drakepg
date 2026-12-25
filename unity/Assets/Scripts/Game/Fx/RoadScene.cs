@@ -52,7 +52,11 @@ namespace Drakepg
             }
             foreach (var h in Fight.Heroes) if (Fight.Stop.Shrugs(h.Kind)) dull.Add(h.Kind);
             Fx.First(new Vector2(Fight.Heroes.Count > 0 ? (float)Fight.Heroes[0].X : 0, RoadStage.Floor - 60));
-            if (dull.Count > 0) for (int i = 0; i < 4; i++) Rest(Tag());
+            if (dull.Count == 0) return;
+            // The signs have a layer of their own over the numbers: every new number comes to the front of its own.
+            above = RoadCut.Part(layer.parent, 0, 0, 1280, 720);
+            above.PlaceInFront(layer);
+            for (int i = 0; i < 4; i++) Rest(Tag());
         }
 
         /// <summary>He stands on the road from now on.</summary>
@@ -268,7 +272,7 @@ namespace Drakepg
         /// <summary>Where a block lies in the row (Ui/RoadRow.cs), stage px; on the heroes' page his single one, on the board (Ui/RoadSkillSheet.cs).</summary>
         Vector2 Place(int block)
         {
-            var hud = Fight.Yard ? RoadSkillSheet.Single : new Vector2(216 + 106 * Mathf.Max(0, Fight.IndexOf(block)), 636);
+            var hud = Fight.Yard ? RoadSkillSheet.Single : RoadRow.Middle(Mathf.Max(0, Fight.IndexOf(block)));
             return new Vector2(Stage.Cam + (hud.x - 640) / Stage.Zoom, Stage.Middle + (hud.y - 360) / Stage.Zoom);
         }
 
@@ -287,18 +291,30 @@ namespace Drakepg
 
         // --- What is left of the big ones ---
 
-        VisualElement hud;
+        /// <summary>The bars, and what no number may cover (null: none of the three is resisted).</summary>
+        VisualElement hud, above;
+        /// <summary>The signs over the big ones; they go with the bars once a fight is over.</summary>
+        public bool Signs { set { if (above != null) above.style.display = value ? DisplayStyle.Flex : DisplayStyle.None; } }
         readonly Dictionary<int, RoadBar> bars = new Dictionary<int, RoadBar>();
         readonly List<RoadBar> spare = new List<RoadBar>();
         readonly List<int> gone = new List<int>();
-        /// <summary>Over every big one that resists one of those who go: the sign and whose blows it resists. The giant's is on his own board (RoadWay).</summary>
+        /// <summary>Over the big ones that resist one of those who go: whose blows they resist. Of two who stand close together only one has it, or it would read
+        /// "resists resists". The giant's is on his own board (RoadWay).</summary>
         readonly Dictionary<int, VisualElement> tags = new Dictionary<int, VisualElement>();
         readonly Stack<VisualElement> spareTags = new Stack<VisualElement>();
         readonly List<int> dull = new List<int>();
-        VisualElement Tag() => RoadResist.Plate(hud, 180, 0, null, dull, 24);
+        readonly List<float> told = new List<float>();
+        VisualElement Tag() => RoadResist.Plate(above, 180, 0, "Resists", dull, 24, false);
         // Not display None: with that it would be laid out and drawn anew each time it comes back.
         static void Hide(VisualElement tag) { tag.style.opacity = 0; tag.style.translate = new Translate(-2000, 0); }
         void Rest(VisualElement tag) { Hide(tag); spareTags.Push(tag); }
+
+        bool Beside(float x)
+        {
+            // (As wide as the sign is, with a face or two.)
+            foreach (float t in told) if (Mathf.Abs(t - x) < 74 + 27 * dull.Count) return true;
+            return false;
+        }
 
         void StepTags()
         {
@@ -306,13 +322,16 @@ namespace Drakepg
             gone.Clear();
             foreach (var kv in tags) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
             foreach (int id in gone) { Rest(tags[id]); tags.Remove(id); }
+            told.Clear();
             foreach (var f in Foes)
             {
                 var u = f.Of;
                 if (u.Kind != Fight.Stop.Hard || u.Down || u.Of.Boss || !f.Made) continue;
+                f.Sign = 52;
                 if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = spareTags.Count > 0 ? spareTags.Pop() : Tag();
                 var at = Stage.Hud(f.Feet.x, f.Feet.y - f.Lift - f.Tall - 14);
-                if (at.x <= -60 || at.x >= 1340) { Hide(t); continue; }
+                if (at.x <= -60 || at.x >= 1340 || Beside(at.x)) { Hide(t); continue; }
+                told.Add(at.x);
                 t.style.opacity = 1;
                 t.style.translate = new Translate(at.x - 180, at.y - 40);
             }

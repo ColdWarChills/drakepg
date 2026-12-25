@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Drakepg
 {
-    /// <summary>What lies over the town and above the bar (RoadDock) when he is in one of its places: the shop, the tree, the fights. RoadTown opens it
+    /// <summary>What lies over the town and under the strip (RoadDock) when he is in one of its places: the shop, the tree, the fights. RoadTown opens it
     /// and closes it; it is one element of its own and nothing else.</summary>
     internal interface IRoadPage
     {
@@ -19,11 +19,12 @@ namespace Drakepg
     /// <summary>
     /// The great tree seen from near (2026-12-25): the view goes to it, and on a board beside it stands what it is for. All paper that ever came home makes
     /// it grow, and three times it brings a new hero: how far the next one is stands first and biggest, under it who has come already and what is still far.
-    /// What it has grown has the tree's own sign: it is no paper he could spend. Gold is only "Choose a new hero", when it is in blossom.
+    /// What it has grown has the tree's own sign: it is no paper he could spend. Gold is only what is there to choose, when it is in blossom. One board without boxes
+    /// in it since that evening (his "still very mobiley"): thin lines part what belongs together.
     /// </summary>
     internal sealed class RoadTreePage : IRoadPage
     {
-        const float X = 868, Y = 100, W = 392, In = 20, NextY = 134, NextH = 132, Small = 66;
+        const float X = 868, Y = 62, W = 392, In = 20, Wide = W - 2 * In, Top = 144, Step1 = 56;
         readonly VisualElement board;
         readonly Func<bool> open;
         readonly RoadKit.Knob knob;
@@ -35,50 +36,51 @@ namespace Drakepg
             this.open = open;
             int n = RoadGains.Blossoms, came = gains.Joined;
             bool all = gains.Away.Count == 0;
-            float rest = all ? NextY : NextY + NextH + (gains.Open ? 80 : 14), high = all ? NextY + 3 * (Small + 8) + 50 : rest + Small + 22;
-            board = RoadKit.Frame(on, X, Y, W, high, head: 66);
+            float rest = Top + (gains.Open ? 180 : 116), high = all ? Top + 3 * Step1 + 48 : rest + 90;
+            board = RoadKit.Frame(on, X, Y, W, high);
             board.usageHints = UsageHints.DynamicTransform;
             board.pickingMode = PickingMode.Position;
             board.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
-            RoadKit.Icon(board, "tree", 20, 11, 48);
-            RoadKit.Hard(RoadKit.Say(board, 80, 13, "Great tree", 32, RoadKit.Text, true));
-            RoadKit.Lines(board, In + 2, 78, W - 2 * In - 4, "It grows with all paper you bring home, even when you spend it.", 18, RoadKit.Text);
+            RoadKit.Name(board, In, 13, "Great tree", 28, RoadKit.Text);
+            RoadKit.Lines(board, In, 65, Wide, "It grows with all paper you bring home, even when you spend it", 17, RoadKit.Text);
+            RoadKit.Line(board, In, Top - 20, Wide);
             if (all)
             {
                 // Everybody is here: only who they are.
                 int k = 0;
-                foreach (var guest in RoadKits.Guests) Came(In, NextY + k++ * (Small + 8), W - 2 * In, guest.Kind);
-                RoadKit.Mid(board, In, high - 42, W - 2 * In, "All six heroes are here", 20, RoadKit.Green, true);
+                foreach (var guest in RoadKits.Guests) Came(In, Top - 6 + k++ * Step1, Wide, guest.Kind);
+                RoadKit.Mid(board, In, high - 44, Wide, "All six heroes are here", 18, RoadKit.Green, true);
                 Step(0);
                 return;
             }
             int ripe = RoadGains.Blossom(came);
-            var next = RoadKit.MakeSlot(board, In, NextY, W - 2 * In, NextH, RoadKit.Slot.Up);
-            RoadCut.Part(next, 14, 14, 104, 104, ctx => RoadKit.PaintTile(ctx, 104, 104, Design.Hex(0x4a4068), Design.Hex(0x2a2438)));
-            RoadKit.Hard(RoadKit.Mid(next, 14, 28, 104, "?", 72, RoadKit.Gold, true));
-            const float at = 134;
-            RoadKit.Say(next, at, gains.Open ? 34 : 13, gains.Open ? "New hero" : "Next hero", 27, gains.Open ? RoadKit.Gold : RoadKit.Text, true);
-            if (gains.Open) RoadKit.Say(next, at, 70, "The tree is in blossom", 18, RoadKit.Text);
+            const float at = 130, side = 92;
+            var who = RoadCut.Part(board, In, Top - 4, side, side, ctx => RoadKit.PaintTile(ctx, side, side, RoadKit.ShutLight, RoadKit.ShutDark));
+            RoadKit.Name(who, 0, 12, "?", 56, gains.Open ? RoadKit.Gold : RoadKit.Dim, side, TextAnchor.UpperCenter);
+            RoadKit.Name(board, at, gains.Open ? Top + 14 : Top - 2, gains.Open ? "New hero" : "Next hero", 24, RoadKit.Text);
+            if (gains.Open) RoadKit.Say(board, at, Top + 46, "The tree is in blossom", 17, RoadKit.Text);
             else
             {
-                new RoadKit.Meter(next, at, 53, W - 2 * In - at - 16, 24, gains.Home / (float)ripe);
-                var row = RoadKit.Row(next, at, 86, 200, 28, Justify.FlexStart);
-                row.Add(RoadKit.SignIn("tree", 26));
-                row.Add(RoadKit.In($"{gains.Home} / {ripe}", 21, RoadKit.Gold, true, 7));
+                new RoadKit.Meter(board, at, Top + 36, W - In - at, 16, gains.Home / (float)ripe);
+                var row = RoadKit.Row(board, at, Top + 60, W - In - at, 26, Justify.FlexStart);
+                row.Add(RoadKit.SignIn("tree", 20));
+                row.Add(RoadKit.In($"{gains.Home} / {ripe}", 20, RoadKit.Text, true, 7));
             }
-            if (gains.Open) knob = RoadKit.Button(board, In, NextY + NextH + 11, W - 2 * In, 58, RoadKit.Push.Pay, gains.Away.Count > 1 ? "Choose a new hero" : "See who it is", 25, "road-choose", choose);
+            if (gains.Open) knob = RoadKit.Button(board, In, Top + 104, Wide, 48, RoadKit.Push.Pay, gains.Away.Count > 1 ? "Choose a new hero" : "See who it is", 22, "road-choose", choose);
             // Who has come already, and what is still far.
-            float wide = (W - 2 * In - 8) * .5f;
+            RoadKit.Line(board, In, rest - 12, Wide);
+            const float half = 184;
             int place = 0;
-            foreach (var guest in RoadKits.Guests) if (gains.Owns(guest.Kind)) Came(In + place++ * (wide + 8), rest, wide, guest.Kind);
+            foreach (var guest in RoadKits.Guests) if (gains.Owns(guest.Kind)) Came(In + place++ * half, rest + 6, half - 16, guest.Kind);
             for (int i = came + 1; i < n; i++)
             {
-                var slot = RoadKit.MakeSlot(board, In + place++ * (wide + 8), rest, wide, Small, RoadKit.Slot.Deep);
-                RoadKit.Icon(slot, "lock", 12, 15, 34);
-                RoadKit.Say(slot, 56, 8, "Another", 18, RoadKit.Dim, true);
-                var row = RoadKit.Row(slot, 56, 34, 100, 22, Justify.FlexStart);
-                row.Add(RoadKit.SignIn("tree", 21));
-                row.Add(RoadKit.In($"{RoadGains.Blossom(i)}", 18, RoadKit.Dim, true, 5));
+                float x = In + place++ * half;
+                var shut = RoadCut.Part(board, x, rest + 6, 44, 44, ctx => RoadKit.PaintTile(ctx, 44, 44, RoadKit.ShutLight, RoadKit.ShutDark));
+                RoadKit.Icon(shut, "lock", 11, 11, 22);
+                RoadKit.Say(board, x + 56, rest + 6, "Another", 17, RoadKit.Dim);
+                var row = RoadKit.Row(board, x + 56, rest + 26, 110, 22, Justify.FlexStart);
+                row.Add(RoadKit.SignIn("tree", 18));
+                row.Add(RoadKit.In($"{RoadGains.Blossom(i)}", 17, RoadKit.Dim, true, 5));
             }
             Step(0);
         }
@@ -86,10 +88,10 @@ namespace Drakepg
         /// <summary>One the tree has brought already.</summary>
         void Came(float x, float y, float w, int kind)
         {
-            var slot = RoadKit.MakeSlot(board, x, y, w, Small, RoadKit.Slot.Up);
-            RoadKit.Tile(slot, kind, 9, 9, 48, 48);
-            RoadKit.Say(slot, 68, 20, ClimbBook.MaskNames[kind], 21, RoadKit.Text, true);
-            RoadKit.Icon(slot, "check", w - 36, Small * .5f - 12, 24);
+            RoadKit.Tile(board, kind, x, y, 44, 44);
+            var row = RoadKit.Row(board, x + 56, y, w - 56, 44, Justify.FlexStart);
+            row.Add(RoadKit.In(ClimbBook.MaskNames[kind], 20, RoadKit.Text, true));
+            row.Add(RoadKit.SignIn("check", 18, 9));
         }
 
         public bool Back() => false;

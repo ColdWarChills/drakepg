@@ -6,11 +6,13 @@ namespace Drakepg
 {
     /// <summary>
     /// The top of the picture in a fight: which one it is, how much of it is done, a bar that fills with every monster that falls, and at its end the head
-    /// of who waits there. Once a giant is there his own board takes its place (RoadFoeBoard).
+    /// of who waits there. It stands on the picture itself, without a board round it (2026-12-25, evening, his "still very mobiley": a box in each upper corner and
+    /// one between them is a phone's). Once a giant is there his own name and health take its place (RoadFoeBoard).
     /// </summary>
     internal sealed class RoadWay : VisualElement
     {
-        const float X = 452, Y = 14, W = 376, H = 46, BarX = 108, BarY = 14, BarW = 206, BarH = 18;
+        // (What stands in it, from "Fight 5" to the head, has its middle at 640.)
+        const float X = 436, Y = 11, W = 400, H = 40, BarX = 104, BarY = 14, BarW = 222, BarH = 12;
         readonly RoadFight fight;
         readonly VisualElement way;
         readonly RoadKit.Meter bar;
@@ -37,22 +39,20 @@ namespace Drakepg
                 if (i < n - 1) marks[i] = sum;
             }
             whole = sum;
-            way = RoadKit.Frame(this, X, Y, W, H, plates: false, rim: 4);
+            way = RoadCut.Part(this, X, Y, W, H);
             way.usageHints = UsageHints.DynamicTransform;
-            RoadKit.Mid(way, 8, 10, BarX - 12, $"Fight {number + 1}", 21, RoadKit.Text, true);
-            bar = new RoadKit.Meter(way, BarX, BarY, BarW, BarH, 0, Design.Hex(0xf0b33c), Design.Hex(0xffdc85));
+            RoadKit.Hard(RoadKit.Name(way, 0, 6, $"Fight {number + 1}", 23, RoadKit.Text, BarX - 12, TextAnchor.UpperRight));
+            RoadCut.Part(way, BarX - 2, BarY - 2, BarW + 4, BarH + 4, ctx => RoadKit.Flat(ctx, 0, 0, BarW + 4, BarH + 4, RoadKit.Ink));
+            bar = new RoadKit.Meter(way, BarX, BarY, BarW, BarH, 0, RoadKit.Gold, RoadKit.Bronze);
             RoadCut.Part(way, BarX, BarY, BarW, BarH, ctx =>
             {
-                foreach (float u in marks)
-                {
-                    float x = 3 + (BarW - 6) * u / sum;
-                    RoadCut.Line(ctx, RoadKit.Ink, 2, new Vector2(x, 3), new Vector2(x, BarH - 3));
-                }
+                // To be seen on the gold and in the empty part.
+                foreach (float u in marks) RoadKit.Flat(ctx, 1.4f + (BarW - 2.8f) * u / sum - .9f, 1.4f, 1.8f, BarH - 2.8f, Design.Hex(0x7a5836));
             });
-            float s = giant ? 74 : 56;
-            RoadKit.Pic(way, RoadDock.FoeArt(number), W - 32 - s * .5f, H * .5f - s * .5f, s, s);
+            float s = giant ? 50 : 46;
+            RoadKit.Pic(way, RoadDock.FoeArt(number), BarX + BarW + 8, BarY + BarH * .5f - s * .5f, s, s);
             if (!giant) return;
-            foe = new RoadFoeBoard(this, 640 - RoadFoeBoard.W * .5f, 10, number, true) { Shown = 0 };
+            foe = new RoadFoeBoard(this, 640 - RoadFoeBoard.Bare * .5f, 4, number, true, true) { Shown = 0 };
             foe.Resists(fight.Stop, fight.Heroes);
             // Its bar in its own red from the start, so that nothing of it is made only when he comes.
             foe.Set(1, 0);
@@ -76,41 +76,59 @@ namespace Drakepg
         }
     }
 
-    /// <summary>One of them on a small board: his head, his name, and his health or how many are left. Over a giant's fight, and beside the board after a lost one.</summary>
+    /// <summary>One of them: his head, his name, and his health or how many are left. On a small board of slate beside the one after a lost fight; over a giant's fight
+    /// (`bare`) on the picture itself, and wider.</summary>
     internal sealed class RoadFoeBoard
     {
-        public const float W = 356, H = 82;
+        public const float W = 356, H = 82, Bare = 440;
         /// <summary>Without a bar of health it is shorter.</summary>
         public static float Wide(bool health) => health ? W : 262;
-        static readonly Color Light = Design.Hex(0x5b3a68), Dark = Design.Hex(0x432850), Blood = Design.Hex(0xd8353f);
+        static readonly Color Light = Design.Hex(0x4a3a58), Dark = Design.Hex(0x332842), Blood = Design.Hex(0xb8362e);
         readonly VisualElement box;
         readonly RoadBar bar;
         readonly Label left;
+        /// <summary>The middle of what he resists, and its top.</summary>
+        readonly Vector2 under;
 
-        public RoadFoeBoard(VisualElement on, float x, float y, int fight, bool health)
+        public RoadFoeBoard(VisualElement on, float x, float y, int fight, bool health, bool bare = false)
         {
-            float w = Wide(health);
-            box = RoadKit.Frame(on, x, y, w, H);
+            float w = bare ? Bare : Wide(health);
+            box = bare ? RoadCut.Part(on, x, y, w, H) : RoadKit.Frame(on, x, y, w, H);
             box.usageHints = UsageHints.DynamicTransform;
-            RoadCut.Part(box, 16, 15, 52, 52, ctx => RoadKit.PaintTile(ctx, 52, 52, Light, Dark));
-            RoadKit.Pic(box, RoadDock.FoeArt(fight), 16, 15, 52, 52);
-            RoadKit.Say(box, 80, 12, RoadDock.Foes[fight], 21, RoadKit.Text, true);
-            left = RoadKit.Right(box, 80, health ? 15 : 42, w - 80 - 20, "", 17, RoadKit.Text, true);
+            if (bare)
+            {
+                const float at = 66, wide = 360;
+                RoadKit.Pic(box, RoadDock.FoeArt(fight), 0, 0, 60, 60);
+                RoadKit.Hard(RoadKit.Name(box, at, 2, RoadDock.Foes[fight], 25, RoadKit.Text));
+                // The same line of bronze round it as round the bar it takes the place of.
+                RoadCut.Part(box, at - 3.4f, 35 - 3.4f, wide + 6.8f, 14 + 6.8f, ctx =>
+                {
+                    RoadKit.Flat(ctx, 0, 0, wide + 6.8f, 14 + 6.8f, RoadKit.Ink);
+                    RoadKit.Flat(ctx, 2, 2, wide + 2.8f, 14 + 2.8f, RoadKit.Bronze);
+                });
+                bar = new RoadBar(box, wide, 14);
+                bar.At(new Vector2(at + wide * .5f, 35));
+                under = new Vector2(at + wide * .5f, 57);
+                return;
+            }
+            RoadCut.Part(box, 15, 14, 54, 54, ctx => RoadKit.PaintTile(ctx, 54, 54, Light, Dark));
+            RoadKit.Pic(box, RoadDock.FoeArt(fight), 17, 16, 50, 50);
+            RoadKit.Name(box, 82, 13, RoadDock.Foes[fight], 24, RoadKit.Text);
+            left = RoadKit.Right(box, 82, health ? 18 : 45, w - 82 - 18, "", 17, health ? RoadKit.Text : RoadKit.Dim, health);
             if (!health) { left.style.unityTextAlign = TextAnchor.UpperLeft; return; }
-            RoadKit.Icon(box, "heart", 79, 42, 24);
-            bar = new RoadBar(box, W - 108 - 20, 18);
-            bar.At(new Vector2(108 + (W - 128) * .5f, 45));
+            bar = new RoadBar(box, w - 82 - 18, 14);
+            bar.At(new Vector2(82 + (w - 100) * .5f, 50));
         }
 
         /// <summary>Under it, whose blows he resists.</summary>
         public void Resists(RoadStop stop, System.Collections.Generic.List<RoadUnit> heroes)
         {
             var dull = RoadResist.Of(stop, heroes.ConvertAll(h => h.Kind));
-            if (dull.Count > 0 && stop.Hard == stop.Face) RoadResist.Plate(box, W * .5f, H - 7, "resists", dull);
+            if (dull.Count > 0 && stop.Hard == stop.Face) RoadResist.Plate(box, under.x, under.y, "Resists", dull);
         }
 
         /// <summary>What is left, in words.</summary>
-        public string Left { set => left.text = value; }
+        public string Left { set { if (left != null) left.text = value; } }
 
         /// <summary>His health, 0 to 1.</summary>
         public void Set(float part, float dt) => bar.Set(part, Blood, dt);

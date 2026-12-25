@@ -17,7 +17,11 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadRow : VisualElement
     {
-        const float Top0 = 540, W = 99, H = 129.7f, Pitch = 106, Left = 166.5f, Top = 31;
+        // A small bar in the middle, not a floor from side to side (2026-12-25, evening, his "still very mobiley": blocks as big as a thumb were what fresh eyes
+        // named first). K: how big a block is beside the one its light and its rings were drawn for.
+        const float Top0 = 540, W = 70, H = 91.7f, Pitch = 76, Left = 301, Top = 48, K = W / 99, Pad = 10;
+        /// <summary>The middle of a place, design px.</summary>
+        public static Vector2 Middle(int place) => new Vector2(Left + Pitch * place + W * .5f, Top0 + Top + H * .5f);
 
         sealed class Tile
         {
@@ -121,25 +125,29 @@ namespace Drakepg
                 if (tiles[i].Seat == Taught && tiles[i].X < Pitch * RoadFight.Places)
                 {
                     var at = new Vector2(Left + (tiles[i].X + tiles[i + n - 1].X) * .5f + W * .5f, Top + H * .5f + tiles[i].Lift);
-                    Ring(at, 45, 3.6f);
-                    Ring(at, Mathf.Lerp(98, 45, Closes), Now ? 6 : 5);
+                    Ring(at, 45 * K, 3);
+                    Ring(at, Mathf.Lerp(98, 45, Closes) * K, Now ? 5 : 4);
                 }
                 i += n;
             }
         }
 
-        /// <summary>The wooden bar along the foot of the picture, the same as in the menus (RoadDock), and let into it the board with the nine places.</summary>
+        /// <summary>The nine places: hollows in a board as the pages have, and under each the key that presses it too.</summary>
         void Tray()
         {
-            const float top = 2, edge = 13.5f;
-            RoadCut.Part(this, 0, top, 1280, 180 - top, ctx =>
+            RoadCut.Part(this, 0, 0, 1280, 180, ctx =>
             {
-                RoadKit.Planks(ctx, 1280, 180 - top, new[] { 9f, 44, 79, 114, 149, 180 }, 5);
-                foreach (var (y, h, c) in new[] { (0f, 3f, RoadKit.Ink), (3f, 6f, Design.Hex(0xc99355)), (9f, 2.5f, RoadKit.Ink) })
-                    RoadCut.Fill(ctx, new[] { new Vector2(0, y), new Vector2(1280, y), new Vector2(1280, y + h), new Vector2(0, y + h) }, c);
+                float x = Left - Pad, y = Top - Pad, w = Pitch * (RoadFight.Places - 1) + W + 2 * Pad, h = H + 2 * Pad + 24;
+                RoadCut.Fill(ctx, RoadCut.Box(x, y, w, h, 8), RoadKit.Ink);
+                RoadCut.Fill(ctx, RoadCut.Box(x + 2, y + 2, w - 4, h - 4, 7.2f), RoadKit.Bronze);
+                RoadCut.Fill(ctx, RoadCut.Box(x + 3.5f, y + 3.5f, w - 7, h - 7, 6.6f), RoadKit.Panel);
+                for (int i = 0; i < RoadFight.Places; i++)
+                {
+                    RoadCut.Fill(ctx, RoadCut.Box(Left + Pitch * i, Top, W, H, 4), Design.Hex(0x2c2637));
+                    RoadCut.Fill(ctx, RoadCut.Box(Left + Pitch * i + 1.3f, Top + 1.3f, W - 2.6f, H - 2.6f, 3.2f), RoadKit.Low);
+                }
             });
-            var board = RoadKit.Frame(this, Left - edge, Top - edge, (RoadFight.Places - 1) * Pitch + W + 2 * edge, H + 2 * edge);
-            for (int i = 0; i < RoadFight.Places; i++) RoadKit.MakeSlot(board, edge + Pitch * i, edge, W, H);
+            for (int i = 0; i < RoadFight.Places; i++) RoadKit.Cap(this, Left + Pitch * i + W * .5f - 10, Top + H + 6, (i + 1).ToString());
         }
 
         void Shining(MeshGenerationContext ctx)
@@ -151,15 +159,15 @@ namespace Drakepg
                 if (s.Wide > 0)
                 {
                     // White over the whole piece while it swells.
-                    if (!s.Of.Cast) Flash(ctx, s.At + new Vector2(0, s.Of.Lift - 12 * s.Of.Grow), new Vector2(s.Wide, H) * (.5f * (1 + s.Of.Grow)), left * left * (s.Size == 3 ? 1 : .5f));
+                    if (!s.Of.Cast) Flash(ctx, s.At + new Vector2(0, s.Of.Lift - 9 * s.Of.Grow), new Vector2(s.Wide - 3, H - 3) * (.5f * (1 + s.Of.Grow)), left * left * (s.Size == 3 ? 1 : .5f));
                     continue;
                 }
-                Glow(ctx, s.At, Mathf.Lerp(46, 104 + 10 * s.Size, out_), s.C, left);
+                Glow(ctx, s.At, Mathf.Lerp(46, 104 + 10 * s.Size, out_) * K, s.C, left);
                 // Scraps of its paper fly off.
                 for (int i = 0; i < 9 && s.Size > 0; i++)
                 {
-                    float way = (s.Turn + i * 40 + 13 * Mathf.Sin(i * 7.3f + s.Turn)) * Mathf.Deg2Rad, far = (46 + 74 * Mathf.Abs(Mathf.Sin(i * 3.7f + s.Turn))) * out_, side = 3.6f * left + 1.4f;
-                    var at = s.At + new Vector2(Mathf.Cos(way) * far, Mathf.Sin(way) * far + 46 * u * u);
+                    float way = (s.Turn + i * 40 + 13 * Mathf.Sin(i * 7.3f + s.Turn)) * Mathf.Deg2Rad, far = (46 + 74 * Mathf.Abs(Mathf.Sin(i * 3.7f + s.Turn))) * K * out_, side = 3 * left + 1.2f;
+                    var at = s.At + new Vector2(Mathf.Cos(way) * far, Mathf.Sin(way) * far + 36 * u * u);
                     Vector2 d1 = new Vector2(Mathf.Cos(way * 2 + 9 * u), Mathf.Sin(way * 2 + 9 * u)) * side, d2 = new Vector2(-d1.y, d1.x);
                     var c = Color.Lerp(s.C, Color.white, i % 3 * .4f);
                     c.a = Mathf.Clamp01(left * 2.2f);
@@ -182,17 +190,23 @@ namespace Drakepg
         static readonly float[] FlashOut = { 0, 0, 2 }, FlashLit = { .74f, .5f, 0 };
         static void Flash(MeshGenerationContext ctx, Vector2 mid, Vector2 half, float a)
         {
-            var mesh = ctx.Allocate(12, 6 + 24);
+            // Its corners are cut as the block's own: eight points, two for each side, in turn from the left end of the upper one.
+            const float cut = 5;
+            var mesh = ctx.Allocate(24, 18 + 48);
             for (int k = 0; k < 3; k++)
-                for (int i = 0; i < 4; i++)
-                    mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x + (i == 0 || i == 3 ? -1 : 1) * (half.x + FlashOut[k]), mid.y + (i < 2 ? -1 : 1) * (half.y + FlashOut[k]), Vertex.nearZ),
-                        tint = new Color(1, 1, 1, a * FlashLit[k]) });
-            Four(mesh, 0, 1, 2, 3);
-            for (int i = 0; i < 4; i++)
+                for (int i = 0; i < 8; i++)
+                {
+                    float x = half.x + FlashOut[k], y = half.y + FlashOut[k];
+                    int side = i / 2;
+                    if (side % 2 == 0) x -= cut; else y -= cut;
+                    mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x + (i == 0 || i > 4 ? -x : x), mid.y + (i < 3 || i == 7 ? -y : y), Vertex.nearZ), tint = new Color(1, 1, 1, a * FlashLit[k]) });
+                }
+            for (int i = 1; i < 7; i++) { mesh.SetNextIndex(0); mesh.SetNextIndex((ushort)i); mesh.SetNextIndex((ushort)(i + 1)); }
+            for (int i = 0; i < 8; i++)
             {
-                int j = (i + 1) % 4;
+                int j = (i + 1) % 8;
                 // The edge, from the inside out, in the same turn as the middle.
-                Four(mesh, 4 + i, 8 + i, 8 + j, 4 + j);
+                Four(mesh, 8 + i, 16 + i, 16 + j, 8 + j);
             }
         }
 
@@ -269,7 +283,7 @@ namespace Drakepg
             else
             {
                 t.Piece = new PaperPiece(t.Box, 0, 0, W, H, kind);
-                new ClimbMask(t.Box, W * .5f, H * .5f, 64, kind) { OnBlock = true };
+                new ClimbMask(t.Box, W * .5f, H * .5f, 64 * K, kind) { OnBlock = true };
             }
             Add(t.Box);
             return t;
@@ -300,10 +314,10 @@ namespace Drakepg
             return t;
         }
 
-        /// <summary>The block at this place of the strip, 0: none. The gaps belong to the blocks beside them.</summary>
+        /// <summary>The block at this place of the strip, 0: none. The gaps belong to the blocks beside them, the keys to the blocks over them.</summary>
         int At(Vector2 p)
         {
-            if (p.y < Top - 12 || p.y > Top + H + 14) return 0;
+            if (p.y < Top - Pad - 4 || p.y > Top + H + 34) return 0;
             int best = 0;
             float near = Pitch * .5f + 2;
             foreach (var t in tiles)
@@ -439,14 +453,15 @@ namespace Drakepg
                 for (int j = i; j < i + n; j++)
                 {
                     var t = tiles[j];
-                    t.Lift = Mathf.Lerp(over == i ? -9 : 0, t.Lift, Mathf.Exp(-dt * 22));
+                    t.Lift = Mathf.Lerp(over == i ? -6 : 0, t.Lift, Mathf.Exp(-dt * 22));
                     t.Pop = Mathf.Max(0, t.Pop - dt * (n == 3 ? 3.2f : 4.2f));
                     // The whole piece swells as one card, about its own middle.
                     float grow = (n == 3 ? .15f : .08f) * Mathf.Sin(Mathf.PI * t.Pop);
                     t.Grow = grow;
-                    t.Box.style.translate = new Translate(t.X + (t.X - mid) * grow, t.Lift - 12 * grow);
+                    t.Box.style.translate = new Translate(t.X + (t.X - mid) * grow, t.Lift - 9 * grow);
                     t.Box.style.scale = new Scale(Vector3.one * (1 + grow));
-                    t.Box.style.opacity = Mathf.Clamp01((Pitch * (RoadFight.Places + .45f) - t.X) / (Pitch * .5f));
+                    // It comes out of the dark within the board, not beside it.
+                    t.Box.style.opacity = Mathf.Clamp01((Pitch * (RoadFight.Places - .1f) - t.X) / (Pitch * .6f));
                 }
                 i += n;
             }
@@ -465,13 +480,13 @@ namespace Drakepg
                 {
                     // Off in the same moment: it swells once and is gone in its own light.
                     float go = 1 - (1 - u) * (1 - u), big = .24f * go;
-                    t.Box.style.translate = new Translate(t.From.x + t.Tilt * big, t.From.y - 16 * go);
+                    t.Box.style.translate = new Translate(t.From.x + t.Tilt * big, t.From.y - 12 * go);
                     t.Box.style.scale = new Scale(Vector3.one * (1 + big));
                     t.Box.style.opacity = 1 - u * u;
                 }
                 else
                 {
-                    t.Box.style.translate = new Translate(t.From.x, t.From.y + 190 * u * u);
+                    t.Box.style.translate = new Translate(t.From.x, t.From.y + 150 * u * u);
                     t.Box.style.rotate = new Rotate(new Angle(t.Tilt * u));
                     t.Box.style.opacity = 1 - u;
                 }
@@ -485,7 +500,15 @@ namespace Drakepg
             }
             if (shines.Count > 0)
             {
-                foreach (var s in shines) s.T += dt;
+                foreach (var s in shines)
+                {
+                    s.T += dt;
+                    // A piece that has just joined goes on sliding to its place while it flashes: the light goes along with it.
+                    int at = s.Wide > 0 ? tiles.IndexOf(s.Of) : -1;
+                    if (at < 0 || at + s.Size > tiles.Count) continue;
+                    var last = tiles[at + s.Size - 1];
+                    (s.At.x, s.Wide) = (Left + (s.Of.X + last.X) * .5f + W * .5f, last.X - s.Of.X + W);
+                }
                 shines.RemoveAll(s => s.T >= s.Last);
                 light.MarkDirtyRepaint();
             }

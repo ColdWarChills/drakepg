@@ -139,41 +139,8 @@ namespace Drakepg
             return true;
         }
 
-        static readonly Dictionary<string, Texture2D> cuts = new Dictionary<string, Texture2D>();
         /// <summary>px of air round a cut-out.</summary>
         public const float CutAir = 7;
-
-        /// <summary>A picture of the art, `tall` px high and CutAir px round it, with the dark line of everything on the road. `turned`: it
-        /// looks the other way; `rimmed`: the art has that line already; `dark`: only its shape (RoadShape). Null where this machine cannot
-        /// make it.</summary>
-        public static Texture2D Cut(string key, float tall, bool turned = false, bool rimmed = false, bool dark = false)
-        {
-            string name = $"{key} {Mathf.RoundToInt(tall)}{(turned ? " turned" : "")}{(rimmed ? " rimmed" : "")}{(dark ? " dark" : "")}";
-            if (cuts.TryGetValue(name, out var had) && had != null) return had;
-            var art = Art.Has(key) ? Art.Get(key) : null;
-            if (art == null || (SystemInfo.copyTextureSupport & CopyTextureSupport.RTToTexture) == 0 || !Ready()) return null;
-            float fine = Fine;
-            int air = Mathf.RoundToInt(CutAir * fine), high = Mathf.RoundToInt(tall * fine);
-            int w = Mathf.RoundToInt(high * art.rect.width / art.rect.height) + 2 * air, h = high + 2 * air;
-            var made = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = name, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
-            made.Apply(false, true);
-            Paint(w, h, made, () =>
-            {
-                material.mainTexture = art.texture;
-                material.SetPass(dark ? Shadowed : 0);
-                GL.Begin(GL.QUADS);
-                GL.Color(dark ? RoadShape.Dark : Color.white);
-                var r = art.rect;
-                float tw = art.texture.width, th = art.texture.height;
-                foreach (var (x, y) in new[] { (0, 0), (1, 0), (1, 1), (0, 1) })
-                {
-                    GL.TexCoord2((r.x + (turned ? 1 - x : x) * r.width) / tw, (r.y + y * r.height) / th);
-                    GL.Vertex3(air + x * (w - 2 * air), air + y * high, 0);
-                }
-                GL.End();
-            }, (dark ? RoadShape.Edge : rimmed ? .5f : 2.6f) * fine, dark ? RoadShape.Rim : Ink);
-            return cuts[name] = made;
-        }
 
         static readonly Dictionary<Sprite, Sprite> shapes = new Dictionary<Sprite, Sprite>();
         static Material cutter;

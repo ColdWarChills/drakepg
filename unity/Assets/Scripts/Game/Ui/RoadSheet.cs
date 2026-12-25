@@ -6,13 +6,13 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// Who he is, on the left of the heroes' screen (2026-12-25): his face, his name and what he does in one word; his level of ten; his health and his
-    /// attack, and in green what the next level makes of them; the one gold button that pays for it; and under a line whether he goes along, with the button that
-    /// changes it. Of somebody who is not his yet only who he is, and where he comes from.
+    /// Who he is, on the left of the heroes' screen (2026-12-25): his name and what he does in one word (no face, he stands beside it himself); his level of ten; his
+    /// health and his attack, and in green what the next level makes of them; the one gold button that pays for it; and under a line whether he goes along, with
+    /// the button that changes it. Of somebody who is not his yet only who he is, and where he comes from.
     /// </summary>
     internal sealed class RoadSheet
     {
-        const float X = 20, Y = 162, W = 276, H = 420, In = 18, Wide = W - 2 * In, PayY = 224;
+        const float X = 20, Y = 206, W = 276, H = 392, In = 18, Wide = W - 2 * In, PayY = 216, PayH = 48, FootY = 282;
 
         /// <summary>Its right edge.</summary>
         public const float Right = X + W;
@@ -37,18 +37,17 @@ namespace Drakepg
         /// <summary>Beside a choice that is about him: who he is and how strong, nothing to press.</summary>
         public static void Still(VisualElement on, RoadGains gains, int kind)
         {
-            var board = Head(on, kind, 224);
+            var board = Head(on, kind, 212);
             int steps = gains.StepsOf(kind);
             new Figures(board, steps).Say(kind, steps, false);
         }
 
-        static VisualElement Head(VisualElement on, int kind, float high, bool shut = false)
+        static VisualElement Head(VisualElement on, int kind, float high)
         {
-            var board = RoadKit.Frame(on, X, Y, W, high, head: 70);
-            RoadKit.Tile(board, kind, 16, 15, 48, 48, shut: shut);
-            RoadKit.Say(board, 74, 8, ClimbBook.MaskNames[kind], 34, RoadKit.Text, true);
-            RoadKit.Icon(board, RoadKit.RoleSign(kind), 75, 45, 20);
-            RoadKit.Say(board, 100, 44, RoadKit.Role(kind), 17, RoadKit.Gold, true);
+            var board = RoadKit.Frame(on, X, Y, W, high);
+            RoadKit.Name(board, In, 14, ClimbBook.MaskNames[kind], 32, RoadKit.Text);
+            RoadKit.Icon(board, RoadKit.RoleSign(kind), In, 54, 18);
+            RoadKit.Say(board, In + 25, 53, RoadKit.Role(kind), 17, RoadKit.Dim);
             return board;
         }
 
@@ -62,21 +61,19 @@ namespace Drakepg
 
             public Figures(VisualElement on, int steps)
             {
-                var row = RoadKit.Row(on, In, 80, Wide, 28, Justify.FlexStart);
-                row.style.alignItems = Align.FlexEnd;
-                row.Add(level = RoadKit.In("", 22, RoadKit.Text, true));
-                var of = RoadKit.In($"of {RoadGains.Levels}", 16, RoadKit.Dim, false, 8);
-                of.style.marginBottom = 2;
-                row.Add(of);
-                pips = new RoadKit.Pips(on, In, 112, Wide, steps + 1);
+                var row = RoadKit.Row(on, In, 84, Wide, 28, Justify.FlexStart);
+                row.Add(level = RoadKit.In("", 20, RoadKit.Text, true));
+                row.Add(RoadKit.In($"of {RoadGains.Levels}", 16, RoadKit.Dim, false, 10));
+                pips = new RoadKit.Pips(on, In, 115, Wide, steps + 1);
                 for (int i = 0; i < 2; i++)
                 {
-                    float y = 138 + 40 * i;
-                    RoadKit.Icon(on, i == 0 ? "heart" : "sword", In, y + 2, 28);
-                    RoadKit.Say(on, In + 38, y + 6, i == 0 ? "Health" : "Attack", 18, RoadKit.Dim);
-                    now[i] = RoadKit.Say(on, In + 104, y, "", 27, RoadKit.Text, true);
-                    ups[i] = RoadKit.Icon(on, "up", In + 164, y + 7, 19);
-                    then[i] = RoadKit.Say(on, In + 189, y, "", 27, RoadKit.Green, true);
+                    // Four figures (1483) have their room at this size too.
+                    float y = 134 + 34 * i;
+                    RoadKit.Icon(on, i == 0 ? "heart" : "sword", In, y + 5, 22);
+                    RoadKit.Say(on, In + 32, y + 5, i == 0 ? "Health" : "Attack", 17, RoadKit.Dim);
+                    now[i] = RoadKit.Say(on, In + 98, y, "", 24, RoadKit.Text, true);
+                    ups[i] = RoadKit.Icon(on, "up", In + 164, y + 8, 15);
+                    then[i] = RoadKit.Say(on, In + 187, y, "", 24, RoadKit.Green, true);
                 }
             }
 
@@ -88,19 +85,10 @@ namespace Drakepg
                 int Of(int i, int s) => i == 0 ? RoadTold.Health(kind, s) : RoadTold.Attack(kind, s);
                 for (int i = 0; i < 2; i++)
                 {
-                    Put(now[i], Of(i, steps), i);
-                    Put(then[i], Of(i, steps + 1), i);
+                    now[i].text = Of(i, steps).ToString();
+                    then[i].text = Of(i, steps + 1).ToString();
                     ups[i].style.display = then[i].style.display = next ? DisplayStyle.Flex : DisplayStyle.None;
                 }
-            }
-
-            // Four figures have to go into the room of three.
-            static void Put(Label l, int much, int i)
-            {
-                float size = much > 999 ? 23 : 27;
-                l.text = much.ToString();
-                l.style.fontSize = size;
-                l.style.top = 138 + 40 * i + (27 - size) * .62f + .05f * size;
             }
 
             /// <summary>He has them now: green for a moment.</summary>
@@ -124,13 +112,13 @@ namespace Drakepg
             var board = Head(body, kind, H);
             steps = gains.StepsOf(kind);
             figures = new Figures(board, steps);
-            knob = new RoadKit.Knob(board, In, PayY, Wide, 68, RoadKit.Push.Pay, "road-pay", pay) { usageHints = UsageHints.DynamicTransform };
-            price = new RoadKit.Price(knob, 25, Wide, 68);
-            most = RoadKit.Row(board, In, PayY, Wide, 68);
-            most.Add(RoadKit.SignIn("check", 24));
-            most.Add(RoadKit.In("Highest level", 22, RoadKit.Green, true, 8));
-            RoadKit.Line(board, In, 308, Wide);
-            foot = RoadCut.Part(board, 0, 308, W, 104);
+            knob = new RoadKit.Knob(board, In, PayY, Wide, PayH, RoadKit.Push.Pay, "road-pay", pay) { usageHints = UsageHints.DynamicTransform };
+            price = new RoadKit.Price(knob, 22, Wide, PayH);
+            most = RoadKit.Row(board, In, PayY, Wide, PayH);
+            most.Add(RoadKit.SignIn("check", 20));
+            most.Add(RoadKit.In("Highest level", 20, RoadKit.Green, true, 8));
+            RoadKit.Line(board, In, FootY, Wide);
+            foot = RoadCut.Part(board, 0, FootY, W, H - FootY);
             Say();
             Step(0);
         }
@@ -138,12 +126,12 @@ namespace Drakepg
         /// <summary>He is not his yet: where he comes from, and the way there.</summary>
         void Away()
         {
-            var board = Head(body, kind, 200, true);
+            var board = Head(body, kind, 196);
             bool open = gains.Open;
-            var row = RoadKit.Row(board, In, 84, Wide, 34, Justify.FlexStart);
-            row.Add(RoadKit.SignIn(open ? "check" : "lock", 24));
-            row.Add(RoadKit.In(open ? "He can join you now" : "The great tree brings him", 17, RoadKit.Text, true, 7));
-            RoadKit.Button(board, In, 130, Wide, 50, open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "To the tree", 20, "road-to-tree", tree);
+            RoadKit.Line(board, In, 84, Wide);
+            RoadKit.Icon(board, open ? "check" : "lock", In, 99, 18);
+            RoadKit.Say(board, In + 26, 98, open ? "He can join you now" : "The great tree brings him", 17, RoadKit.Text);
+            RoadKit.Button(board, In, 134, Wide, 44, open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "To the tree", 20, "road-to-tree", tree);
         }
 
         /// <summary>Everything as it is now.</summary>
@@ -168,10 +156,10 @@ namespace Drakepg
             if (now == goes) return;
             goes = now;
             foot.Clear();
-            RoadKit.Icon(foot, now == 1 ? "team" : "town", In, 13, 24);
-            RoadKit.Say(foot, In + 31, 14, now == 1 ? "In the team" : "At home", 18, RoadKit.Text, true);
+            RoadKit.Icon(foot, now == 1 ? "team" : "town", In, 15, 18);
+            RoadKit.Say(foot, In + 26, 14, now == 1 ? "In the team" : "At home", 17, RoadKit.Text);
             // With nobody at home there is nobody to change with.
-            if (now == 0 || Array.Exists(gains.Rest, gains.Owns)) RoadKit.Button(foot, In, 46, Wide, 46, RoadKit.Push.Plain, now == 1 ? "Swap out" : "Take along", 19, "road-team", team);
+            if (now == 0 || Array.Exists(gains.Rest, gains.Owns)) RoadKit.Button(foot, In, 46, Wide, 44, RoadKit.Push.Plain, now == 1 ? "Swap out" : "Take along", 20, "road-team", team);
         }
 
         /// <summary>There is not enough paper for it.</summary>

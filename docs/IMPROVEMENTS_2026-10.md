@@ -2799,3 +2799,31 @@ His words (00:37), with six pictures (three of a mask game with a slot board, th
 **Left out:** `Shader.WarmupAllShaders()` (it crashed the built game, `Core/Warmup.cs`), a whole rehearsal fight behind the black, the bar along the top being drawn again now and then.
 
 **For a chat:** `Editor/RoadLagProbe.cs` and `Game/Test/RoadFrameLog.cs` measure it (CLAUDE.md, "Lag, measured"). What a fight needs is made in `RoadScreen.Enter`, `RoadScene.Ahead`, `RoadFx.First` and `Warmup`; the pieces that show the graphics card its programs go by pictures and not by time, because a screen moves on once before its first picture is drawn.
+
+## The look: a PC game's dress (2026-12-25, evening; his "Work on the look")
+
+His words before it (about 16:23): "Alrighty, now it looks really good. still very mobiley, maybe slightly too childish, but overall good". So nothing is designed anew: every page, word, function and rule stands as it was, and no number of the fight moved. Only how it is dressed is new. His verdict is open.
+
+- **What said phone:** a thick wooden bar with big coloured signs along the foot, a shiny red button with horns over its edge, a box with iron corners round everything, sun rays behind every picture and block, badges, confetti, blocks of 99 by 130 px.
+- **What said childish:** candy green and violet, round monsters with white button eyes and small smiles, a noon sky with puff clouds, bunting, a striped awning, and everything equally loud, so that nothing led.
+
+  | | before | now |
+  |---|---|---|
+  | between two fights | a wooden bar along the foot, big signs, paper and menu in boxes | one thin strip along the top: words with a small line sign, the paper, the menu |
+  | to the fight | a big red button on the bar | a flat dark red banner at the lower right, "Fight 5" and who waits there, the road of ten above it |
+  | boards | violet, wood and iron round them, a band for the title | dark slate, one thin bronze line, cut corners, names and titles in letters with serifs |
+  | behind a figure | rays | a pool of light with a hard edge and a floor |
+  | the shop, the map | cards in gold frames, a crowded wood | cream paper cards with the price under them; a drawn map: open ground, hills, a shore, the river crossing the road between 5 and 6 |
+  | the town | noon, bunting | late low sun, long shadows, warm walls; the heroes a sixth smaller, so the houses are houses |
+  | the fight | a wooden floor under the row, every sign in a box | the road's stone edge and dark earth; a small tray in the middle (blocks 70 by 92 px, the keys 1 to 9 under their places), nothing else in a box, `Esc` beside "Pause" |
+  | monsters | bright, button eyes, all alike | a tone darker, narrow yellow eyes, teeth, no two in a crowd with the same shade and size |
+  | after a fight | a green band with a laurel, confetti | "Victory" in gold letters, the best hero on his card, what was won, who did how much |
+
+- **The keys are not new:** 1 to 9 and Esc always worked. Now one sees them.
+- **Measured.** Loud colour (saturation and brightness both over 60 %) covers 2.7 % of the picture, it was 7.2 (mean of the same nine pictures; his six pictures of other games: .1 to 5). Unity's window, two whole fights, 2,457 pictures: one every 13.3 ms, the longest 14.5, as before the look.
+- **Fresh AI viewers** (pictures only, no word about the game): the old look "phone first", 80 % sure, "about 8 to 13"; the new one PC 72 and 68 %, phone 17 and 20 %, "about 12 and up" and "about 10 and up". How well it is understood stayed: 27 of 30 things sure (before 25). Not a proof, his eye is.
+- **What still says childish to them:** big heads and round monsters. He likes the figures; they stay.
+- **Not understood by them, in the old look and the new** (left for his word): what 538 of 700 counts, the thin yellow line under a hero's health.
+- **Mended on the way** (two checkers of pictures, two readers of the code, all they found that was worth it): numbers of a giant no longer run out of the picture at the right; the "Resists" plates go when the board of a lost fight comes, and lie over the numbers in the fight; Stone stands at the foot of his wall and no longer hangs before it; "Opens after 3 fights" stands under the shop's sign and not across whoever is at home; the light of two joining blocks lies on them and goes along while they slide; the warm light on the figures in the town really falls on them now (one line of the light's code had been without effect).
+- **Checked:** 977 tests in the editor, 974 passed, none failed, 3 skipped (they need moves baked on his PC); every page, a won, a lost and a fen fight looked at in the running game on copies of his progress, played by the driver for the pictures and not to tune; both of his files as they were.
+- **Where:** the kit `Ui/RoadKit.cs` (colours, boards, buttons, plates) and `RoadCut.cs`; the strip and the banner `Ui/RoadDock.cs`; the row `RoadRow.cs`, the bar on top `RoadWay.cs`, all pages in `Ui/Road*.cs`; the town `Fx/RoadTownStage.cs`, `RoadTownWork.cs`; pictures `climb_day.py` (the town), `climb_tree.py`, `climb_wood.py` (wood and fen), `climb_foes.py`, `climb_paperblocks.py`, `climb_cards.py` (cards, shop, map), `climb_kit.py` (signs, the line signs `ui_ln_*`); the rules of the dress in CLAUDE.md ("The dress"). After a change of monsters or blocks: `climb_foes.py`, `climb_paperblocks.py`, `climb_cards.py take`, `climb_cards.py`, `unity_art.py`, in this order.
