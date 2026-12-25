@@ -271,7 +271,8 @@ namespace Drakepg
                 Fig.Order = Design.Depth(floor - wet * RoadStage.WaterLow);
             }
             // What it does to its own is to be seen: before everybody else, as long as it lasts.
-            if (Of.Wrong > 0) Fig.Order = Design.Depth(floor + 90);
+            // (So does the wheel along the road; round the three it is before or behind them as it goes.)
+            if (Of.Wrong > 0 || Wheels && !Of.InRing) Fig.Order = Design.Depth(floor + 90);
             // (And their fall before the blast that brought them down.)
             if (Of.Topples > 0) Fig.Order = RoadFx.Over + 8;
             // (On her back she lies before the other big ones, and as she comes up over all who helped her.)

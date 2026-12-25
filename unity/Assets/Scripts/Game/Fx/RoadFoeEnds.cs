@@ -29,7 +29,9 @@ namespace Drakepg
             else if (slid && by == Frost) SlipOut();
             else if (frost > .2f) Shatter();
             // By one of its own (RoadFoeHelmet.cs, RoadFoeSpikes.cs).
-            else if (Swept) Fling(1.1f, new Vector2(sweptTo * Random.Range(420f, 980f), -Random.Range(420f, 900f)));
+            else if (Swept && !skittled) Fling(1.1f, new Vector2(sweptTo * Random.Range(420f, 980f), -Random.Range(420f, 900f)));
+            // (Up, and behind the wheel: going its way they would hide it.)
+            else if (Swept) Fling(1.1f, new Vector2(sweptTo * Random.Range(60f, 420f), -Random.Range(640f, 1080f)), .1f);
             else if (by == Frost && size > 0) Shatter();
             else if (by == Fire && size > 0 && size < RoadFight.Round && small && bursts) Burst();
             else if (by == Fire && size > 0 && (!small || bursts)) { fx.Blast(this); Burn(); }
@@ -395,7 +397,7 @@ namespace Drakepg
         }
 
         /// <summary>Knocked out of the picture: up and away, over and over, some of them right past the eye.</summary>
-        void Fling(float hard, Vector2? way = null)
+        void Fling(float hard, Vector2? way = null, float past = .5f)
         {
             var body = Fig.Body;
             if (fx.Flung > MostFlung || body == null) { Drop(); return; }
@@ -407,7 +409,7 @@ namespace Drakepg
             pivot.position = Design.World(at.x, at.y);
             Fig.ArtRoot.SetParent(pivot, true);
             var start = pivot.localScale;
-            bool near = Random.value < .5f;
+            bool near = Random.value < past;
             body.sortingOrder = near ? RoadHero.Top + 60 : Design.Depth(floor) - 200;
             var speed = (way ?? new Vector2(Random.Range(240f, 640f) * Aside, -Random.Range(560f, 940f))) * hard;
             float spin = -Random.Range(300f, 760f) * Side, flip = Random.Range(8f, 15f), phase = Random.Range(-.5f, .5f), life = Random.Range(.85f, 1.1f), last = 0, angle = 0, there = 1;

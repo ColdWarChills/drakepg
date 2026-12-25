@@ -12,12 +12,14 @@ namespace Drakepg
         float about = 1, looks = 1;
         int sweptAt = -9;
         float sweptTo;
+        bool skittled;
 
         /// <summary>One of its own knocks it out of the way: if it falls to that now, it flies clean out of the picture, away from `by`.</summary>
         public void Sweep(RoadFoe by)
         {
             sweptAt = Time.frameCount;
             sweptTo = by == null ? Aside : Feet.x >= by.Feet.x ? 1 : -1;
+            skittled = by != null && by.Wheels;
         }
         bool Swept => Time.frameCount - sweptAt <= 1;
 

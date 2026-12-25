@@ -368,7 +368,8 @@ namespace Drakepg
                 float peak = Jump[n.Size];
                 n.Pop = n.Beat < .05f ? Mathf.Lerp(n.From, peak, n.Beat / .05f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((n.Beat - .05f) / .13f));
                 float rise = 1 - Mathf.Min(1, n.Up / life);
-                if (n.Over != null && n.Over.Of.Rolls > 0) n.At = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
+                // (One that rolls round the three leaves its word behind: it would lie over their faces.)
+                if (n.Over != null && n.Over.Of.Rolls > 0 && !n.Over.Of.Hoop) n.At = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
                 n.Now.y -= n.Way;
