@@ -788,7 +788,7 @@ namespace Drakepg.Tests
             Assert.AreEqual(38, g.Paper);
             Assert.AreEqual(-1, g.Fresh);
             Assert.AreEqual(1, g.Arms[Stone], "the smith had it ready for him, for nothing");
-            Assert.IsFalse(g.Sells(Stone), "so it is not sold to him");
+            Assert.AreEqual(2, g.Ware(Stone), "so it is not sold to him: his third one lies there");
             // What cannot be: twice the same, somebody who is not his, a mask without a body, a weapon he never bought.
             foreach (var wrong in new[] { new[] { 6, 6, 0 }, new[] { 6, 1, 8 }, new[] { 6, 1, 2 }, new[] { 6, 1 }, new[] { 6, 1, 99 } })
             {
@@ -859,10 +859,13 @@ namespace Drakepg.Tests
             CollectionAssert.IsEmpty(g.Away);
             Assert.AreEqual((0, 0.0), (g.Until, g.Swells(5000)));
             // In the end he can have everything, whomever he took first.
-            g.Paper = 6 * 70;
+            g.Paper = 7 * 70;
             foreach (int kind in g.Goods) Assert.IsTrue(g.Buy(kind));
+            CollectionAssert.AreEqual(new[] { Stone }, g.Goods, "he alone has a third one");
+            Assert.IsTrue(g.Buy(Stone));
             CollectionAssert.IsEmpty(g.Goods);
-            foreach (var k in RoadKits.All) Assert.IsTrue(g.Owns(k.Kind) && g.Arms[k.Kind] == 1, "kind " + k.Kind);
+            Assert.AreEqual(0, g.Paper);
+            foreach (var k in RoadKits.All) Assert.IsTrue(g.Owns(k.Kind) && g.Arms[k.Kind] == k.Arms - 1, "kind " + k.Kind);
         }
 
         [Test]
@@ -964,7 +967,7 @@ namespace Drakepg.Tests
             Assert.AreEqual(282 + 4 * 30 + 90, g.Home);
             Assert.AreEqual(282, g.Paper);
             Assert.IsTrue(g.Open, "the second one can join");
-            CollectionAssert.AreEqual(new[] { Ram, Fire, Bow }, g.Goods);
+            CollectionAssert.AreEqual(new[] { Ram, Fire, Bow, Stone }, g.Goods);
             int home = g.Home;
             g.Take(Thorn);
             g.Mend();
@@ -999,7 +1002,7 @@ namespace Drakepg.Tests
             Assert.AreEqual((1, 1), (g.Holds[Stone], g.Holds[Bow]));
             Assert.IsTrue(g.Open, "a new hero waits for him");
             CollectionAssert.AreEqual(new[] { Frost, Thorn }, g.Away);
-            CollectionAssert.AreEqual(new[] { Ram, Fire }, g.Goods);
+            CollectionAssert.AreEqual(new[] { Ram, Fire, Stone }, g.Goods);
             Assert.IsTrue(g.Take(Frost));
             Assert.AreEqual((162, 1), (g.Until, g.StepsOf(Frost)));
         }

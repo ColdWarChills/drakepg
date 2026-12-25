@@ -13,7 +13,7 @@ namespace Drakepg
         /// <summary>Its helmet has been knocked back to front.</summary>
         public void Wrong(RoadFoe f)
         {
-            var crown = f.Crown;
+            var crown = f.Bare;
             Raise(PaperShape.Pow, crown.x - 6 * Away(f), crown.y + 34, 74, SteelInk, .24f, Over + 6, 9, Random.Range(0, 40f), more: new Vector4(.3f, .5f), up: .03f, down: 0);
             Sfx.Play("klonk");
         }

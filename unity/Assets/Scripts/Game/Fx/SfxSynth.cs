@@ -580,6 +580,32 @@ namespace Drakepg
                     m.Tone(0.06, Wave.Sine, 1500 * v, 430 * v, 0.30, 0.15);
                     m.Tone(0.06, Wave.Triangle, 1504 * v, 432 * v, 0.30, 0.05);
                     return true;
+                case "clang":
+                    // The huge pan comes down on its rim: iron on the road, short and bright, a thump below it.
+                    m.Tone(0, Wave.Sine, 170 * v, 76, 0.12, 0.42);
+                    m.Hiss(0, 0.03, 0.32, Pass.Bandpass, 3200 * v, 2200, 1.4);
+                    m.Tone(0, Wave.Triangle, 735 * v, 718 * v, 0.24, 0.17);
+                    m.Tone(0, Wave.Sine, 1187 * v, 1176 * v, 0.30, 0.11);
+                    m.Tone(0, Wave.Sine, 1964 * v, 1950 * v, 0.18, 0.06);
+                    return true;
+                case "gong":
+                    // It rings: a blow has met the pan.
+                    m.Hiss(0, 0.035, 0.18, Pass.Bandpass, 1500 * v, 900, 1.2);
+                    m.Tone(0, Wave.Sine, 212 * v, 206 * v, 0.85, 0.30);
+                    m.Tone(0, Wave.Sine, 337 * v, 333 * v, 0.62, 0.14);
+                    m.Tone(0.004, Wave.Triangle, 506 * v, 501 * v, 0.44, 0.08);
+                    m.Tone(0, Wave.Sine, 768 * v, 760 * v, 0.28, 0.05);
+                    return true;
+                case "flip":
+                    // Tossed up out of the pan: a quick swish that climbs.
+                    m.Hiss(0, 0.17, 0.26, Pass.Bandpass, 900 * v, 3600, 1.6);
+                    m.Tone(0.01, Wave.Triangle, 300 * v, 840 * v, 0.13, 0.13);
+                    return true;
+                case "sizzle":
+                    // Hot fat under a pile of them: a thin hiss that dies away, a few drops that spit.
+                    m.Hiss(0, 0.70, 0.07, Pass.Highpass, 5200 * v, 7000);
+                    for (int i = 0; i < 5; i++) m.Hiss(0.05 + i * 0.11 + 0.03 * (i % 2), 0.02, 0.11, Pass.Bandpass, (4600 + 700 * (i % 3)) * v, 4200, 2.4);
+                    return true;
                 case "crinkle":
                     // Paper being struck or folded (paper monsters, World/Paper.cs): a few dry crackles.
                     m.Hiss(0, 0.05, 0.22, Pass.Bandpass, 3200 * v, 2600, 2);

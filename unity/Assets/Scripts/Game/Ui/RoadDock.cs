@@ -155,7 +155,7 @@ namespace Drakepg
             foreach (var k in gains.Three()) { rises |= gains.CanGive(k.Kind); waits |= gains.Waits(k.Kind); }
             // What a place has to offer is said on its tab as long as he is somewhere else: on the page itself the page says it.
             tags[(int)RoadPlace.Heroes].Word = at == RoadPlace.Heroes ? null : waits ? "New talent" : rises ? "Level up" : null;
-            int some = gains.Shops ? gains.Goods.FindAll(k => gains.Eyed[k] == 0 && gains.Paper >= RoadKits.Of(k).ArmPrice).Count : 0;
+            int some = gains.Shops ? gains.Goods.FindAll(gains.Unseen).Count : 0;
             tags[(int)RoadPlace.Shop].Word = told > 0 ? "After 3 fights" : at == RoadPlace.Shop ? null : some > 1 ? $"{some} weapons" : some == 1 ? "New weapon" : null;
             tags[(int)RoadPlace.Tree].Word = gains.Open && at != RoadPlace.Tree ? "New hero" : null;
             // The label is pressed as its word is.

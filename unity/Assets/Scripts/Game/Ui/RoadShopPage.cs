@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The shop (2026-12-25): on its cloth lie six cards of paper, the second weapon of every hero, each always in the same place; under each on the cloth its price
+    /// The shop (2026-12-25): on its cloth lie six cards of paper, the next weapon of every hero (RoadGains.Ware), each always in the same place; under each on the cloth its price
     /// or a green "Bought". Who is not here yet has a dark card with a lock. The chosen one lies a little higher, with a line of gold round it, and stands on the board beside
     /// them: the thing at work, what his block does now and what it would do, and the one gold button. In slate and paper since that evening (his "still
     /// very mobiley"): no rays, no plates in plates.
@@ -17,7 +17,9 @@ namespace Drakepg
         {
             public int Kind;
             public Vector2 Mid;
-            public VisualElement Lifts, Gold, Lit, Foot;
+            /// <summary>Which of his weapons the card shows: the next one he can have, else the last one he has.</summary>
+            public int Arm;
+            public VisualElement Lifts, Sheet, Gold, Lit, Foot;
             public bool Over;
             /// <summary>How far the pointer has lit it, how far it has risen, and its hop when it is bought.</summary>
             public float Lift, Rise, Pop;
@@ -27,6 +29,8 @@ namespace Drakepg
         const float CardW = 236, CardH = 246, X0 = 53, Y0 = 92, StepX = 262, StepY = 300, FootH = 30;
         /// <summary>So long after a purchase "To Frost", which comes where the gold button was, counts for nothing: a double click is only the first one.</summary>
         const float Still = .6f;
+        /// <summary>And so long its card says "Bought", before his next one lies there.</summary>
+        const float Next = 1.3f;
 
         readonly RoadGains gains;
         readonly RoadPaper paper;
@@ -36,7 +40,8 @@ namespace Drakepg
         readonly VisualElement page, board;
         readonly Ware[] wares;
         VisualElement price;
-        int at;
+        /// <summary>Which card is chosen, and which weapon the board tells of: the bought one, until a card is pressed again.</summary>
+        int at, arm;
         float shown, time, sold = -9, sore;
 
         /// <summary>`ready`: a press counts now. `bought`: he has bought this one's weapon, it is written down and he holds it. `look`: to this hero's own page. `tree`: to the
@@ -47,7 +52,7 @@ namespace Drakepg
             if (gains.Eye()) RoadStore.Save();
             page = RoadTitle.Ground(on, "bg_road_shop");
             wares = new Ware[RoadKits.All.Length];
-            for (int i = 0; i < wares.Length; i++) { Art.Preload(Deed(RoadKits.All[i].Kind)); wares[i] = Make(i); }
+            for (int i = 0; i < wares.Length; i++) { for (int a = 1; a < RoadKits.All[i].Arms; a++) Art.Preload(Deed(RoadKits.All[i].Kind, a)); wares[i] = Make(i); }
             at = First();
             board = RoadCut.Part(RoadTitle.Board(page), 0, 0, RoadTitle.BoardW, RoadTitle.BoardH);
             wares[at].Rise = 1;
@@ -56,7 +61,9 @@ namespace Drakepg
         }
 
         /// <summary>The thing at work.</summary>
-        static string Deed(int kind) => RoadTold.WeaponArt(kind, 1).Replace("weapon_", "ui_deed_");
+        static string Deed(int kind, int arm) => RoadTold.WeaponArt(kind, arm).Replace("weapon_", "ui_deed_");
+        /// <summary>What lies there of his now.</summary>
+        int Lies(int kind) => gains.Sells(kind) ? gains.Ware(kind) : Mathf.Max(1, gains.Arms[kind]);
         static int Cost(int kind) => RoadKits.Of(kind).ArmPrice;
 
         /// <summary>The first he can pay; else the first that is for sale; else the last one he has bought.</summary>
@@ -76,22 +83,40 @@ namespace Drakepg
             var w = new Ware { Kind = kind, Mid = new Vector2(x + CardW * .5f, y + CardH * .5f) };
             w.Lifts = RoadCut.Part(page, x, y, CardW, CardH);
             w.Lifts.usageHints = UsageHints.DynamicTransform;
-            var sheet = here ? RoadKit.Paper(w.Lifts, 0, 0, CardW, CardH) : RoadCut.Part(w.Lifts, 0, 0, CardW, CardH, Night);
+            w.Sheet = RoadCut.Part(w.Lifts, 0, 0, CardW, CardH);
             w.Lit = RoadCut.Part(w.Lifts, 0, 0, CardW, CardH, ctx => RoadKit.PaintChosen(ctx, CardW, CardH, RoadKit.Text));
             w.Gold = RoadCut.Part(w.Lifts, 0, 0, CardW, CardH, ctx => RoadKit.PaintChosen(ctx, CardW, CardH));
+            // It stays where it is when its card rises: it lies on the cloth.
+            if (here) w.Foot = RoadCut.Part(page, x, y + CardH + 5, CardW, FootH);
+            Lay(w);
+            RoadCut.Feels(page, x, y, CardW, here ? CardH + 5 + FootH : CardH, "road-ware-" + kind, o => { w.Over = o; if (o) Sfx.Once("tap", 1.2f, .05f); }, () =>
+            {
+                if (!ready()) return;
+                Sfx.Play("tap");
+                Choose(i);
+            });
+            return w;
+        }
+
+        /// <summary>What is on his card now: his weapon and its name, or a lock and his own.</summary>
+        void Lay(Ware w)
+        {
+            int kind = w.Kind;
+            bool here = gains.Owns(kind);
+            w.Arm = Lies(kind);
+            w.Sheet.Clear();
+            var sheet = here ? RoadKit.Paper(w.Sheet, 0, 0, CardW, CardH) : RoadCut.Part(w.Sheet, 0, 0, CardW, CardH, Night);
             Color light = here ? RoadKit.Ground(kind, true) : RoadKit.ShutLight, dark = here ? RoadKit.Ground(kind, false) : RoadKit.ShutDark;
             const float pw = CardW - 24, ph = 146;
             var hold = RoadCut.Part(sheet, 12, 12, pw, ph, ctx => RoadKit.Pool(ctx, pw, ph, light, dark, new Vector2(pw * .5f, ph * .56f), 82));
-            Weapon(hold, kind, pw, ph, !here);
+            Weapon(hold, kind, w.Arm, pw, ph, !here);
             if (here)
             {
-                RoadKit.Name(sheet, 0, 166, RoadTold.Weapon(kind, 1), 24, RoadKit.Dark, CardW, TextAnchor.UpperCenter);
+                RoadKit.Name(sheet, 0, 166, RoadTold.Weapon(kind, w.Arm), 24, RoadKit.Dark, CardW, TextAnchor.UpperCenter);
                 var row = RoadKit.Row(sheet, 0, 199, CardW, 30);
                 var face = RoadKit.Face(row, kind, 0, 0, 26);
                 face.style.position = Position.Relative;
                 row.Add(RoadKit.In(ClimbBook.MaskNames[kind], 17, RoadKit.Brown, false, 7));
-                // It stays where it is when its card rises: it lies on the cloth.
-                w.Foot = RoadCut.Part(page, x, y + CardH + 5, CardW, FootH);
                 Foot(w);
             }
             else
@@ -103,13 +128,6 @@ namespace Drakepg
                 row.Add(RoadKit.NameIn(ClimbBook.MaskNames[kind], 24, RoadKit.Text, 8));
                 RoadKit.Mid(sheet, 0, 202, CardW, "is not here yet", 17, RoadKit.Dim);
             }
-            RoadCut.Feels(page, x, y, CardW, here ? CardH + 5 + FootH : CardH, "road-ware-" + kind, o => { w.Over = o; if (o) Sfx.Once("tap", 1.2f, .05f); }, () =>
-            {
-                if (!ready()) return;
-                Sfx.Play("tap");
-                Choose(i);
-            });
-            return w;
         }
 
         /// <summary>The card of who is not here yet: a paper card's shape, cut from slate.</summary>
@@ -122,10 +140,10 @@ namespace Drakepg
         }
 
         /// <summary>It lies on its ground as big as it can be: a long thin one turned to the side, so it is longer than the ground is high.</summary>
-        static void Weapon(VisualElement on, int kind, float w, float h, bool shut)
+        static void Weapon(VisualElement on, int kind, int arm, float w, float h, bool shut)
         {
-            string key = RoadTold.WeaponArt(kind, 1);
-            (float high, float turned) = key == "weapon_crossbow" ? (h - 12, 0f) : key == "weapon_rod" ? (h + 44, 40f) : key == "weapon_thunder" ? (h + 34, 52f) : key == "weapon_lantern" ? (h + 36, 52f) : (h - 18, 0f);
+            string key = RoadTold.WeaponArt(kind, arm);
+            (float high, float turned) = key == "weapon_crossbow" ? (h - 12, 0f) : key == "weapon_rod" ? (h + 44, 40f) : key == "weapon_thunder" ? (h + 34, 52f) : key == "weapon_lantern" ? (h + 36, 52f) : key == "weapon_pan" ? (h - 6, 20f) : (h - 18, 0f);
             var art = RoadKit.Pic(on, key, 8, (h - high) * .5f, w - 16, high, turned);
             if (shut) art.style.unityBackgroundImageTintColor = new Color(.16f, .14f, .22f);
         }
@@ -136,7 +154,7 @@ namespace Drakepg
             if (w.Foot == null) return;
             w.Foot.Clear();
             var row = RoadKit.Row(w.Foot, 0, 0, CardW, FootH);
-            if (!gains.Sells(w.Kind))
+            if (w.Arm <= gains.Arms[w.Kind])
             {
                 row.Add(RoadKit.SignIn("check", 20));
                 row.Add(RoadKit.In("Bought", 20, RoadKit.Green, true, 6));
@@ -149,6 +167,7 @@ namespace Drakepg
         void Choose(int i)
         {
             at = i;
+            arm = wares[i].Arm;
             for (int k = 0; k < wares.Length; k++) wares[k].Gold.style.display = k == i ? DisplayStyle.Flex : DisplayStyle.None;
             Say();
         }
@@ -163,17 +182,24 @@ namespace Drakepg
             string name = ClimbBook.MaskNames[kind];
             if (!gains.Owns(kind)) { Away(kind, name); return; }
             RoadCut.Part(board, 20, 20, 352, 214, ctx => RoadKit.Flat(ctx, 0, 0, 352, 214, RoadKit.Ink));
-            RoadKit.Pic(board, Deed(kind), 21.6f, 21, 348.8f, 212);
-            RoadKit.Name(board, 20, 248, RoadTold.Weapon(kind, 1), 28, RoadKit.Text);
+            if (Art.Has(Deed(kind, arm))) RoadKit.Pic(board, Deed(kind, arm), 21.6f, 21, 348.8f, 212);
+            else Weapon(RoadCut.Part(board, 21, 21, 350, 212, ctx => RoadKit.Pool(ctx, 350, 212, RoadKit.Ground(kind, true), RoadKit.Ground(kind, false), new Vector2(175, 112), 110)), kind, arm, 350, 212, false);
+            RoadKit.Name(board, 20, 248, RoadTold.Weapon(kind, arm), 28, RoadKit.Text);
             var whose = RoadKit.Row(board, 232, 247, 140, 36, Justify.FlexEnd);
             var face = RoadKit.Face(whose, kind, 0, 0, 30);
             face.style.position = Position.Relative;
             whose.Add(RoadKit.In(name, 20, RoadKit.Text, true, 7));
             RoadKit.Line(board, 20, 292, 352);
-            bool sells = gains.Sells(kind);
-            Arm(kind, 0, 306, sells ? "Now: " : "", !sells && gains.Holds[kind] == 0, false);
-            Arm(kind, 1, 372, sells ? "New: " : "", !sells && gains.Holds[kind] == 1, sells);
-            if (sells) { Buy(kind); return; }
+            if (arm > gains.Arms[kind])
+            {
+                Arm(kind, gains.Holds[kind], 306, "Now: ", false, false);
+                Arm(kind, arm, 372, "New: ", false, true);
+                Buy(kind);
+                return;
+            }
+            // All that are his: three stand a little closer.
+            int his = gains.Arms[kind];
+            for (int i = 0; i <= his; i++) Arm(kind, i, his > 1 ? 298 + 47 * i : 306 + 66 * i, "", gains.Holds[kind] == i, false, his > 1 ? 43 : 52);
             var done = RoadKit.Row(board, 20, 444, 150, 48, Justify.FlexStart);
             done.Add(RoadKit.SignIn("check", 24));
             done.Add(RoadKit.In("Bought", 22, RoadKit.Green, true, 8));
@@ -181,15 +207,16 @@ namespace Drakepg
             RoadKit.Mid(board, 20, 501, 352, "Changing weapons is free", 16, RoadKit.Dim);
         }
 
-        /// <summary>One of his two weapons and what his block does with it, two quiet lines beside its picture. `calls`: it is the new one, its name green. `used`: he
-        /// holds it.</summary>
-        void Arm(int kind, int arm, float y, string before, bool used, bool calls)
+        /// <summary>One of his weapons and what his block does with it, two quiet lines beside its picture. `calls`: it is the new one, its name green. `used`: he
+        /// holds it. `s`: how big its picture is.</summary>
+        void Arm(int kind, int arm, float y, string before, bool used, bool calls, float s = 52)
         {
-            RoadKit.Weapon(board, kind, arm, 20, y, 52);
-            RoadKit.Say(board, 86, y + 3, before + RoadTold.Weapon(kind, arm), 20, calls ? RoadKit.Green : used ? RoadKit.Text : RoadKit.Dim, true);
-            RoadKit.Say(board, 86, y + 28, RoadTownThing.Does(kind, arm), 17, RoadKit.Text);
+            RoadKit.Weapon(board, kind, arm, 20 + (52 - s) * .5f, y, s);
+            float up = s < 52 ? 5 : 0;
+            RoadKit.Say(board, 86, y + 3 - up, before + RoadTold.Weapon(kind, arm), 20, calls ? RoadKit.Green : used ? RoadKit.Text : RoadKit.Dim, true);
+            RoadKit.Say(board, 86, y + 28 - 1.2f * up, RoadTownThing.Does(kind, arm), 17, RoadKit.Text);
             if (!used) return;
-            var row = RoadKit.Row(board, 262, y + 2, 110, 26, Justify.FlexEnd);
+            var row = RoadKit.Row(board, 262, y + 2 - up, 110, 26, Justify.FlexEnd);
             row.Add(RoadKit.SignIn("check", 18));
             row.Add(RoadKit.In("In use", 17, RoadKit.Green, false, 6));
         }
@@ -225,6 +252,20 @@ namespace Drakepg
             bought(kind);
         }
 
+        /// <summary>His next one lies there now, on the card alone: what the board says and its button stay as they are until a card is pressed, or a press meant for
+        /// the one he has bought would buy this one too.</summary>
+        void Follows()
+        {
+            foreach (var w in wares)
+            {
+                if (!gains.Owns(w.Kind) || w.Arm == Lies(w.Kind)) continue;
+                Lay(w);
+                w.Pop = 1;
+                Sfx.Play("paper_land");
+                if (gains.Eye()) RoadStore.Save();
+            }
+        }
+
         /// <summary>He is not here yet: who brings him, and how far that is.</summary>
         void Away(int kind, string name)
         {
@@ -254,6 +295,7 @@ namespace Drakepg
         public void Step(float dt)
         {
             time += dt;
+            if (sold >= 0 && time > sold + Next) { sold = -9; Follows(); }
             if (shown < 1) { shown = Mathf.MoveTowards(shown, 1, dt / .15f); page.style.opacity = shown; }
             for (int i = 0; i < wares.Length; i++)
             {

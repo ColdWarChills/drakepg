@@ -57,7 +57,7 @@ namespace Drakepg.Rules
         /// <summary>So far the burst of one with so many in it reaches, px.</summary>
         public static double Bang(int many) => BurstFar + BurstMore * many;
 
-        static bool Tasty(RoadUnit f) => !f.Down && !f.doomed && f.Of.Small && f.Eaten == null && f.Rolls <= 0 && f.Ice <= 0 && f.hook == null && f.line == null;
+        static bool Tasty(RoadUnit f) => !f.Down && !f.doomed && !f.Aloft && f.Of.Small && f.Eaten == null && f.Rolls <= 0 && f.Ice <= 0 && f.hook == null && f.line == null;
 
         void StepToads(double dt)
         {
@@ -225,15 +225,15 @@ namespace Drakepg.Rules
         }
 
         /// <summary>For the preview: whom the full ones among these would take with them as a block of three bursts them, and whom a big one would strike or roll over if
-        /// this block turned its own blow against them.</summary>
-        void Bangs(List<RoadUnit> hit, int size)
+        /// this block turned its own blow against them. `breaks`: it can break a ring (what the pan tosses never does).</summary>
+        void Bangs(List<RoadUnit> hit, int size, bool breaks = true)
         {
             for (int i = 0; i < hit.Count; i++)
             {
                 var toad = hit[i];
                 if (toad.Stack > 1) { if (size >= 3) Toppled(toad, hit, toad.X); continue; }
                 // (As it looks now: what flies to it takes a moment, and the ring closes meanwhile.)
-                bool ripe = toad == Closing && !toad.Struck && Breaks(toad, size) && (size >= 3 || toad.Wind - toad.T <= Gold + .2);
+                bool ripe = breaks && toad == Closing && !toad.Struck && Breaks(toad, size) && (size >= 3 || toad.Wind - toad.T <= Gold + .2);
                 if (Spiky(toad)) { if (ripe || size >= 3 && toad.Swollen) Rolled(toad, hit); continue; }
                 if (ripe && toad.Of.Blunder > 0) foreach (var f in Foes) if (BehindIt(f, toad) && !hit.Contains(f)) hit.Add(f);
                 if (size < 3 || !toad.Swollen) continue;

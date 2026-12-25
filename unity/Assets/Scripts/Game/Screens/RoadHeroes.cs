@@ -239,6 +239,8 @@ namespace Drakepg
         {
             if (card > 2) return Second(kind, arm, card == 3);
             bool one = card == 1;
+            // The pan needs small ones before it and a big one behind them, and new ones when those are up there.
+            if (kind == Stone && arm == 2 && card == 0 && block < RoadFight.Round) return new[] { Do(block), Come(6, .6f) };
             // The wall has to stand when the ring has closed, and that takes 1.3 s.
             if (kind == Stone) return card == 0 ? new[] { Ring(), Do(block, (float)Math.Max(.1, 1.55 - RoadFight.WallTime[block - 1])) } : one ? new[] { Ring(), Do(1, 1.05f) } : new[] { Do(3) };
             if (kind == Ram) return card == 0 ? new[] { Do(block) } : one ? new[] { Do(1), Do(1, .55f), Do(1, 1.1f), Do(1, 1.65f) } : new[] { Do(2) };
@@ -425,11 +427,11 @@ namespace Drakepg
             RoadSheet.Still(panel, gains, about);
         }
 
-        /// <summary>The pointer is on this weapon, 1 or 2, or this talent, 1 to 4. A weapon that is not his yet he tries, if the pointer stays there.</summary>
+        /// <summary>The pointer is on this weapon, from 1 on, or this talent, 1 to 4. A weapon that is not his yet he tries, if the pointer stays there.</summary>
         void Over(int weapon, int card)
         {
             Points(0, card);
-            trying = weapon == 2 && gains.Arms[about] == 0 ? .16f : -1;
+            trying = weapon > gains.Arms[about] + 1 && weapon == gains.Ware(about) + 1 ? .16f : -1;
             if (trying < 0 && tries >= 0) Tries(-1);
         }
 
@@ -446,7 +448,8 @@ namespace Drakepg
         void Weapon(int arm)
         {
             if (!Ready) return;
-            if (arm == 1 && gains.Arms[about] == 0) { Go(RoadPlace.Shop); return; }
+            // They come one after the other: only the next one lies there.
+            if (arm > gains.Arms[about]) { if (arm == gains.Ware(about)) Go(RoadPlace.Shop); else Sfx.Play("denied"); return; }
             if (gains.Hold(about, arm))
             {
                 RoadStore.Save();
@@ -563,7 +566,7 @@ namespace Drakepg
             time += dt;
             StepShow(dt);
             if (chooses >= 0 && (chooses -= dt) < 0) Choice(0);
-            if (trying >= 0 && (trying -= dt) < 0 && Ready) Tries(1);
+            if (trying >= 0 && (trying -= dt) < 0 && Ready) Tries(gains.Ware(about));
             if (comes >= 0 && (comes -= dt) < 0) skills.Lands();
             scene.Play(dt);
             scene.Draw(dt, -1, at + Shift);

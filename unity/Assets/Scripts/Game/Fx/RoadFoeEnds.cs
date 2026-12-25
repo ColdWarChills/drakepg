@@ -492,6 +492,7 @@ namespace Drakepg
                 // What sticks in it is not its own, and neither is the pivot its picture hangs on while it flies.
                 fx.Unstick(this);
                 Leave();
+                Spill();
                 stuck?.Clear();
                 DropFull();
                 DropTwo();

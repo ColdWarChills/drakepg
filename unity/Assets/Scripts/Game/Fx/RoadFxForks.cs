@@ -73,6 +73,8 @@ namespace Drakepg
                 Sfx.Play("block", .85f);
                 return;
             }
+            // (A pan comes down with its own dust and its own sound.)
+            if (IsPan(fight.WallSize)) return;
             Dust(wallAt + 36, RoadStage.Floor + 8, 5);
             Shed(wallAt + 36, RoadStage.Floor - 20, 5, 120, 300, Rubble, Form.Chip);
             Sfx.Play("block", .85f);
@@ -177,7 +179,7 @@ namespace Drakepg
                 for (int i = 0; i < p.Length; i++)
                 {
                     // (Attacked from all sides it may be in the water: from its head down it is right there too.)
-                    p[i].At = Around ? f.Crown + new Vector2((i - 1) * tall * .24f, tall * (i == 1 ? .38f : .66f)) : f.Feet + new Vector2((i - 1) * tall * .24f, -f.Lift - tall * (i == 1 ? .62f : .34f));
+                    p[i].At = Around ? f.Bare + new Vector2((i - 1) * tall * .24f, tall * (i == 1 ? .38f : .66f)) : f.Feet + new Vector2((i - 1) * tall * .24f, -f.Lift - tall * (i == 1 ? .62f : .34f));
                     p[i].Size = tall * (i == 1 ? .50f : .38f) * (.5f + .5f * left) * (1 + .10f * Mathf.Sin(time * 17 + i * 2));
                     p[i].Order = f.Fig.Order + 4;
                 }

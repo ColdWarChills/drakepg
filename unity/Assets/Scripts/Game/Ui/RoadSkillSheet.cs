@@ -7,7 +7,7 @@ namespace Drakepg
 {
     /// <summary>
     /// What he can do, on the right of the heroes' screen (2026-12-25): his skill in one sentence and his blocks as they lie in the fight, one, two and three
-    /// joined, with one number under each; his special, the round block; his two weapons; his talents, one of his third level and one of his seventh. The groups are
+    /// joined, with one number under each; his special, the round block; his weapons, two or three; his talents, one of his third level and one of his seventh. The groups are
     /// parted by a hair line and by room, and a slot lies only under what can be pressed. He does on the road whatever is pressed or pointed at here (RoadHeroes).
     /// What is not his yet is a dark place with a lock that says when it comes, and it turns over the moment it is his.
     /// </summary>
@@ -31,7 +31,7 @@ namespace Drakepg
         readonly Label[] numbers = new Label[3];
         readonly VisualElement[] signs = new VisualElement[3], lying = new VisualElement[Round];
         readonly float[] pops = new float[Round];
-        readonly Arm[] arms = new Arm[2];
+        readonly Arm[] arms = new Arm[3];
         readonly VisualElement[] rows = new VisualElement[2];
         /// <summary>What shakes because it cannot be had yet.</summary>
         VisualElement shaken;
@@ -46,7 +46,7 @@ namespace Drakepg
 
         bool His => gains.Owns(kind);
 
-        /// <summary>`points`: the pointer is on a block of this size (0: on none any longer); `press`: it is pressed. `over`: it is on this weapon, 1 or 2, or on this talent, 1 to 4
+        /// <summary>`points`: the pointer is on a block of this size (0: on none any longer); `press`: it is pressed. `over`: it is on this weapon, from 1 on, or on this talent, 1 to 4
         /// (0, 0: on none); `weapon`: pressed. `talent`: he wants to choose the first (1) or the second (2).</summary>
         public RoadSkillSheet(VisualElement parent, RoadGains gains, Action<int> points, Action<int> press, Action<int, int> over, Action<int> weapon, Action<int> talent)
         {
@@ -82,8 +82,15 @@ namespace Drakepg
             special = RoadCut.Part(board, In, SpecialY, Wide, 72);
             RoadKit.Line(board, In, WeaponY - 10, Wide);
             RoadKit.Say(board, In, WeaponY, "Weapon", 16, RoadKit.Dim);
-            arms[0] = arms[1] = null;
-            if (His) for (int i = 0; i < 2; i++) arms[i] = new Arm(this, board, i, In + i * (TileW + TileGap), WeaponY + 24);
+            Array.Clear(arms, 0, arms.Length);
+            int many = RoadKits.Of(kind).Arms;
+            float left = In;
+            if (His) for (int i = 0; i < many; i++)
+            {
+                float w = many > 2 ? Three[i] : TileW;
+                arms[i] = new Arm(this, board, i, left, WeaponY + 24, w, many > 2);
+                left += w + TileGap;
+            }
             else Shut(RoadCut.Part(board, In, WeaponY + 24, Wide, TileH), TileH, "When he joins", "road-weapon-0");
             RoadKit.Say(board, In, TalentY, "Talents", 16, RoadKit.Dim);
             for (int i = 0; i < 2; i++) rows[i] = RoadCut.Part(board, In, TalentY + 24 + (RowH + RowGap) * i, Wide, RowH);
@@ -223,7 +230,10 @@ namespace Drakepg
 
         // --- His weapons ---
 
-        /// <summary>One of the two: the one in his hand has a gold line, the other one says how to get it there.</summary>
+        /// <summary>So wide are three in the same room, each as its name needs it.</summary>
+        static readonly float[] Three = { 90, 138, 108 };
+
+        /// <summary>One of them: the one in his hand has a gold line, the others say how to get them there. `three`: three stand side by side, the name over the picture.</summary>
         sealed class Arm
         {
             readonly RoadSkillSheet of;
@@ -231,13 +241,24 @@ namespace Drakepg
             readonly RoadKit.Hole tile;
             readonly VisualElement sign, picture;
             readonly Label word;
+            readonly bool three;
             VisualElement dark;
 
-            public Arm(RoadSkillSheet of, VisualElement on, int arm, float x, float y)
+            public Arm(RoadSkillSheet of, VisualElement on, int arm, float x, float y, float w, bool three)
             {
-                (this.of, this.arm) = (of, arm);
-                tile = RoadKit.Tap(on, x, y, TileW, TileH, RoadKit.Slot.Up, "road-weapon-" + arm, () => { if (Shut) of.No(tile); else of.weapon(arm); }, o => of.over(o && !Shut ? arm + 1 : 0, 0));
+                (this.of, this.arm, this.three) = (of, arm, three);
+                tile = RoadKit.Tap(on, x, y, w, TileH, RoadKit.Slot.Up, "road-weapon-" + arm, () => { if (Shut) of.No(tile); else of.weapon(arm); }, o => of.over(o && !Shut ? arm + 1 : 0, 0));
                 tile.usageHints = UsageHints.DynamicTransform;
+                if (three)
+                {
+                    picture = RoadKit.Weapon(tile, of.kind, arm, 5, 25, 28);
+                    if (!His) dark = RoadKit.Weapon(tile, of.kind, arm, 5, 25, 28, true);
+                    RoadKit.Mid(tile, 0, 3, w, RoadTold.Weapon(of.kind, arm), 16, RoadKit.Text, true);
+                    // On the picture's corner: beside it there is only room for the word.
+                    sign = RoadKit.Icon(tile, "check", 23, 41, 13);
+                    word = RoadKit.Say(tile, 37, 29, "", 16, RoadKit.Dim);
+                    return;
+                }
                 picture = RoadKit.Weapon(tile, of.kind, arm, 7, 8, 40);
                 if (!His) dark = RoadKit.Weapon(tile, of.kind, arm, 7, 8, 40, true);
                 // "Thunder hammer", the longest, comes to 16 px in this room.
@@ -246,9 +267,9 @@ namespace Drakepg
                 word = RoadKit.Say(tile, 73, 30, "", 16, RoadKit.Dim);
             }
 
-            bool His => arm == 0 || of.gains.Arms[of.kind] > 0;
-            /// <summary>It is not his, and nobody sells it yet.</summary>
-            bool Shut => !His && !of.gains.Shops;
+            bool His => arm <= of.gains.Arms[of.kind];
+            /// <summary>It is not his, and nobody sells it yet: there is no shop, or the one before it comes first.</summary>
+            bool Shut => !His && !(of.gains.Shops && of.gains.Ware(of.kind) == arm);
 
             public void Say()
             {
@@ -258,8 +279,8 @@ namespace Drakepg
                 picture.style.display = Shut ? DisplayStyle.None : DisplayStyle.Flex;
                 sign.style.display = held || !His ? DisplayStyle.Flex : DisplayStyle.None;
                 RoadKit.Turn(sign, held ? "check" : "lock");
-                word.text = held ? "In use" : His ? "Use" : Shut ? $"After {RoadGains.ShopFrom} fights" : "In the shop";
-                word.style.left = held || !His ? 73 : 53;
+                word.text = held ? "In use" : His ? "Use" : !Shut ? "In the shop" : arm > of.gains.Arms[of.kind] + 1 ? "Later" : $"After {RoadGains.ShopFrom} fights";
+                if (!three) word.style.left = held || !His ? 73 : 53;
                 word.style.color = held ? RoadKit.Green : His ? RoadKit.Text : RoadKit.Dim;
             }
         }

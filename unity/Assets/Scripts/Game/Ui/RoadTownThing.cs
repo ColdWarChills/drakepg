@@ -8,9 +8,9 @@ namespace Drakepg
     {
         const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8;
 
-        /// <summary>What his block does with his first weapon, or what his other one makes of it (`arm` 1), by which one chooses.</summary>
+        /// <summary>What his block does with his first weapon, or what another one makes of it (`arm` from 1 on), by which one chooses.</summary>
         public static string Does(int kind, int arm) => arm > 0
-            ? kind == Ram ? "Pulls them into a heap" : kind == Frost ? "Throws a monster at them" : kind == Thorn ? "Flowers that shoot" : kind == Stone ? "Lightning from his wall" : kind == Fire ? "Leaves fire on the road" : "Shoots through many"
+            ? kind == Ram ? "Pulls them into a heap" : kind == Frost ? "Throws a monster at them" : kind == Thorn ? "Flowers that shoot" : kind == Stone ? arm == 2 ? "Tosses them like pancakes" : "Lightning from his wall" : kind == Fire ? "Leaves fire on the road" : "Shoots through many"
             : kind == Ram ? "Storms through them" : kind == Frost ? "Freezes the crowd" : kind == Thorn ? "Heals the others" : kind == Stone ? "A wall that holds them back" : kind == Fire ? "Burns a crowd" : "Arrows that stop a blow";
 
         /// <summary>What one of the three who come from the tree brings along: what his blocks do.</summary>

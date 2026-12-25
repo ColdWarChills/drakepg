@@ -86,6 +86,7 @@ namespace Drakepg.Rules
             flying.Clear();
             Rolling.Clear();
             Beds.Clear();
+            ClearPan();
             ClearArms();
             ClearForks();
         }

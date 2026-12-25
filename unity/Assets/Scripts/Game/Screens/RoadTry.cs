@@ -7,7 +7,7 @@ namespace Drakepg
 {
     /// <summary>
     /// "All fights open" in the town's menu, in the editor and with -dev: a late fight can be looked at without earning the way to it (2026-12-25, for the Toad's, the fast
-    /// ones and the one in which they are attacked from all sides). It is a progress of its own: all six heroes with both weapons and their talents, all ten
+    /// ones and the one in which they are attacked from all sides). It is a progress of its own: all six heroes with all their weapons and their talents, all ten
     /// fights on the map, and in every fight they are as strong as that one is made for. The designer's own progress is not touched and comes back with "Back to your own game".
     /// </summary>
     internal static class RoadTry
@@ -31,8 +31,8 @@ namespace Drakepg
             foreach (var kit in RoadKits.All)
             {
                 int k = kit.Kind;
-                g.Has[k] = g.Eyed[k] = 1;
-                g.Arms[k] = kit.Arms > 1 ? 1 : 0;
+                g.Has[k] = 1;
+                g.Arms[k] = g.Eyed[k] = Math.Max(0, kit.Arms - 1);
                 g.Holds[k] = own.Holds[k];
                 g.Steps[k] = RoadGains.Levels - 1;
                 g.Picks[k] = Math.Max(1, own.Picks[k]);
