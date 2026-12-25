@@ -2781,3 +2781,21 @@ His words (00:37), with six pictures (three of a mask game with a slot board, th
 - **After a lost fight** "Heroes" is the gold button when one of the three can rise or has a talent to choose: he had lost the giant three times at level 2 with 293 paper in hand.
 - **Checked:** every road test, the pages, the ending, all twelve talents picture by picture, fights 5 (on a copy of his progress), 9 and 10 and the first of climb 2 played once each by the driver to look at them, not to tune. Whether the late fights are too hard or too easy is his to say.
 - **Where:** rules `Rules/RoadForks.cs`, `RoadClimbs.cs`; `Fx/RoadFxForks.cs`; `Ui/RoadResist.cs` (sign and faces), `Ui/RoadSummit.cs` (the ending); the rest in the road's files as before; tests `ClimbRoadForkTests.cs`; pictures `ui_talent_<hero>_3` and `_4` by `climb_cards.py`, thirteen signs by `climb_kit.py` (it now takes names and draws only those).
+
+## Big skills run smoothly (2026-12-25, evening; his "Still bigger skills are lagging, try fixing lag, make it butter smooth")
+
+**What felt like lag, and what became of it** (looked for picture by picture, in Unity's window where he plays and in the built game, fight 5 on a copy of his progress):
+
+- **The view leapt.** A heavy blow moved the whole picture up to 31 px from one picture to the next. The knock is a push into a spring now: 9 px at most, a touch softer, and bars and numbers go with it.
+- **Uneven pace.** The game drew 150 pictures a second for a screen that shows 75, and about one in seven came at the wrong moment. Both run in one rhythm now, in Unity's window too (`Editor/PlaySync.cs` turns the Game view's own switch on for the time of Play).
+- **Unity's Scene window,** open beside the game, was drawn again with every picture of it, and every ten seconds or so showing it held one picture for 25 to 65 ms, whatever the fight did. It rests during Play unless the pointer is on it or Play is paused.
+- **Things made in the middle of a fight:** code the engine turns into machine code at its first call (6 ms at a hero's first big skill), the pieces of the effects, numbers, bars, signs, tiles, paper, what a hero throws, every kind of monster, the clearing of memory (up to 42 ms), and, on a PC that has never drawn them, the graphics card's programs (a sixth of a second at the very first small block). All of it happens behind the black now.
+- **Too much in one picture:** the end of a fight is spread over three pictures, the dead are taken away four objects a picture, and no part of the interface is laid out again in the fight.
+
+**Measured:** Unity's window, four whole fights with all six heroes, 6,692 pictures: one every 13.3 ms, the longest 14.6 (before: 21 to 26 again and again, once 66). The built game: 13.7 ms at the longest in a big skill, also on a start in which the graphics card knew none of the drawing programs (before that cure: 178). His two progress files are untouched.
+
+**What looks a little different:** the knock is softer; flames flow instead of jumping a dozen times a second; thunder and Ranger's rain come from above the picture; numbers that count up grow from the size they have; whoever is flung away shrinks at the end; big ones breathe evenly; up to twenty sounds at once instead of the older ones being cut off. All six heroes' big skills were laid beside the old ones, with both weapons and all talents: the same.
+
+**Left out:** `Shader.WarmupAllShaders()` (it crashed the built game, `Core/Warmup.cs`), a whole rehearsal fight behind the black, the bar along the top being drawn again now and then.
+
+**For a chat:** `Editor/RoadLagProbe.cs` and `Game/Test/RoadFrameLog.cs` measure it (CLAUDE.md, "Lag, measured"). What a fight needs is made in `RoadScreen.Enter`, `RoadScene.Ahead`, `RoadFx.First` and `Warmup`; the pieces that show the graphics card its programs go by pictures and not by time, because a screen moves on once before its first picture is drawn.

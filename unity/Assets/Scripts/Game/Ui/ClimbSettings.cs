@@ -21,13 +21,15 @@ namespace Drakepg
         /// Starts at 50: the music's gain is the square, 0.25 (-12 dB), so the effects sit clearly on top of it.</summary>
         public static int Music { get; private set; } = DefaultMusic;
         public const int DefaultMusic = 50;
-        /// <summary>Vertical sync on (off by default: the fight sets its own frame cap, two frames per refresh).</summary>
+        /// <summary>Vertical sync, on by default since 2026-12-25 (his "make it butter smooth"): every picture of the screen gets one new frame, so everything
+        /// goes on by the same step each time. Without it one step in seven was a third too long or too short.</summary>
         public static bool Vsync { get; private set; }
         /// <summary>Something changed (the fight re-checks its frame cap).</summary>
         public static event Action Changed;
 
         /// <summary>The frame cap of a place that moves (the fight, the town): with vertical sync off, two chances for input per
-        /// refresh on a slower display (bounded GPU work); with it on, `prior`, the game's own cap (vsync paces the frames).</summary>
+        /// refresh on a slower display (bounded GPU work); with it on, `prior`, the game's own cap (vsync paces the frames). In the editor
+        /// always the first: vertical sync is the Game view's own there, and `prior` would hold it below the screen's pace.</summary>
         public static int MovingCap(int prior)
         {
             if (QualitySettings.vSyncCount != 0) return prior;
@@ -46,11 +48,19 @@ namespace Drakepg
             loaded = true;
             Volume = Mathf.Clamp(PlayerPrefs.GetInt(VolumeKey, 100), 0, 100);
             Music = Mathf.Clamp(PlayerPrefs.GetInt(MusicKey, DefaultMusic), 0, 100);
-            Vsync = PlayerPrefs.GetInt(VsyncKey, 0) == 1;
+            Vsync = PlayerPrefs.GetInt(VsyncKey, 1) == 1;
             AudioListener.volume = Volume / 100f;
-            QualitySettings.vSyncCount = Vsync ? 1 : 0;
+            Pace();
             // A first start fills the screen (borderless), unless a start option says otherwise.
             if (!Application.isEditor && !PlayerPrefs.HasKey(WindowKey) && !Array.Exists(Environment.GetCommandLineArgs(), a => a.StartsWith("-screen-") || a == "-batchmode")) SetFullScreen();
+        }
+
+        /// <summary>Unity's editor does not heed the game's vertical sync, the Game view has a switch of its own (Editor/PlaySync.cs turns it). Never more
+        /// than one picture waits for the screen: with two of them a press would be seen a refresh later.</summary>
+        static void Pace()
+        {
+            QualitySettings.vSyncCount = Vsync && !Application.isEditor ? 1 : 0;
+            QualitySettings.maxQueuedFrames = 1;
         }
 
         static void Ensure() { if (!loaded) Load(); }
@@ -82,7 +92,7 @@ namespace Drakepg
         {
             Ensure();
             Vsync = on;
-            QualitySettings.vSyncCount = on ? 1 : 0;
+            Pace();
             PlayerPrefs.SetInt(VsyncKey, on ? 1 : 0);
             PlayerPrefs.Save();
             Changed?.Invoke();

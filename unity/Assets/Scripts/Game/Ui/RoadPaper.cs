@@ -134,7 +134,7 @@ namespace Drakepg
                 s.Bend = Random.Range(-120f, -20f);
                 s.Turn = Random.Range(0, 360f);
                 s.Fly = 0;
-                s.E.style.display = DisplayStyle.None;
+                Hide(s);
             }
         }
 
@@ -151,7 +151,7 @@ namespace Drakepg
             s.Turn = Random.Range(0, 360f);
             s.Fly = 0;
             s.Landed = landed;
-            s.E.style.display = DisplayStyle.None;
+            Hide(s);
         }
 
         /// <summary>What is still on its way to the count is there at once: he spends it already.</summary>
@@ -161,7 +161,7 @@ namespace Drakepg
             {
                 if (!s.Live || !s.Brought || s.Worth == 0) continue;
                 s.Live = false;
-                s.E.style.display = DisplayStyle.None;
+                Hide(s);
                 shown += s.Worth;
             }
             Say();
@@ -173,11 +173,27 @@ namespace Drakepg
         Scrap Take()
         {
             foreach (var o in all) if (!o.Live) { o.Landed = null; o.Goal = null; o.Brought = false; return o; }
+            return Make();
+        }
+
+        Scrap Make()
+        {
             var s = new Scrap { E = new PaperScrap(layer, 0, 0, Side) };
             s.E.usageHints = UsageHints.DynamicTransform;
             all.Add(s);
             return s;
         }
+
+        /// <summary>Not seen and out of the picture; Step puts it where it belongs before it is seen again. Not display None: with that it would be laid out and
+        /// drawn anew each time it comes back.</summary>
+        static void Hide(Scrap s)
+        {
+            s.E.style.opacity = 0;
+            s.E.style.translate = new Translate(-2000, -2000);
+        }
+
+        /// <summary>So many scraps are there before the fight begins, called behind the black: each is drawn there once, unseen, and none of them counts.</summary>
+        public void Ahead(int n) { while (all.Count < n) Hide(Make()); }
 
         /// <summary>`price` of it goes to a hero (`to`: where he is on the screen, asked as it flies); `landed`: all of it is there.</summary>
         public void Pay(int price, Func<Vector2> to, Action landed)
@@ -197,7 +213,7 @@ namespace Drakepg
                 s.Turn = Random.Range(0, 360f);
                 s.Fly = 0;
                 s.Landed = () => { if (--left == 0) landed?.Invoke(); };
-                s.E.style.display = DisplayStyle.None;
+                Hide(s);
             }
         }
 
@@ -221,7 +237,7 @@ namespace Drakepg
                 s.Fly = 0;
                 s.Live = true;
                 s.Lies = false;
-                s.E.style.display = DisplayStyle.Flex;
+                s.E.style.opacity = 1;
             }
         }
 
@@ -242,7 +258,7 @@ namespace Drakepg
             {
                 if ((s.Rest -= dt) > 0) return true;
                 s.Fly = .001f;
-                s.E.style.display = DisplayStyle.Flex;
+                s.E.style.opacity = 1;
                 shown -= s.Worth;
                 Say();
                 Sfx.Once("coin", Random.Range(.86f, 1f), .05f);
@@ -255,7 +271,7 @@ namespace Drakepg
             s.Turn += 560 * dt;
             if (u < 1) return true;
             s.Live = false;
-            s.E.style.display = DisplayStyle.None;
+            Hide(s);
             s.Landed?.Invoke();
             return false;
         }
@@ -274,7 +290,7 @@ namespace Drakepg
                 {
                     if ((s.Rest -= dt) > 0) continue;
                     s.Fly = .001f;
-                    s.E.style.display = DisplayStyle.Flex;
+                    s.E.style.opacity = 1;
                     at = s.From;
                 }
                 else if (s.Fly <= 0)
@@ -305,7 +321,7 @@ namespace Drakepg
                     if (u >= 1)
                     {
                         s.Live = false;
-                        s.E.style.display = DisplayStyle.None;
+                        Hide(s);
                         if (s.Worth == 0) { s.Landed?.Invoke(); continue; }
                         shown += s.Worth;
                         pop = 1;

@@ -23,10 +23,24 @@ namespace Drakepg
             return sheets["mon_" + id];
         }
 
+        // What is the same for all of a kind, read once: nothing of it is ever changed, so all of them draw from the same list.
+        sealed class Cuts { public Sprite On; public float Ratio, Stride, Reach, Arm; public bool Floats; public Part[] Parts; }
+        static readonly Dictionary<string, Cuts> read = new Dictionary<string, Cuts>();
+
         /// <summary>Its pieces from their own sheet. False: this one has none.</summary>
         bool CutRig()
         {
             if (!key.StartsWith("cut_", System.StringComparison.Ordinal)) return false;
+            if (read.TryGetValue(key, out var had) && had.On != null && had.Ratio == aspect)
+            {
+                loose = had.On;
+                stride = had.Stride;
+                reach = had.Reach;
+                ArmReach = had.Arm;
+                floating = had.Floats;
+                parts.AddRange(had.Parts);
+                return true;
+            }
             string name = "mon_" + key + "_parts";
             var of = Sheet(key);
             if (of == null || !Art.Has(name)) return false;
@@ -49,6 +63,7 @@ namespace Drakepg
                     Triangles = new[] { 0, 1, 2, 2, 3, 0 }
                 });
             }
+            read[key] = new Cuts { On = loose, Ratio = aspect, Stride = stride, Reach = reach, Arm = ArmReach, Floats = floating, Parts = parts.ToArray() };
             return true;
         }
     }

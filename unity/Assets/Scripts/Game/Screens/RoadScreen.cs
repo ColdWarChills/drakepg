@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Profiling;
 using UnityEngine.UIElements;
 
 // The driver that plays it by itself in the editor (Assets/Editor/RoadDrive.cs).
@@ -40,12 +41,16 @@ namespace Drakepg
         int priorRate;
         float over, lead;
         bool leaving, ended, kept, priorLook, focused = true, held;
+        // How far a blow had knocked the view when all was last put in its place.
+        Vector2 seen;
         // The row as it lay when a number key was pressed last, and until when that counts.
         readonly List<int> lay = new List<int>();
         float layUntil;
         // Which block the last aim was for, and how long ago it was worked out.
         int aimFor;
         float aimAge;
+        // So many presses there were by the last picture, and so many pictures nothing new is asked.
+        int casts, calm;
 
         public bool Paused { get; private set; }
         /// <summary>Won or lost; the last one has come.</summary>
@@ -89,13 +94,16 @@ namespace Drakepg
             paper = new RoadPaper(Root, Stage, -1);
             var layer = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             layer.pickingMode = PickingMode.Ignore;
-            scene.Write(hud, layer);
+            scene.Write(hud, layer, 32, 12);
+            paper.Ahead(48);
             foreach (var h in Fight.Heroes) scene.Bring(h);
             scene.Ahead(kinds, lead - 3000);
             Row = new RoadRow(Root, Fight);
             MakeHud();
             RoadEnd.Ahead(Fight, Number, Mathf.Min(Number + 1, RoadKits.Road.Length - 1));
             Step(0);
+            // What is no longer needed goes now, behind the black: in the middle of a fight the last step of it held one picture up to 37 ms in Unity's window.
+            System.GC.Collect();
         }
 
         /// <summary>How many frames a second it may draw, as he has set it.</summary>
@@ -153,6 +161,9 @@ namespace Drakepg
             else if (focused && !Over && !PlayLog.Driven) { Pause(); if (Paused) focused = false; }
             menu?.Step(dt);
             if (!Paused) Step(Mathf.Min(dt, .05f));
+            // Paused in the middle of a knock: the view still comes home, and the bars and numbers over them go with it. No time passes.
+            else if (GameRoot.I.Knock != seen) Step(0);
+            seen = GameRoot.I.Knock;
         }
 
         void Keys(Keyboard keys)
@@ -189,7 +200,10 @@ namespace Drakepg
             // What the block under the pointer would do: its hero lifts, those it will hit stand out.
             int seat = Row.HoveredSeat;
             aimAge += dt;
-            if (Row.Hovered != aimFor || aimAge > .08f)
+            // Right after a press the rules have enough to do: what lies under the pointer now is asked two pictures later.
+            if (Row.Casts.Count != casts) { casts = Row.Casts.Count; calm = 2; }
+            if (calm > 0) calm--;
+            else if (Row.Hovered != aimFor || aimAge > .08f)
             {
                 aimAge = 0;
                 aimFor = Row.Hovered;
@@ -200,15 +214,21 @@ namespace Drakepg
             if (end != null) lead = Beside();
             else if (Fight.Front != null) lead = (float)Fight.Front.X;
             scene.Draw(dt, seat, lead);
+            Profiler.BeginSample("road paper");
             paper.Hurry = Over;
             paper.Step(dt);
+            Profiler.EndSample();
+            Profiler.BeginSample("road row");
             Row.Down = Over;
             StepLesson();
             Row.Step(dt);
+            Profiler.EndSample();
+            Profiler.BeginSample("road bars");
             StepHud(dt);
+            Profiler.EndSample();
             if (!Over) return;
             over += dt;
-            if (over > .5f && !ended) End();
+            if (over > .5f && end == null) End();
             end?.Step(dt);
         }
 
@@ -346,13 +366,12 @@ namespace Drakepg
         /// <summary>What is left of a giant in whole percent, the same everywhere; never 0 while he stands.</summary>
         internal static int Percent(double part) => Mathf.Clamp(Mathf.CeilToInt((float)(part * 100) - .01f), 1, 100);
 
-        /// <summary>The board: how it went and what it brought. What fell is his before it is there.</summary>
+        /// <summary>The board: how it went and what it brought. What fell is his before it is there. The save, the play record and the board each take a while:
+        /// one a picture, so that the last ones still fall smoothly.</summary>
         void End()
         {
-            LoadLog.Mark(Fight.Won ? "a fight won" : "a fight lost");
-            ended = true;
-            Keep();
-            PlayLog.RoadEnd(Fight, Row.Casts, Fight.Won ? "won" : "lost", Number, gains);
+            if (!kept) { LoadLog.Mark(Fight.Won ? "a fight won" : "a fight lost"); Keep(); return; }
+            if (!ended) { ended = true; PlayLog.RoadEnd(Fight, Row.Casts, Fight.Won ? "won" : "lost", Number, gains); return; }
             end = new RoadEnd(Root, Fight, Number, Next, gains, Home, Team, On);
             Stage.Quick = 6;
             paper.Away();

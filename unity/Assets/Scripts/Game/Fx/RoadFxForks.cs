@@ -113,7 +113,6 @@ namespace Drakepg
                 Glow(new Vector2(h.At.x, h.Floor), Light(Thorn), .9f, 240, .5f, 90);
                 Shed(h.At.x, h.At.y, 5, 120, 460, Leaves, Form.Leaf);
             }
-            Sfx.Play("wind", 1.3f);
         }
 
         // --- Fire, "Embers" ---
@@ -143,7 +142,6 @@ namespace Drakepg
                     p[i].At = f.Feet + new Vector2((i - 1) * tall * .24f, -f.Lift - tall * (i == 1 ? .62f : .34f));
                     p[i].Size = tall * (i == 1 ? .50f : .38f) * (.5f + .5f * left) * (1 + .10f * Mathf.Sin(time * 17 + i * 2));
                     p[i].Order = f.Fig.Order + 4;
-                    p[i].Age = Mathf.Min(p[i].Age, .3f);
                 }
             }
             foreach (int id in gone) { foreach (var p in smoulder[id].p) p.Drop(.15f); smoulder.Remove(id); }

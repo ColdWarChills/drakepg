@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
+using Object = UnityEngine.Object;
 
 namespace Drakepg
 {
@@ -59,7 +62,66 @@ namespace Drakepg
                     held.AddRange(Resources.LoadAll<Font>("Fonts"));
                 using (LoadLog.Time("warm-up pipeline states"))
                     PipelineStates();
+                using (LoadLog.Time("warm-up code"))
+                    Code();
+                // What the heroes throw, with either weapon: the first throw of a chain or a flower would stop the fight for it.
+                using (LoadLog.Time("warm-up road pictures"))
+                {
+                    RoadFx.Paint();
+                    foreach (var kit in Rules.RoadKits.All)
+                        for (int arm = 0; arm < 2; arm++) RoadFx.Paint(kit.Kind, arm);
+                }
             }
+        }
+
+        /// <summary>What a fight of the road runs besides the classes named Road...</summary>
+        static readonly string[] Others = { "PaperStack", "CutPiece", "PaperLight", "PaperMonster", "Figure", "Anim", "PaperPiece", "PaperScrap", "UiSmooth" };
+
+        /// <summary>How many methods were made ready, how many would not, and how long it took (for the frame log).</summary>
+        public static string CodeReport = "none";
+
+        /// <summary>
+        /// The road's own code made ready to run (2026-12-25, his "bigger skills are lagging ... make it butter smooth"). The engine turns a method into
+        /// machine code the first time it is called, and a hero's first big skill calls some hundred new ones in one picture: 6 ms of it, every time the
+        /// game was started. Here all of them are asked for at once, about half a second behind the black. On the main thread only: a class's own start may run by it.
+        /// </summary>
+        static void Code()
+        {
+            const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            int made = 0, not = 0;
+            var seen = new HashSet<Type>();
+            void Make(Type type)
+            {
+                if (type.ContainsGenericParameters || !seen.Add(type)) return;
+                bool ours = !type.IsGenericType;
+                if (ours) foreach (var f in type.GetFields(all)) MakeList(f.FieldType);
+                foreach (var m in type.GetMembers(all))
+                {
+                    if (!(m is MethodBase b) || b.IsAbstract || b.ContainsGenericParameters) continue;
+                    try
+                    {
+                        b.MethodHandle.GetFunctionPointer();
+                        made++;
+                        var body = ours ? b.GetMethodBody() : null;
+                        if (body != null) foreach (var v in body.LocalVariables) MakeList(v.LocalType);
+                    }
+                    catch (Exception) { not++; }
+                }
+            }
+            // A list or a dictionary of pairs is new code for every kind of pair, and so is the walk through it.
+            void MakeList(Type type)
+            {
+                if (type.IsGenericType && Array.Exists(type.GetGenericArguments(), a => a.IsValueType)) Make(type);
+            }
+            foreach (var assembly in new[] { typeof(Rules.RoadFight).Assembly, typeof(Warmup).Assembly })
+                foreach (var type in assembly.GetTypes())
+                {
+                    var top = type;
+                    while (top.DeclaringType != null) top = top.DeclaringType;
+                    if (top.Name.StartsWith("Road") || Array.IndexOf(Others, top.Name) >= 0) Make(type);
+                }
+            CodeReport = $"{made} methods, {not} not, {watch.Elapsed.TotalMilliseconds:0} ms";
         }
 
         /// <summary>What the pipeline states warmed at boot came to (for the frame log).</summary>

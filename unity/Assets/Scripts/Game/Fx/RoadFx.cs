@@ -23,6 +23,9 @@ namespace Drakepg
         readonly Transform world;
         readonly RoadFight fight;
         readonly PaperStack cuts;
+        /// <summary>The pieces behind the black (First), and the picture they are gone in.</summary>
+        readonly List<CutPiece> first = new List<CutPiece>();
+        int shown;
         // The road's own dust, what breaks up out of it and what flies out of it.
         readonly Color[] dustInk, earth;
         readonly long[] clods;
@@ -40,7 +43,19 @@ namespace Drakepg
             dustInk = fen ? Inks(Line, 0x5d8a70, 0x8fbf9c, 0xc4e2bd) : Inks(Line, 0xa87048, 0xe0b080, 0xf6d9b0);
             earth = fen ? Inks(Line, 0x2f5a4c, 0x4c8468, 0x7db78c) : Inks(Line, 0x6b3d2a, 0xa0623c, 0xd08e56);
             clods = fen ? new long[] { 0x3f7a62, 0x2f5a4c } : new long[] { 0x8a4f2e, 0x6b3a24 };
-            if (PaperStack.Ready) cuts = new PaperStack(world);
+            // All of it is got ready behind the black: nothing is painted or made in the frame of a blow.
+            Paint();
+            if (PaperStack.Ready) cuts = new PaperStack(world, 120);
+            for (int i = 0; i < MostBits; i++)
+            {
+                var go = new GameObject("bit");
+                go.transform.SetParent(world, false);
+                var b = new Bit { R = go.AddComponent<SpriteRenderer>() };
+                b.R.sharedMaterial = Fx.AlphaMaterial;
+                b.R.enabled = false;
+                bits.Add(b);
+            }
+            if (fight.Heroes.Exists(h => h.Kind == Ram)) for (int i = 0; i < Herds.Length; i++) Rest(OneMore());
         }
 
         // --- Putting a piece on the stage ---
@@ -73,6 +88,17 @@ namespace Drakepg
                 More = more, Order = order, Flat = flat, Line = line
             };
             return cuts != null ? cuts.Add(p) : p;
+        }
+
+        /// <summary>One piece of what is solid and one of what is power, a few px small, in the pictures behind the black (GameRoot.Go waits for three): so the graphics card
+        /// knows both before the first blow. On a PC that has never drawn them the first small block held the fight a sixth of a second. They go by
+        /// pictures, not by time: a screen moves on once before its first picture is drawn.</summary>
+        public void First(Vector2 at)
+        {
+            first.Add(Raise(PaperShape.Rocks, at.x, at.y, 8, Stones, 1, Over));
+            first.Add(Raise(PaperShape.Blast, at.x, at.y, 8, FireInk, 1, Over));
+            foreach (var p in first) p.Held = true;
+            shown = Time.frameCount + 2;
         }
 
         /// <summary>Something that lies on the road, under everybody's feet.</summary>
@@ -136,7 +162,8 @@ namespace Drakepg
         {
             float size = 20 + 6.5f * amount;
             Raise(PaperShape.Puff, x, y + 2, size, dustInk, .3f + .02f * amount, Design.Depth(y) + 1);
-            if (amount >= 3) PaperLight.Ripple(new Vector2(x, y), .22f * amount, 60 + 40 * amount, 26 + 6 * amount, .4f, 8);
+            // A footstep's little wave only where a place is free: it takes none from a blow's. A blow's own big dust always has one.
+            if (amount >= 3 && (amount >= 8 || PaperLight.Room)) PaperLight.Ripple(new Vector2(x, y), .22f * amount, 60 + 40 * amount, 26 + 6 * amount, .4f, 8);
         }
 
         // --- What happens ---
@@ -506,7 +533,7 @@ namespace Drakepg
 
         // The wall stands before the one in front: slabs of the road for one, two and three joined, spikes for his round block.
         readonly List<(CutPiece piece, Vector2 off)> wall = new List<(CutPiece, Vector2)>();
-        float wallAt, jolt;
+        float wallAt, jolt, give;
         int wallOf;
 
         /// <summary>The middle of the wall, to write what it held.</summary>
@@ -543,11 +570,13 @@ namespace Drakepg
                 }
             }
             // While none stands its place goes with the one in front: a blow may break on the next one before it is drawn.
-            if (wall.Count == 0) { wallAt = line; jolt = 0; return; }
+            if (wall.Count == 0) { wallAt = line; jolt = give = 0; return; }
             wallAt = Mathf.Lerp(line, wallAt, Mathf.Exp(-dt * 12));
             jolt = Mathf.Max(0, jolt - dt * 6);
-            // A blow drives it back for a moment; before the great one comes down it trembles.
-            float shake = wallOf >= RoadFight.Round && fight.Wall < .5 ? Mathf.Sin(time * 70) * 3 : -16 * jolt * Mathf.Cos(jolt * 9);
+            // A blow drives it back for a moment, within two frames and not in one; before the great one comes down it trembles.
+            bool trembles = wallOf >= RoadFight.Round && fight.Wall < .5;
+            give = Mathf.Lerp(trembles ? 0 : -16 * jolt * Mathf.Cos(jolt * 9), give, Mathf.Exp(-dt * 70));
+            float shake = give + (trembles ? Mathf.Sin(time * 70) * 3 : 0);
             foreach (var (p, off) in wall) p.At = new Vector2(wallAt + off.x + shake, p.At.y);
             if (stands) return;
             bool great = wallOf >= RoadFight.Round;
@@ -749,6 +778,11 @@ namespace Drakepg
             StepRings();
             StepPicks(dt);
             StepForks(dt, heroes);
+            if (first.Count > 0 && Time.frameCount >= shown)
+            {
+                foreach (var p in first) p.Kill();
+                first.Clear();
+            }
             cuts?.Step(dt);
             StepBits(dt);
         }
@@ -759,7 +793,9 @@ namespace Drakepg
         /// before they lie; leaves and feathers catch the air on their way down.</summary>
         enum Form { Chip, Shard, Leaf, Feather, Spark, Lump }
         sealed class Bit { public SpriteRenderer R; public Vector2 P, V; public float Spin, Angle, Floor, Rest, Size, Seed, Age; public Form Of; public bool Live; }
-        readonly List<Bit> bits = new List<Bit>();
+        /// <summary>So many there are, all made with the stage; one more takes the place of the oldest.</summary>
+        const int MostBits = 130;
+        readonly List<Bit> bits = new List<Bit>(MostBits);
         int nextBit;
         static readonly long[] Embers = { 0xffd35a, 0xff9a2e, 0xf2701d, 0xe2401e };
         static readonly Sprite[] forms = new Sprite[6];
@@ -777,6 +813,32 @@ namespace Drakepg
             return most;
         }
 
+        /// <summary>The same for a shape that is painted here: its sides are worked out once, not at every px.</summary>
+        sealed class Sides
+        {
+            readonly Vector2[] at, way;
+            public Sides(params float[] xy)
+            {
+                at = new Vector2[xy.Length / 2];
+                way = new Vector2[at.Length];
+                for (int i = 0; i < at.Length; i++) at[i] = new Vector2(xy[2 * i], xy[2 * i + 1]);
+                for (int i = 0; i < at.Length; i++) way[i] = (at[(i + 1) % at.Length] - at[i]).normalized;
+            }
+            public float Outside(Vector2 p)
+            {
+                float most = float.MinValue;
+                for (int i = 0; i < at.Length; i++) most = Mathf.Max(most, (p.x - at[i].x) * -way[i].y + (p.y - at[i].y) * way[i].x);
+                return most;
+            }
+        }
+        static readonly Sides ChipSides = new Sides(-27, -8, -14, 19, 14, 24, 25, 2, 4, -20), ShardSides = new Sides(-31, -2, 4, 13, 31, 2, 0, -12), SparkSides = new Sides(-30, 0, 0, 13, 30, 0, 0, -13);
+
+        /// <summary>All six pictures of them, once after every start of the game: the first blow of a fight would stand still for each.</summary>
+        internal static void Paint()
+        {
+            for (int i = 0; i < forms.Length; i++) Of((Form)i);
+        }
+
         // Two px of the picture are one of the stage.
         static Sprite Of(Form f)
         {
@@ -790,11 +852,11 @@ namespace Drakepg
                 switch (f)
                 {
                     case Form.Chip:
-                        d = Outside(p, -27, -8, -14, 19, 14, 24, 25, 2, 4, -20);
+                        d = ChipSides.Outside(p);
                         Lay(ref c, dark, d - 8); Lay(ref c, shade, d); Lay(ref c, 0xe2dde6, Mathf.Max(d, -4 - sun)); Lay(ref c, lit, Mathf.Max(d, 11 - sun));
                         return c;
                     case Form.Shard:
-                        d = Outside(p, -31, -2, 4, 13, 31, 2, 0, -12);
+                        d = ShardSides.Outside(p);
                         Lay(ref c, dark, d - 7); Lay(ref c, 0xa9bfe0, d); Lay(ref c, lit, Mathf.Max(d, -p.y + p.x * .06f));
                         return c;
                     case Form.Leaf: case Form.Feather:
@@ -806,7 +868,7 @@ namespace Drakepg
                         Lay(ref c, dark, d - 7); Lay(ref c, shade, d); Lay(ref c, lit, Mathf.Max(d, -p.y)); Lay(ref c, dark, Mathf.Max(d, Mathf.Abs(p.y) - 1.6f));
                         return c;
                     case Form.Spark:
-                        d = Outside(p, -30, 0, 0, 13, 30, 0, 0, -13);
+                        d = SparkSides.Outside(p);
                         Lay(ref c, 0xffffff, d);
                         return c;
                     default:
@@ -821,16 +883,7 @@ namespace Drakepg
         {
             for (int i = 0; i < count; i++)
             {
-                Bit b;
-                if (bits.Count < 130)
-                {
-                    var go = new GameObject("bit");
-                    go.transform.SetParent(world, false);
-                    b = new Bit { R = go.AddComponent<SpriteRenderer>() };
-                    b.R.sharedMaterial = Fx.AlphaMaterial;
-                    bits.Add(b);
-                }
-                else b = bits[nextBit++ % bits.Count];
+                var b = bits[nextBit++ % bits.Count];
                 b.Of = of;
                 b.R.sprite = Of(of);
                 Fx.BindTexture(b.R);

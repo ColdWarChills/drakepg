@@ -54,6 +54,8 @@ namespace Drakepg
             if (!giant) return;
             foe = new RoadFoeBoard(this, 640 - RoadFoeBoard.W * .5f, 10, number, true) { Shown = 0 };
             foe.Resists(fight.Stop, fight.Heroes);
+            // Its bar in its own red from the start, so that nothing of it is made only when he comes.
+            foe.Set(1, 0);
         }
 
         /// <summary>`boss`: the giant is there. `over`: the last words stand there now.</summary>
@@ -113,6 +115,7 @@ namespace Drakepg
         /// <summary>His health, 0 to 1.</summary>
         public void Set(float part, float dt) => bar.Set(part, Blood, dt);
 
-        public float Shown { set { box.style.opacity = value; box.style.display = value > 0 ? DisplayStyle.Flex : DisplayStyle.None; } }
+        /// <summary>Not display None at 0: it is laid out and drawn before he comes, not in that moment.</summary>
+        public float Shown { set => box.style.opacity = value; }
     }
 }

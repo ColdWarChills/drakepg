@@ -98,8 +98,12 @@ namespace Drakepg
         /// <summary>The road's own x in the middle of the view.</summary>
         public float Cam => cam;
         public static float Y(double lane) => Floor + (float)lane * Across;
-        /// <summary>A place of the stage on the screen (the UI's px).</summary>
-        public Vector2 Hud(float x, float y) => new Vector2(640 + Zoom * (x - cam), 360 + Zoom * (y - Middle));
+        /// <summary>A place of the stage on the screen (the UI's px). A blow that knocks the view takes along what is written over the road.</summary>
+        public Vector2 Hud(float x, float y)
+        {
+            var knock = GameRoot.I.Knock;
+            return new Vector2(640 + Zoom * (x - cam - knock.x), 360 + Zoom * (y - Middle - knock.y));
+        }
         public bool Sees(float x, float room = 0) => Mathf.Abs(x - cam) < Half + room;
 
         /// <summary>The colours of a place (RoadStop.Place: 0 the wood, 1 the fen).</summary>

@@ -476,11 +476,23 @@ namespace Drakepg.Rules
         bool Answers(RoadUnit h, int size) => h.Kind == Stone || (h.Kind == Bow && (h.Arm == 0 || Reaches(size)) || h.Kind == Ram || h.Kind == Frost) && Breaks(Closing, Counts(h, size));
 
         /// <summary>How near his next round block is, 0 to 1 (1: it is on its way).</summary>
-        public double Near(RoadUnit h) => h.Steps <= 0 ? 0 : rounds.Contains(h.Seat) || Row.Exists(b => b.Round && b.Seat == h.Seat && b.Slide > 0) ? 1 : Math.Min(1, h.Used / (double)PriceOf(h));
+        public double Near(RoadUnit h)
+        {
+            if (h.Steps <= 0) return 0;
+            // (Asked in every picture: plain walks through the lists, nothing is made for them.)
+            if (rounds.Contains(h.Seat)) return 1;
+            foreach (var b in Row) if (b.Round && b.Seat == h.Seat && b.Slide > 0) return 1;
+            return Math.Min(1, h.Used / (double)PriceOf(h));
+        }
 
         /// <summary>So many of his own blocks for a round one. With others down more of the row is his: then it takes more of them, or
         /// Stone alone would stand behind his wall for ever.</summary>
-        int PriceOf(RoadUnit h) => h.Kit.Calls * Heroes.Count / Math.Max(1, Heroes.FindAll(o => !o.Down).Count);
+        int PriceOf(RoadUnit h)
+        {
+            int up = 0;
+            foreach (var o in Heroes) if (!o.Down) up++;
+            return h.Kit.Calls * Heroes.Count / Math.Max(1, up);
+        }
 
         /// <summary>A block that has come to its place joins there, not while it is still on its way.</summary>
         void Settle(double dt)

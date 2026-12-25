@@ -75,15 +75,18 @@ namespace Drakepg
             w = Mathf.CeilToInt((100 * aspect + reach + 32) * pixels);
             h = Mathf.CeilToInt(144 * pixels);
             // The cut card is drawn finer than it is shown, with smaller copies of itself, so its edge never crawls.
-            live = new Texture2D(w, h, TextureFormat.RGBA32, card, true)
+            if (!Took(out live, out Picture))
             {
-                name = ArtName, filterMode = card ? FilterMode.Trilinear : FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
-                hideFlags = HideFlags.DontSave
-            };
-            live.Apply(false, true);
-            Picture = Sprite.Create(live, new Rect(0, 0, w, h), new Vector2((50*aspect + 16)*pixels/w, 8*pixels/h),
-                100*pixels/PrintSize.y, 0, SpriteMeshType.FullRect);
-            Picture.name = ArtName;
+                live = new Texture2D(w, h, TextureFormat.RGBA32, card, true)
+                {
+                    name = ArtName, filterMode = card ? FilterMode.Trilinear : FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp,
+                    hideFlags = HideFlags.DontSave
+                };
+                live.Apply(false, true);
+                Picture = Sprite.Create(live, new Rect(0, 0, w, h), new Vector2((50*aspect + 16)*pixels/w, 8*pixels/h),
+                    100*pixels/PrintSize.y, 0, SpriteMeshType.FullRect);
+                Picture.name = ArtName;
+            }
             Paint();
         }
 
@@ -108,10 +111,68 @@ namespace Drakepg
         // How tall it is drawn, in design px, so the border is as wide on a small monster as on a big one.
         float drawn = 170;
 
+        // The road only: the picture of one that is gone is kept, and the next of its kind paints itself over it (each paint fills all of it). To
+        // make a new one, fill it with nothing and send it to the graphics card took a millisecond or more in the middle of the fight.
+        const int MostKept = 8;
+        static readonly Dictionary<string, Stack<(Texture2D live, Sprite picture)>> kept = new Dictionary<string, Stack<(Texture2D, Sprite)>>();
+        static bool quits, told;
+        bool gone;
+
+        bool Took(out Texture2D tex, out Sprite picture)
+        {
+            tex = null;
+            picture = null;
+            if (!inked || !card || !kept.TryGetValue(key, out var pile)) return false;
+            while (pile.Count > 0)
+            {
+                (tex, picture) = pile.Pop();
+                if (tex != null && picture != null && tex.width == w && tex.height == h) return true;
+                if (picture != null) Object.Destroy(picture);
+                if (tex != null) Object.Destroy(tex);
+            }
+            return false;
+        }
+
+        bool Keep()
+        {
+            if (!inked || !card || quits) return false;
+            if (!kept.TryGetValue(key, out var pile)) kept[key] = pile = new Stack<(Texture2D, Sprite)>();
+            if (pile.Count >= MostKept) return false;
+            pile.Push((live, Picture));
+            // They are not saved with a scene, so nobody but us throws them away when Play ends.
+            if (!told) { told = true; Application.quitting += ThrowOut; }
+            return true;
+        }
+
+        static void ThrowOut()
+        {
+            quits = true;
+            foreach (var pile in kept.Values)
+                foreach (var (tex, picture) in pile)
+                {
+                    if (picture != null) Object.DestroyImmediate(picture);
+                    if (tex != null) Object.DestroyImmediate(tex);
+                }
+            kept.Clear();
+        }
+
+        /// <summary>Behind the black, on the road: so many pictures of this kind lie ready, painted once.</summary>
+        public static void Ahead(string art, int many)
+        {
+            many = Mathf.Min(many, MostKept);
+            if (!ink || !art.StartsWith("mon_", StringComparison.Ordinal) || kept.TryGetValue(art.Substring(4), out var pile) && pile.Count >= many) return;
+            var sprite = Art.Get(art);
+            var made = new List<PaperMonster>();
+            while (made.Count < many && Make(art, sprite) is PaperMonster one) made.Add(one);
+            foreach (var one in made) one.Dispose();
+        }
+
         public void Dispose()
         {
-            if (Picture == null) return;
+            if (Picture == null || gone) return;
+            gone = true;
             Bend.ForgetGrid(Picture);
+            if (Keep()) return;
             Object.Destroy(Picture);
             Object.Destroy(live);
         }
@@ -136,7 +197,8 @@ namespace Drakepg
             untilPaint -= dt;
             bool busy = walking > .01f || load > 0 || hit > 0 || hurt > 0;
             if (untilPaint > 0 && !busy) return;
-            untilPaint = busy ? 0 : floating ? .05f : .10f;
+            // On the road one that only stands is painted every frame too: its breath and its tail went on in ten steps a second beside everything else.
+            untilPaint = busy || inked ? 0 : floating ? .05f : .10f;
             Paint();
         }
 

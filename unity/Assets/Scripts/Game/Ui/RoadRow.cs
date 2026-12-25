@@ -79,11 +79,15 @@ namespace Drakepg
                 if (id != 0) Press(id);
             });
             foreach (var b in fight.Row) tiles.Add(Make(b, Pitch * tiles.Count));
+            Ahead();
             light = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(light, 0, 0);
             Ui.Size(light, 1280, 180);
             light.generateVisualContent += Shining;
             Add(light);
+            // One of each kind of light at its very end and far outside the picture: the first press does not have to prepare them.
+            shines.Add(new Shine { At = new Vector2(-2000, -2000), C = Color.white, T = .999f, Last = 1, Size = 3 });
+            shines.Add(new Shine { At = new Vector2(-2000, -2000), C = Color.white, T = .999f, Last = 1, Size = 3, Wide = W, Of = free.Peek() });
             teach = new VisualElement { pickingMode = PickingMode.Ignore };
             Ui.Place(teach, 0, 0);
             Ui.Size(teach, 1280, 180);
@@ -168,6 +172,13 @@ namespace Drakepg
             }
         }
 
+        /// <summary>The two halves of a four-cornered piece.</summary>
+        static void Four(MeshWriteData mesh, int a, int b, int c, int d)
+        {
+            mesh.SetNextIndex((ushort)a); mesh.SetNextIndex((ushort)b); mesh.SetNextIndex((ushort)c);
+            mesh.SetNextIndex((ushort)a); mesh.SetNextIndex((ushort)c); mesh.SetNextIndex((ushort)d);
+        }
+
         static readonly float[] FlashOut = { 0, 0, 2 }, FlashLit = { .74f, .5f, 0 };
         static void Flash(MeshGenerationContext ctx, Vector2 mid, Vector2 half, float a)
         {
@@ -176,12 +187,12 @@ namespace Drakepg
                 for (int i = 0; i < 4; i++)
                     mesh.SetNextVertex(new Vertex { position = new Vector3(mid.x + (i == 0 || i == 3 ? -1 : 1) * (half.x + FlashOut[k]), mid.y + (i < 2 ? -1 : 1) * (half.y + FlashOut[k]), Vertex.nearZ),
                         tint = new Color(1, 1, 1, a * FlashLit[k]) });
-            foreach (int v in new[] { 0, 1, 2, 0, 2, 3 }) mesh.SetNextIndex((ushort)v);
+            Four(mesh, 0, 1, 2, 3);
             for (int i = 0; i < 4; i++)
             {
                 int j = (i + 1) % 4;
                 // The edge, from the inside out, in the same turn as the middle.
-                foreach (int v in new[] { 4 + i, 8 + i, 8 + j, 4 + i, 8 + j, 4 + j }) mesh.SetNextIndex((ushort)v);
+                Four(mesh, 4 + i, 8 + i, 8 + j, 4 + j);
             }
         }
 
@@ -204,14 +215,64 @@ namespace Drakepg
                 for (int i = 0; i < Round; i++)
                 {
                     int j = (i + 1) % Round, a0 = k * Round + i, a1 = k * Round + j, b0 = a0 + Round, b1 = a1 + Round;
-                    foreach (int v in new[] { a0, b0, b1, a0, b1, a1 }) mesh.SetNextIndex((ushort)v);
+                    Four(mesh, a0, b0, b1, a1);
                 }
         }
 
         void Light(Shine s)
         {
             shines.Add(s);
-            light.BringToFront();
+            raise = true;
+        }
+        /// <summary>There is a new light: it, and over it the pressed blocks, come to the front with the next Step.</summary>
+        bool raise;
+
+        /// <summary>Every block a fight can need is made before it begins: the whole row one hero's, and three of his on their way out. A round one for each who has
+        /// one. Each of them is drawn once, unseen, all the forms of a block among them.</summary>
+        void Ahead()
+        {
+            foreach (var h in fight.Heroes)
+            {
+                int there = 0;
+                foreach (var t in tiles) if (t.Kind == h.Kind && t.Disc == null) there++;
+                for (int i = 0; there + i < RoadFight.Places + 3; i++)
+                {
+                    var t = New(h.Kind, false);
+                    // Alone, the two halves of two, the three of three; pointed at and not.
+                    int form = i % 6;
+                    t.Piece.Of = form == 0 ? 1 : form < 3 ? 2 : 3;
+                    t.Piece.Set(h.Kind, form == 0 || form == 1 || form == 3, form == 0 || form == 2 || form == 5, false, (i + i / 6) % 2 == 0 ? 2 : 3.5f);
+                    Hide(t);
+                }
+                if (h.Steps <= 0) continue;
+                var round = New(h.Kind, true);
+                round.Disc.Lit = true;
+                Hide(round);
+            }
+        }
+
+        /// <summary>He is free: not seen, out of the picture, and not among those the pointer finds. Not display None: with that he would be laid out and drawn anew
+        /// each time he comes back.</summary>
+        void Hide(Tile t)
+        {
+            t.Box.style.opacity = 0;
+            t.Box.style.translate = new Translate(-2000, 0);
+            free.Push(t);
+        }
+
+        Tile New(int kind, bool round)
+        {
+            var t = new Tile { Kind = kind, Box = new VisualElement { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform } };
+            Ui.Place(t.Box, Left, Top);
+            Ui.Size(t.Box, W, H);
+            if (round) t.Disc = new RoadRound(t.Box, 0, 0, W, H, kind);
+            else
+            {
+                t.Piece = new PaperPiece(t.Box, 0, 0, W, H, kind);
+                new ClimbMask(t.Box, W * .5f, H * .5f, 64, kind) { OnBlock = true };
+            }
+            Add(t.Box);
+            return t;
         }
 
         Tile Make(RoadBlock b, float x)
@@ -225,21 +286,8 @@ namespace Drakepg
                 keep.Remove(t);
                 free.Clear();
                 foreach (var f in keep) free.Push(f);
-                t.Box.style.display = DisplayStyle.Flex;
             }
-            else
-            {
-                t = new Tile { Kind = kind, Box = new VisualElement { pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform } };
-                Ui.Place(t.Box, Left, Top);
-                Ui.Size(t.Box, W, H);
-                Add(t.Box);
-                if (b.Round) t.Disc = new RoadRound(t.Box, 0, 0, W, H, kind);
-                else
-                {
-                    t.Piece = new PaperPiece(t.Box, 0, 0, W, H, kind);
-                    new ClimbMask(t.Box, W * .5f, H * .5f, 64, kind) { OnBlock = true };
-                }
-            }
+            else t = New(kind, b.Round);
             t.Id = b.Id;
             t.Seat = b.Seat;
             t.X = x;
@@ -328,11 +376,17 @@ namespace Drakepg
             Hovered = At(this.WorldToLocal(RuntimePanelUtils.ScreenToPanel(panel, new Vector2(s.x, Screen.height - s.y))));
         }
 
+        bool Lies(int id)
+        {
+            foreach (var t in tiles) if (t.Id == id) return true;
+            return false;
+        }
+
         public void Step(float dt)
         {
-            // What came, what went.
+            // What came, what went. (Asked in every picture: nothing is made for the asking.)
             foreach (var b in fight.Row)
-                if (!tiles.Exists(t => t.Id == b.Id))
+                if (!Lies(b.Id))
                     tiles.Add(Make(b, Mathf.Max(Pitch * RoadFight.Places + 40, tiles.Count > 0 ? tiles[tiles.Count - 1].X + Pitch * 1.15f : 0)));
             for (int i = tiles.Count - 1; i >= 0; i--)
             {
@@ -344,7 +398,9 @@ namespace Drakepg
                 t.Tilt = (t.Id % 2 == 0 ? 1 : -1) * 18;
                 leaving.Add(t);
             }
-            tiles.Sort((a, b) => fight.IndexOf(a.Id).CompareTo(fight.IndexOf(b.Id)));
+            // As they lie in the fight's row; most of the time they do already.
+            for (int i = 1; i < tiles.Count; i++)
+                for (int j = i; j > 0 && fight.IndexOf(tiles[j].Id) < fight.IndexOf(tiles[j - 1].Id); j--) (tiles[j - 1], tiles[j]) = (tiles[j], tiles[j - 1]);
             Look();
             int over = Hovered != 0 ? fight.PieceAt(fight.IndexOf(Hovered)).start : -1;
             for (int i = 0; i < tiles.Count; i++)
@@ -402,8 +458,7 @@ namespace Drakepg
                 if (t.Gone >= 1)
                 {
                     leaving.RemoveAt(i);
-                    t.Box.style.display = DisplayStyle.None;
-                    free.Push(t);
+                    Hide(t);
                     continue;
                 }
                 if (t.Cast)
@@ -413,7 +468,6 @@ namespace Drakepg
                     t.Box.style.translate = new Translate(t.From.x + t.Tilt * big, t.From.y - 16 * go);
                     t.Box.style.scale = new Scale(Vector3.one * (1 + big));
                     t.Box.style.opacity = 1 - u * u;
-                    t.Box.BringToFront();
                 }
                 else
                 {
@@ -421,6 +475,13 @@ namespace Drakepg
                     t.Box.style.rotate = new Rotate(new Angle(t.Tilt * u));
                     t.Box.style.opacity = 1 - u;
                 }
+            }
+            if (raise)
+            {
+                // Once for a press, not every frame: whoever is taken to the front is laid out and drawn anew. The left one of a piece lies on top.
+                raise = false;
+                light.BringToFront();
+                for (int i = leaving.Count - 1; i >= 0; i--) if (leaving[i].Cast) leaving[i].Box.BringToFront();
             }
             if (shines.Count > 0)
             {

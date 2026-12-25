@@ -71,7 +71,7 @@ namespace Drakepg
 
         static IEnumerator Loop(string path, int repeats, int cap)
         {
-            int previous = Application.targetFrameRate;
+            int previous = Application.targetFrameRate, sync = QualitySettings.vSyncCount;
             var frames = new List<Frame>(4096*repeats);
             var wait = new WaitForEndOfFrame();
             var gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory,"GC Allocated In Frame");
@@ -83,7 +83,7 @@ namespace Drakepg
                     Status = pass==0 ? "Warm-up" : "Run "+pass+" of "+repeats;
                     var screen = new MaskClimbScreen(new MaskClimb(12));
                     GameRoot.I.Go(screen,0);
-                    if (cap!=0) Application.targetFrameRate=cap;
+                    if (cap!=0) { QualitySettings.vSyncCount=0; Application.targetFrameRate=cap; }
                     yield return new WaitForSecondsRealtime(.8f);
                     // Measure full end-to-end intervals. The current frame's tick may already be over.
                     yield return wait;
@@ -129,6 +129,7 @@ namespace Drakepg
                 active=false;
                 gc.Dispose();
                 Application.targetFrameRate=previous;
+                QualitySettings.vSyncCount=sync;
                 if (GameRoot.I?.Screen is MaskClimbScreen) GameRoot.I.Go(new MaskClimbScreen(),0);
             }
         }

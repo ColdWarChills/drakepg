@@ -47,7 +47,8 @@ namespace Drakepg
         const double Drift = 0.08;
         /// <summary>Drifted renders kept per drifting sound (the web rolls v freely; these are the bucket centers).</summary>
         const int DriftSteps = 5;
-        const int Voices = 8;
+        /// <summary>So many sounds at once: with 8 the boom of a big skill was cut off by the small ones that follow it (the project has 32 real voices).</summary>
+        const int Voices = 20;
         /// <summary>Recorded takes looked up per sound: &lt;name&gt;, &lt;name&gt;_2 ... &lt;name&gt;_9.</summary>
         const int MaxTakes = 9;
 

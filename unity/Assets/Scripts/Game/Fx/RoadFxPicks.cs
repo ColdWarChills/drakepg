@@ -37,28 +37,20 @@ namespace Drakepg
 
         // --- Stone, "Comes back": the block that stopped the blow is his again ---
 
-        sealed class Homing { public CutPiece Card, Tail; public SpriteRenderer Face; public Vector2 From, To, Last; public float T; }
+        sealed class Homing { public CutPiece Card, Tail; public SpriteRenderer Face; public Vector2 From, To, Slip, Last; public System.Func<Vector2> Goal; public float T; }
         readonly List<Homing> homing = new List<Homing>();
         /// <summary>Seconds it is on its way.</summary>
         public const float HomeIn = .5f;
 
-        /// <summary>It leaves the wall as a card and flies to its place in the row. `to`: where that is, stage px.</summary>
-        public void Back(Vector2 to)
+        /// <summary>It leaves the wall as a card and flies to its place in the row. `to`: where that is now, stage px (the view goes on meanwhile).</summary>
+        public void Back(System.Func<Vector2> to)
         {
             var at = new Vector2(wallAt + 36, RoadStage.Floor - 110);
-            var c = new Homing { From = at, To = to, Last = at };
+            var c = new Homing { From = at, Goal = to, To = to(), Last = at };
             c.Tail = Hold(Raise(PaperShape.Streak, at.x, at.y, 15, RockInk, 1, Before + 70, turn: 90, more: new Vector4(190, 0)));
             c.Card = Hold(Raise(PaperShape.Card, at.x, at.y, 60, Stones, 1, Before + 72, 46, more: new Vector4(1, 0), up: 0));
             var face = Block();
-            if (face != null)
-            {
-                c.Face = new GameObject("block face").AddComponent<SpriteRenderer>();
-                c.Face.transform.SetParent(world, false);
-                c.Face.sprite = face;
-                c.Face.sharedMaterial = Fx.AlphaMaterial;
-                c.Face.sortingOrder = Before + 73;
-                Fx.BindTexture(c.Face);
-            }
+            if (face != null) c.Face = Put(face, Before + 73);
             homing.Add(c);
             Sfx.Play("deal", 1.25f);
         }
@@ -87,15 +79,21 @@ namespace Drakepg
                 {
                     c.Card.Kill();
                     c.Tail.Drop(.06f);
-                    if (c.Face != null) Object.Destroy(c.Face.gameObject);
+                    Stow(c.Face);
                     homing.RemoveAt(i);
                     Sfx.Play("join", 1.1f);
                     continue;
                 }
+                // Its place goes along with the view at once; when the row closes up beside it (a whole block in one frame) it swings over there.
+                var goal = c.Goal();
+                if ((goal - c.To).sqrMagnitude > 60 * 60) c.Slip += c.To - goal;
+                c.To = goal;
+                c.Slip *= Mathf.Exp(-dt * 18);
+                goal += c.Slip;
                 // Up out of the wall, over once, and down.
                 float s = t < .45f ? .42f * (1 - (1 - t / .45f) * (1 - t / .45f)) : .42f + .58f * Mathf.Pow((t - .45f) / .55f, 1.8f), v = 1 - s;
-                Vector2 a = c.From + new Vector2(-30, -260), b = new Vector2(c.To.x, Mathf.Min(c.From.y, c.To.y) - 240);
-                var at = v * v * v * c.From + 3 * v * v * s * a + 3 * v * s * s * b + s * s * s * c.To;
+                Vector2 a = c.From + new Vector2(-30, -260), b = new Vector2(goal.x, Mathf.Min(c.From.y, goal.y) - 240);
+                var at = v * v * v * c.From + 3 * v * v * s * a + 3 * v * s * s * b + s * s * s * goal;
                 float over = Mathf.Cos(Mathf.Clamp01(t / .62f) * 2 * Mathf.PI), grow = Mathf.Lerp(.45f, 1, Mathf.Clamp01(t / .18f)), turn = 10 * Mathf.Sin(t * 5);
                 var way = at - c.Last;
                 c.Last = at;
@@ -149,6 +147,8 @@ namespace Drakepg
             if (fight.Rolling.Count == 0) return;
             var r = fight.Rolling[fight.Rolling.Count - 1];
             var w = new Wheel { Of = r, Last = (float)r.X0 };
+            // The rules tell of it in the very tick the wall ends: it still stands here (StepWall comes later in the frame; the great one bursts there).
+            if (wall.Count > 0 && wallOf < RoadFight.Round) Sink(.16f);
             if (time - sunkAt < .15f)
                 foreach (var (p, _) in sunk)
                     if (p.Alive) { p.Held = true; w.Parts.Add((p, p.At, p.Size)); }
@@ -442,23 +442,26 @@ namespace Drakepg
         // Where they stick (parts of its height from its feet's middle) and how they point, degrees.
         static readonly Vector3[] Spots = { new Vector3(-.16f, .56f, -12), new Vector3(-.02f, .70f, -36), new Vector3(-.20f, .34f, 12), new Vector3(.10f, .50f, -24), new Vector3(-.06f, .42f, -2) };
         static Sprite shaft;
+        static readonly float[] Vane = { -70, 17, -36, 17, -24, 3, -56, 3 };
+        /// <summary>An arrow whose head is in something: only what sticks out of it, its end there.</summary>
+        static Sprite ShaftArt => shaft ??= Snip(156, 52, 78, new Vector2(1, .5f), p =>
+        {
+            var c = Color.clear;
+            // The stick, and two blue vanes that lean back at its end.
+            float stick = Mathf.Max(Mathf.Abs(p.y) - 3.5f, -66 - p.x), vane = Outside(new Vector2(p.x, Mathf.Abs(p.y)), Vane);
+            Lay(ref c, Line, Mathf.Min(stick, vane) - 6);
+            Lay(ref c, 0xd9a45c, stick);
+            Divide(p.y);
+            Lay(ref c, p.y > 0 ? 0x7cc4ff : 0x2b78d8, vane);
+            return c;
+        }, 1.1f);
         // Each has a child: the dark of the hole it went in by, there only while it sticks in a monster.
         readonly Stack<SpriteRenderer> spare = new Stack<SpriteRenderer>();
         static void Hole(SpriteRenderer a, bool shows) => a.transform.GetChild(0).gameObject.SetActive(shows);
 
-        /// <summary>An arrow whose head is in something: only what sticks out of it, its end there.</summary>
+        /// <summary>One of those that lie ready, or a new one.</summary>
         SpriteRenderer Shaft()
         {
-            shaft ??= Snip(156, 52, 78, new Vector2(1, .5f), p =>
-            {
-                var c = Color.clear;
-                // The stick, and two blue vanes that lean back at its end.
-                float stick = Mathf.Max(Mathf.Abs(p.y) - 3.5f, -66 - p.x), vane = Outside(new Vector2(p.x, Mathf.Abs(p.y)), -70, 17, -36, 17, -24, 3, -56, 3);
-                Lay(ref c, Line, Mathf.Min(stick, vane) - 6);
-                Lay(ref c, 0xd9a45c, stick);
-                Lay(ref c, p.y > 0 ? 0x7cc4ff : 0x2b78d8, vane);
-                return c;
-            });
             while (spare.Count > 0)
             {
                 var had = spare.Pop();
@@ -468,8 +471,13 @@ namespace Drakepg
                 had.color = Color.white;
                 return had;
             }
+            return NewShaft();
+        }
+
+        static SpriteRenderer NewShaft()
+        {
             var a = new GameObject("quill").AddComponent<SpriteRenderer>();
-            a.sprite = shaft;
+            a.sprite = ShaftArt;
             a.sharedMaterial = Fx.AlphaMaterial;
             Fx.BindTexture(a);
             var hole = new GameObject("hole").AddComponent<SpriteRenderer>();
@@ -623,18 +631,28 @@ namespace Drakepg
         Vector2 Way(Flying v, RoadShot s)
         {
             float u = Mathf.Clamp01((float)(s.T / s.Time));
-            // On to another one from where it is, not from the flower once more.
-            if (s.Look == RoadLook.Seed) { if (s.T < v.Was) v.Off = Vector2.zero; v.Was = s.T; }
-            if (s.Look != RoadLook.RainArrow) return Place(s) + v.Off * Leaving(s);
-            if (s.T < v.Was) { v.From = v.Last; v.Straight = true; }
+            // On to another one: the rules begin a new way, and it goes on from where it was drawn last, not from the weapon once more.
+            bool anew = s.T < v.Was;
+            float was = (float)(v.Was / s.Time);
             v.Was = s.T;
+            if (s.Look != RoadLook.RainArrow)
+            {
+                if (anew) v.Off = v.Last - new Vector2((float)s.X0, RoadStage.Floor - (float)s.Y0);
+                return Place(s) + v.Off * Leaving(s);
+            }
+            if (anew) { v.From = v.Last; v.Straight = true; }
             var to = new Vector2((float)s.X1, RoadStage.Floor - (float)s.Y1);
             // Whoever it was meant for has fallen: from where it is on to the next one.
             if (v.Straight) return Vector2.Lerp(v.From, to, u);
-            const float up = .34f, sky = -110;
+            // It turns round so far over the upper edge of the view that its streak is out of it too.
+            const float up = .34f;
+            float sky = Sky != null ? Mathf.Min(-110, Sky() - 220) : -110;
             if (u < up) { float a = u / up; return v.From + new Vector2(Mathf.Lerp(20, 260, v.Beside) * a, (sky - v.From.y) * a); }
             float d = (u - up) / (1 - up);
-            return Vector2.Lerp(new Vector2(to.x - Mathf.Lerp(90, 230, v.Beside), sky), to, d);
+            var top = new Vector2(to.x - Mathf.Lerp(90, 230, v.Beside), sky);
+            // Up there it is set over to where it comes down, already pointing that way.
+            if (was < up) v.Last = top + top - to;
+            return Vector2.Lerp(top, to, d);
         }
 
         /// <summary>A shot of one of the cards leaves: a green thorn off the one who had no need of the health, an arrow of the rain.</summary>

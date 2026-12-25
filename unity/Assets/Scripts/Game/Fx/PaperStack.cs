@@ -123,10 +123,28 @@ namespace Drakepg
             }
         }
 
-        public PaperStack(Transform world)
+        /// <summary>`ahead`: so many pieces are made now, so that none has to be in the middle of a blow.</summary>
+        public PaperStack(Transform world, int ahead = 0)
         {
             root = new GameObject("paper stacks").transform;
             root.SetParent(world, false);
+            if (ahead <= 0 || !Ready) return;
+            var made = new MeshRenderer[ahead];
+            for (int i = 0; i < ahead; i++)
+            {
+                made[i] = Make();
+                made[i].enabled = false;
+            }
+            // The first one made is the first one taken, as if they were made one after the other.
+            for (int i = ahead - 1; i >= 0; i--) free.Push(made[i]);
+        }
+
+        MeshRenderer Make()
+        {
+            var go = new GameObject("piece");
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = quad;
+            return go.AddComponent<MeshRenderer>();
         }
 
         public int Count => live.Count;
@@ -141,13 +159,7 @@ namespace Drakepg
                     if (!live[i].Held) { Free(live[i]); live.RemoveAt(i); break; }
             if (p.Seed == 0) p.Seed = Random.Range(1f, 60f);
             p.R = free.Count > 0 ? free.Pop() : null;
-            if (p.R == null)
-            {
-                var go = new GameObject("piece");
-                go.transform.SetParent(root, false);
-                go.AddComponent<MeshFilter>().sharedMesh = quad;
-                p.R = go.AddComponent<MeshRenderer>();
-            }
+            if (p.R == null) p.R = Make();
             p.R.sharedMaterial = p.Shape >= PaperShape.Spikes ? inkMaterials[p.Shape >= PaperShape.Blast ? 1 : 0] : materials[p.Shape >= PaperShape.Slit ? 2 : p.Shape >= PaperShape.Crystals ? 1 : 0];
             p.Live = true;
             live.Add(p);
@@ -265,17 +277,16 @@ namespace Drakepg
             var t = p.R.transform;
             // A cut turns in the floor's plane (the shader does that); a raised piece turns on the screen. A sight turns in the
             // shader too, so its shade stays where it falls.
+            // (Neither the stack nor the screen's world is ever moved: a place under them is a place in the world.)
             bool lies = cut && p.Shape != PaperShape.Shafts || p.Flat < 1 || p.Shape == PaperShape.Sight;
             if (lies || p.Turn == 0)
             {
-                t.position = Design.World(p.At.x + ox, p.At.y - oy);
-                t.localRotation = Quaternion.identity;
+                t.SetLocalPositionAndRotation(Design.World(p.At.x + ox, p.At.y - oy), Quaternion.identity);
             }
             else
             {
                 float c = Mathf.Cos(turn), s = Mathf.Sin(turn);
-                t.position = Design.World(p.At.x + ox * c - oy * s, p.At.y - (ox * s + oy * c));
-                t.localRotation = Quaternion.Euler(0, 0, p.Turn);
+                t.SetLocalPositionAndRotation(Design.World(p.At.x + ox * c - oy * s, p.At.y - (ox * s + oy * c)), Quaternion.Euler(0, 0, p.Turn));
             }
             t.localScale = new Vector3(w, h, 1) / Design.PixelsPerUnit;
             for (int i = 0; i < Sheets; i++) inks[i] = p.Inks != null && p.Inks.Length > 0 ? (Vector4)p.Inks[Mathf.Min(i, p.Inks.Length - 1)] : Vector4.one;

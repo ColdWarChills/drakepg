@@ -22,6 +22,8 @@ namespace Drakepg
             /// <summary>Held: burns until Drop; its place is set by whoever holds it.</summary>
             public bool Held;
             internal float Now;
+            /// <summary>Its number: of two that burn alike the older one keeps its place.</summary>
+            internal int Born;
             /// <summary>Let go: it dies down in `seconds`.</summary>
             public void Drop(float seconds = .18f)
             {
@@ -35,6 +37,7 @@ namespace Drakepg
         sealed class Wave { public Vector2 At; public float High, From, To, Wide, Age, Life; public bool Pit; }
         sealed class Run { public Vector2 At; public Color Colour; public float Power, From, To, Wide, Age, Life; }
 
+        static int births;
         static readonly List<Lamp> lamps = new List<Lamp>();
         static readonly List<Wave> waves = new List<Wave>();
         static readonly List<Run> runs = new List<Run>();
@@ -88,7 +91,7 @@ namespace Drakepg
         /// <summary>A flare: up in `rise`, gone after `life`.</summary>
         public static Lamp Flash(Vector2 at, Color colour, float power, float reach, float life, float high = 50, float rise = .03f)
         {
-            var l = new Lamp { At = at, Colour = colour, Power = power, Reach = reach, Life = life, High = high, Rise = rise };
+            var l = new Lamp { At = at, Colour = colour, Power = power, Reach = reach, Life = life, High = high, Rise = rise, Born = births++ };
             lamps.Add(l);
             return l;
         }
@@ -100,6 +103,9 @@ namespace Drakepg
             l.Held = true;
             return l;
         }
+
+        /// <summary>A place is free for one more wave: nothing has to be taken away for it.</summary>
+        public static bool Room => waves.Count < Waves;
 
         /// <summary>A ring that runs out through the sheets: `high` sheets at its start, from `from` to `to` px wide.</summary>
         public static void Ripple(Vector2 at, float high, float to, float wide, float life, float from = 0, float wait = 0) =>
@@ -129,11 +135,33 @@ namespace Drakepg
             Send();
         }
 
+        /// <summary>How high it stands now, in sheets.</summary>
+        static float Height(Wave w)
+        {
+            float u = Mathf.Clamp01(w.Age / w.Life);
+            // A pit: down in a blink, back up with a little give past level.
+            if (w.Pit) return w.High * (w.Age < 0 ? 0 : w.Age < .05f ? w.Age / .05f : Mathf.Cos((u - .05f / w.Life) * 7.5f) * Mathf.Pow(1 - u, 2.2f));
+            return w.Age < 0 ? 0 : w.High * Mathf.Min(1, w.Age / .04f) * Mathf.Pow(1 - u, 1.4f);
+        }
+
+        /// <summary>The one nobody will miss: the lowest now. One that has only just begun counts as high as it is going to be.</summary>
+        static int Weakest()
+        {
+            int least = 0;
+            float low = float.MaxValue;
+            for (int i = 0; i < waves.Count; i++)
+            {
+                float high = Mathf.Abs(waves[i].Age < .05f ? waves[i].High : Height(waves[i]));
+                if (high < low) { low = high; least = i; }
+            }
+            return least;
+        }
+
         static void Send()
         {
-            // The strongest few of each; the rest wait (a late chain keeps its newest).
-            if (lamps.Count > Lamps) lamps.Sort((a, b) => b.Now.CompareTo(a.Now));
-            while (waves.Count > Waves) waves.RemoveAt(0);
+            // The strongest few of each; the rest wait (of the light that runs out a late chain keeps its newest).
+            if (lamps.Count > Lamps) lamps.Sort((a, b) => a.Now == b.Now ? a.Born.CompareTo(b.Born) : b.Now.CompareTo(a.Now));
+            while (waves.Count > Waves) waves.RemoveAt(Weakest());
             while (runs.Count > Runs) runs.RemoveAt(0);
             int n = Mathf.Min(Lamps, lamps.Count);
             for (int i = 0; i < n; i++)
@@ -148,16 +176,14 @@ namespace Drakepg
                 float u = Mathf.Clamp01(w.Age / w.Life);
                 if (w.Pit)
                 {
-                    // Down in a blink, back up with a little give past level.
-                    float press = w.Age < 0 ? 0 : w.Age < .05f ? w.Age / .05f : Mathf.Cos((u - .05f / w.Life) * 7.5f) * Mathf.Pow(1 - u, 2.2f);
                     waveAt[i] = new Vector4(w.At.x, w.At.y, w.To * (.7f + .3f * Mathf.Min(1, u * 5)), 0);
-                    waveOf[i] = new Vector4(w.High * press, 1, 0, 0);
+                    waveOf[i] = new Vector4(Height(w), 1, 0, 0);
                 }
                 else
                 {
                     float go = 1 - Mathf.Pow(1 - u, 2.1f);
                     waveAt[i] = new Vector4(w.At.x, w.At.y, Mathf.Lerp(w.From, w.To, go), w.Wide * (.75f + .7f * u));
-                    waveOf[i] = new Vector4(w.Age < 0 ? 0 : w.High * Mathf.Min(1, w.Age / .04f) * Mathf.Pow(1 - u, 1.4f), 0, 0, 0);
+                    waveOf[i] = new Vector4(Height(w), 0, 0, 0);
                 }
             }
             for (int i = 0; i < runs.Count; i++)

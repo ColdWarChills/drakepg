@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
+using UnityEngine.Profiling;
 using UnityEngine.UIElements;
 
 namespace Drakepg
@@ -33,14 +34,25 @@ namespace Drakepg
             this.world = world;
             Fight = fight;
             Stage = new RoadStage(world, lead, place, fight.Yard);
-            Fx = new RoadFx(world, fight, RoadStage.Look(place)) { Find = FoeOf };
+            Fx = new RoadFx(world, fight, RoadStage.Look(place)) { Find = FoeOf, Sky = () => Stage.Middle - 360 / Stage.Zoom };
         }
 
-        /// <summary>Where the bars and the numbers are written: the bars under everything else, the numbers over it.</summary>
-        public void Write(VisualElement bars, VisualElement layer)
+        /// <summary>Where the bars and the numbers are written: the bars under everything else, the numbers over it. So many of both, and of the signs, are made at
+        /// once behind the black: a skill that hits a whole crowd would make them all in one picture.</summary>
+        public void Write(VisualElement bars, VisualElement layer, int numbers = 12, int ready = 4)
         {
             hud = bars;
             Numbers = new RoadNumbers(layer);
+            Numbers.Ahead(numbers);
+            for (int i = 0; i < ready; i++)
+            {
+                var b = new RoadBar(hud, 64, 7) { On = false };
+                b.Set(1, RoadBar.Foe, 0);
+                spare.Add(b);
+            }
+            foreach (var h in Fight.Heroes) if (Fight.Stop.Shrugs(h.Kind)) dull.Add(h.Kind);
+            Fx.First(new Vector2(Fight.Heroes.Count > 0 ? (float)Fight.Heroes[0].X : 0, RoadStage.Floor - 60));
+            if (dull.Count > 0) for (int i = 0; i < 4; i++) Rest(Tag());
         }
 
         /// <summary>He stands on the road from now on.</summary>
@@ -60,6 +72,8 @@ namespace Drakepg
         /// <summary>One of each kind behind the black, so that no kind is built for the first time while they fight.</summary>
         public void Ahead(IEnumerable<int> kinds, float x)
         {
+            Fx.Ahead();
+            RoadFoe.Ahead(world, Fight.Stop);
             foreach (int k in kinds)
             {
                 var one = new RoadFoe(world, new RoadUnit { Kind = k, Of = RoadKits.Foes[k], X = x, Wide = RoadKits.Foes[k].Wide, Hp = 1, MaxHp = 1 }, Fx);
@@ -68,7 +82,11 @@ namespace Drakepg
             }
         }
 
-        public RoadHero HeroOf(int id) => Heroes.Find(h => h.Of.Id == id);
+        public RoadHero HeroOf(int id)
+        {
+            foreach (var h in Heroes) if (h.Of.Id == id) return h;
+            return null;
+        }
         public RoadFoe FoeOf(int id) => foeOf.TryGetValue(id, out var f) ? f : null;
 
         void Gone(int i)
@@ -108,18 +126,27 @@ namespace Drakepg
         /// <summary>The rules go on by `dt` seconds, and what happened is shown.</summary>
         public void Play(float dt)
         {
+            Profiler.BeginSample("road rules");
             Fight.Step(dt);
+            Profiler.EndSample();
+            Profiler.BeginSample("road events");
             Meet();
             foreach (var e in Fight.Events) Tell(e);
             Fight.Events.Clear();
+            Profiler.EndSample();
         }
 
         /// <summary>Everybody as he is now. `seat`: whose block the pointer is on; `lead`: what the view follows.</summary>
         public void Draw(float dt, int seat, float lead)
         {
+            Profiler.BeginSample("road heroes");
             foreach (var h in Heroes) h.Step(dt, h.Of.Seat == seat);
+            Profiler.EndSample();
+            Profiler.BeginSample("road stage");
             if (Fight.Boss != null) Stage.Giant((float)Fight.Boss.X, lead, !Fight.Boss.Walking && Fight.Boss.Ice <= 0);
             Stage.Step(dt, lead);
+            Profiler.EndSample();
+            Profiler.BeginSample("road foes");
             // New figures are built well before they come into sight, one a frame at most.
             bool built = false;
             foreach (var f in Foes)
@@ -134,9 +161,14 @@ namespace Drakepg
                 f.Lit = Aimed.Contains(f.Of.Id);
                 f.Step(dt, Stage.Sees((float)f.Of.X, 260));
             }
+            Profiler.EndSample();
+            Profiler.BeginSample("road effects");
             Fx.Step(dt, Heroes);
+            Profiler.EndSample();
+            Profiler.BeginSample("road numbers");
             Numbers?.Step(dt, Stage);
             if (hud != null) StepBars(dt);
+            Profiler.EndSample();
         }
 
         /// <summary>The screen is left.</summary>
@@ -202,7 +234,7 @@ namespace Drakepg
                     }
                     break;
                 // The cards of the third level (RoadFxPicks.cs).
-                case RoadCue.Back: Fx.Back(Place(e.Who)); break;
+                case RoadCue.Back: Comes(e.Who); break;
                 case RoadCue.Rolls: Fx.Rolls(); break;
                 case RoadCue.Struck: if (foe != null) Fx.Struck(foe); break;
                 case RoadCue.Shards: Fx.Shards((float)e.X); break;
@@ -221,6 +253,16 @@ namespace Drakepg
                 case RoadCue.Slammed: Fx.Slammed((float)e.X, e.Size, (float)e.Amount); break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
+        }
+
+        /// <summary>That block flies back to its place in the row, wherever that is by then: the view goes on meanwhile. Pressed while it still flies it has none any more, and it goes on to the last one.</summary>
+        void Comes(int block)
+        {
+            var to = Place(block);
+            // On the heroes' page only as long as the same one stands there: the view runs on to the next, his block stays behind with him.
+            var who = Fight.Stands;
+            double stood = Fight.Yard ? who.X : 0;
+            Fx.Back(() => (Fight.Yard ? Fight.Stands == who && who.X == stood : Fight.IndexOf(block) >= 0) ? to = Place(block) : to);
         }
 
         /// <summary>Where a block lies in the row (Ui/RoadRow.cs), stage px; on the heroes' page his single one, on the board (Ui/RoadSkillSheet.cs).</summary>
@@ -251,28 +293,28 @@ namespace Drakepg
         readonly List<int> gone = new List<int>();
         /// <summary>Over every big one that resists one of those who go: the sign and whose blows it resists. The giant's is on his own board (RoadWay).</summary>
         readonly Dictionary<int, VisualElement> tags = new Dictionary<int, VisualElement>();
-        List<int> dull;
+        readonly Stack<VisualElement> spareTags = new Stack<VisualElement>();
+        readonly List<int> dull = new List<int>();
+        VisualElement Tag() => RoadResist.Plate(hud, 180, 0, null, dull, 24);
+        // Not display None: with that it would be laid out and drawn anew each time it comes back.
+        static void Hide(VisualElement tag) { tag.style.opacity = 0; tag.style.translate = new Translate(-2000, 0); }
+        void Rest(VisualElement tag) { Hide(tag); spareTags.Push(tag); }
 
         void StepTags()
         {
-            if (dull == null)
-            {
-                dull = new List<int>();
-                foreach (var h in Fight.Heroes) if (Fight.Stop.Shrugs(h.Kind)) dull.Add(h.Kind);
-            }
             if (dull.Count == 0) return;
             gone.Clear();
             foreach (var kv in tags) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
-            foreach (int id in gone) { tags[id].RemoveFromHierarchy(); tags.Remove(id); }
+            foreach (int id in gone) { Rest(tags[id]); tags.Remove(id); }
             foreach (var f in Foes)
             {
                 var u = f.Of;
                 if (u.Kind != Fight.Stop.Hard || u.Down || u.Of.Boss || !f.Made) continue;
-                if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = RoadResist.Plate(hud, 180, 0, null, dull, 24);
+                if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = spareTags.Count > 0 ? spareTags.Pop() : Tag();
                 var at = Stage.Hud(f.Feet.x, f.Feet.y - f.Lift - f.Tall - 14);
-                bool seen = at.x > -60 && at.x < 1340;
-                t.style.display = seen ? DisplayStyle.Flex : DisplayStyle.None;
-                if (seen) t.style.translate = new Translate(at.x - 180, at.y - 40);
+                if (at.x <= -60 || at.x >= 1340) { Hide(t); continue; }
+                t.style.opacity = 1;
+                t.style.translate = new Translate(at.x - 180, at.y - 40);
             }
         }
 

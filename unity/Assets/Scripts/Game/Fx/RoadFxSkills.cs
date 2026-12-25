@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
-using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
 
 namespace Drakepg
@@ -57,6 +56,22 @@ namespace Drakepg
         }
         Rush rush;
 
+        // Those of the herd who are not running: made with the stage if Ram goes, then only switched on and off.
+        readonly Stack<SpriteRenderer> herd = new Stack<SpriteRenderer>();
+        SpriteRenderer OneMore()
+        {
+            var r = new GameObject("herd").AddComponent<SpriteRenderer>();
+            r.transform.SetParent(world, false);
+            return r;
+        }
+        /// <summary>He is out of the picture and waits for the next time; RoadHero.Like gives him everything anew.</summary>
+        void Rest(SpriteRenderer r)
+        {
+            r.enabled = false;
+            r.sprite = null;
+            herd.Push(r);
+        }
+
         void Storms(RoadHero h, int size)
         {
             if (rush != null) EndRush();
@@ -66,12 +81,8 @@ namespace Drakepg
             Shed(h.At.x, h.Floor - 14, 2 + 2 * big, -160, 320, clods, Form.Chip);
             if (size == RoadFight.Round)
             {
-                for (int i = 0; i < 6; i++)
-                {
-                    var r = new GameObject("herd").AddComponent<SpriteRenderer>();
-                    r.transform.SetParent(world, false);
-                    rush.Herd.Add(r);
-                }
+                // More than six only while the last herd is still running out of the picture.
+                for (int i = 0; i < Herds.Length; i++) rush.Herd.Add(herd.Count > 0 ? herd.Pop() : OneMore());
                 Shock(new Vector2(h.At.x, RoadStage.Floor), Ram, 3);
                 Sfx.Play("quake", 1);
                 Sfx.Play("boss_charge", 1.5f);
@@ -88,7 +99,7 @@ namespace Drakepg
             for (int i = strays.Count - 1; i >= 0; i--)
             {
                 var (r, left) = strays[i];
-                if (left <= 0 || r == null) { if (r != null) Object.Destroy(r.gameObject); strays.RemoveAt(i); continue; }
+                if (left <= 0 || r == null) { if (r != null) Rest(r); strays.RemoveAt(i); continue; }
                 strays[i] = (r, left - dt);
                 r.transform.position += new Vector3(2700 * dt / Design.PixelsPerUnit, 0, 0);
             }
@@ -153,7 +164,7 @@ namespace Drakepg
             foreach (var r in rush.Herd)
             {
                 if (r == null) continue;
-                if (r.enabled && r.sprite != null) strays.Add((r, .6f)); else Object.Destroy(r.gameObject);
+                if (r.enabled && r.sprite != null) strays.Add((r, .6f)); else Rest(r);
             }
             rush = null;
         }
@@ -281,7 +292,8 @@ namespace Drakepg
             if (sky)
             {
                 float x = to.x - Random.Range(20f, 130f);
-                Strike(new Vector2(x, -60), to, 21, .012f * jumps);
+                // From above the upper edge of the view, however far off it is seen.
+                Strike(new Vector2(x, Mathf.Min(-60, (Sky?.Invoke() ?? 0) - 40)), to, 21, .012f * jumps);
                 if (jumps++ < 7) Lay(PaperShape.Torn, new Vector2(to.x, RoadStage.Floor), 170, Cracked, .7f, 8, Random.Range(-26f, 26f), .04f, .3f);
                 return;
             }

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
-using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
 
 namespace Drakepg
@@ -17,13 +16,15 @@ namespace Drakepg
         /// <summary>The line round what is cut out here.</summary>
         const long Rim = Line;
 
-        /// <summary>A picture painted px by px (from its middle, y up), `wide` stage px across.</summary>
-        static Sprite Snip(int w, int h, float wide, Vector2 pivot, System.Func<Vector2, Color> ink)
+        /// <summary>A picture painted px by px (from its middle, y up), `wide` stage px across. `steep`: how much an edge's distance (Lay) changes
+        /// from one px to the next at most; with it whole squares no edge comes near are filled at once, the picture stays the same to the px.</summary>
+        static Sprite Snip(int w, int h, float wide, Vector2 pivot, System.Func<Vector2, Color> ink, float steep = 0)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "road snip", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, hideFlags = HideFlags.DontSave };
             var px = new Color[w * h];
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++) px[y * w + x] = ink(new Vector2(x + .5f - w * .5f, y + .5f - h * .5f));
+            int side = steep > 0 ? 16 : 1;
+            for (int y = 0; y < h; y += side)
+                for (int x = 0; x < w; x += side) Square(px, w, h, x, y, side, ink, steep);
             tex.SetPixels(px);
             tex.Apply(true, true);
             var s = Sprite.Create(tex, new Rect(0, 0, w, h), pivot, w / wide * Design.PixelsPerUnit, 0, SpriteMeshType.FullRect);
@@ -31,15 +32,49 @@ namespace Drakepg
             return s;
         }
 
+        // The square that is being painted: from its middle to its farthest px, how much an edge's distance may change on that way, and whether it
+        // is one colour so far.
+        static float room, slack;
+        static bool plain;
+
+        static void Square(Color[] px, int w, int h, int x, int y, int side, System.Func<Vector2, Color> ink, float steep)
+        {
+            if (x >= w || y >= h) return;
+            room = side > 1 ? side * .71f : 0;
+            slack = room * steep;
+            plain = true;
+            var c = ink(new Vector2(x + side * .5f - w * .5f, y + side * .5f - h * .5f));
+            if (side == 1) { px[y * w + x] = c; return; }
+            if (plain)
+            {
+                int right = Mathf.Min(w, x + side), top = Mathf.Min(h, y + side);
+                for (int j = y; j < top; j++)
+                    for (int i = x; i < right; i++) px[j * w + i] = c;
+                return;
+            }
+            side /= 2;
+            Square(px, w, h, x, y, side, ink, steep);
+            Square(px, w, h, x + side, y, side, ink, steep);
+            Square(px, w, h, x, y + side, side, ink, steep);
+            Square(px, w, h, x + side, y + side, side, ink, steep);
+        }
+
+        /// <summary>Here the picture changes without an edge of its own: `off` is how far away that is, px.</summary>
+        static void Divide(float off) { if (Mathf.Abs(off) <= slack) plain = false; }
+
         /// <summary>One more colour laid on: `off` is how far this spot is outside its edge, px.</summary>
         static void Lay(ref Color c, long ink, float off)
         {
-            float a = Mathf.Clamp01(.5f - off * .7f);
+            // Nearer than this it is mixed (below), or it might be somewhere in the square.
+            if (off < .72f + slack && off > -.72f - slack) plain = false;
+            float a = .5f - off * .7f;
             if (a <= 0) return;
-            Color i = Design.Hex(ink);
-            float had = c.a;
-            c = had <= .001f ? i : Color.Lerp(c, i, a);
-            c.a = Mathf.Max(had, a);
+            if (a > 1) a = 1;
+            // Design.Hex and Color.Lerp written out: it is asked some hundred thousand times.
+            float r = ((ink >> 16) & 0xff) / 255f, g = ((ink >> 8) & 0xff) / 255f, b = (ink & 0xff) / 255f;
+            if (c.a <= .001f) { c.r = r; c.g = g; c.b = b; }
+            else { c.r += (r - c.r) * a; c.g += (g - c.g) * a; c.b += (b - c.b) * a; }
+            if (a > c.a) c.a = a;
         }
 
         /// <summary>How far a spot is from the line between two others.</summary>
@@ -48,6 +83,9 @@ namespace Drakepg
             var d = b - a;
             return (p - a - d * Mathf.Clamp01(Vector2.Dot(p - a, d) / Mathf.Max(.001f, d.sqrMagnitude))).magnitude;
         }
+
+        /// <summary>Mathf.Atan2, four times as fast here (in this Mono Math.Atan2 costs more than all the rest of a px).</summary>
+        static float Angle(float y, float x) => x == 0 ? Mathf.Atan2(y, x) : (float)(System.Math.Atan((double)y / x) + (x > 0 ? 0 : y < 0 ? -System.Math.PI : System.Math.PI));
 
         const long Iron = 0x6d7894, Steel = 0xc6d0e4;
         static Sprite link, linkSide, hookArt, cord, floater, stemArt, smallHead, sunHead;
@@ -61,7 +99,7 @@ namespace Drakepg
             Lay(ref c, Iron, d);
             Lay(ref c, Steel, Mathf.Max(d, -p.y - p.x * .1f));
             return c;
-        });
+        }, 1.1f);
         static Sprite LinkSide => linkSide ??= Snip(96, 64, 46, new Vector2(.5f, .5f), p =>
         {
             var c = Color.clear;
@@ -70,22 +108,25 @@ namespace Drakepg
             Lay(ref c, Iron, d);
             Lay(ref c, Steel, Mathf.Max(d, -p.y - p.x * .1f));
             return c;
-        });
+        }, 1.1f);
 
         /// <summary>Two prongs that bend back towards him who threw it; its pivot is the eye the chain hangs in.</summary>
         static Sprite HookArt => hookArt ??= Snip(224, 224, 112, new Vector2(.14f, .5f), p =>
         {
             var c = Color.clear;
-            float eye = Mathf.Abs((p - new Vector2(-80, 0)).magnitude - 14) - 7, bar = Off(p, new Vector2(-64, 0), new Vector2(66, 0)) - 10;
-            // Thick in the middle, a point at both ends.
+            float eye = Mathf.Abs((p - new Vector2(-80, 0)).magnitude - 14) - 7, bar = Off(p, new Vector2(-64, 0), new Vector2(66, 0)) - 10, d = Mathf.Min(eye, bar);
             var q = p - new Vector2(4, 0);
-            float turn = Mathf.Atan2(q.y, q.x), most = 1.95f, at = Mathf.Clamp(turn, -most, most), thick = Mathf.Lerp(15, 3, Mathf.Pow(Mathf.Abs(at) / most, 2.2f));
-            float prong = (q - new Vector2(Mathf.Cos(at), Mathf.Sin(at)) * 66).magnitude - thick, d = Mathf.Min(prong, Mathf.Min(eye, bar));
+            // Thick in the middle, a point at both ends; worked out only where it may be nearer than the rest.
+            if (Mathf.Abs(q.magnitude - 66) - 15.1f < Mathf.Min(d, 8 + slack))
+            {
+                float turn = Angle(q.y, q.x), most = 1.95f, at = Mathf.Clamp(turn, -most, most), thick = Mathf.Lerp(15, 3, Mathf.Pow(Mathf.Abs(at) / most, 2.2f));
+                d = Mathf.Min((q - new Vector2(Mathf.Cos(at), Mathf.Sin(at)) * 66).magnitude - thick, d);
+            }
             Lay(ref c, Rim, d - 7);
             Lay(ref c, Iron, d);
             Lay(ref c, Steel, Mathf.Max(d + 1, -p.y * .77f - p.x * .3f));
             return c;
-        });
+        }, 1.2f);
 
         /// <summary>A bit of fishing line; the red float on it.</summary>
         static Sprite Cord => cord ??= Snip(16, 16, 16, new Vector2(0, .5f), p => { var c = Color.clear; Lay(ref c, Rim, Mathf.Abs(p.y) - 7); Lay(ref c, 0xeaf8ff, Mathf.Abs(p.y) - 3); return c; });
@@ -99,57 +140,129 @@ namespace Drakepg
             Lay(ref c, 0xff7a62, (p - new Vector2(12, 17)).magnitude - 8);
             Lay(ref c, Rim, Mathf.Max(d, Mathf.Abs(p.y + 4) - 2.5f));
             return c;
-        });
+        }, 1.1f);
 
+        static readonly Vector2 LeafRight = new Vector2(Mathf.Cos(.55f), Mathf.Sin(.55f)), LeafLeft = new Vector2(Mathf.Cos(Mathf.PI - .6f), Mathf.Sin(Mathf.PI - .6f));
         /// <summary>A stem with two leaves, a little bent; it stands on its pivot.</summary>
         static Sprite StemArt => stemArt ??= Snip(128, 224, 64, new Vector2(.5f, 0), p =>
         {
             var c = Color.clear;
             float bend = 9 * Mathf.Sin((p.y + 112) / 224 * Mathf.PI), stem = Mathf.Abs(p.x + bend) - 7;
-            float Leaf(Vector2 at, float turn)
+            float Leaf(Vector2 at, Vector2 turn)
             {
-                float s = Mathf.Sin(turn), k = Mathf.Cos(turn);
+                float s = turn.y, k = turn.x;
                 var q = p - at;
                 q = new Vector2(q.x * k + q.y * s, q.y * k - q.x * s);
                 // Between two circles: pointed at both ends.
                 return Mathf.Max((q - new Vector2(26, -26)).magnitude, (q - new Vector2(26, 26)).magnitude) - 37;
             }
-            float a = Leaf(new Vector2(-4, -56), .55f), b = Leaf(new Vector2(-10, -22), Mathf.PI - .6f), leaf = Mathf.Min(a, b);
+            float a = Leaf(new Vector2(-4, -56), LeafRight), b = Leaf(new Vector2(-10, -22), LeafLeft), leaf = Mathf.Min(a, b);
             Lay(ref c, Rim, Mathf.Min(stem, leaf) - 7);
             Lay(ref c, 0x2f7d2d, stem);
             Lay(ref c, 0x4da63d, leaf);
+            Divide(p.x + 4);
             Lay(ref c, 0xabe576, Mathf.Max(leaf + 6, p.x < -4 ? p.y + 14 - .6f * (-p.x - 4) * .9f : p.y + 50 - .55f * p.x));
             return c;
-        });
+        }, 1.2f);
 
         static Sprite Blossom(int petals, float wide, long leaf, long deep, long heart, long core) => Snip(256, 256, wide, new Vector2(.5f, .5f), p =>
         {
             var c = Color.clear;
-            float r = p.magnitude, a = Mathf.Atan2(p.y, p.x) * petals * .5f;
-            float Petals(float size, float turn) => (r - size * (.70f + .30f * Mathf.Sqrt(Mathf.Abs(Mathf.Cos(a + turn))))) * .8f;
-            float back = Petals(108, Mathf.PI * .5f), front = Petals(98, 0), line = 1.7f * 256 / wide;
-            Lay(ref c, Rim, Mathf.Min(back, front) - 2 * line);
-            Lay(ref c, deep, back);
-            Lay(ref c, Rim, front - line * .8f);
+            float r = p.magnitude, line = 1.7f * 256 / wide, front = -99, a = 0;
+            // Outside of all of it.
+            if (r > 110 + 2.5f * line + 1.2f * room) return c;
+            float Petals(float size, float turn)
+            {
+                float c = Mathf.Abs(Mathf.Cos(a + turn));
+                if (room > 0)
+                {
+                    // Between two petals the edge runs steeply in: how far at most within this square.
+                    float swing = petals * .5f * room / Mathf.Max(.01f, r - room);
+                    slack = Mathf.Max(slack, .8f * (room + size * .30f * (Mathf.Sqrt(c + swing) - Mathf.Sqrt(Mathf.Max(0, c - swing)))));
+                }
+                return (r - size * (.70f + .30f * Mathf.Sqrt(c))) * .8f;
+            }
+            // Nearer to the middle than the notches between them the front petals cover everything.
+            if (r > 98 * .70f - 2 - 1.2f * room)
+            {
+                a = Angle(p.y, p.x) * petals * .5f;
+                front = Petals(98, 0);
+            }
+            if (front > -.72f - slack)
+            {
+                float back = Petals(108, Mathf.PI * .5f);
+                Lay(ref c, Rim, Mathf.Min(back, front) - 2 * line);
+                Lay(ref c, deep, back);
+                Lay(ref c, Rim, front - line * .8f);
+            }
             Lay(ref c, deep, front);
             Lay(ref c, leaf, Mathf.Max(front, -40 - p.x * .64f - p.y * .77f));
+            if (r > 54 + line + 1.2f * room) return c;
             Lay(ref c, Rim, r - 52 - line);
             Lay(ref c, heart, r - 52);
             Lay(ref c, core, r - 30);
             return c;
-        });
+        }, 1.1f);
         static Sprite SmallHead => smallHead ??= Blossom(7, 84, 0xff8fb4, 0xd64d86, 0xffd35a, 0x7a3a1c);
         static Sprite SunHead => sunHead ??= Blossom(13, 150, 0xffcf3a, 0xf0861c, 0x8f5527, 0x4e2712);
 
-        SpriteRenderer Put(Sprite s, int order)
+        /// <summary>Everything this hero with this weapon asks for is painted, once a session: behind the black, never in a fight.</summary>
+        internal static void Paint(int kind, int arm)
+        {
+            if (kind == Bow) { _ = ShaftArt; RoadHero.Spot(); }
+            else if (kind == Stone) Block();
+            else if (arm != 1) return;
+            else if (kind == Ram) { _ = Link; _ = LinkSide; _ = HookArt; }
+            else if (kind == Frost) { _ = HookArt; _ = Cord; _ = Floater; }
+            else if (kind == Thorn) { _ = StemArt; _ = SmallHead; _ = SunHead; }
+        }
+
+        // Pieces of chain, line and flower, used again and again; those that lie ready are switched off.
+        readonly Stack<SpriteRenderer> snips = new Stack<SpriteRenderer>();
+
+        /// <summary>What a throw, a cast or a rain of arrows would make in the frame of the blow is made ahead, behind the black.</summary>
+        public void Ahead()
+        {
+            bool arms = false, bow = false;
+            foreach (var h in fight.Heroes)
+            {
+                arms |= h.Arm == 1 && (h.Kind == Ram || h.Kind == Frost || h.Kind == Thorn);
+                bow |= h.Kind == Bow;
+            }
+            // A chain of three joined has some forty, a line sixteen.
+            while (arms && snips.Count < 60) Stow(NewSnip());
+            while (bow && spare.Count < 20) Spare(NewShaft());
+        }
+
+        SpriteRenderer NewSnip()
         {
             var r = new GameObject("snip").AddComponent<SpriteRenderer>();
             r.transform.SetParent(world, false);
-            r.sprite = s;
             r.sharedMaterial = Fx.AlphaMaterial;
-            Fx.BindTexture(r);
-            r.sortingOrder = order;
             return r;
+        }
+
+        SpriteRenderer Put(Sprite s, int order)
+        {
+            var r = snips.Count > 0 ? snips.Pop() : null;
+            if (r == null) r = NewSnip();
+            // As good as new, whatever it was before.
+            r.transform.localPosition = Vector3.zero;
+            r.transform.localRotation = Quaternion.identity;
+            r.transform.localScale = Vector3.one;
+            r.sprite = s;
+            Fx.BindTexture(r);
+            r.color = Color.white;
+            r.sortingOrder = order;
+            r.enabled = true;
+            return r;
+        }
+
+        void Stow(SpriteRenderer r)
+        {
+            if (r == null) return;
+            r.enabled = false;
+            snips.Push(r);
         }
 
         static void Set(SpriteRenderer r, Vector2 at, float turn, float wide, float tall)
@@ -304,8 +417,8 @@ namespace Drakepg
             {
                 var c = chains[id];
                 c.Wake?.Drop(.05f);
-                Object.Destroy(c.Hook.gameObject);
-                foreach (var r in c.Links) Object.Destroy(r.gameObject);
+                Stow(c.Hook);
+                foreach (var r in c.Links) Stow(r);
                 chains.Remove(id);
                 c.By.Thrown = false;
             }
@@ -380,6 +493,8 @@ namespace Drakepg
         }
         /// <summary>The figure of the monster with this id (RoadScene).</summary>
         public System.Func<int, RoadFoe> Find;
+        /// <summary>The upper edge of the view now, stage px (RoadScene sets it): what comes down out of the sky begins above it.</summary>
+        public System.Func<float> Sky;
         readonly Dictionary<int, Cast> casts = new Dictionary<int, Cast>();
         const int Bits = 14;
 
@@ -455,9 +570,9 @@ namespace Drakepg
             foreach (int id in gone)
             {
                 var c = casts[id];
-                Object.Destroy(c.Float.gameObject);
-                Object.Destroy(c.Hook.gameObject);
-                foreach (var r in c.Line) Object.Destroy(r.gameObject);
+                Stow(c.Float);
+                Stow(c.Hook);
+                foreach (var r in c.Line) Stow(r);
                 casts.Remove(id);
             }
         }
@@ -542,8 +657,8 @@ namespace Drakepg
                     if (sun) Raise(PaperShape.Pow, at.x, at.y, 140, Gleam, .30f, b.Head.sortingOrder + 1, 10, Random.Range(0, 60f), more: new Vector4(.2f, .5f), down: 0); else Mark(Thorn, at.x, at.y, 86, .30f, b.Head.sortingOrder + 1);
                     Sfx.Once("explode", 1.7f, .04f);
                 }
-                Object.Destroy(b.Stem.gameObject);
-                Object.Destroy(b.Head.gameObject);
+                Stow(b.Stem);
+                Stow(b.Head);
                 blooms.Remove(id);
             }
         }

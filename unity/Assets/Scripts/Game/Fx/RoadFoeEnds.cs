@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -84,14 +85,148 @@ namespace Drakepg
                 foreach (var r in Fig.Renderers)
                 {
                     if (r == null || r == round) continue;
-                    MaskClimbScreen.CardOn(r, Feet.x, Feet.y, 0, 0);
-                    MaskClimbScreen.GoneOn(r, 1.25f, u, seed, 0, mid);
+                    Going(r, Feet.x, Feet.y, 1.25f, u, seed, 0, mid);
                 }
                 Shade(1 - Smooth(.35f, .9f, u));
             }, Ease.Linear).OnComplete(Drop);
         }
 
-        sealed class Half { public Transform Pivot; public SpriteRenderer R; public Vector2 At, Speed; public float Spin, Turn, Kind; public bool Lies; }
+        static readonly MaterialPropertyBlock goes = new MaterialPropertyBlock();
+        static readonly int CardAtId = Shader.PropertyToID("_CardAt"), CardInId = Shader.PropertyToID("_CardIn"), GoneId = Shader.PropertyToID("_CardGone"), MidId = Shader.PropertyToID("_CardMid");
+
+        // MaskClimbScreen.CardOn (without a cut side and a lit edge) and GoneOn in one: the renderer's block is read and written once, not twice.
+        static void Going(SpriteRenderer r, float x, float floor, float kind, float u, float seed, float line, Vector4 mid)
+        {
+            if (r == null) return;
+            var card = MaskClimbScreen.CardMaterial;
+            if (card != null && r.sharedMaterial != card) r.sharedMaterial = card;
+            r.GetPropertyBlock(goes);
+            goes.SetVector(CardAtId, new Vector4(x, floor, 0, 0));
+            goes.SetVector(CardInId, new Vector4(1, 0, 0, 0));
+            goes.SetVector(GoneId, new Vector4(kind, u, seed, line));
+            goes.SetVector(MidId, mid);
+            r.SetPropertyBlock(goes);
+        }
+
+        // `Lie`: how flat it lies, 0 to 1.
+        sealed class Half { public Transform Pivot; public SpriteRenderer R; public Vector2 At, Speed; public float Spin, Turn, Kind, Lie; public bool Lies; }
+
+        // --- What is used again, and what is thrown away ---
+        // A skill that fells a crowd made some eighty objects in its own frame and threw away twice as many in one frame a second later. The halves and
+        // the pivots of the flung ones lie ready now, and the figures that are done are only hidden at once: they are thrown away a few a frame.
+
+        // The world they all hang in: they go with it, and a new one begins with nothing.
+        static Transform home;
+        static readonly Stack<Half> halvesReady = new Stack<Half>();
+        static readonly Stack<Transform> pivotsReady = new Stack<Transform>();
+        static readonly Queue<GameObject> done = new Queue<GameObject>();
+        static Anim.Handle bin;
+
+        static void Belong(Transform world)
+        {
+            if (home == world) return;
+            home = world;
+            halvesReady.Clear();
+            pivotsReady.Clear();
+            done.Clear();
+        }
+
+        /// <summary>Behind the black: the halves and pivots of a crowd, and for every kind of this fight that has joints as many pictures as come at once.</summary>
+        public static void Ahead(Transform world, RoadStop stop)
+        {
+            Belong(world);
+            while (halvesReady.Count < 2 * (MostFlung + 1)) halvesReady.Push(NewHalf(world));
+            while (pivotsReady.Count < MostFlung + 1) pivotsReady.Push(NewPivot(world, "flung"));
+            var most = new Dictionary<int, int>();
+            foreach (var wave in stop.Waves)
+                foreach (var (kind, many) in wave) most[kind] = Mathf.Max(many, most.TryGetValue(kind, out int had) ? had : 0);
+            // One more than that: the last wave's may still be falling.
+            foreach (var kv in most) PaperMonster.Ahead(RoadKits.Foes[kv.Key].Art, kv.Value + 1);
+        }
+
+        static Transform NewPivot(Transform world, string name)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(world, false);
+            return t;
+        }
+
+        static Half NewHalf(Transform world)
+        {
+            var h = new Half { Pivot = NewPivot(world, "half") };
+            var go = new GameObject("card");
+            go.transform.SetParent(h.Pivot, false);
+            h.R = go.AddComponent<SpriteRenderer>();
+            h.R.enabled = false;
+            return h;
+        }
+
+        /// <summary>A half as good as new, unseen: whoever takes it gives it its picture and its place.</summary>
+        static Half TakeHalf(Transform world)
+        {
+            Belong(world);
+            Half h = null;
+            while (h == null && halvesReady.Count > 0) if ((h = halvesReady.Pop()).R == null) h = null;
+            h ??= NewHalf(world);
+            h.Speed = h.At = Vector2.zero;
+            h.Spin = h.Turn = h.Kind = h.Lie = 0;
+            h.Lies = false;
+            h.Pivot.localRotation = Quaternion.identity;
+            h.Pivot.localScale = Vector3.one;
+            return h;
+        }
+
+        // Its picture is another's: nothing of that stays on it.
+        static void Give(Half h, Transform world)
+        {
+            if (h.R == null) return;
+            if (home != world) { Object.Destroy(h.Pivot.gameObject); return; }
+            h.R.enabled = false;
+            h.R.sprite = null;
+            h.R.SetPropertyBlock(null);
+            halvesReady.Push(h);
+        }
+
+        static Transform TakePivot(Transform world)
+        {
+            Belong(world);
+            Transform t = null;
+            while (t == null && pivotsReady.Count > 0) t = pivotsReady.Pop();
+            if (t == null) return NewPivot(world, "flung");
+            t.localRotation = Quaternion.identity;
+            t.localScale = Vector3.one;
+            return t;
+        }
+
+        // Nothing hangs on it any more: Drop has taken the figure's picture off it.
+        static void Give(Transform pivot, Transform world)
+        {
+            if (pivot == null) return;
+            if (home != world) Object.Destroy(pivot.gameObject);
+            else pivotsReady.Push(pivot);
+        }
+
+        /// <summary>Hidden at once, thrown away when its turn comes.</summary>
+        static void Away(GameObject o, Transform world)
+        {
+            Belong(world);
+            o.SetActive(false);
+            done.Enqueue(o);
+            if (bin == null || bin.IsDone) bin = Anim.Float(0, 1, 60, _ => Empty(), Ease.Linear);
+        }
+
+        // Four a frame: two monsters with their shadows.
+        static void Empty()
+        {
+            for (int n = 0; n < 4 && done.Count > 0;)
+            {
+                var o = done.Dequeue();
+                if (o == null) continue;
+                Object.Destroy(o);
+                n++;
+            }
+            if (done.Count == 0) bin?.Stop();
+        }
 
         /// <summary>Cut through the middle: the upper half flies on with the arrow, the lower one is knocked off its feet.</summary>
         void Halve(int size)
@@ -108,21 +243,22 @@ namespace Drakepg
             {
                 float side = i == 0 ? 1 : -1;
                 var out_ = new Vector2(-Mathf.Sin(line), Mathf.Cos(line)) * side;
-                var h = halves[i] = new Half { Kind = 2.25f * side, At = heart + new Vector2(mirrored ? -out_.x : out_.x, -out_.y) * tall * .1f };
-                h.Pivot = new GameObject("half").transform;
-                h.Pivot.SetParent(world, false);
+                var h = halves[i] = TakeHalf(world);
+                h.Kind = 2.25f * side;
+                h.At = heart + new Vector2(mirrored ? -out_.x : out_.x, -out_.y) * tall * .1f;
                 h.Pivot.position = Design.World(h.At.x, h.At.y);
-                var go = new GameObject("card");
-                go.transform.SetParent(h.Pivot, false);
-                h.R = go.AddComponent<SpriteRenderer>();
                 h.R.sprite = body.sprite;
                 h.R.flipX = body.flipX;
+                h.R.color = Color.white;
                 h.R.sharedMaterial = MaskClimbScreen.CardMaterial;
-                go.transform.SetPositionAndRotation(body.transform.position, body.transform.rotation);
-                go.transform.localScale = body.transform.lossyScale;
+                Fx.BindTexture(h.R);
+                h.R.transform.SetPositionAndRotation(body.transform.position, body.transform.rotation);
+                h.R.transform.localScale = body.transform.lossyScale;
                 h.R.sortingOrder = Design.Depth(floor) + (i == 0 ? 640 : 20);
                 h.Speed = i == 0 ? new Vector2(Random.Range(300f, 520f) * hard, -Random.Range(420f, 640f) * hard) : new Vector2(Random.Range(60f, 170f) * hard, -Random.Range(120f, 240f));
                 h.Spin = i == 0 ? -Random.Range(320f, 620f) : Random.Range(60f, 190f);
+                Going(h.R, h.At.x, floor, h.Kind, 0, seed, line, mid);
+                h.R.enabled = true;
             }
             // The halves show the figure's own picture, and that goes with the figure: it stays, unseen, until they are gone.
             foreach (var r in Fig.Renderers) if (r != null) r.enabled = false;
@@ -136,7 +272,16 @@ namespace Drakepg
                 foreach (var h in halves)
                 {
                     if (h.R == null) return;
-                    if (!h.Lies)
+                    // Taken off the road before it is over: its picture is somebody else's from now on.
+                    if (Fig == null) { h.R.enabled = false; continue; }
+                    if (h.Lies)
+                    {
+                        // Down it lies flat within .05 s, and so long it still slides and turns, less and less.
+                        h.Lie = Mathf.Min(1, h.Lie + dt * 20);
+                        h.At.x += h.Speed.x * dt * (1 - h.Lie);
+                        h.Turn += h.Spin * dt * (1 - h.Lie);
+                    }
+                    else
                     {
                         h.Speed.y += 1900 * dt;
                         h.At += h.Speed * dt;
@@ -147,14 +292,13 @@ namespace Drakepg
                     float gone = 1 - Smooth(.78f, 1, u);
                     h.Pivot.position = Design.World(h.At.x, h.At.y);
                     h.Pivot.localRotation = Quaternion.Euler(0, 0, h.Turn);
-                    h.Pivot.localScale = new Vector3(gone, gone * (h.Lies ? .6f : 1), 1);
-                    MaskClimbScreen.CardOn(h.R, h.At.x, floor, 0, 0);
-                    MaskClimbScreen.GoneOn(h.R, h.Kind, u, seed, line, mid);
+                    h.Pivot.localScale = new Vector3(gone, gone * (1 - .4f * h.Lie), 1);
+                    Going(h.R, h.At.x, floor, h.Kind, u, seed, line, mid);
                 }
             }, Ease.Linear).OnComplete(() =>
             {
                 fx.Flung--;
-                foreach (var h in halves) if (h.Pivot != null) Object.Destroy(h.Pivot.gameObject);
+                foreach (var h in halves) Give(h, world);
                 Drop();
             });
         }
@@ -167,8 +311,7 @@ namespace Drakepg
             fx.Flung++;
             float floor = Feet.y, unit = Mathf.Abs(body.transform.lossyScale.y) * Design.PixelsPerUnit, tall = Tall;
             var at = Heart;
-            var pivot = new GameObject("flung").transform;
-            pivot.SetParent(world, false);
+            var pivot = TakePivot(world);
             pivot.position = Design.World(at.x, at.y);
             Fig.ArtRoot.SetParent(pivot, true);
             var start = pivot.localScale;
@@ -184,7 +327,8 @@ namespace Drakepg
                 speed.y += 1750 * dt;
                 at += speed * dt;
                 angle += spin * dt;
-                float over = Mathf.Cos(phase + u * life * flip), size = Mathf.Lerp(1, near ? 1.7f : .6f, u);
+                // Whoever is still in the picture at the end shrinks away.
+                float over = Mathf.Cos(phase + u * life * flip), size = Mathf.Lerp(1, near ? 1.7f : .6f, u) * (1 - Smooth(.86f, 1, u));
                 pivot.position = Design.World(at.x, at.y);
                 pivot.localRotation = Quaternion.Euler(0, 0, angle);
                 pivot.localScale = new Vector3(start.x * size * (Mathf.Abs(over) < .12f ? .12f : over), start.y * size, 1);
@@ -193,8 +337,8 @@ namespace Drakepg
             }, Ease.Linear).OnComplete(() =>
             {
                 fx.Flung--;
-                if (pivot != null) Object.Destroy(pivot.gameObject);
                 Drop();
+                Give(pivot, world);
             });
         }
 
@@ -248,8 +392,14 @@ namespace Drakepg
 
         public void Drop()
         {
-            if (Fig != null) Object.Destroy(Fig.gameObject);
-            if (shade != null) Object.Destroy(shade.gameObject);
+            if (Fig != null)
+            {
+                // While it flies its picture hangs on a pivot: that is not its own, and is used again.
+                var art = Fig.ArtRoot;
+                if (art != null && art.parent != Fig.transform) art.SetParent(Fig.transform, false);
+                Away(Fig.gameObject, world);
+            }
+            if (shade != null) Away(shade.gameObject, world);
             Fig = null;
             shade = null;
         }

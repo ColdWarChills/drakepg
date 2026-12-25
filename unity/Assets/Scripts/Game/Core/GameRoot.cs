@@ -79,12 +79,12 @@ namespace Drakepg
 
         /// <summary>
         /// The game opens in the city, with the three on its square; the older climb and its title are in the menu there.
-        /// In a build, -framelog plays climb 3 by itself and writes its frame times (Test/ClimbFrameLog.cs).
+        /// In a build, -framelog plays climb 3 by itself and writes its frame times (Test/ClimbFrameLog.cs), -roadlog a fight of the road (Test/RoadFrameLog.cs).
         /// </summary>
         void Start()
         {
 #if !UNITY_EDITOR
-            if (ClimbFrameLog.FromCommandLine() || ClimbHand.FromCommandLine()) return;
+            if (ClimbFrameLog.FromCommandLine() || RoadFrameLog.FromCommandLine() || ClimbHand.FromCommandLine()) return;
 #endif
             Go(new RoadTown(), 0);
         }
@@ -187,6 +187,9 @@ namespace Drakepg
                     try { next.Enter(); } catch (Exception e) { Debug.LogException(e); }
                 DesignRoot.Add(fade);
                 fade.BringToFront();
+                // A screen's first pictures take the longest, everything on it is laid out and drawn for the first time: they stay behind the black,
+                // and the fade does not begin with one great leap.
+                for (int i = 0; i < 3; i++) await Task.Yield();
                 await FadeTo(0, duration > 0 ? duration : 0.25f);
             }
             finally
@@ -233,6 +236,8 @@ namespace Drakepg
         {
             viewTween?.Stop();
             cameraHome = new Vector3(0, 0, -10);
+            kick = kickVelocity = push = knocked = Vector2.zero;
+            offset = Vector3.zero;
             Camera.transform.position = cameraHome;
             Camera.transform.rotation = Quaternion.identity;
             zoom = 1;
@@ -248,7 +253,7 @@ namespace Drakepg
         public void Pan(float left)
         {
             cameraHome = new Vector3(left / Design.PixelsPerUnit, 0, -10);
-            if (shakeTime <= 0 && kick == Vector2.zero) Camera.transform.position = cameraHome;
+            Camera.transform.position = cameraHome + offset;
         }
 
         /// <summary>Pan the camera's center to (x, y) design px, zoom and tilt it (cam.pan + zoomTo + rotateTo).</summary>
@@ -264,7 +269,7 @@ namespace Drakepg
             viewTween = Anim.Float(0, 1, duration, t =>
             {
                 cameraHome = Vector3.LerpUnclamped(fromPos, toPos, t);
-                if (shakeTime <= 0) Camera.transform.position = cameraHome;
+                Camera.transform.position = cameraHome + offset;
                 this.zoom = Mathf.LerpUnclamped(fromZoom, zoom, t);
                 Camera.orthographicSize = FitSize / this.zoom;
                 Camera.transform.rotation = Quaternion.Euler(0, 0, Mathf.LerpUnclamped(fromRot, toRot, t));
@@ -282,7 +287,8 @@ namespace Drakepg
             cameraHome = Design.World(x, y, -10);
             this.zoom = zoom;
             Camera.orthographicSize = FitSize / zoom;
-            if (shakeTime <= 0 && kick == Vector2.zero) Camera.transform.position = cameraHome;
+            // With the knock it has now: a view that goes on must not stand still for a blow and catch up after it.
+            Camera.transform.position = cameraHome + offset;
         }
 
         /// <summary>A full-screen flash of color that fades out (cam.flash).</summary>
@@ -310,17 +316,30 @@ namespace Drakepg
             await FadeTo(0, inSeconds);
         }
 
-        /// <summary>The camera knocked off its rest by a blow (design px, y down) and how fast it's moving back.</summary>
-        Vector2 kick, kickVelocity;
+        /// <summary>The camera knocked off its rest by blows (design px, y down), how fast it's moving, and the push it is still to get.</summary>
+        Vector2 kick, kickVelocity, push;
+        /// <summary>So far the last blows have knocked it, all together; it fades in about a quarter of a second.</summary>
+        Vector2 knocked;
+        /// <summary>However many blows fall together, they knock it no farther than this; `Reaches`: the push that takes it out by 1.</summary>
+        const float Farthest = 13, Reaches = 84;
+        /// <summary>So far off its place it is seen now, by a knock or a shake.</summary>
+        Vector3 offset;
+        /// <summary>The same in design px, y down, for what is written over the world and has to go along with it.</summary>
+        public Vector2 Knock => new Vector2(offset.x, -offset.y) * Design.PixelsPerUnit;
 
         /// <summary>
-        /// Knock the camera (dx, dy) design px, the way a blow travels; it springs back in about a tenth of a second
-        /// (real time, so slow motion doesn't drag it out).
+        /// Knock the camera (dx, dy) design px, the way a blow travels; it is out there after three pictures and back after about ten
+        /// (real time, so slow motion doesn't drag it out). It is pushed, never put there: the whole picture leaping in one frame looks
+        /// like lost frames (2026-12-25, his "bigger skills are lagging"). Many blows close together make one knock: each adds only
+        /// what the ones before it have left, and small ones never add up to a big one.
         /// </summary>
         public void Kick(float dx, float dy)
         {
-            kick += new Vector2(dx, dy) * Saves.ShakeScale;
-            kickVelocity = Vector2.zero;
+            var blow = new Vector2(dx, dy);
+            float most = Mathf.Max(knocked.magnitude, Mathf.Min(Farthest, 2 * blow.magnitude));
+            var now = Vector2.ClampMagnitude(knocked + blow, most);
+            push += (now - knocked) * (Reaches * Saves.ShakeScale);
+            knocked = now;
         }
 
         float shakeTotal;
@@ -358,22 +377,25 @@ namespace Drakepg
                 off = UnityEngine.Random.insideUnitCircle * shakeAmount * ShakeLeft;
                 if (shakeTime <= 0) shakeAmount = 0;
             }
-            if (kick != Vector2.zero || kickVelocity != Vector2.zero)
+            if (kick != Vector2.zero || kickVelocity != Vector2.zero || push != Vector2.zero)
             {
-                // A stiff spring, a little under-damped: back in about a tenth of a second with a small bounce. Stepped in
+                // A stiff spring that comes back without swinging to the other side, and the push comes in softly (`soft`). Stepped in
                 // small fixed steps: one big step at a low frame rate would overshoot further each frame and blow up.
-                const float omega = 40, damping = 0.6f, step = 1 / 240f;
+                const float omega = 32, damping = 0.85f, soft = 80, step = 1 / 240f;
                 for (var left = Mathf.Min(dt, 0.1f); left > 0; left -= step)
                 {
                     var h = Mathf.Min(step, left);
-                    kickVelocity += (-omega * omega * kick - 2 * damping * omega * kickVelocity) * h;
+                    var part = push * (1 - Mathf.Exp(-soft * h));
+                    push -= part;
+                    kickVelocity += (-omega * omega * kick - 2 * damping * omega * kickVelocity) * h + part;
                     kick += kickVelocity * h;
                 }
-                if (kick.sqrMagnitude < 0.01f && kickVelocity.sqrMagnitude < 1) kick = kickVelocity = Vector2.zero;
+                if (kick.sqrMagnitude < 0.01f && kickVelocity.sqrMagnitude < 1 && push.sqrMagnitude < 1) kick = kickVelocity = push = Vector2.zero;
             }
+            knocked *= Mathf.Exp(-dt * 4);
             off += new Vector2(kick.x, -kick.y);
-            if (shakeTime > 0 || off != Vector2.zero || Camera.transform.position != cameraHome)
-                Camera.transform.position = cameraHome + (Vector3)(off / Design.PixelsPerUnit);
+            offset = off / Design.PixelsPerUnit;
+            if (Camera.transform.position != cameraHome + offset) Camera.transform.position = cameraHome + offset;
             // The note box takes the keys before any screen (and holds the game still while it is up).
             NoteBox.Step();
             // A key being caught for Options goes there and nowhere else.

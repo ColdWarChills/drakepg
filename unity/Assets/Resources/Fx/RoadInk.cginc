@@ -32,7 +32,7 @@ float noise1(float2 p)
 float wob(float x, float row) { return noise1(float2(x, row * 7.13 + SEED * 3.7)) * 2.0 - 1.0; }
 float2 turned(float2 p, float a) { float s = sin(a), c = cos(a); return float2(c * p.x - s * p.y, s * p.x + c * p.y); }
 float wrapped(float c, float n) { return c - n * floor(c / n); }
-// Drawn by hand: a new picture so many times a second.
+// A new picture so many times a second: only for lightning, which jumps. What burns flows with AGE.
 float Boil(float rate) { return floor(AGE * rate) / rate; }
 
 // How far to the right of the way from a to b.
@@ -500,13 +500,13 @@ float TongueAt(float2 q, float k)
 {
     float S = SIZE * (1.0 - 0.21 * k) * OPEN;
     if (S < 5.0) return -100.0;
-    float t = Boil(13.0), w = SIZE * (0.27 - 0.055 * k) * (0.5 + 0.5 * OPEN), best = -100.0;
+    float w = SIZE * (0.27 - 0.055 * k) * (0.5 + 0.5 * OPEN), best = -100.0;
     for (int i = 0; i < 3; i++)
     {
         float h = hash1(float2(float(i) * 3.1, SEED)), side = i == 0 ? 0.0 : i == 1 ? -1.0 : 1.0;
         float tall = i == 0 ? 1.0 : 0.50 + 0.22 * h, thick = i == 0 ? 1.0 : 0.64;
         float y = q.y / (S * tall), p = saturate(y);
-        float sway = wob(y * 1.3 - t * 2.7 + float(i) * 5.1, float(i)) * w * 1.25 * p + w * 0.75 * p * p * (h > 0.5 ? 1.0 : -1.0);
+        float sway = wob(y * 1.3 - AGE * 2.7 + float(i) * 5.1, float(i)) * w * 1.25 * p + w * 0.75 * p * p * (h > 0.5 ? 1.0 : -1.0);
         float x = q.x - side * w * 0.80 * (1.0 - 0.3 * p) - sway;
         float wide = w * thick * 1.55 * pow(p + 0.09, 0.45) * pow(1.0 - p, 0.95);
         best = max(best, min((wide - abs(x)) * 0.82, min((1.0 - y) * S * 0.5, q.y + 1.0)));
@@ -518,13 +518,14 @@ float4 Tongue(float2 q) { return float4(TongueAt(q, 0.0), TongueAt(q, 1.0), Tong
 // A ball of fire flying toward +x.
 float BallAt(float2 q, float k)
 {
-    float t = Boil(15.0), R = SIZE * (1.0 - 0.21 * k), a = atan2(q.y, q.x);
-    float best = R * (1.0 + 0.07 * wob(a * 1.4 + 9.0, t * 6.0 + k)) - length(q);
+    float R = SIZE * (1.0 - 0.21 * k), a = atan2(q.y, q.x);
+    // Its rim changes softly, ten times a second: a row of wob is 7 cells from the next, that would be another rim in every frame.
+    float best = R * (1.0 + 0.07 * (noise1(float2(a * 1.4 + 9.0, k * 7.13 + AGE * 10.0 + SEED * 3.7)) * 2.0 - 1.0)) - length(q);
     for (int i = 0; i < 5; i++)
     {
-        float lane = float(i) - 2.0, L = SIZE * OPEN * (3.3 - 0.62 * abs(lane)) * (1.0 - 0.20 * k) * (1.0 + 0.30 * wob(t * 4.1, 20.0 + float(i)));
+        float lane = float(i) - 2.0, L = SIZE * OPEN * (3.3 - 0.62 * abs(lane)) * (1.0 - 0.20 * k) * (1.0 + 0.30 * wob(AGE * 4.1, 20.0 + float(i)));
         float x = -q.x / max(1.0, L), p = saturate(x);
-        float c = lane * R * 0.31 * (1.0 + 0.25 * p) + wob(x * 1.7 - t * 7.0, 30.0 + float(i)) * SIZE * 0.42 * p;
+        float c = lane * R * 0.31 * (1.0 + 0.25 * p) + wob(x * 1.7 - AGE * 7.0, 30.0 + float(i)) * SIZE * 0.42 * p;
         float wide = R * (i == 2 ? 0.62 : 0.36) * pow(1.0 - p, 0.80);
         best = max(best, min((wide - abs(q.y - c)) * 0.85, min(R * 0.05 - q.x, (1.0 - x) * L * 0.4)));
     }

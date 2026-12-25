@@ -24,6 +24,11 @@ namespace Drakepg
             public float Age, Letters;
             /// <summary>So far it has made way for a newer one, px.</summary>
             public float Way;
+            /// <summary>How big it is now. Age is its life, which every further hit begins again; the pop has a clock of its own (Beat, from the size From), and so has
+            /// the height (Up), or a number that counts up would shrink and drop with each hit.</summary>
+            public float Pop, Beat, From, Up;
+            /// <summary>Where it lies among the others: a higher one over a lower one.</summary>
+            public int Rank;
             public double Sum;
             public int Foe, Kind, Size;
             public bool Live, Burst;
@@ -92,8 +97,7 @@ namespace Drakepg
             bool fresh = n == null;
             if (fresh)
             {
-                foreach (var o in all) if (!o.Live) { n = o; break; }
-                if (n == null) all.Add(n = Make());
+                n = Next(size > 0);
                 n.Sum = 0;
                 n.Foe = id;
                 n.Kind = kind;
@@ -103,6 +107,7 @@ namespace Drakepg
             }
             n.Sum += amount;
             n.Age = 0;
+            Again(n);
             string text = Math.Max(1, (int)Math.Round(n.Sum)).ToString();
             Grows(n, text);
             if (fresh)
@@ -114,7 +119,7 @@ namespace Drakepg
                     ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
                     : new Vector2(foe.Feet.x + Random.Range(-8f, 8f), foe.Feet.y - foe.Lift - foe.Tall - (size > 0 ? 30 : 14)));
             }
-            if (size > 0) n.Text.BringToFront();
+            if (size > 0) Front(n);
         }
 
         One held;
@@ -124,9 +129,7 @@ namespace Drakepg
             bool fresh = held == null || !held.Live || held.Kind != -2 || held.Age > .7f;
             if (fresh)
             {
-                held = null;
-                foreach (var o in all) if (!o.Live) { held = o; break; }
-                if (held == null) all.Add(held = Make());
+                held = Next(true);
                 held.Sum = 0;
                 held.Foe = 0;
                 held.Kind = -2;
@@ -134,18 +137,17 @@ namespace Drakepg
             }
             held.Sum += amount;
             held.Age = fresh ? 0 : Mathf.Min(held.Age, .05f);
+            Again(held);
             string text = "Blocked " + Math.Max(1, (int)Math.Round(held.Sum));
             Grows(held, text);
             if (fresh) Stand(held, text, 46, Kept, at);
-            held.Text.BringToFront();
+            Front(held);
         }
 
         /// <summary>A word over a monster: what was just done to it.</summary>
         public void Say(RoadFoe foe, string text, int kind)
         {
-            One n = null;
-            foreach (var o in all) if (!o.Live) { n = o; break; }
-            if (n == null) all.Add(n = Make());
+            var n = Next(true);
             n.Sum = 0;
             n.Foe = foe.Of.Id;
             n.Kind = -3;
@@ -154,15 +156,13 @@ namespace Drakepg
             n.Age = 0;
             n.Text.Says = text;
             Stand(n, text, 44, Design.Hex(Inks[kind]), foe.Of.Of.Boss ? new Vector2(foe.Heart.x - 60, foe.Heart.y - 110) : new Vector2(foe.Feet.x, foe.Feet.y - foe.Lift - foe.Tall - 62));
-            n.Text.BringToFront();
+            Front(n);
         }
 
         /// <summary>What a heavy blow took from a hero, red, over him.</summary>
         public void Lose(RoadHero hero, double amount)
         {
-            One n = null;
-            foreach (var o in all) if (!o.Live) { n = o; break; }
-            if (n == null) all.Add(n = Make());
+            var n = Next(true);
             n.Sum = amount;
             n.Foe = hero.Of.Id;
             n.Kind = -1;
@@ -171,15 +171,13 @@ namespace Drakepg
             string text = "-" + (int)Math.Round(amount);
             n.Text.Says = text;
             Stand(n, text, 54, Loss, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
-            n.Text.BringToFront();
+            Front(n);
         }
 
         /// <summary>What Thorn gave a hero back, green, over him.</summary>
         public void Heal(RoadHero hero, double amount)
         {
-            One n = null;
-            foreach (var o in all) if (!o.Live) { n = o; break; }
-            if (n == null) all.Add(n = Make());
+            var n = Next(true);
             n.Sum = amount;
             n.Foe = hero.Of.Id;
             n.Kind = -1;
@@ -188,7 +186,7 @@ namespace Drakepg
             string text = "+" + Math.Max(1, (int)Math.Round(amount));
             n.Text.Says = text;
             Stand(n, text, 40, Gain, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
-            n.Text.BringToFront();
+            Front(n);
         }
 
         /// <summary>So much room a number or a word takes: behind words there is a gap, or the next number reads as a part of them.</summary>
@@ -214,9 +212,75 @@ namespace Drakepg
             if (at.x < Ends + 30 || Ends == Most) at.x = Mathf.Min(at.x, Ends - n.Box.x * .5f);
             at.x = Mathf.Max(at.x, First + n.Box.x * .5f);
             n.At = n.Now = Free(at, n.Box, n.Foe);
-            n.Way = 0;
+            n.Way = n.Beat = n.Up = 0;
+            n.Pop = n.From = .7f;
+            // Step, later in this same frame, puts it there and shows it.
             n.Live = true;
-            n.Text.style.display = DisplayStyle.Flex;
+        }
+
+        /// <summary>One more hit: it pops again from the size it has. While it is still on its way up it just goes on.</summary>
+        static void Again(One n)
+        {
+            if (n.Beat < .05f) return;
+            n.From = n.Pop;
+            n.Beat = 0;
+        }
+
+        /// <summary>A free one. `over`: it is to lie over those that are there; one that does so already need not be taken to the front.</summary>
+        One Next(bool over)
+        {
+            int top = -1;
+            if (over) foreach (var o in all) if (o.Live) top = Mathf.Max(top, o.Rank);
+            One low = null, high = null;
+            foreach (var o in all)
+            {
+                if (o.Live) continue;
+                if (o.Rank > top) { if (high == null || o.Rank < high.Rank) high = o; }
+                else if (low == null || o.Rank < low.Rank) low = o;
+            }
+            var n = high ?? low;
+            if (n == null) all.Add(n = Make());
+            return n;
+        }
+
+        /// <summary>Over the others, if one of them lies over it and near it: whoever is taken to the front is laid out and drawn anew.</summary>
+        void Front(One n)
+        {
+            foreach (var o in all)
+            {
+                if (!o.Live || o.Rank < n.Rank || o == n) continue;
+                if (Mathf.Abs(o.Now.x - n.Now.x) >= (o.Box.x + n.Box.x) * .75f || Mathf.Abs(o.Now.y - n.Now.y) >= (o.Box.y + n.Box.y) * .75f + Rise) continue;
+                n.Text.BringToFront();
+                n.Rank = ranks++;
+                return;
+            }
+        }
+
+        /// <summary>Not seen and out of the picture. Not display None: with that its layout and its letters would be made anew each time it comes back.</summary>
+        static void Hide(One n)
+        {
+            n.Live = false;
+            n.Text.style.opacity = 0;
+            n.Text.style.translate = new Translate(-2000, -2000);
+        }
+
+        // Every size of letters there is, and what is said with them.
+        static readonly float[] Sizes = { 28, 40, 52, 68, 72, 36, 44, 46, 54 };
+        static readonly string[] Words = { "0123456789", "Blocked 10", "-10", "+10", "Stopped!" };
+
+        /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
+        public void Ahead(int n)
+        {
+            while (all.Count < n)
+            {
+                int i = all.Count;
+                var one = Make();
+                one.Text.Says = Words[i % Words.Length];
+                // As big as from far off, and as from near.
+                one.Text.Letters = Sizes[i % Sizes.Length] * (i % 2 == 0 ? .84f : 1);
+                Hide(one);
+                all.Add(one);
+            }
         }
 
         // The nearest place where no other number stands: first to its right, then a row higher; with no more room under what is written up there
@@ -270,8 +334,9 @@ namespace Drakepg
         {
             var word = new Word();
             layer.Add(word);
-            return new One { Text = word };
+            return new One { Text = word, Rank = ranks++ };
         }
+        int ranks;
 
         /// <summary>No number rises over this line of the screen: something is written there.</summary>
         public float Least = 84;
@@ -295,18 +360,21 @@ namespace Drakepg
             {
                 if (!n.Live) continue;
                 n.Age += dt;
+                n.Beat += dt;
+                n.Up += dt;
                 float life = Life[n.Size];
-                if (n.Age >= life) { n.Live = false; n.Text.style.display = DisplayStyle.None; continue; }
+                if (n.Age >= life) { Hide(n); continue; }
                 // Up in one beat, back to its size, then it only floats.
-                float peak = Jump[n.Size], pop = n.Age < .05f ? Mathf.Lerp(.7f, peak, n.Age / .05f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((n.Age - .05f) / .13f));
-                float rise = 1 - n.Age / life;
+                float peak = Jump[n.Size];
+                n.Pop = n.Beat < .05f ? Mathf.Lerp(n.From, peak, n.Beat / .05f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((n.Beat - .05f) / .13f));
+                float rise = 1 - Mathf.Min(1, n.Up / life);
                 if (n.Over != null && n.Over.Of.Rolls > 0) n.At = new Vector2(n.Over.Feet.x, n.Over.Feet.y - n.Over.Lift - n.Over.Tall - 30);
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
                 n.Now.y -= n.Way;
                 var p = stage.Hud(n.Now.x, n.Now.y);
                 n.Text.style.translate = new Translate(p.x, Mathf.Max(Least, p.y));
-                n.Text.style.scale = new Scale(Vector3.one * pop);
+                n.Text.style.scale = new Scale(Vector3.one * n.Pop);
                 n.Text.style.opacity = Mathf.Clamp01((life - n.Age) / (life * .3f));
             }
         }
