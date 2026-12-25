@@ -11,7 +11,8 @@ Resources/Data/foes.json says where a part belongs and how it swings (read by Ga
   python scripts/climb_foes.py                 all of it into src/assets/art and foes.json, half a minute (then run unity_art.py)
   python scripts/climb_foes.py look <folder>   old and new side by side, and the figures put together from their parts in five poses
   python scripts/climb_foes.py boar <folder>   draws only this one, beside the old one
-  python scripts/climb_foes.py cards <folder>  all ten whole, with a thin line round them, as foe_<name>.png: what `climb_cards.py take` fetches
+  python scripts/climb_foes.py new <name> ... [<folder>/]   writes only these, all others stay as they are on disk; with a folder they go there
+  python scripts/climb_foes.py cards <folder>  all eleven whole, with a thin line round them, as foe_<name>.png: what `climb_cards.py take` fetches
 """
 import json
 import math
@@ -505,12 +506,15 @@ def revenant(t):
     eye(t, 349, 83, 18.5, (.10, .06), lid=-.38, tilt=-10, lidc=DARK, pupil=.46, plain=True)
 
 
-def bandit(t):
-    """A fox in a mask of one violet leaf and a cloak of more of them, a thorn for a blade."""
-    F = ['642e22', 'a04e2b', 'c67a42']
-    P = ['3f2769', '5e3897', '855cc4']
-    C, D = 'f1d6a2', '33203a'
-    t.part = 'tail'
+# the Bandit's colours: fur, leaf, the pale half of his face, paws and rings
+FUR, VIOLET, PALE, SOCK = ['642e22', 'a04e2b', 'c67a42'], ['3f2769', '5e3897', '855cc4'], 'f1d6a2', '33203a'
+# his brothers in the coat: the same warm fur, greyer
+KIN = ['4d2f29', '85523c']
+
+
+def bandit_tail(t, kin=False):
+    """`kin`: his brothers' in the coat, dark and pale ring by ring, as only a raccoon has it."""
+    F, C, D = KIN if kin else FUR, PALE, SOCK
     # A brush of a tail, up behind its back: tufts on its outer side, dark and pale rings, a dark tip.
     q, s, w = along([(178, 374), (130, 392), (82, 374), (50, 326), (44, 268), (62, 216)], [46, 60, 70, 72, 56, 2], 20)
     n = len(q)
@@ -521,8 +525,82 @@ def bandit(t):
     keep = t.cover(tail)
     # A ring's edge bows towards the tip.
     edge = lambda u: [q[int(u * (n - 1))] + s[int(u * (n - 1))] * o + (q[min(n - 1, int(u * (n - 1)) + 3)] - q[int(u * (n - 1)) - 3]) * (.8 - (o / 34) ** 2) for o in np.linspace(56, -44, 11)]
-    for u0, u1, c in ((.15, .29, D), (.42, .55, D), (.55, .72, C), (.72, .995, D)):
+    for u0, u1, c in ((.10, .24, D), (.24, .37, C), (.37, .50, D), (.50, .635, C), (.635, .75, D), (.75, .86, C), (.86, .995, D)) if kin else ((.15, .29, D), (.42, .55, D), (.55, .72, C), (.72, .995, D)):
         t.lay(np.array(edge(u0) + (edge(u1)[::-1] if u1 < .9 else [q[-1] + (q[-1] - q[-6]) * 4 + s[-1] * o for o in (-60, 60)])), c, shade=0, lip=.1, under=.1, inside=keep)
+
+
+def bandit_head(t, mood='grin'):
+    """`mood`: his own grin, or one of the three in the coat, his brothers: 'smug' (the top one: his ears lie flat under the hat), 'sour', 'strain'. They
+    have his leaf and the cut of his face, but greyer fur, small round ears with a pale edge and a pale stripe round the leaf: no fox has those."""
+    kin = mood != 'grin'
+    F, P, C, D = KIN if kin else FUR, VIOLET, PALE, SOCK
+    # Ears, the head, the pale half of the face, the leaf across the eyes.
+    if kin:
+        for x, y, a, r in ((106, 106, -58, 27),) if mood == 'smug' else ((128, 84, -34, 29), (281, 82, 38, 26)):
+            t.lay(turned(oval(0, 0, r, r * 1.12), a, to=(x, y)), C, shade=.4)
+            t.lay(turned(oval(0, r * .16, r * .64, r * .78), a, to=(x, y)), D, shade=0)
+        if mood == 'smug':
+            t.lay(oval(284, 82, 26, 24), F[1], shade=0)          # no hole between his head and the brim
+    else:
+        for q1, q2 in (([(112, 112), (110, 60), (126, 8, 1), (162, 40), (188, 74)], [(124, 92), (122, 60), (130, 32, 1), (150, 54), (164, 78)]),
+                       ([(226, 72), (250, 40), (284, 14, 1), (296, 56), (292, 100)], [(248, 74), (262, 52), (278, 36, 1), (284, 62), (282, 88)])):
+            t.lay(blob(q1), F[1])
+            t.lay(blob(q2), D, shade=0, lip=0, under=0)
+    back = tufts([(164, 222), (112, 196), (90, 150), (104, 96)], 4, 26, .34)
+    skull = blob(back + [(140, 66), (200, 52), (258, 62), (296, 98), (318, 134), (322, 160), (296, 184), (250, 206), (206, 218)])
+    t.lay(skull, F[1], shade=.46, drop=4, lip=.16)
+    if kin:
+        # The dark streak up his forehead.
+        t.lay(blob([(196, 110), (190, 74), (184, 40, 1), (240, 40, 1), (236, 74), (234, 110)]), F[0], shade=0, inside=t.cover(skull))
+    else:
+        t.lay(blob([(146, 72), (200, 54), (252, 62), (290, 96), (250, 92), (206, 96), (168, 104)]), F[2], shade=.3, drop=2.4, lip=.18)
+    chin = tufts([(262, 204), (212, 224), (158, 214), (122, 176)], 5, 22, .30)
+    t.lay(blob(chin + [(160, 158), (212, 156), (258, 140), (300, 134), (326, 146), (328, 162), (304, 182)]), C, shade=.36, drop=3, lip=.12)
+    if kin:
+        t.lay(blob([(92, 132, 1), (116, 98), (138, 66, 1), (172, 78), (198, 73), (216, 92), (232, 72), (268, 58, 1), (290, 74), (312, 84, 1), (304, 120), (270, 130), (222, 142), (180, 154), (140, 156)]), C, shade=0,
+              inside=t.cover(skull))
+    tip = (262, 92) if mood == 'smug' else (266, 70, 1)          # its upper point would come out over the brim
+    t.lay(blob([(108, 128, 1), (134, 110), (142, 84, 1), (172, 96), (196, 90), (222, 100), (246, 88), tip, (276, 92), (306, 94, 1), (296, 122), (270, 142), (240, 134), (222, 142),
+                (206, 160, 1), (180, 154), (146, 146)]), P[1], shade=.42, drop=3, lip=.16)
+    if mood == 'strain':
+        # One eye pressed shut, the other far open.
+        t.lay(band([(166, 112), (190, 126), (208, 124)], [5, 9, 5]) + band([(166, 140), (190, 127), (208, 124)], [5, 9, 5]), DARK, shade=0)
+        eye(t, 258, 114, 24, (.22, .05), pupil=.34)
+        t.lay(band([(234, 88), (256, 78), (284, 84)], [6, 11, 6]), P[0], shade=0)
+    elif mood == 'sour':
+        eye(t, 188, 124, 23, (.12, .30), lid=.10, tilt=25, lidc=P[0], pupil=.44)
+        eye(t, 256, 116, 20, (.10, .30), lid=.10, tilt=-23, lidc=P[0], pupil=.44)
+    else:
+        eye(t, 188, 124, 21, (.30, .16), lid=-.08, tilt=16, lidc=P[0], pupil=.48)
+        eye(t, 256, 116, 18, (.24, .16), lid=-.08, tilt=-14, lidc=P[0], pupil=.48)
+    t.lay(blob([(306, 140), (322, 132), (340, 138), (340, 152), (324, 162), (308, 154)]), DARK, shade=.36, drop=2)
+    if mood == 'smug':
+        return
+    if mood == 'sour':
+        # A mouth that has been told to keep still.
+        t.lay(band([(222, 194), (246, 181), (276, 177), (304, 184)], [6, 10, 10, 6]), DARK, shade=0)
+        return
+    if mood == 'strain':
+        jaw = blob([(212, 170, 1), (258, 172), (306, 162, 1), (312, 180), (300, 198), (258, 208), (220, 202), (208, 186)])
+        t.lay(jaw, DARK, shade=0)
+        keep = t.cover(turned(jaw, 0, at=(260, 186), size=.86))
+        for i, x in enumerate((222, 240, 258, 276, 294)):
+            t.lay(box(x - 7.6, 160, 15.2, 24.5 - i * .6), CREAM, shade=0, inside=keep)
+            t.lay(box(x - 7.6, 188 - i * .6, 15.2, 30), CREAM, shade=0, inside=keep)
+        return
+    # The grin.
+    grin = blob([(216, 172, 1), (244, 184), (280, 180), (306, 164, 1), (296, 184), (262, 202), (232, 194)])
+    t.lay(grin, DARK, shade=0, lip=0, under=0)
+    keep = t.cover(turned(grin - (260, 182), 0, size=.99, to=(260, 182)))
+    for i, x in enumerate((226, 240, 255, 270, 285, 298)):
+        t.lay(blob([(x - 7.4, 168 + 0, 1), (x + 7.4, 168, 1), (x + 4, 190 - abs(i - 2.5) * 1.2), (x, 194 - abs(i - 2.5) * 1.6, 1), (x - 4, 190 - abs(i - 2.5) * 1.2)], 4), CREAM, shade=0, lip=0, under=0, inside=keep)
+
+
+def bandit(t):
+    """A fox in a mask of one violet leaf and a cloak of more of them, a thorn for a blade."""
+    F, P, D = FUR, VIOLET, SOCK
+    t.part = 'tail'
+    bandit_tail(t)
     for part, x, y, c in (('far leg', 250, 462, 0), ('near leg', 160, 470, 1)):
         t.part = part
         t.lay(blob([(x - 38, y - 90), (x, y - 130), (x + 36, y - 92), (x + 28, y - 48), (x + 16, y - 22), (x - 18, y - 22), (x - 34, y - 52)]), F[c], shade=.4)
@@ -546,28 +624,304 @@ def bandit(t):
         t.lay(turned(blob([(-9, -15), (0, -19), (9, -15), (9, 12), (0, 17), (-9, 12)]), 40, to=(290 + i * 13, 296 + i * 7)), D, shade=.5, drop=2, lip=.26)
     t.lay([oval(212, 254, 24, 18)] + [turned(leaf(L, 32, .05)[0], a, to=(x, 246)) for x, L, a in ((200, 58, 204), (212, 66, 180), (224, 58, 154))], P[2], shade=.44, drop=3, lip=.16)
     t.part = 'head'
-    # Ears, the head, the pale half of the face, the leaf across the eyes.
-    for q1, q2 in (([(112, 112), (110, 60), (126, 8, 1), (162, 40), (188, 74)], [(124, 92), (122, 60), (130, 32, 1), (150, 54), (164, 78)]),
-                   ([(226, 72), (250, 40), (284, 14, 1), (296, 56), (292, 100)], [(248, 74), (262, 52), (278, 36, 1), (284, 62), (282, 88)])):
-        t.lay(blob(q1), F[1])
-        t.lay(blob(q2), D, shade=0, lip=0, under=0)
-    back = tufts([(164, 222), (112, 196), (90, 150), (104, 96)], 4, 26, .34)
-    t.lay(blob(back + [(140, 66), (200, 52), (258, 62), (296, 98), (318, 134), (322, 160), (296, 184), (250, 206), (206, 218)]), F[1], shade=.46, drop=4, lip=.16)
-    t.lay(blob([(146, 72), (200, 54), (252, 62), (290, 96), (250, 92), (206, 96), (168, 104)]), F[2], shade=.3, drop=2.4, lip=.18)
-    chin = tufts([(262, 204), (212, 224), (158, 214), (122, 176)], 5, 22, .30)
-    t.lay(blob(chin + [(160, 158), (212, 156), (258, 140), (300, 134), (326, 146), (328, 162), (304, 182)]), C, shade=.36, drop=3, lip=.12)
-    t.lay(blob([(108, 128, 1), (134, 110), (142, 84, 1), (172, 96), (196, 90), (222, 100), (246, 88), (266, 70, 1), (276, 92), (306, 94, 1), (296, 122), (270, 142), (240, 134), (222, 142),
-                (206, 160, 1), (180, 154), (146, 146)]), P[1], shade=.42, drop=3, lip=.16)
-    eye(t, 188, 124, 21, (.30, .16), lid=-.08, tilt=16, lidc=P[0], pupil=.48)
-    eye(t, 256, 116, 18, (.24, .16), lid=-.08, tilt=-14, lidc=P[0], pupil=.48)
-    t.lay(blob([(306, 140), (322, 132), (340, 138), (340, 152), (324, 162), (308, 154)]), DARK, shade=.36, drop=2)
-    # The grin.
-    grin = blob([(216, 172, 1), (244, 184), (280, 180), (306, 164, 1), (296, 184), (262, 202), (232, 194)])
-    t.lay(grin, DARK, shade=0, lip=0, under=0)
-    keep = t.cover(turned(grin - (260, 182), 0, size=.99, to=(260, 182)))
-    for i, x in enumerate((226, 240, 255, 270, 285, 298)):
-        t.lay(blob([(x - 7.4, 168 + 0, 1), (x + 7.4, 168, 1), (x + 4, 190 - abs(i - 2.5) * 1.2), (x, 194 - abs(i - 2.5) * 1.6, 1), (x - 4, 190 - abs(i - 2.5) * 1.2)], 4), CREAM, shade=0, lip=0, under=0, inside=keep)
+    bandit_head(t)
 
+
+class Put:
+    """A table on which everything is laid through `f`: turned, smaller, bent. For something drawn in a measure of its own."""
+    def __init__(self, t, f):
+        self.t, self.f = t, f
+
+    def there(self, shape):
+        return [self.f(np.asarray(p, float)[:, :2]) for p in shape] if isinstance(shape, list) else self.f(np.asarray(shape, float)[:, :2])
+
+    def lay(self, shape, colour, **kw):
+        self.t.lay(self.there(shape), colour, **kw)
+
+    def cover(self, shape):
+        return self.t.cover(self.there(shape))
+
+
+def put(t, deg, at, to, size=1.0, flat=1.0):
+    """The same turned by `deg` about its point `at`, which then lies on `to`; `flat`: pressed down to that share of its height."""
+    return Put(t, lambda p: turned((p - at) * (1, flat), deg, size=size, to=to))
+
+
+# the coat: cloth from its folds to where the lamp hits it, its lining, its buttons; the hat
+COAT, LINING, BUTTON, FELT = ['6e4a20', 'a5762b', 'c99636', 'ddb352'], ['4c1f30', '7c3344'], ['47202f', '93414c'], ['4a3d47', '6f5e62', '8f7b78']
+WITHIN = '1a1322'
+GLOVE = ['a99c86', 'f3ead3']
+PAW = '51375a'         # a finger on a dark paw
+
+
+def hat(t, dent=0):
+    """A stranger's hat, a size too big: crown, band, brim. Its foot is at (0, 0), it is 200 wide."""
+    t.lay(oval(0, -2, 128, 25), FELT[0], shade=.4)
+    t.lay(blob([(-86, -6, 1), (-92, -70), (-99, -140), (-92, -158, 1), (-52, -150), (-20, -138), (10, -150), (48, -166), (92, -164, 1), (98, -146), (90, -70), (84, -6, 1), (40, 6), (-40, 6)]), FELT[1], shade=.4)
+    t.lay(blob([(-94, -158, 1), (-60, -170), (0, -176), (60, -176), (94, -164, 1), (52, -158), (14, -141), (-20, -130), (-52, -142)]), FELT[0], shade=0)
+    t.lay(blob([(-90, -50, 1), (0, -34), (88, -52, 1), (86, -12, 1), (0, 6), (-88, -10, 1)]), LINING[1], shade=0)
+    # The brim's near side hangs lower.
+    t.lay(blob([(-134, -10), (-120, -20), (-88, -14), (0, 2), (84, -14), (118, -22), (134, -12), (120, 8), (60, 26), (0, 31), (-64, 25), (-122, 6)]), FELT[2], shade=.5, drop=4)
+
+
+def moustache(t):
+    """A false one: far too grand, and not quite straight. Its middle is at (0, 0); its far half is seen shortened, like the far half of his face."""
+    for s in (1, -1):
+        t.lay(((1, 1) if s < 0 else (.70, .52)) * turned(blob([(0, -8, 1), (20, -15), (44, -6), (60, 2), (74, -7), (70, -27, 1), (92, -13), (88, 14), (62, 26), (30, 21), (0, 10, 1)]), 0, flip=s < 0), '573a52', shade=.4, drop=2)
+
+
+def button(t, x, y, r=17, a=20):
+    t.lay(oval(x, y, r, r * .96, n=40), BUTTON[1], shade=.45, drop=2.4)
+    for s in (-1, 1):
+        t.lay(turned(oval(s * r * .34, 0, r * .17, r * .17, n=16), a, to=(x, y)), WITHIN, shade=0)
+
+
+def folds(t, keep, c, *lines):
+    """Folds in the cloth: each a dark wedge, wide at its first point."""
+    for w, *pts in lines:
+        t.lay(strip(pts, [w * .6, w, w * .55, 0] if len(pts) > 2 else [w, 0]), c, shade=0, inside=keep)
+
+
+def stuffed(t, at, a, size=1.0, flip=False):
+    """What sticks out of a sleeve instead of a hand: a stick, and tied on it a glove full of straw. It hangs from `at`, 0 = straight down."""
+    T = lambda q: turned(np.asarray(q, float)[:, :2] * (-1 if flip else 1, 1), a, size=size, to=at)
+    t.lay(T(blob([(-8, 0, 1), (8, 0, 1), (7, 30), (9, 62, 1), (-7, 62, 1), (-9, 30)])), '8a5a34', shade=.4, drop=2)
+    t.lay(T(strip([(2, 10), (3, 34)], [3.4, 1])), '5b3822', shade=0)
+    for x, b, long in ((-19, -30, 20), (-9, -12, 24), (13, 16, 23), (21, 34, 18)):
+        claw(t, *T([(x, 50)])[0], a + (-b if flip else b), long * size, 11 * size, 'd9ac4c', .3)
+    # Three fat fingers and a thumb, all stiff.
+    for x0, x1, y1, w in ((-19, -31, 116, 22), (0, -2, 126, 23), (19, 27, 115, 21)):
+        t.lay([T(p) for p in band([(x0, 82), ((x0 + x1) / 2, 100), (x1, y1)], [w, w * 1.1, w * .92])], GLOVE[1], shade=.45, drop=2.6)
+    t.lay([T(p) for p in band([(22, 74), (40, 80), (47, 94)], [20, 20, 17])], GLOVE[1], shade=.45, drop=2.6)
+    t.lay(T(blob([(-26, 56, 1), (0, 60), (26, 56, 1), (35, 78), (28, 101), (0, 106), (-30, 101), (-35, 78)])), GLOVE[1], shade=.4)
+    for x in (-11, 0, 11):
+        t.lay(T(strip([(x, 77), (x * 1.15, 93)], [4.6, 1.5])), GLOVE[0], shade=0)
+    t.lay(T(blob([(-28, 46, 1), (0, 51), (28, 46, 1), (29, 58), (0, 65), (-29, 58)])), BUTTON[1], shade=.4)
+
+
+def sleeve(t, pts, w, c, cuff, hand=1.0, bend=0, flip=False):
+    """A sleeve without an arm: it hangs, one fold at the elbow, the cuff turned back, one looks into it from below, and out comes a glove on a stick."""
+    q, s, ws = along(pts, w)
+    d = q[-1] - q[-6]
+    a = math.degrees(math.atan2(d[1], d[0])) - 90
+    arm = [strip(pts, w), oval(*q[0], ws[0] / 2, ws[0] / 2, n=40)]
+    t.lay(arm, COAT[c], shade=.46, drop=4)
+    keep = t.cover(arm)
+    i = int(len(q) * .52)
+    side = s[i] * ws[i] * .5
+    side = side if side[0] < 0 else -side
+    folds(t, keep, COAT[c - 1], (17, tuple(q[i] - side * 1.1), tuple(q[i] - side * .3 + (0, 6)), tuple(q[i] + side * .35 - (0, 4)), tuple(q[i] + side * .8 - (0, 16))))
+    h = ws[-1] * .5
+    T = lambda p: turned(p, a, to=q[-1])
+    t.lay(T(blob([(-h * 1.16, -cuff, 1), (0, -cuff * .84), (h * 1.16, -cuff, 1), (h * 1.24, 8), (0, 24), (-h * 1.24, 8)])), LINING[1], shade=.45, drop=3)
+    t.lay(T(oval(0, 9, h * .98, 10)), WITHIN, shade=0)
+    stuffed(t, T([(0, 8)])[0], a + bend, hand, flip)
+
+
+def leaning(line):
+    """How they stand: how far the cloth is pushed forward (+) or back at each height. Everything of the coat goes through this."""
+    def f(p):
+        p = np.asarray(p, float)
+        y = p[:, 1]
+        x = np.zeros(len(p))
+        for (y0, d0), (y1, d1) in zip(line, line[1:]):
+            u = np.clip((y - y0) / (y1 - y0), 0, 1)
+            x = np.where((y >= y0) & (y <= y1), d0 + (d1 - d0) * u * u * (3 - 2 * u), x)
+        return np.stack([p[:, 0] + x, y], 1)
+    return f
+
+
+# the middle one's shoulders lie too far back, the top one makes up for it
+THREE, TWO = leaning(((-200, 74), (270, 40), (540, -24), (830, 8), (1100, 0))), leaning(((-200, -34), (270, -12), (540, 14), (780, 0), (900, 0)))
+
+
+def coat_joints(f, tail, near, far):
+    """How a coat's parts swing; a tower sways more the higher up it is."""
+    pin = lambda x, y: tuple(round(float(v), 1) for v in f(np.array([(x, y)]))[0])
+    return {'tail': ('Tail', pin(*tail), 16, -22, 9), 'near leg': ('Claw', pin(*near), 3, -4, 13), 'far leg': ('Claw', pin(*far), 3, -4, -13),
+            'far sleeve': ('Claw', pin(428, 356), 7, -38, -9), 'middle face': ('Head', pin(322, 560), 4, -5, -2.5), 'near sleeve': ('Claw', pin(212, 366), 14, -9, 8),
+            'head': ('Head', pin(302, 306), -7, 10, 4)}
+
+
+def coat_sleeves(t, near, far, hand=1.0):
+    """The far sleeve; the near one is given back, to be laid on last."""
+    sleeve(t, far, [92, 88, 82, 88], 1, 36, hand, 8)
+    return lambda: sleeve(t, near, [102, 98, 88, 96], 2, 40, hand, 13, True)
+
+
+def coat_roll(t, pts, w, c):
+    """One fold of too much cloth, lying on the others: round on top, dark where it turns under."""
+    line = along(pts, w)[0]
+    roll = band(pts, w)
+    t.lay(roll, COAT[c], shade=.55, drop=4)
+    wide = max(w)
+    t.lay(strip([tuple(p + (0, wide * .42)) for p in line[::max(1, len(line) // 6)]], [wide * .25, wide * .46, wide * .25]), COAT[max(0, c - 2)], shade=0, inside=t.cover(roll))
+
+
+def coat_gap(t, keep, low=648):
+    """Between two buttons the cloth gapes: there the middle one looks out. `low`: how far down."""
+    k = (low - 420) / 228
+    gap = blob([(x, 420 + (y - 420) * k, *c) for x, y, *c in ((350, 420, 1), (290, 444), (228, 486), (212, 540), (238, 592), (288, 626), (340, 648, 1), (396, 622), (436, 574), (438, 508), (400, 452))])
+    t.lay(turned(gap, 0, at=(330, 420 + 114 * k), size=1.10), LINING[1], shade=.4, drop=3, inside=keep)
+    t.lay(gap, WITHIN, shade=0)
+    return t.cover(gap)
+
+
+def coat_chest(t, inside, y, size=1.0):
+    """The middle one's shoulders and chest under his chin: three rows of leaves, as the Bandit wears them."""
+    for w, L, dy, c in ((100, 92, 4, 0), (84, 66, 0, 1), (62, 40, -4, 2)):
+        w, L, v = w * size, L * size, y + dy
+        t.lay([blob([(324 - w, v + 34), (324 - w * .8, v + 6), (324, v - 14), (324 + w * .8, v + 6), (324 + w, v + 34), (324, v + 50)])] +
+              [turned(leaf(L, 44 * size, .05)[0], 180 + 40 * (.5 - i / 4), to=(324 + (i / 4 - .5) * w * 1.7, v + 14)) for i in range(5)], VIOLET[c], shade=.46, drop=3, inside=inside)
+
+
+def coat_arm(t, *line, grip, a, flip=False):
+    """An arm of the middle one: his sleeve of leaves, the forearm out of it, his paw round the coat's edge at `grip`."""
+    t.lay(band(line, [44, 40, 36]), KIN[1], shade=.45, drop=3)
+    (x0, y0), (x1, y1) = line[0], line[1]
+    b = math.degrees(math.atan2(y1 - y0, x1 - x0)) - 90
+    t.lay([oval(x0, y0, 26, 22)] + [turned(leaf(L, 25, .05)[0], b + 180 + d, to=(x0, y0)) for L, d in ((36, -34), (42, 0), (36, 34))], VIOLET[2], shade=.45, drop=3)
+    T = lambda q: turned(np.asarray(q, float) * (-1 if flip else 1, 1), a, to=grip)
+    t.lay(T(blob([(-26, -18), (-6, -26), (16, -20), (20, 4), (12, 24), (-14, 24), (-28, 8)])), SOCK, shade=.45, drop=3)
+    for i in range(3):
+        y = -17 + i * 17
+        t.lay(T(blob([(-6, y - 6), (12, y - 9), (30, y - 5), (35, y + 2), (28, y + 8), (6, y + 8), (-7, y + 5)])), PAW, shade=.5, drop=2.4)
+
+
+def coat_collar(t, low=656):
+    """Two buttons hold, and the collar stands up, one side higher than the other."""
+    for x, y, a in ((352, 410, 15), (336, low, 30)):
+        button(t, x, y, 21, a)
+    t.lay(blob([(300, 300, 1), (252, 262), (204, 258, 1), (176, 316), (190, 378, 1), (246, 372), (336, 414, 1), (330, 350)]), COAT[3], shade=.5, drop=4)
+    t.lay(blob([(346, 312, 1), (396, 244), (440, 226, 1), (468, 290), (456, 350, 1), (410, 346), (356, 392, 1), (338, 350)]), COAT[2], shade=.5, drop=4)
+
+
+def coat_faces(t, part, near, at=(324, 538), size=1.0):
+    """What lies on the coat: the middle one's face, the near sleeve, the top one with hat and moustache."""
+    part('middle face')
+    bandit_head(put(t, -4, (206, 150), at, size, .92), 'sour')
+    part('near sleeve')
+    near()
+    part('head')
+    H = put(t, 2, (198, 204), (302, 306))
+    bandit_head(H, 'smug')
+    moustache(put(H, -7, (0, 0), (268, 190)))
+    hat(put(H, -9, (0, 0), (206, 74)))
+
+
+def coat_foot(t, x, y, c):
+    t.lay(blob([(x - 40, y - 82), (x, y - 118), (x + 38, y - 84), (x + 30, y - 44), (x + 18, y - 20), (x - 20, y - 20), (x - 36, y - 48)]), KIN[c], shade=.4)
+    t.lay(blob([(x - 24, y - 30), (x + 12, y - 34), (x + 46, y - 16), (x + 52, y, 1), (x - 28, y, 1)]), SOCK, shade=.36, drop=2.4)
+
+
+def long_coat(t):
+    """Three Bandits on each other's shoulders in ONE coat: one tall stranger, as they see it. Drawn in the Bandit's own measure, so each of them is as
+    big as he is alone. The lowest one carries, the middle one has had enough, the top one enjoys it."""
+    sheet, t = t, Put(t, THREE)
+
+    def part(name):
+        sheet.part = name
+    part('tail')
+    bandit_tail(put(t, -14, (178, 374), (170, 868)), True)
+    for name, x, y, c in (('far leg', 372, 988, 0), ('near leg', 262, 1000, 1)):
+        part(name)
+        coat_foot(t, x, y, c)
+    part('far sleeve')
+    near = coat_sleeves(t, [(212, 366), (158, 450), (122, 566), (134, 716)], [(428, 356), (494, 422), (550, 520), (554, 636)])
+    part('body')
+    # The lowest one's belly comes out below the hem.
+    t.lay(blob([(226, 860), (400, 860), (410, 906), (376, 940), (318, 950), (258, 940), (222, 908)]), KIN[0], shade=.4)
+    hull = blob([(268, 292), (222, 316), (180, 352), (172, 404), (192, 452), (150, 500), (130, 560), (142, 622), (174, 664), (130, 716), (104, 780), (92, 850), (76, 922, 1), (126, 944), (176, 928), (226, 938, 1), (318, 880),
+                 (412, 890, 1), (462, 872), (508, 884), (534, 856, 1), (512, 816), (490, 766), (446, 706), (428, 664), (474, 612), (492, 552), (474, 494), (436, 450), (458, 404), (454, 354), (412, 316), (350, 296)])
+    t.lay(hull, COAT[2], shade=.4)
+    keep = t.cover(hull)
+    # The far half lies under the near one.
+    t.lay(blob([(352, 280, 1), (372, 380), (352, 440), (400, 530), (356, 630), (330, 680, 1), (400, 800), (440, 960, 1), (600, 960, 1), (600, 260, 1)]), COAT[1], shade=0, inside=keep)
+    folds(t, keep, COAT[1], (22, (170, 446), (214, 456), (262, 444), (318, 420)), (20, (150, 660), (206, 672), (262, 666), (312, 660)), (26, (132, 960), (146, 890), (164, 830), (196, 752)))
+    folds(t, keep, COAT[0], (20, (450, 446), (416, 458), (388, 444), (366, 424)), (20, (444, 660), (410, 674), (380, 666), (350, 656)), (15, (488, 560), (466, 570), (446, 566)), (26, (506, 900), (484, 836), (458, 780), (404, 706)))
+    inside = coat_gap(t, keep)
+    coat_chest(t, inside, 622, .72)
+    # Below the last button it falls apart: there the lowest one looks out, the hem on his head like a hood.
+    slit = blob([(322, 664, 1), (262, 716), (206, 790), (190, 880), (196, 990, 1), (440, 990, 1), (450, 880), (430, 790), (384, 716)])
+    t.lay(turned(slit, 0, at=(322, 850), size=1.10), LINING[1], shade=0, inside=keep)
+    t.lay(slit, WITHIN, shade=0, inside=keep)
+    t.lay(blob([(238, 880), (322, 850), (402, 880), (398, 930), (322, 946), (240, 930)]), KIN[0], shade=0)
+    bandit_head(put(t, 6, (206, 150), (316, 820), .96, .92), 'strain')
+    coat_collar(t)
+    coat_faces(t, part, near)
+
+
+def long_coat_two(t):
+    """The lowest one is gone: the same coat, far too long now, lies in folds on the ground."""
+    sheet, t = t, Put(t, TWO)
+
+    def part(name):
+        sheet.part = name
+    part('tail')
+    bandit_tail(put(t, -14, (178, 374), (150, 690)), True)
+    for name, x, y, c in (('far leg', 392, 752, 0), ('near leg', 268, 762, 1)):
+        part(name)
+        coat_foot(t, x, y, c)
+    part('far sleeve')
+    near = coat_sleeves(t, [(212, 366), (160, 440), (122, 530), (114, 622)], [(428, 356), (494, 416), (546, 494), (554, 584)], .92)
+    part('body')
+    # What drags behind him, what lies before him.
+    t.lay(blob([(150, 640), (92, 680), (40, 700), (4, 730), (-14, 762, 1), (60, 764), (150, 756), (240, 740), (260, 660)]), COAT[1], shade=.4)
+    t.lay(blob([(420, 650), (486, 690), (540, 712), (566, 748, 1), (500, 752), (440, 742), (380, 720)]), COAT[1], shade=.4)
+    hull = blob([(268, 292), (222, 316), (180, 352), (172, 404), (192, 452), (150, 500), (130, 560), (142, 618), (158, 656), (124, 690), (92, 722), (70, 758, 1), (130, 764), (206, 756), (232, 734), (274, 716), (318, 732), (336, 748),
+                 (366, 732), (400, 712), (440, 724), (466, 746), (520, 742, 1), (500, 704), (460, 668), (446, 640), (478, 604), (492, 552), (474, 494), (436, 450), (458, 404), (454, 354), (412, 316), (350, 296)])
+    t.lay(hull, COAT[2], shade=.45, drop=4)
+    keep = t.cover(hull)
+    t.lay(blob([(352, 280, 1), (372, 380), (352, 440), (400, 530), (356, 630), (334, 680), (350, 790, 1), (600, 790, 1), (600, 260, 1)]), COAT[1], shade=0, inside=keep)
+    folds(t, keep, COAT[1], (22, (170, 446), (214, 456), (262, 444), (318, 420)), (24, (120, 700), (180, 700), (240, 684), (312, 662)), (22, (96, 750), (160, 734), (214, 716), (262, 690)))
+    folds(t, keep, COAT[0], (20, (450, 446), (416, 458), (388, 444), (366, 424)), (26, (480, 684), (436, 684), (394, 676), (356, 660)), (15, (488, 560), (466, 570), (446, 566)))
+    # What is too long lies pushed together, fold on fold.
+    for pts, w, c in (([(14, 744), (90, 736), (180, 742), (256, 728)], [30, 40, 34, 8], 2), ([(62, 712), (130, 706), (204, 718), (264, 706)], [30, 38, 30, 8], 3), ([(104, 682), (158, 680), (214, 694), (262, 684)], [24, 30, 24, 6], 2),
+                      ([(546, 740), (488, 732), (424, 740), (372, 724)], [26, 36, 32, 8], 1), ([(514, 712), (468, 704), (422, 714), (376, 700)], [26, 34, 28, 8], 2), ([(484, 684), (448, 680), (414, 690), (388, 680)], [20, 26, 22, 6], 1)):
+        coat_roll(t, pts, w, c)
+    inside = coat_gap(t, keep, 694)
+    # He stands in there: shoulders and chest in his cloak of leaves, both paws on the edges, to keep the coat shut.
+    coat_chest(t, inside, 570)
+    coat_arm(t, (268, 596), (278, 640), (240, 640), grip=(220, 634), a=8, flip=True)
+    coat_arm(t, (380, 594), (374, 638), (412, 636), grip=(434, 628), a=-10)
+    coat_collar(t, 702)
+    coat_faces(t, part, near, (324, 508), .90)
+
+
+def coat_empty(t):
+    """Nobody in it any more: the coat flat on its back as they toppled over in it, collar on the left, both sleeves flung out, open below its last button; the
+    hat has rolled off on its brim, the moustache lies where it fell."""
+    # It is so long that it is drawn pushed together; hat and moustache are not.
+    whole, t = t, Put(t, lambda p: p * (1.219, 1) - (39.5, 0))
+    sleeve(t, [(330, 96), (294, 54), (214, 34)], [66, 60, 50, 52], 1, 22, .78, -4)
+    hull = blob([(236, 74, 1), (290, 62), (360, 56), (440, 66), (530, 56), (620, 60), (700, 42), (790, 44), (884, 24, 1), (898, 60), (890, 104), (904, 146), (912, 196, 1), (850, 206), (776, 190), (700, 208), (610, 194), (500, 204), (390, 192), (300, 184), (236, 164, 1)])
+    t.lay(hull, COAT[2], shade=.5, drop=4)
+    keep = t.cover(hull)
+    # The far half, and below the last button the red inside.
+    t.lay(blob([(230, 108, 1), (566, 114, 1), (930, 60, 1), (930, 10, 1), (230, 10, 1)]), COAT[1], shade=0, inside=keep)
+    t.lay(blob([(556, 114, 1), (650, 90), (770, 74), (930, 56, 1), (930, 148, 1), (780, 146), (660, 132)]), LINING[1], shade=0, inside=keep)
+    t.lay(blob([(556, 114, 1), (650, 90), (770, 74), (930, 56, 1), (930, 78, 1), (780, 94), (670, 106)]), LINING[0], shade=0, inside=keep)
+    folds(t, keep, LINING[0], (15, (930, 122), (830, 118), (740, 112)))
+    folds(t, keep, COAT[1], (24, (738, 214), (730, 186), (694, 160), (626, 138)), (24, (836, 212), (826, 188), (806, 170), (764, 152)), (20, (584, 206), (588, 180), (576, 156), (556, 130)))
+    folds(t, keep, COAT[0], (17, (664, 44), (654, 66), (620, 84), (580, 102)), (17, (806, 34), (798, 48), (768, 57), (726, 66)), (15, (486, 52), (480, 72), (456, 86), (420, 96)))
+    for edge in ([(560, 114), (650, 90), (770, 74), (930, 56)], [(560, 114), (660, 132), (780, 146), (930, 148)]):
+        t.lay(strip(edge, [3.6] * 4), WITHIN, shade=0, inside=keep)
+    # It gapes between two buttons, and nobody looks out.
+    t.lay(blob([(352, 112, 1), (406, 92), (456, 87), (512, 93), (562, 114, 1), (508, 133), (454, 138), (402, 132)]), LINING[1], shade=.4, drop=3)
+    t.lay(blob([(370, 112, 1), (412, 100), (456, 96), (506, 101), (542, 114, 1), (504, 124), (454, 128), (408, 123)]), WITHIN, shade=0)
+    for x, y, a in ((352, 112, 20), (562, 114, 70)):
+        t.lay(oval(x, y, 21, 16, n=40), BUTTON[1], shade=.45, drop=2.4)
+        for s in (-1, 1):
+            t.lay(turned(oval(s * 7.4, 0, 4, 3.4, n=16), a, to=(x, y)), WITHIN, shade=0)
+    sleeve(t, [(318, 152), (366, 188), (460, 200)], [66, 60, 50, 52], 1, 22, .77, 3, True)
+    # The collar: one looks down the neck of it, its two points lie on the chest.
+    t.lay(blob([(246, 58, 1), (206, 68), (182, 116), (204, 168), (244, 180, 1), (262, 118)]), COAT[1], shade=.5, drop=4)
+    t.lay(oval(236, 118, 27, 49), LINING[1], shade=0)
+    t.lay(oval(238, 120, 17, 36), WITHIN, shade=0)
+    t.lay(blob([(228, 58, 1), (300, 54, 1), (338, 100, 1), (300, 96, 1), (262, 98), (240, 82)]), COAT[2], shade=.5, drop=3)
+    t.lay(blob([(226, 180, 1), (300, 186, 1), (342, 124, 1), (302, 124, 1), (262, 130), (240, 150)]), COAT[3], shade=.5, drop=3)
+    hat(put(whole, -101, (0, 0), (118, 146), .60))
+    moustache(put(whole, 5, (0, 0), (806, 172), .92))
 
 
 def boar(t):
@@ -813,6 +1167,92 @@ def lurker(t):
         eye(t, x + 8, y + 8, r * .80, lk, lid=.0, tilt=16 + up / 2, lidc=L[1], over=1.34, pupil=.46)
 
 
+def lurker_hoop(t):
+    """The Lurker has caught its own tail and rolls: a ring round (0, 0), back and spines outside, belly inside, its four feet out like spokes. Whatever is
+    laid through `on` is bent: x degrees round the ring (0 = top, clockwise), y how far from the middle."""
+    L = ['2a1f4a', '432f72', '5f4694', '8871b4']
+    A = 'bb7f40'
+
+    def on(p):
+        p = np.asarray(p, float)[:, :2]
+        a = np.radians(p[:, 0])
+        return np.stack([p[:, 1] * np.sin(a), -p[:, 1] * np.cos(a)], 1)
+
+    def arc(a, inner, outer):
+        """A piece of the ring: the angles, how far in and how far out it goes at each."""
+        q = np.linspace(a[0], a[-1], 160)
+        f = lambda r: curve([(x, y) for x, y in zip(a, r)], 24, closed=False)
+        i, o = f(inner), f(outer)
+        return on(np.concatenate([np.stack([q, np.interp(q, i[:, 0], i[:, 1])], 1), np.stack([q, np.interp(q, o[:, 0], o[:, 1])], 1)[::-1]]))
+
+    def foot(a, c, r0, w, sole=True):
+        """A short leg from the ring outward; one sees the sole of its paw, five pads and three claws."""
+        T = lambda q: turned(np.asarray(q, float), a, to=on([(a, r0)])[0])
+        end = 322 - r0
+        t.lay(T(blob([(-w * .5, 10), (0, 34), (w * .5, 10), (w * .40, -end * .62), (0, -end * .8), (-w * .40, -end * .62)])), c, shade=.42)
+        for i in range(3):
+            claw(t, *T([(-25 + i * 25, -end + 12 - (i == 1) * 6)])[0], a + (i - 1) * 16, 27, 21, CREAM)
+        toes = [oval(-24, -end + 19, 16, 17), oval(0, -end + 13, 16, 17), oval(24, -end + 19, 16, 17), oval(0, -end + 40, 39, 27)]
+        t.lay([T(p) for p in toes], c, shade=.45, drop=3)
+        if sole:
+            t.lay(T(oval(0, -end + 46, 21, 14)), A, shade=0)
+            for x, y in ((-24, 20), (0, 13), (24, 20)):
+                t.lay(T(oval(x, -end + y, 7.6, 7.6)), A, shade=0)
+    for a in (-104, -214):
+        foot(a, L[0], 236, 74, False)
+    # The spines, smaller towards the tail.
+    n = 15
+    ps = []
+    for i in range(n):
+        a = -30 - 16.4 * i
+        h = 56 - 1.7 * i
+        r = np.interp(-a, (20, 200, 240, 290), (284, 284, 268, 242))
+        ps.append(turned(curve([(-31 + i * .7, 26, 1), (-14, -h * .4), (-8, -h, 1), (14, -h * .4), (31 - i * .7, 26, 1)], 6), a, to=on([(a, r)])[0]))
+    t.lay(ps, L[0], shade=.4)
+    ang = (-316, -300, -284, -256, -226, -190, -140, -90, -40, 6)
+    inn, out = (218, 212, 207, 192, 168, 150, 146, 146, 148, 154), (226, 236, 246, 262, 280, 290, 292, 292, 290, 282)
+    whole = arc(ang, inn, out)
+    t.lay(whole, L[1], shade=.44, drop=4)
+    keep = t.cover(whole)
+    t.lay(arc(ang, [v - 20 for v in inn], [i + (o - i) * .30 for i, o in zip(inn, out)]), L[2], shade=0, inside=keep)
+    t.lay(arc(ang, [v - 20 for v in inn], [i + (o - i) * .13 for i, o in zip(inn, out)]), A, shade=0, inside=keep)
+    for a, r, rx, ry, sd in ((-74, 246, 30, 17, 2), (-126, 252, 34, 18, 4), (-196, 240, 28, 16, 9), (-226, 232, 21, 13, 12)):
+        t.lay(turned(oval(0, 0, rx, ry, wob=.14, seed=sd), a, to=on([(a, r)])[0]), A, shade=0, inside=keep)
+    for a in (-52, -158):
+        foot(a, L[2], 218, 92)
+    # The head: the mouth wide open, dark, the lower jaw inside the ring.
+    t.lay(arc((-24, -8, 10, 30, 50, 66, 78), (222, 200, 178, 172, 172, 180, 200), (284, 290, 286, 280, 276, 268, 236)), '1c0b28', shade=0)
+    t.lay(arc((-22, -4, 16, 36, 54, 68, 76), (180, 152, 134, 128, 130, 140, 156), (216, 206, 192, 184, 180, 178, 170)), L[1], shade=.46, drop=4)
+    t.lay(arc((-6, 14, 34, 54, 68, 74), (156, 140, 134, 136, 146, 158), (166, 152, 146, 147, 154, 160)), A, shade=0)
+    # Its own tail comes in at the front, right to the back of the mouth: pale, with a dark ring round it, and its spines go in with it.
+    tail = ((14, 24, 38, 54, 70, 88, 104, 120), (221, 212, 206, 203, 202, 198, 190, 178), (225, 233, 239, 243, 247, 254, 262, 272))
+    q = np.linspace(20, 116, 8)
+    for wider, c in ((7, WITHIN), (0, L[2])):
+        t.lay([turned(curve([(-15 - wider, 22, 1), (-7 - wider, -h * .4), (-5, -h - wider * 1.6, 1), (7 + wider, -h * .4), (15 + wider, 22, 1)], 6), a, to=on([(a, r)])[0])
+               for a, h, r in zip(q, np.linspace(13, 34, 8), np.interp(q, tail[0], tail[2]))], c, shade=0)
+        if wider:
+            t.lay(arc((8, *tail[0][1:-1]), (222, *(v - wider for v in tail[1][1:-1])), (224, *(v + wider for v in tail[2][1:-1]))), c, shade=0)
+    t.lay(arc(*tail), L[3], shade=0)
+    # Where it grows pale the dark runs out in points.
+    t.lay([turned(curve([(-17, 16, 1), (-11, -18), (0, -44 - long, 1), (11, -18), (17, 16, 1)], 6), 121 - 90, to=on([(121, r)])[0]) for r, long in ((202, -2), (229, 16), (256, 4))], L[1], shade=0)
+    t.lay(arc(tail[0], tail[1], [i + (o - i) * v for i, o, v in zip(*tail[1:], (.3, .3, .3, .3, .28, .24, .18, .13))]), A, shade=0)
+    # Teeth from below, teeth from above, right into it.
+    for a, h, r in ((12, 28, 184), (28, 32, 179), (45, 34, 175), (62, 36, 172)):
+        claw(t, *on([(a, r)])[0], a, h, 25, CREAM)
+    for a, h, r in ((20, 34, 272), (36, 40, 268), (52, 40, 266), (67, 40, 268)):
+        claw(t, *on([(a, r)])[0], a + 180, h, 27, CREAM)
+    top = arc((-32, -26, -10, 8, 24, 40, 54, 66, 75), (238, 208, 208, 232, 250, 256, 257, 259, 280), (268, 296, 310, 308, 304, 304, 312, 318, 298))
+    t.lay(top, L[2], shade=.46, drop=4)
+    keep = t.cover(top)
+    t.lay(arc((22, 34, 48, 60, 70, 80), (300, 288, 284, 288, 292, 292), (340,) * 6), L[3], shade=0, inside=keep)
+    t.lay(turned(oval(0, 0, 10, 6.5), 64, to=on([(65, 303)])[0]), L[0], shade=0)
+    # Both eyes look down their own nose.
+    for a, r, R, look in ((17, 300, 33, (.34, .40)), (-6, 298, 40, (.50, .32))):
+        E = put(t, a, (0, 0), on([(a, r)])[0])
+        E.lay(oval(0, 0, R * 1.18, R * 1.12), L[2], shade=.42, drop=3.4)
+        eye(E, 3, 2, R * .84, look, lid=-.12, tilt=20, lidc=L[1], over=1.30, pupil=.44)
+
+
 # name: the old picture's file, how high it is on the road, how it is drawn, and how its parts move (joint, pivot on the drawing, pull, strike, sway)
 FOES = {
     'thornheart': dict(old='mon_climb_thornheart@2x', tall=470, draw=thornheart, stride=64, reach=40, armReach=.06, joints={
@@ -826,6 +1266,10 @@ FOES = {
     'bramble_bandit': dict(old='mon_climb_bramble_bandit@2x', tall=178, draw=bandit, stride=60, reach=30, armReach=.12, joints={
         'tail': ('Tail', (142, 374), 16, -22, 9), 'near leg': ('Claw', (160, 376), 3, -4, 13), 'far leg': ('Claw', (250, 370), 3, -4, -13),
         'head': ('Head', (198, 204), -7, 10, 3), 'arm': ('Arm', (212, 260), -45, 30, 6)}),
+    'long_coat': dict(old='mon_cut_bramble_bandit@2x', tall=380, draw=long_coat, field=(-80, -60, 760, 1060), stride=60, reach=30, armReach=0,
+                      joints=coat_joints(THREE, (160, 868), (262, 908), (372, 896))),
+    'long_coat_two': dict(old='mon_cut_bramble_bandit@2x', tall=280, draw=long_coat_two, field=(-120, -60, 760, 820), stride=40, reach=30, armReach=0,
+                          joints=coat_joints(TWO, (140, 690), (268, 680), (392, 670))),
     'thornback_boar': dict(old='mon_climb_thornback_boar@2x', tall=186, draw=boar, stride=57, reach=0, armReach=0, joints={
         'far hind leg': ('Claw', (246, 352), 3, -4, -12), 'far fore leg': ('Claw', (532, 352), 3, -4, 12), 'tail': ('Tail', (108, 226), -24, 34, 13),
         'near hind leg': ('Claw', (146, 330), 3, -4, 12), 'near fore leg': ('Claw', (442, 340), 3, -4, -12), 'head': ('Head', (560, 230), 23, -14, 5)}),
@@ -844,14 +1288,19 @@ FOES = {
 }
 
 
+# one picture each, without parts: how high on the road, how high the file (px), how it is drawn. The dark line round them is in the picture.
+WHOLE = {'coat_empty': dict(tall=80, high=400, draw=coat_empty, field=(-80, -160, 1160, 320)),
+         'bog_lurker_hoop': dict(tall=170, high=960, draw=lurker_hoop, middle=True, field=(-420, -420, 420, 420))}
+
+
 # --- From the table to the pictures ---
 
 def inkd(c, a, name, dark=None, shade=.30):
     """The last thing that is done to a figure or to one of its parts: its ink (climb_flat.py, inky), as wide on the road for all of them, wider on
     the two giants. Done before the picture is turned back: the shade lies at the lower left on the road."""
     from climb_flat import inky
-    tall = FOES[name]['tall'] if name in FOES else SMALL[name][1]
-    k = HIGH / tall
+    tall = FOES[name]['tall'] if name in FOES else WHOLE[name]['tall'] if name in WHOLE else SMALL[name][1]
+    k = (WHOLE[name]['high'] if name in WHOLE else HIGH) / tall
     im = Image.fromarray(np.dstack([(np.clip(c, 0, 1) * 255 + .5).astype('uint8'), (np.clip(a, 0, 1) * 255 + .5).astype('uint8')]), 'RGBA')
     big = 1.75 if tall > 400 else 1
     q = np.asarray(inky(im, 1.35 * k * big, 1.25 * k * big, max(3.4, tall * .024) * k, shade, lit=1.6 * k * big, light=.20, least=14,
@@ -866,13 +1315,14 @@ def inkd(c, a, name, dark=None, shade=.30):
 def laid(name, px=HIGH, room=14):
     """Every part of one figure drawn whole on a table of its own, all of them of one size, and where on that the figure's picture lies. The shadow a
     part throws on what lies under it is not in its picture: the game draws it, hard, wherever the part is just then (PaperMonster.Shade)."""
-    f = FOES[name]
+    f = FOES[name] if name in FOES else WHOLE[name]
     k = px / f['tall']
-    rough = Sheet((-80, -60, 1560, 560), f['tall'], .5, px)
+    bx, by, *_ = field = f.get('field', (-80, -60, 1560, 560))
+    rough = Sheet(field, f['tall'], .5, px)
     f['draw'](rough)
     ys, xs = np.where(rough.a > .5)
     xs = rough.W - 1 - xs
-    x0, y0, x1, y1 = xs.min() * 2 - 80, ys.min() * 2 - 60, xs.max() * 2 - 78, ys.max() * 2 - 58
+    x0, y0, x1, y1 = xs.min() * 2 + bx, ys.min() * 2 + by, xs.max() * 2 + bx + 2, ys.max() * 2 + by + 2
     scale = (px - 2 * PAD * px / HIGH) / (y1 - y0)
     m = room * k / scale + 12
     box = (x0 - m, y0 - m, x1 + m, y1 + m)
@@ -968,7 +1418,7 @@ def packed(sizes, gap=12, most=2048):
     return best
 
 
-def made(name):
+def made(name, folder=ART):
     """One jointed figure into its two files, and what foes.json says of it."""
     f = FOES[name]
     tables, box, scale, _ = laid(name, room=4)
@@ -977,7 +1427,7 @@ def made(name):
     x0, x1, y0 = xs.min() - PAD, xs.max() + 1 + PAD, ys.max() + 1 + PAD - HIGH
     W = x1 - x0
     cut = np.s_[y0:y0 + HIGH, x0:x1]
-    bled(image(c[cut], a[cut])).save(f'{ART}mon_cut_{name}@2x.webp', quality=95, method=6, exact=True)
+    bled(image(c[cut], a[cut])).save(f'{folder}mon_cut_{name}@2x.webp', quality=95, method=6, exact=True)
     parts, pics = [], []
     for part, c, a in tables:
         ys, xs = np.where(a > .004)
@@ -996,8 +1446,42 @@ def made(name):
     for d, p, (x, y) in zip(parts, pics, spots):
         sheet.paste(p, (x, y))
         d['uv'] = [round(v, 6) for v in (x / w, y / h, (x + p.width) / w, (y + p.height) / h)]
-    bled(sheet).save(f'{ART}mon_cut_{name}_parts@2x.webp', quality=95, method=6, exact=True)
+    bled(sheet).save(f'{folder}mon_cut_{name}_parts@2x.webp', quality=95, method=6, exact=True)
     return f'mon_cut_{name}', dict(w=round(W / 2, 1), h=HIGH / 2, stride=f['stride'], reach=f['reach'], armReach=f['armReach'], floating=False, parts=parts), (w, h, round(small, 2))
+
+
+def lined(c, a, k):
+    """The dark line all others have, laid round a picture that the game lays none round."""
+    from climb_papercut import near
+    line = LINE * k
+    big = np.clip(line - near(a > .5, int(line + 6)) + .5, 0, 1)
+    return c * a[..., None] + ink('1a1322') * (1 - a[..., None]), a + big * (1 - a)
+
+
+def whole(name):
+    """One of WHOLE as a picture: its feet, its lowest px, PAD px over the picture's foot."""
+    f = WHOLE[name]
+    k = f['high'] / f['tall']
+    # Drawn so much smaller that it has its height with the line round it.
+    tables, box, scale, _ = laid(name, round(f['high'] - 2 * LINE * k), room=4 + LINE * 2)
+    c, a = lined(*over(tables), k)
+    if f.get('middle'):
+        # It turns: (0, 0) of its drawing is the picture's middle, and nothing of it is farther from there than the picture's edge.
+        x, y = round(box[2] * scale), round(-box[1] * scale)
+        ys, xs = np.where(a > .004)
+        n = int(np.hypot(xs - x, ys - y).max()) + 2 + PAD
+        c, a = np.pad(c, ((n, n), (n, n), (0, 0))), np.pad(a, n)
+        s = np.s_[y:y + 2 * n, x:x + 2 * n]
+        return bled(image(c[s], a[s]).convert('RGBa').resize((f['high'],) * 2, Image.LANCZOS).convert('RGBA'))
+    ys, xs = np.where(a > .3)
+    s = np.s_[ys.min() - PAD:ys.max() + 1 + PAD, xs.min() - PAD:xs.max() + 1 + PAD]
+    return bled(image(c[s], a[s]))
+
+
+def made_whole(name, folder=ART):
+    im = whole(name)
+    im.save(f'{folder}mon_cut_{name}@2x.webp', quality=95, method=6, exact=True)
+    return name, im.size
 
 
 # name: the old file, how high on the road, how far from the old border's colour still counts as border, and where (shares of the picture) an eye lies
@@ -1106,15 +1590,45 @@ def small(name):
     return name, im.size, top
 
 
+def some(names, folder=None):
+    """Only these of FOES and WHOLE, all others stay as they are on disk: into src/assets/art and foes.json, or into a folder, what foes.json would
+    say of them then as `foes_new.json` beside them."""
+    jobs = [n for n in names if n in FOES]
+    others = [n for n in names if n not in FOES and n not in WHOLE]
+    if others:
+        sys.exit('not here: ' + ', '.join(others))
+    to = ART if folder is None else str(folder).rstrip('/') + '/'
+    with ProcessPoolExecutor(6) as pool:
+        got = [pool.submit(made, n, to) for n in jobs]
+        rest = [pool.submit(made_whole, n, to) for n in names if n in WHOLE]
+        new = {}
+        for j in got:
+            name, d, sheet = j.result()
+            new[name] = d
+            print(name, 'w/h', round(d['w'] / d['h'], 3), 'sheet', sheet)
+        for j in rest:
+            print(*j.result())
+    if not new:
+        return
+    if folder is not None:
+        book, at = new, Path(folder) / 'foes_new.json'
+    else:
+        book, at = json.load(open(BOOK, encoding='utf-8')), BOOK
+        book.update(new)
+        book = {**{'mon_cut_' + n: book['mon_cut_' + n] for n in FOES if 'mon_cut_' + n in book}, **{n: d for n, d in book.items() if n[8:] not in FOES}}
+    with open(at, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(book, indent=1))
+
+
 # --- For the pictures on cards, shop and map ---
 
 # as large as these have always been: their places on the cards are reckoned from it
 CARD = {'bog_lurker': (2945, 993), 'bogmother': (881, 996), 'bramble_bandit': (868, 993), 'mire_toad': (1409, 997), 'mossling': (975, 994), 'sprout': (780, 995),
-        'sunken_revenant': (1489, 993), 'tadpole': (1522, 994), 'thornback_boar': (1468, 995), 'thornheart': (891, 994)}
+        'sunken_revenant': (1489, 993), 'tadpole': (1522, 994), 'thornback_boar': (1468, 995), 'thornheart': (891, 994), 'long_coat': (620, 995)}
 
 
 def for_cards(name, folder):
-    """One of the ten whole and at rest, a dark line 13 px wide round it, its feet at the picture's foot."""
+    """One of the eleven whole and at rest, a dark line 13 px wide round it, its feet at the picture's foot."""
     from climb_ink import rim
     if name in SMALL:
         im = painted(name, 0)[0]
@@ -1152,11 +1666,11 @@ def flat(im, r):
     return carded(q[..., :3] * q[..., 3:], q[..., 3], r), n
 
 
-def posed(name):
+def posed(name, folder=None, book=None):
     """One figure put together from its sheet of parts and foes.json, with the game's own sums (PaperMonster.Draw): at rest, the two steps of its
     walk, drawn back, and at its blow."""
-    f = json.load(open(BOOK, encoding='utf-8'))['mon_cut_' + name]
-    sheet = Image.open(f'{ART}mon_cut_{name}_parts@2x.webp').convert('RGBa')
+    f = json.load(open(book or BOOK, encoding='utf-8'))['mon_cut_' + name]
+    sheet = Image.open(f'{folder or ART}mon_cut_{name}_parts@2x.webp').convert('RGBa')
     wide = f['w'] / f['h']
     px = 4.8 / max(1, wide) * 2
     W, H = round((100 * wide + f['reach'] + 32) * px), round(144 * px)
@@ -1266,8 +1780,13 @@ def look(folder):
 
 if __name__ == '__main__':
     word = sys.argv[1] if len(sys.argv) > 1 else ''
-    named = [n for n in FOES if word and word in n]
-    if named:
+    named = [n for n in FOES if word == n] or [n for n in FOES if word and word in n]
+    if word == 'new':
+        # With a folder among the names (it has a slash in it) they go there.
+        some([n for n in sys.argv[2:] if '/' not in n], next((n for n in sys.argv[2:] if '/' in n), None))
+    elif word in WHOLE:
+        whole(word).save(Path(sys.argv[2]) / 'foe_try.png')
+    elif named:
         one(named[0], sys.argv[2])
     elif word == 'look':
         look(sys.argv[2])
@@ -1277,7 +1796,7 @@ if __name__ == '__main__':
     else:
         t0 = time.time()
         with ProcessPoolExecutor(6) as pool:
-            jobs = [pool.submit(made, n) for n in sorted(FOES, key=lambda n: FOES[n]['tall'])] + [pool.submit(small, n) for n in SMALL]
+            jobs = [pool.submit(made, n) for n in sorted(FOES, key=lambda n: FOES[n]['tall'])] + [pool.submit(small, n) for n in SMALL] + [pool.submit(made_whole, n) for n in WHOLE]
             got = [j.result() for j in jobs]
         book = {}
         for name, d, sheet in got[:len(FOES)]:

@@ -537,3 +537,11 @@ ui_ln_lock
 # which way a hero strikes, 2026-12-25
 ui_ln_forward
 ui_ln_around
+# funny things monsters do with each other, 2026-12-25: the raccoons' coat, the Lurker as a hoop
+mon_cut_long_coat
+mon_cut_long_coat_parts
+mon_cut_long_coat_two
+mon_cut_long_coat_two_parts
+mon_cut_coat_empty
+mon_cut_bog_lurker_hoop
+ui_foe_11

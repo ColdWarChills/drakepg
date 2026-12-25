@@ -58,6 +58,12 @@ namespace Drakepg
             string key = RoadKits.Foes[kind].Art;
             Art.Preload(key);
             Art.Preload(key + "_parts");
+            if (RoadKits.Foes[kind].Coat > 0)
+            {
+                Art.Preload(TwoArt(RoadKits.Foes[kind]));
+                Art.Preload(TwoArt(RoadKits.Foes[kind]) + "_parts");
+                Art.Preload(EmptyArt);
+            }
             if (RoadKits.Foes[kind].Gulps <= 0) return;
             Art.Preload(FullArt(RoadKits.Foes[kind]));
             Art.Preload(FullArt(RoadKits.Foes[kind]) + "_parts");
@@ -75,6 +81,7 @@ namespace Drakepg
             round = Fig.Shadow;
             shade = TakeShade(world);
             MakeFull();
+            MakeTwo();
             Step(0, true);
         }
 
@@ -84,7 +91,8 @@ namespace Drakepg
             float hard = Mathf.Clamp01((float)(amount / Of.MaxHp) * 2.2f);
             // A small one blinks white; a big one only brightens, or ten small hits make a white hole of it.
             // (In the water it only brightens: the white would show what is under it.)
-            if (!cut && (Of.Of.Tall < 130 || !Of.Of.Boss && size >= 3 && sinceWhite > .5f)) { flash = Mathf.Max(flash, size >= 2 ? .07f : .045f); sinceWhite = 0; }
+            // (The raccoons in their coat neither: it is their fall that is to be seen.)
+            if (!cut && Of.Of.Coat <= 0 && (Of.Of.Tall < 130 || !Of.Of.Boss && size >= 3 && sinceWhite > .5f)) { flash = Mathf.Max(flash, size >= 2 ? .07f : .045f); sinceWhite = 0; }
             bright = 1;
             hurt = 1;
             turn.Speed -= 60 + 260 * hard;
@@ -162,6 +170,7 @@ namespace Drakepg
             }
             else if (!Of.Walking && Of.Air <= 0) angle += Mathf.Sin(time * 2.1f + Of.Id * 1.7f) * 2.4f * (1 - walk);
             StepWrong(dt, ref x, ref angle, ref up, ref crouch, ref grow, ref raise, ref hit);
+            StepCoat(dt, ref angle, ref up, ref raise);
 
             Lift = (float)Of.High;
             if (Of.Rolls > 0)
@@ -227,7 +236,8 @@ namespace Drakepg
             if (Of.Air > 0)
             {
                 float u = 1 - (float)(Of.Air / Of.AirOf);
-                if (outs) FliesOut(u, RoadStage.Y(Of.Lane), ref x, ref angle, ref grow);
+                if (stepsDown > 0) Lift = stepsDown * (1 - u * u);
+                else if (outs) FliesOut(u, RoadStage.Y(Of.Lane), ref x, ref angle, ref grow);
                 else if (slid) Slide(u, ref x, ref angle);
                 // One in ice flies as one block with it.
                 else if (Of.Ice <= 0 && !Of.Swung) angle += small ? -360 * Smooth(0, 1, u) : -34 * Mathf.Sin(u * Mathf.PI);
@@ -237,6 +247,7 @@ namespace Drakepg
                 squash.Speed += 7;
                 if (!slid) Puff(x - (float)Of.X, small ? 2 : Of.Of.Boss ? 7 : 4);
                 slid = outs = false;
+                stepsDown = 0;
             }
             wasAir = (float)Of.Air;
 
@@ -253,6 +264,8 @@ namespace Drakepg
             }
             // What it does to its own is to be seen: before everybody else, as long as it lasts.
             if (Of.Wrong > 0) Fig.Order = Design.Depth(floor + 90);
+            // (And their fall before the blast that brought them down.)
+            if (Of.Topples > 0) Fig.Order = RoadFx.Over + 8;
             Tall = Fig.TopY;
             // A mirrored one's own turn goes the other way round. In the air it turns about its middle, and about the same point until it has landed.
             float own = small ? angle : -angle, pivot = Tall * .48f * (slid ? 1 : Mathf.Clamp01(Mathf.Max(Lift, landing > 0 ? landHigh : 0) / 40)), rad = own * Mathf.Deg2Rad;

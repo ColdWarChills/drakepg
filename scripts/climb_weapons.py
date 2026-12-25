@@ -12,10 +12,17 @@ The heroes' weapons (2026-12-24, "recruit, upgrade, equip, inspect"). Two jobs:
       the twelve weapons by themselves, for the city: a hero's first one off his arm (the handle closed where the fist was, the
       bow's string straight), the second one from its drawing. Writes src/assets/art/weapon_<name>@2x.webp.
 
+  python scripts/climb_weapons.py road [pan rake]
+      what lies or stands on the road by itself: Stone's pan as a shield, Thorn's rake (FIGHT). Writes src/assets/art/road_<name>@2x.webp.
+  ... --into <folder>
+      any of them into that folder, to look at first: a hero's entry goes into <folder>/heroes_new.json, heroes.json stays as it is.
+
+The frying pan and the rake (2026-12-26) are drawn here (MADE), in flat shapes, by no machine: nothing of them is in art/raw.
+
 Both begin with the painted pictures as they are in the repo (climb_flat.py, WAS) and end with the flat paper and the ink every figure has
 (climb_flat.py), so making one again gives the same picture and nothing is ever inked twice.
 
-The drawings of the second ones (Qwen, off their magenta) are art/raw/weapon_<name>.png. Points of OFF and `fist` are px inside the
+The drawings of the older second ones (Qwen, off their magenta) are art/raw/weapon_<name>.png. Points of OFF and `fist` are px inside the
 old arm piece; `grip`, `tip`, `middle` are px of the drawing. Then `python scripts/unity_art.py`.
 """
 import json
@@ -35,6 +42,7 @@ from climb_measure import measure  # noqa: E402
 ROOT = HERE.parent
 DATA = ROOT / "unity/Assets/Resources/Data/heroes.json"
 SHEETS = ROOT / "src/assets/art"
+INTO = None             # --into: another folder
 RAW = ROOT / "art/raw"
 GAP = 24
 
@@ -53,6 +61,11 @@ OFF = {
     "thorn": [[(327, -5), (530, -5), (530, 316), (371, 316.5), (362, 312), (350, 309), (330, 307.5), (312, 307.5), (318, 300), (325, 293), (327, 288)],
               [(274, 394), (277, 393), (290, 396.5), (310, 399), (326, 399), (334, 398.5), (345, 410), (345, 470), (245, 470), (245, 405)]],
 }
+# A thinner handle than his first weapon's leaves gaps at the fist: closed with its own colour (points of the old arm piece).
+SHUT = {
+    "stone": [[(448, 279), (456, 276), (470, 276), (520, 281), (538, 287), (526, 302), (452, 302)]],
+    "thorn": [[(304, 303), (311, 296), (322, 294), (344, 300), (364, 314), (364, 322), (304, 322)]],
+}
 KIT = {
     # name: hero, drawing, scale, angle, the grip in the drawing, the fist in the arm piece, tip and middle in the drawing, its colours times this
     "stone_thunder": ("stone", "thunder", .60, 7, (446, 830), (485, 353), (430, 60), (430, 300), None),
@@ -61,6 +74,9 @@ KIT = {
     "ram_hook": ("ram", "hook", .56, 12, (303, 500), (322, 350), (322, 165), (600, 420), None),
     "frost_rod": ("frost", "rod", .5, 20, (409, 1270), (322, 434), (788, 75), (690, 560), None),
     "thorn_seeds": ("thorn", "seeds", .42, 5, (519, 478), (322, 352), (519, 300), (519, 300), None),
+    # Drawn here at twice their size (MADE): the points are the drawing's own units, from the pan's middle and from the rake's bar, put into px by `made_at`.
+    "stone_pan": ("stone", "pan", .43, 16, (0, 374), (485, 353), (118, -140), (14, 0), None),
+    "thorn_rake": ("thorn", "rake", .5, 26, (0, 455), (322, 352), (142, 40), (0, 20), None),
 }
 
 
@@ -135,10 +151,308 @@ def parted(kind, soft):
     return arm, held
 
 
+# --- What is drawn here: the frying pan and the rake ---
+
+IRON = {"lip": (164, 168, 186), "lit": (112, 114, 133), "mild": (88, 89, 108), "iron": (72, 72, 90), "dim": (54, 53, 69), "deep": (38, 35, 49)}
+BAND = (206, 210, 224)     # the lip of the one on the road
+TEETH = {"tip": (232, 234, 242), "lit": (184, 188, 204), "iron": (136, 139, 157), "dim": (92, 93, 112)}
+WOOD = {"lit": (214, 154, 92), "wood": (178, 116, 62), "dim": (130, 79, 43), "cut": (232, 190, 134)}
+
+
+class Cut:
+    """Flat shapes one over the other, in units of their own; `box`: what of them is seen, `k`: px for one unit."""
+
+    def __init__(self, box, k, fine=3):
+        self.box, self.k, self.z = box, k, k * fine
+        self.size = tuple(-(-round((box[i + 2] - box[i]) * k) // 1) for i in (0, 1))
+        self.fine = fine
+        self.big = (self.size[0] * fine, self.size[1] * fine)
+        self.im = Image.new("RGBA", self.big, (0, 0, 0, 0))
+
+    def mask(self, points):
+        m = Image.new("L", self.big, 0)
+        ImageDraw.Draw(m).polygon([((x - self.box[0]) * self.z, (y - self.box[1]) * self.z) for x, y in points], fill=255)
+        return m
+
+    def lay(self, points, colour, *within, without=()):
+        """A shape, or a mask already made; only `within` those, not on `without`."""
+        m = points if isinstance(points, Image.Image) else self.mask(points)
+        for w in within:
+            m = ImageChops.multiply(m, w if isinstance(w, Image.Image) else self.mask(w))
+        for w in without:
+            m = ImageChops.multiply(m, ImageChops.invert(w if isinstance(w, Image.Image) else self.mask(w)))
+        self.im.paste(tuple(colour) + (255,), (0, 0), m)
+        return m
+
+    def line(self, points, wide, *within, shut=True, colour=(26, 19, 34)):
+        """A pen's line along the points: where two tones are too near each other for the ink to find their edge."""
+        m = Image.new("L", self.big, 0)
+        p = [((x - self.box[0]) * self.z, (y - self.box[1]) * self.z) for x, y in points]
+        ImageDraw.Draw(m).line(p + p[:2] if shut else p, fill=255, width=round(wide * self.z), joint="curve")
+        return self.lay(m, colour, *within)
+
+    def hole(self, points):
+        self.im.paste((0, 0, 0, 0), (0, 0), self.mask(points))
+
+    def out(self):
+        return self.im.convert("RGBa").resize(self.size, Image.BOX).convert("RGBA")
+
+
+def oval(x, y, rx, ry, a=0, b=360, n=120):
+    """0 is to the right, 90 down."""
+    return [(x + rx * math.cos(math.radians(a + (b - a) * i / n)), y + ry * math.sin(math.radians(a + (b - a) * i / n))) for i in range(n + 1)]
+
+
+def curve(points, shut=True, n=10):
+    """Smoothly through the points."""
+    p = list(points)
+    q = [p[-1]] + p + p[:2] if shut else [p[0]] + p + [p[-1]]
+    out = []
+    for i in range(1, len(q) - 2):
+        a, b, c, d = q[i - 1:i + 3]
+        for j in range(n):
+            t = j / n
+            out.append(tuple(.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t ** 3) for m in (0, 1)))
+    return out if shut else out + [p[-1]]
+
+
+def stroke(points, wide, end=None):
+    """A line with a width of its own at both ends, round there."""
+    end = wide if end is None else end
+    n = len(points) - 1
+    left, right = [], []
+    for i, (x, y) in enumerate(points):
+        a, b = points[max(0, i - 1)], points[min(n, i + 1)]
+        d = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+        w = (wide + (end - wide) * i / n) / 2
+        nx, ny = -(b[1] - a[1]) / d * w, (b[0] - a[0]) / d * w
+        left.append((x + nx, y + ny))
+        right.append((x - nx, y - ny))
+    a = math.degrees(math.atan2(left[-1][1] - points[-1][1], left[-1][0] - points[-1][0]))
+    b = math.degrees(math.atan2(right[0][1] - points[0][1], right[0][0] - points[0][0]))
+    return left + oval(*points[-1], end / 2, end / 2, a, a - 180, 12) + right[::-1] + oval(*points[0], wide / 2, wide / 2, b, b - 180, 12)
+
+
+def around(*shapes):
+    """The skin round some shapes."""
+    from climb_measure import hull
+    return hull([(round(x, 2), round(y, 2)) for s in shapes for x, y in s])
+
+
+def bumped(points, dents):
+    """An outline with dents: (where, how wide, how deep), each a flat blow from outside, `where` in degrees round its middle."""
+    cx, cy = (sum(p[i] for p in points) / len(points) for i in (0, 1))
+    out = []
+    for x, y in points:
+        a = math.degrees(math.atan2(y - cy, x - cx))
+        r = 1.0
+        for at, wide, deep in dents:
+            d = abs((a - at + 180) % 360 - 180) / wide
+            r -= deep * max(0, 1 - d * d) if d < 1 else 0
+        out.append((cx + (x - cx) * r, cy + (y - cy) * r))
+    return out
+
+
+def somebody(c, x, y, size, squeeze, on, hollow, turn=-7):
+    """The dent somebody left in the iron who ran into it: a round head with a leaf on it, as the Sprouts have. No line goes round it: it is light on one rim
+    and shade on the other. The eyes are two folds, the mouth stands open with three bad teeth. `hollow`: seen from the side he came from; from the other
+    one it stands out. The light is up on the right. Laid when all lines are drawn (`only` of the pan), or each of its steps would get one."""
+    s, o = math.sin(math.radians(turn)), math.cos(math.radians(turn))
+    ink, deep, dim, lit, lip = (26, 19, 34), IRON["deep"], IRON["dim"], IRON["lit"], IRON["lip"]
+
+    def at(points, dx=0, dy=0):
+        """In px of the head's half; `dx`, `dy` in the picture, after its turn."""
+        return [(x + ((px * o - py * s) * squeeze + dx) * size, y + (px * s + py * o + dy) * size) for px, py in points]
+
+    def crease(points, wide, dark=ink, bright=lit):
+        """A fold: thick in its middle, sharp at both ends, with the light on the far side of it."""
+        p = curve(points, shut=False)
+        n = len(p) - 1
+        side = [[], []]
+        for i, (px, py) in enumerate(p):
+            a, b = p[max(0, i - 1)], p[min(n, i + 1)]
+            d = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+            w = wide / 2 * math.sin(math.pi * (.06 + .88 * i / n)) ** .7
+            for q, way in zip(side, (1, -1)):
+                q.append((px - way * (b[1] - a[1]) / d * w, py + way * (b[0] - a[0]) / d * w))
+        shape = side[0] + side[1][::-1]
+        k = 1 if hollow else -1
+        c.lay(at(shape, -.055 * k, .065 * k), bright, on)
+        c.lay(at(shape), dark, on)
+
+    # Squashed: wider than high, flat where his forehead met the iron, one cheek pushed out.
+    face = curve([(-.10, -.66), (.34, -.64), (.76, -.46), (1.02, -.06), (1.04, .34), (.80, .70), (.38, .86), (-.10, .88), (-.60, .82), (-.98, .56), (-1.10, .16), (-.96, -.26), (-.58, -.54)])
+    top = curve([(-.15, -.58), (-.34, -.84), (-.33, -1.14), (-.04, -1.36), (.36, -1.42), (.31, -1.12), (.17, -.84), (.13, -.58)])
+    both = lambda dx=0, dy=0: ImageChops.lighter(c.mask(at(face, dx, dy)), c.mask(at(top, dx, dy)))
+    whole, floor = both(), IRON["dim" if hollow else "mild"]
+    # The bent edge up on the right, then the hollow with its shade there and its light down on the left (or the other way round).
+    c.lay(both(.045, -.045), lip if hollow else lit, on)
+    if not hollow:
+        c.lay(both(-.075, .075), deep, on)
+    c.lay(whole, floor, on)
+    c.lay(whole, deep if hollow else lit, on, without=[both(-.13, .13)])
+    c.lay(whole, (138, 140, 160) if hollow else IRON["iron"], on, without=[both(.10, -.10)])
+    # The leaf is one crease that runs into the head.
+    crease([(.27, -1.32), (.05, -1.10), (-.05, -.86), (-.02, -.46)], .11)
+    # Eyes shut tight, one fold each, the left one squeezed more; a wrinkle beside it.
+    crease([(-.84, -.20), (-.62, -.02), (-.38, .02), (-.16, -.12)], .17)
+    crease([(-.92, .02), (-.76, .13), (-.62, .15)], .08)
+    crease([(.88, -.22), (.68, -.09), (.44, -.08), (.21, -.20)], .15)
+    # His mouth is torn open, its corners down: it hurt.
+    mouth = [(-.60, .66), (-.50, .40), (-.18, .22), (.20, .20), (.52, .32), (.70, .54), (.48, .68), (.06, .72), (-.34, .78)]
+    k = 1 if hollow else -1
+    c.lay(at(curve(mouth), -.06 * k, .07 * k), lit, on)
+    m = c.lay(at(curve(mouth)), ink, on)
+    for bad in ([(-.42, .16), (-.12, .10), (-.12, .47), (-.29, .52)], [(.24, .10), (.44, .14), (.42, .40), (.27, .39)], [(.02, .90), (.02, .58), (.21, .55), (.28, .90)]):
+        c.lay(at(bad), lip, m)
+
+
+def handle(c, root, end, way, pale=False):
+    """The pan's handle, from its lip out: `way` 1 down, -1 up. A hole at its end to hang it up."""
+    y = lambda v: way * v
+    long = end - root
+    side = [(66, root - 30), (46, root + 4), (30, root + 30), (26, root + 70), (27, root + long * .45), (31, root + long * .72), (36, end - 34), (30, end - 9), (0, end)]
+    shape = curve([(px, y(py)) for px, py in side] + [(-px, y(py)) for px, py in side[-2::-1]], shut=False)
+    whole = c.lay(shape, IRON["mild" if pale else "iron"])
+    c.lay([(-90, y(root - 60)), (-6, y(root - 60)), (-6, y(end - 74)), (-14, y(end + 20)), (-90, y(end + 20))], IRON["iron" if pale else "dim"], whole)
+    eye = curve([(0, y(end - 74)), (12, y(end - 44)), (9, y(end - 25)), (0, y(end - 20)), (-9, y(end - 25)), (-12, y(end - 44))])
+    c.lay([(px * 1.9, y(end - 45) + (py - y(end - 45)) * 1.36) for px, py in eye], IRON["lit"], whole)
+    return eye
+
+
+def pan(k=2, bottom=False, up=False, long=316, only=False):
+    """The iron pan, its middle at 0, 0. We look into it, its bottom to the right; `bottom`: we see that from outside, still to the right. `up`: its handle.
+    `only`: the dent in it alone, to be laid on when the lines are drawn."""
+    ry, rx, way = 200, 172, -1 if up else 1
+    top, low = -ry - 8 - (long if up else 0), ry + 8 + (0 if up else long)
+    c = Cut((-rx - 22, top, rx + 40, low), k)
+    if only:
+        if bottom:
+            somebody(c, 46, 28, 108, .92, c.mask(oval(46, 0, 130, 153)), True)
+        else:
+            somebody(c, 30, 28, 108, .92, c.mask(oval(30, 4, 131, 152)), False)
+        return c
+    dents = [(-38, 15, .045), (152, 13, .05)]
+    lip = bumped(oval(0, 0, rx, ry), dents)
+    eye = handle(c, ry, ry + long, way, bottom)
+    if not bottom:
+        c.lay(around(lip, oval(44, 0, 150, 176)), IRON["dim"])
+        c.lay(lip, IRON["lip"])
+        inner = c.lay(bumped(oval(1, 0, rx - 17, ry - 19), dents), IRON["iron"])
+        # Its wall: the light lies in it at the lower left, the shade under its upper edge.
+        c.lay([(1, 0)] + oval(1, 0, 400, 400, 78, 196, 30), IRON["lit"], inner)
+        c.lay([(1, 0)] + oval(1, 0, 400, 400, 196, 352, 30), IRON["deep"], inner)
+        c.lay(oval(30, 4, 134, 155), IRON["iron"], inner)
+        c.line(bumped(oval(1, 0, rx - 17, ry - 19), dents), 6)
+        c.line(oval(30, 4, 134, 155), 3.5, inner)
+    else:
+        # Its lip is a pale band all along the side away from us, or the pan sinks into a dark road.
+        c.lay(around(lip, oval(44, 0, 150, 176)), BAND)
+        wall = c.lay(around(bumped(oval(15, 0, rx - 15, ry - 21), dents), oval(46, 0, 148, 170)), IRON["mild"])
+        c.lay([(44, 0)] + oval(44, 0, 400, 400, 212, 330, 30), IRON["lit"], wall)
+        base = c.lay(oval(46, 0, 148, 172), IRON["lip"])
+        c.lay(oval(46, 0, 133, 156), IRON["iron"], base)
+        c.line(oval(46, 0, 148, 172), 6)
+    c.hole(eye)
+    return c
+
+
+def tooth(c, x, y, dx, dy, wide, sag):
+    """One tooth of the rake from its root on, with one lit and one dark side."""
+    line = curve([(x, y), (x + dx * .5, y + dy * .5 - sag), (x + dx, y + dy)], shut=False)
+    shape = stroke(line, wide, wide * .55)
+    whole = c.lay(shape, TEETH["lit"])
+    c.lay([(px + wide * .5, py - wide * .1) for px, py in shape], TEETH["tip"], whole)
+
+
+def rake(k=2, long=740):
+    """The rake, its head up: the middle of its bar at 0, 0. We see it from a little above, its five teeth come forward to the right."""
+    c = Cut((-190, -80, 250, long + 12), k)
+    bow = lambda y: 7 * math.sin(math.pi * y / long)
+    wood = c.lay([(bow(y) - 19 - 2 * y / long, y) for y in range(0, long + 1, 10)] + [(bow(y) + 19 + 2 * y / long, y) for y in range(long, -1, -10)], WOOD["wood"])
+    c.lay([(bow(y) - 40, y) for y in range(0, long + 1, 10)] + [(bow(y) - 5, y) for y in range(long, -1, -10)], WOOD["dim"], wood)
+    c.lay(oval(0, long, 21, 9), WOOD["cut"])
+    c.lay(curve([(-29, 22), (0, 14), (29, 22), (24, 112), (0, 124), (-24, 112)]), TEETH["iron"])
+    a, b = (-150, 24), (150, -24)
+    c.lay([(a[0], a[1] - 17), (b[0], b[1] - 17), (b[0] + 9, b[1]), (b[0], b[1] + 17), (a[0], a[1] + 17), (a[0] - 9, a[1])], TEETH["dim"])
+    c.lay([(a[0], a[1] - 17), (b[0], b[1] - 17), (b[0] + 4, b[1] - 2), (a[0] - 4, a[1] - 2)], TEETH["lit"])
+    for i in range(5):
+        t = i / 4
+        tooth(c, a[0] + 14 + (b[0] - a[0] - 28) * t, a[1] + (b[1] - a[1]) * t + 2, 10, 108, 36, -5)
+    return c
+
+
+# The rake on the road as it truly lies: turned so many degrees away from the picture, seen from so many degrees above.
+AWAY, ABOVE = 32, 8.4
+
+
+def lying(k=1):
+    """The rake on the road, px of its picture: the handle comes towards us to the left, five teeth stand straight up at the right end."""
+    c = Cut((0, 0, 500, 190), k)
+    ca, sa, up = math.cos(math.radians(AWAY)), math.sin(math.radians(AWAY)), math.sin(math.radians(ABOVE))
+    # u along the handle to its head, v along the bar towards us, h up from the ground they lie on: one projection for all of it.
+    at = lambda u, v, h=0: (371 + u * ca + v * sa, 126 - u * sa * up + v * ca * up - h)
+    end, half = -426, 192
+    for i in range(5):
+        x, y = at(0, (i - 2) * half * .46)
+        shape = [(x - 9.5, y), (x - 8, y - 50), (x - 3.5, y - 91), (x, y - 96), (x + 3.5, y - 91), (x + 8, y - 50), (x + 9.5, y)]
+        whole = c.lay(shape, TEETH["lit"])
+        c.lay([(px + 9, py) for px, py in shape], TEETH["tip"], whole)
+    p, q = at(0, -half), at(0, half)
+    bar = c.lay([(p[0] - 5, p[1] - 8), (p[0], p[1] - 11), (q[0], q[1] - 11), (q[0] + 6, q[1] - 8), (q[0] + 6, q[1] + 8), (q[0], q[1] + 11), (p[0], p[1] + 11), (p[0] - 5, p[1] + 8)], TEETH["iron"])
+    c.lay([(p[0] - 9, p[1] - 14), (q[0] + 9, q[1] - 14), (q[0] + 9, q[1] - 2), (p[0] - 9, p[1] - 2)], TEETH["lit"], bar)
+    p, q = at(end, 0), at(-60, 0)
+    wood = c.lay([(p[0], p[1] - 12), (q[0], q[1] - 11), (q[0], q[1] + 11), (p[0], p[1] + 12)], WOOD["wood"])
+    c.lay([(p[0], p[1] + 2), (q[0], q[1] + 2), (q[0], q[1] + 20), (p[0], p[1] + 20)], WOOD["dim"], wood)
+    c.lay(oval(p[0], p[1], 6, 12), WOOD["cut"])
+    p, q = at(-92, 0), at(2, 0)
+    socket = c.lay([(p[0], p[1] - 14), (q[0] - 14, q[1] - 13), (q[0], q[1] - 9), (q[0] + 3, q[1]), (q[0], q[1] + 9), (q[0] - 14, q[1] + 13), (p[0], p[1] + 14)], TEETH["iron"])
+    c.lay([(p[0] - 5, p[1] + 3), (q[0] + 9, q[1] + 3), (q[0] + 9, q[1] + 24), (p[0] - 5, p[1] + 24)], TEETH["dim"], socket)
+    return c
+
+
+MADE = {"pan": pan, "rake": rake}
+HELD = {"pan": {"long": 350}, "rake": {}}     # in his hand: a longer handle, so that some of it shows between bowl and fist
+DENTED = ("pan", "pan_down")     # what gets its dent when its lines are drawn
+SHOP = {"pan": (256, 488), "rake": (356, 488)}     # the size of their pictures there
+# As they lie on a card: turned like the hammer and the staff, and the rake with less handle, or its teeth would be hairs there.
+CARD = {"pan": (7, {}), "rake": (20, {"long": 600})}
+# On the road by themselves: how they are drawn, px for one unit, the line inside and round them, how far shade and light reach.
+FIGHT = {"pan": (lambda k, **o: pan(k, True, True, 228, **o), .97, 6, 7, 20, 8), "pan_down": (lambda k, **o: pan(k, True, False, 228, **o), .97, 6, 7, 20, 8), "rake": (lying, 1, 4, 2, 5, 3)}
+ROUND = {"rake": 4}     # its teeth are too thin for a line inside their edge: it goes round them
+
+
+
+def made_at(name, p):
+    """A point of its own units in px of the drawing."""
+    box = MADE[name](**HELD[name]).box
+    return (p[0] - box[0]) * 2, (p[1] - box[1]) * 2
+
+
+def road(only=()):
+    for name in only or ("pan", "rake"):
+        how, k, wide, edge, side, lit = FIGHT[name]
+        im = how(k * 2).out()
+        im = F.inky(im, wide * 2, edge * 2, side * 2, lit=lit * 2)
+        if name in DENTED:
+            im.alpha_composite(how(k * 2, only=True).out())
+        if name in ROUND:
+            from climb_ink import rim
+            im = rim(im, ROUND[name] * 2)
+        im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
+        im = im.convert("RGBa").resize((round(im.width / 2), round(im.height / 2)), Image.LANCZOS).convert("RGBA")
+        air = Image.new("RGBA", (-(-(im.width + 4) // 4) * 4, -(-(im.height + 4) // 4) * 4), (0, 0, 0, 0))
+        air.paste(im, ((air.width - im.width) // 2, air.height - im.height - 2))
+        H.bled(air, 6).save((INTO or SHEETS) / f"road_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
+        print(f"road_{name}: {air.size}")
+
+
 # --- A second weapon in his hand ---
 
 def drawing(name):
     """The drawing of a second weapon, with what ink would make crumbs of drawn anew in a few clean shapes: the mace's lightning and the bag's patch."""
+    if name in MADE:
+        return MADE[name](**HELD[name]).out()
     im = Image.open(RAW / f"weapon_{name}.png").convert("RGBA")
     if name == "thunder":
         # Whatever is thinner than this is lightning.
@@ -185,9 +499,9 @@ def green(im):
     return on
 
 
-def laid(name, scale, angle, grip, at, size):
+def laid(im, scale, angle, grip, at, size):
     """The drawing with `grip` of it on `at`, turned (clockwise) and scaled about it: smaller first, then the turn, so nothing thin breaks into pixels."""
-    im = H.bled(drawing(name), 10)
+    im = H.bled(im, 10)
     w, h = round(im.width * scale), round(im.height * scale)
     im = im.convert("RGBa").resize((w, h), Image.LANCZOS)
     c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
@@ -215,20 +529,44 @@ def shadowed(under, over, by=(3, 5), soft=4, much=.38):
     return out
 
 
+def gripping(kind):
+    """His arm as flat as it is with his first weapon, that weapon taken off, the fist closed."""
+    x, y, w, h = heroes()[kind]["arm"]["rect"]
+    im = F.flat(f"hero_{kind}").crop((x, y, x + w, y + h))
+    im.putalpha(parted(kind, True)[0].getchannel("A"))
+    for line in SHUT[kind]:
+        cx, cy = line[-1]
+        ink = im.getpixel((int(cx) + 3, int(cy) + 4))
+        m = Image.new("L", (w * 4, h * 4), 0)
+        ImageDraw.Draw(m).polygon([(px * 4, py * 4) for px, py in line], fill=255)
+        over = Image.new("RGBA", im.size, ink[:3] + (0,))
+        over.putalpha(m.resize(im.size, Image.BOX))
+        im.alpha_composite(over)
+    return im
+
+
 def hand(name):
-    kind, drawing, scale, angle, grip, fist, tip, middle, shade = KIT[name]
+    kind, which, scale, angle, grip, fist, tip, middle, shade = KIT[name]
+    made = which in MADE
+    if made:
+        grip, tip, middle = (made_at(which, p) for p in (grip, tip, middle))
     every = heroes()
     e = json.loads(json.dumps(every[kind]))
     air = 1000
-    old = parted(kind, True)[0]
+    old = gripping(kind) if made else parted(kind, True)[0]
     size = (old.width + 2 * air, old.height + 2 * air)
     at = (fist[0] + air, fist[1] + air)
     arm = Image.new("RGBA", size, (0, 0, 0, 0))
     arm.paste(old, (air, air))
-    w = laid(drawing, scale, angle, grip, at, size)
+    w = laid(drawing(which), scale, angle, grip, at, size)
     if shade:
         w = Image.fromarray((np.asarray(w) * np.float32([*shade, 1])).clip(0, 255).astype(np.uint8), "RGBA")
-    im = shadowed(w, arm)
+    im = shadowed(w, arm, (5, 13), 1, .5) if made else shadowed(w, arm)
+    if made:
+        # The line of the fist on what it holds.
+        edge = Image.new("RGBA", size, (26, 19, 34, 255))
+        edge.putalpha(ImageChops.multiply(arm.getchannel("A").filter(ImageFilter.MaxFilter(13)), w.getchannel("A")))
+        im.alpha_composite(edge)
     im.alpha_composite(arm)
     box = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
     piece = H.bled(im.crop(box))
@@ -251,7 +589,8 @@ def hand(name):
     if not best:
         sys.exit(f"{name}: no room for {piece.size}")
     _, x, y, wide, high = best
-    src = sheet_of(kind)
+    # What is drawn here is flat already, and so is he then: his pieces to the pixel as with his first weapon.
+    src = F.flat(f"hero_{kind}") if made else sheet_of(kind)
     sheet = Image.new("RGBA", (wide, high), (0, 0, 0, 0))
     for r in others:
         b = (r[0] - 2, r[1] - 2, r[0] + r[2] + 2, r[1] + r[3] + 2)
@@ -263,9 +602,16 @@ def hand(name):
     measure(e, sheet)
     e.update({k: v for k, v in every[kind].items() if isinstance(v, dict) and k != "arm"})
     every[name] = e
-    write(every)
-    sheet = F.finished(F.pressed(np.asarray(sheet, np.float32) / 255, f"hero_{name}"), f"hero_{name}", e)
-    H.bled(sheet, 6).save(SHEETS / f"hero_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
+    write(every if not INTO else {**(json.loads(p.read_text(encoding="utf-8")) if (p := INTO / "heroes_new.json").exists() else {}), name: e})
+    if not made:
+        sheet = F.pressed(np.asarray(sheet, np.float32) / 255, f"hero_{name}")
+    # The ink goes thin at his shoulder, on the side away from the weapon's middle; the end of a long handle lies there as well: away from the fist, then.
+    ways = {**e, "arm": {**e["arm"], "middle": [e["arm"]["pin"][0] + 100, e["arm"]["pin"][1]]}} if made else e
+    sheet = F.finished(sheet, f"hero_{name}", ways)
+    if which in DENTED:
+        dent = laid(MADE[which](only=True, **HELD[which]).out(), scale, angle, grip, at, size).crop(box)
+        sheet.alpha_composite(dent, (x, y))
+    H.bled(sheet, 6).save((INTO or SHEETS) / f"hero_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
     print(f"{name}: sheet {wide} x {high}, arm {pw} x {ph}")
 
 
@@ -275,7 +621,7 @@ def write(every):
     for n, e in every.items():
         head = ", ".join(f'"{k}": {e[k]}' for k in ("w", "h", "tall"))
         out.append(f'  "{n}": {{ {head},\n' + ",\n".join(f'    "{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in e.items() if isinstance(v, dict)) + " }")
-    DATA.write_text("{\n" + ",\n".join(out) + "\n}\n", encoding="utf-8", newline="\n")
+    (INTO / "heroes_new.json" if INTO else DATA).write_text("{\n" + ",\n".join(out) + "\n}\n", encoding="utf-8", newline="\n")
 
 
 # --- Every weapon by itself ---
@@ -380,7 +726,21 @@ def sword():
 
 def closing(job):
     """One of them at its size, pressed into flat tones and inked."""
-    name, im = job
+    name, im, to = job
+    if name in MADE:
+        # Drawn here: flat already, and as fine as the lines are laid.
+        turn, how = CARD[name]
+        turned = lambda **more: MADE[name](2, **how, **more).out().convert("RGBa").rotate(-turn, Image.BICUBIC, expand=True).convert("RGBA")
+        im = turned()
+        box = im.getchannel("A").point(lambda v: 255 if v > 12 else 0).getbbox()
+        k = 960 / max(box[2] - box[0], box[3] - box[1])
+
+        def framed(im):
+            im = im.crop(box).convert("RGBa").resize((round((box[2] - box[0]) * k), round((box[3] - box[1]) * k)), Image.LANCZOS).convert("RGBA")
+            big = Image.new("RGBA", tuple(v * 2 for v in SHOP[name]), (0, 0, 0, 0))
+            big.paste(im, ((big.width - im.width) // 2, (big.height - im.height) // 2))
+            return big
+        return inked(name, H.bled(framed(im), 6), to, framed(turned(only=True)) if name in DENTED else None)
     im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 12 else 0).getbbox())
     k = min(1, 480 / max(im.size))
     size = (round(im.width * k), round(im.height * k))
@@ -391,9 +751,15 @@ def closing(job):
     flat = np.dstack([F.piece(q, .004, 8, 8, holes=False), q[..., 3]])
     # Twice as big while the lines are drawn: its links and its string are thin.
     big = Image.fromarray((np.clip(flat, 0, 1) * 255 + .5).astype(np.uint8), "RGBA").convert("RGBa").resize((air.width * 2, air.height * 2), Image.BICUBIC).convert("RGBA")
+    return inked(name, big, to)
+
+
+def inked(name, big, to, over=None):
     big = F.inky(big, 9, 9, 24, lit=10, thin=13)
+    if over:
+        big.alpha_composite(over)
     air = big.convert("RGBa").resize((big.width // 2, big.height // 2), Image.LANCZOS).convert("RGBA")
-    H.bled(air, 6).save(SHEETS / f"weapon_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
+    H.bled(air, 6).save(Path(to) / f"weapon_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
     return name, air.size
 
 
@@ -406,13 +772,20 @@ def alone(only=()):
             im = Image.fromarray((np.asarray(im) * np.float32([*shade, 1])).clip(0, 255).astype(np.uint8), "RGBA")
         every[which] = im
     with ProcessPoolExecutor(6) as pool:
-        for name, size in pool.map(closing, [(n, im) for n, im in every.items() if not only or n in only]):
+        for name, size in pool.map(closing, [(n, im, str(INTO or SHEETS)) for n, im in every.items() if not only or n in only]):
             print(f"weapon_{name}: {size}")
 
 
 if __name__ == "__main__":
+    if "--into" in sys.argv:
+        at = sys.argv.index("--into")
+        INTO = Path(sys.argv[at + 1])
+        INTO.mkdir(parents=True, exist_ok=True)
+        del sys.argv[at:at + 2]
     if sys.argv[1:2] == ["alone"]:
         alone(sys.argv[2:])
+    elif sys.argv[1:2] == ["road"]:
+        road(sys.argv[2:])
     elif sys.argv[1:2] == ["draw"]:
         draw(sys.argv[2], int(sys.argv[3]))
     elif sys.argv[1:2] == ["pick"]:

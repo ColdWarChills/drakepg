@@ -150,9 +150,10 @@ namespace Drakepg
             Tall = Fig.TopY;
             Lift = Mathf.Max(0, Feet.y - from.y - Tall * .5f);
             Fig.SetFeet(Feet.x, Feet.y);
+            if (lies) LaysDown();
             White(false);
             Tint(Color.white);
-            Fling(1.15f, new Vector2(Random.Range(-640f, 760f), -Random.Range(560f, 1080f)));
+            Fling(1.15f, way ?? new Vector2(Random.Range(-640f, 760f), -Random.Range(560f, 1080f)));
         }
     }
 }

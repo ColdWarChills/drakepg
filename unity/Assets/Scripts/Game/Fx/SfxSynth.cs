@@ -567,6 +567,19 @@ namespace Drakepg
                     m.Hiss(0, 0.012, 0.3, Pass.Bandpass, 2200, 1400, 1.2);
                     for (int i = 0; i < 4; i++) m.Tone(0.05 + i * 0.05, Wave.Triangle, (880 + 130 * i) * v, (1240 + 130 * i) * v, 0.036, 0.075);
                     return true;
+                case "tok":
+                    // A wooden disc struck out from under a pile of them.
+                    m.Tone(0, Wave.Triangle, 620 * v, 520 * v, 0.07, 0.34);
+                    m.Tone(0, Wave.Sine, 1240 * v, 1100 * v, 0.05, 0.16);
+                    m.Hiss(0, 0.012, 0.32, Pass.Bandpass, 1700 * v, 1200, 1.6);
+                    m.Tone(0.03, Wave.Sine, 760 * v, 1500 * v, 0.12, 0.09);
+                    return true;
+                case "timber":
+                    // Over it goes: a whistle down, all the way to the road.
+                    m.Tone(0, Wave.Sine, 1620 * v, 1500 * v, 0.07, 0.12);
+                    m.Tone(0.06, Wave.Sine, 1500 * v, 430 * v, 0.30, 0.15);
+                    m.Tone(0.06, Wave.Triangle, 1504 * v, 432 * v, 0.30, 0.05);
+                    return true;
                 case "crinkle":
                     // Paper being struck or folded (paper monsters, World/Paper.cs): a few dry crackles.
                     m.Hiss(0, 0.05, 0.22, Pass.Bandpass, 3200 * v, 2600, 2);

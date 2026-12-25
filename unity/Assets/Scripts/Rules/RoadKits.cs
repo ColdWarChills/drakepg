@@ -47,6 +47,8 @@ namespace Drakepg.Rules
         public int Spikes;
         /// <summary>Its helmet can be turned back to front: then its heavy blow comes down so many px behind it (RoadHelmet.cs).</summary>
         public double Blunder;
+        /// <summary>So many raccoons stand on each other in its coat (RoadCoat.cs).</summary>
+        public int Coat;
         /// <summary>One of the crowd: a block of Fire's fells it, and there it bursts.</summary>
         public bool Small => Hp < 40;
         /// <summary>How much of a fight it is beside one of the crowd.</summary>
@@ -71,6 +73,8 @@ namespace Drakepg.Rules
         public (int kind, int many)[][] Waves;
         /// <summary>A fast fight: the row, their feet and the waves are quicker (RoadFight.FastEvery).</summary>
         public bool Fast;
+        /// <summary>Three of a wave's raccoons come in one coat (RoadCoat.cs).</summary>
+        public bool Coat;
         /// <summary>Who runs to the giant's help as long as he stands, and how often.</summary>
         public (int kind, int many)[] Help;
         public double HelpEvery = 4;
@@ -115,7 +119,7 @@ namespace Drakepg.Rules
             return best;
         }
 
-        public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4, Tadpole = 5, Toad = 6, Lurker = 7, Revenant = 8, Bogmother = 9;
+        public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4, Tadpole = 5, Toad = 6, Lurker = 7, Revenant = 8, Bogmother = 9, Coat = 10;
         public static readonly RoadFoeKind[] Foes =
         {
             new RoadFoeKind { Art = "mini_cut_sprout", Tall = 96, Hp = 20, Might = 4, Every = 1.2, Reach = 16, Speed = 270, Wide = 33 },
@@ -129,7 +133,9 @@ namespace Drakepg.Rules
             new RoadFoeKind { Art = "mon_cut_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 910 },
             new RoadFoeKind { Art = "mon_cut_sunken_revenant", Tall = 208, Hp = 380, Reach = 28, Speed = 150, Wide = 96, Weight = 2.8, Paper = 12, Heavy = 62, HeavyEvery = 4, Blunder = 420 },
             new RoadFoeKind { Art = "mon_cut_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
-                HeavyEvery = 7.5, HeavyWind = 1.9 }
+                HeavyEvery = 7.5, HeavyWind = 1.9 },
+            // (Three of the raccoons: their health together, the blows of as many as are in it. It leaves nothing itself.)
+            new RoadFoeKind { Art = "mon_cut_long_coat", Tall = 380, Hp = 180, Might = 8, Every = 1.1, Reach = 24, Speed = 330, Wide = 62, Weight = 2.2, Coat = 3 }
         };
 
         static RoadKits() { for (int i = 0; i < Road.Length; i++) Road[i].Level = i + 1; }
@@ -181,7 +187,7 @@ namespace Drakepg.Rules
             },
             new RoadStop
             {
-                Fast = true, Place = 1, Face = Tadpole, Strong = 2.4, Crowd = 1.3, Calm = 1.8, Scraps = .16, Waves = new[]
+                Fast = true, Coat = true, Place = 1, Face = Tadpole, Strong = 2.4, Crowd = 1.3, Calm = 1.8, Scraps = .16, Waves = new[]
                 {
                     new[] { (Tadpole, 24) }, new[] { (Tadpole, 22) }, new[] { (Tadpole, 20), (Mossling, 1) }, new[] { (Tadpole, 26) }, new[] { (Bandit, 5), (Tadpole, 16) },
                     new[] { (Tadpole, 28) }, new[] { (Tadpole, 20), (Mossling, 1) }, new[] { (Tadpole, 26) }, new[] { (Bandit, 6), (Tadpole, 16) }, new[] { (Tadpole, 30) },

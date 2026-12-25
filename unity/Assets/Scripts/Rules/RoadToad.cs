@@ -26,7 +26,7 @@ namespace Drakepg.Rules
         internal double lick, hungry;
         /// <summary>One more and it is as full as it gets.</summary>
         public bool Crammed => Of != null && Of.Gulps > 0 && Belly >= Of.Gulps;
-        internal bool Swollen => fed != null && fed.Count > 0;
+        internal bool Swollen => fed != null && fed.Count > 0 && Of.Coat <= 0;
     }
 
     /// <summary>
@@ -231,6 +231,7 @@ namespace Drakepg.Rules
             for (int i = 0; i < hit.Count; i++)
             {
                 var toad = hit[i];
+                if (toad.Stack > 1) { if (size >= 3) Toppled(toad, hit, toad.X); continue; }
                 // (As it looks now: what flies to it takes a moment, and the ring closes meanwhile.)
                 bool ripe = toad == Closing && !toad.Struck && Breaks(toad, size) && (size >= 3 || toad.Wind - toad.T <= Gold + .2);
                 if (Spiky(toad)) { if (ripe || size >= 3 && toad.Swollen) Rolled(toad, hit); continue; }

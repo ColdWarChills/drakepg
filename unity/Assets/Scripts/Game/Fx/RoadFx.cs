@@ -18,7 +18,8 @@ namespace Drakepg
     {
         const int Bow = 0, Fire = 1, Stone = 6;
         /// <summary>Over the monsters, under the masks; just behind the masks; before them.</summary>
-        const int Over = 20902, Behind = RoadHero.Top - 24, Before = RoadHero.Top + 26;
+        public const int Over = 20902;
+        const int Behind = RoadHero.Top - 24, Before = RoadHero.Top + 26;
 
         readonly Transform world;
         readonly RoadFight fight;
@@ -352,7 +353,8 @@ namespace Drakepg
         static readonly long[][] Skins =
         {
             new long[] { 0x7b983c, 0x4c7432 }, new long[] { 0x82993e, 0x356a3c }, new long[] { 0xa04e2b, 0x5e3897 }, new long[] { 0x5f7294, 0xa8413f }, new long[] { 0x3f6b3a, 0x28563f },
-            new long[] { 0x7650bd, 0x4b3090 }, new long[] { 0x2f8a7d, 0xbb7f40 }, new long[] { 0x5f4694, 0xbb7f40 }, new long[] { 0x3f8472, 0x246464 }, new long[] { 0x857ca3, 0xb48745 }
+            new long[] { 0x7650bd, 0x4b3090 }, new long[] { 0x2f8a7d, 0xbb7f40 }, new long[] { 0x5f4694, 0xbb7f40 }, new long[] { 0x3f8472, 0x246464 }, new long[] { 0x857ca3, 0xb48745 },
+            new long[] { 0xd9a03a, 0x8d2f3f }
         };
 
         // --- What flies ---

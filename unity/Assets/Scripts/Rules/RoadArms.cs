@@ -134,6 +134,7 @@ namespace Drakepg.Rules
                 if (!Lifts(f, size)) return hit;
                 var to = Down(f, size);
                 foreach (var o in Foes) if (o != f && !o.Down && !o.Swung && Aside(o, to) - o.Wide <= SlamWide[size - 1]) hit.Add(o);
+                if (f.Stack > 1) Toppled(f, hit, to.x);
                 return hit;
             }
             // The first seed of each; then as if nobody had looked.
@@ -285,7 +286,7 @@ namespace Drakepg.Rules
         /// <summary>They stand in ice for a moment. (Whoever still draws back is a giant, and it was not enough for him.)</summary>
         void Ice(RoadUnit f, int size)
         {
-            if (f.Down || f.Big && !f.Struck || f.Rolls > 0) return;
+            if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0) return;
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
             f.Ice = f.IceOf = Math.Max(f.Ice, (f.deep ? DeepTime : ChillTime[size - 1]) * (f.Of.Boss ? IceGiant : 1));
@@ -311,6 +312,8 @@ namespace Drakepg.Rules
             f.Air = 0;
             f.Cool = Math.Max(f.Cool, .4);
             Events.Add(new RoadEvent(RoadCue.Slammed, f.Id, f.Gx, c.Size, SlamWide[c.Size - 1], c.By, z: f.Gz));
+            // (Raccoons in a coat do not come down on their feet: RoadCoat.cs.)
+            if (f.Stack > 1) Topple_(f, c.By);
             var under = Foes.FindAll(o => !o.Down && !o.Swung && o.Rolls <= 0 && (o == f || Between(o, f) - o.Wide <= SlamWide[c.Size - 1] + (c.sure.Contains(o) ? 70 : 0)));
             foreach (var o in under) { Hurt(o, power, c.By, c.Size); Ice(o, c.Size); }
             if (h.Pick == 2) Glaze(h, f.X, c.Size);

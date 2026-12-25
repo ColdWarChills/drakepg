@@ -185,6 +185,8 @@ namespace Drakepg
         {
             var kinds = new SortedSet<int>();
             foreach (var wave in stop.Waves) foreach (var (kind, _) in wave) if (kind != stop.Face) kinds.Add(kind);
+            // (Three of the raccoons in one coat: nobody is to notice.)
+            if (stop.Coat) kinds.Add(RoadKits.Coat);
             if (kinds.Count == 0) return;
             RoadKit.Say(board, 20, 427, "Also there", 17, RoadKit.Dim);
             float x = 20, wide = 352f / kinds.Count;

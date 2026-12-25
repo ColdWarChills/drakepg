@@ -39,8 +39,8 @@ namespace Drakepg.EditorTools
         /// <summary>
         /// The movement of one thing, picture by picture: `what` are names like "h6_0" (hero of mask 6 strikes by himself),
         /// "h1_3" (mask 1's three), "f4_Blow" (monster 4 strikes), "ring1" (its ring closes), "fall0_1" (monster 0 falls by mask 1, -1
-        /// nobody's), "sent", "pop", a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt", a Boar's "spiked", "bowl" and "shed", a Revenant's "wrong". Each comes once as a sheet of 5 by 4 small pictures,
-        /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view); `wide` 640 or more: 3 by 3 pictures so wide.
+        /// nobody's), "sent", "pop", a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt", a Boar's "spiked", "bowl" and "shed", a Revenant's "wrong", the raccoons' coat "knock" (the lowest goes), "timber" (all of them go over) and "steps" (the last one comes out by himself). Each comes once as a sheet of 5 by 4 small pictures,
+        /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
         public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null, int wide = 480)
         {
@@ -281,6 +281,8 @@ namespace Drakepg.EditorTools
                 var f = s.Fight;
                 float next = 1.2f;
                 int sent = 0, bursts = 0, bowled = 0;
+                RoadUnit about = null;
+                var from = cut.x < 0 ? new Rect(400, 210, cut.width, cut.height) : cut;
                 var last = new Dictionary<int, RoadAct>();
                 var fed = new Dictionary<int, int>();
                 while (f.Time < until && what.Count + (now != null ? 1 : 0) > 0)
@@ -316,7 +318,14 @@ namespace Drakepg.EditorTools
                                 else if (had > 0 && u.Spiked == 0) Start("shed");
                                 fed[u.Id] = u.Spiked;
                             }
-                            if (u.Wrong > 0) Start("wrong");
+                            if (u.Wrong > 0) Start("wrong", u);
+                            if (u.Of.Coat > 0)
+                            {
+                                if (had > u.Stack && !u.Down) Start("knock", u);
+                                if (u.Topples > 0) Start("timber", u);
+                                else if (had == 2 && u.Down) Start("steps", u);
+                                fed[u.Id] = u.Stack;
+                            }
                             if (u.Of.Gulps <= 0) continue;
                             if (f.Bursts > bursts) { bursts = f.Bursts; Start("burst"); }
                             else if (had > 0 && u.Belly == 0) Start(u.Down ? "spilt" : "spat");
@@ -325,16 +334,22 @@ namespace Drakepg.EditorTools
                         }
                         if (f.Tongues.Count > 0) Start("lick");
                     }
-                    void Start(string name)
+                    void Start(string name, RoadUnit of = null)
                     {
                         if (now != null || !what.Remove(name)) return;
                         now = name;
+                        about = of;
                         count = tick = 0;
                         sheet = new Texture2D(w * across, h * down, TextureFormat.RGB24, false);
                     }
                     if (now != null && tick++ % step == 0)
                     {
-                        Shrink(rt, small, cut);
+                        if (cut.x < 0 && about != null)
+                        {
+                            var at = s.Stage.Hud((float)about.X, RoadStage.Y(about.Lane));
+                            from = new Rect(at.x - cut.width * .5f, Mathf.Min(at.y + 46, 640) - cut.height, cut.width, cut.height);
+                        }
+                        Shrink(rt, small, from);
                         sheet.SetPixels32(count % across * w, (down - 1 - count / across) * h, w, h, small.GetPixels32());
                         if (++count == across * down)
                         {

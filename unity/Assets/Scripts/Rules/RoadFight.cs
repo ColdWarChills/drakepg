@@ -60,7 +60,10 @@ namespace Drakepg.Rules
         Spiked, Strewn,
         /// <summary>The Revenant (RoadHelmet.cs): the helmet of Who sits back to front; its blow comes down on its own, Size of them, Amount px behind it. Who is knocked
         /// away by one of its own, Amount (what fells it comes right after).</summary>
-        Wrong, Blunder, Swept
+        Wrong, Blunder, Swept,
+        /// <summary>The raccoons in one coat (RoadCoat.cs): the lowest, Amount, is knocked out from under the others, Size of them still stand; Who is empty, and
+        /// Amount steps out of it; all Size of them go over, Amount px far; there they lie, on Size others; Who is flat under them.</summary>
+        Knocked, Undressed, Topples, Timber, Flat
     }
 
     public readonly struct RoadEvent
@@ -648,6 +651,7 @@ namespace Drakepg.Rules
             StepPops();
             StepPicks(dt);
             StepForks(dt);
+            StepCoats(dt);
             StepToads(dt);
             if (Won || Lost || Yard) return;
             if (Boss != null ? Boss.Down : Waves == Stop.Waves.Length && Foes.TrueForAll(f => f.Down))
@@ -695,7 +699,7 @@ namespace Drakepg.Rules
             if (Waves < Stop.Waves.Length)
             {
                 int up = 0;
-                foreach (var f in Foes) if (!f.Down) up += 1 + (f.fed?.Count ?? 0);
+                foreach (var f in Foes) if (!f.Down) up += (f.Of.Coat > 0 ? 0 : 1) + (f.fed?.Count ?? 0);
                 if (Stop.Fast && up > FastMost || wave > 0 && (up > Math.Max(Few, Stop.Fast ? came * 2 / 3 : came / 2) || Waves == 0 || Time - last < (Stop.Fast ? FastLeast : Least))) return;
                 came = up;
                 foreach (var (_, many) in Stop.Waves[Waves]) came += many;
@@ -731,11 +735,13 @@ namespace Drakepg.Rules
                 // The big ones come behind the small ones: those are there already when the first ring closes.
                 double apart = k.Boss ? 0 : big ? 330 : k.Small ? Apart : 110, behind = big && !k.Boss ? 420 : 0;
                 int first = random.Next(3) * 2, ahead = k.Small ? Math.Max(0, many - food) : many;
-                for (int i = 0; i < many; i++)
+                // (In the sixth fight the first three raccoons of a wave come in one coat.)
+                int dressed = Stop.Coat && kind == RoadKits.Bandit && many >= RoadKits.Foes[RoadKits.Coat].Coat ? RoadKits.Foes[RoadKits.Coat].Coat - 1 : 0;
+                for (int i = 0; i < many - dressed; i++)
                 {
-                    var f = Fresh(kind);
+                    var f = dressed > 0 && i == 0 ? Dressed() : Fresh(kind);
                     f.X = from + k.Wide + behind + ((k.Small ? i / 2 : i) + (random.NextDouble() - .5) * .3) * apart * Hurry;
-                    f.Lane = k.Boss ? 0 : big ? (i % 2 == 0 ? -.25 : .3) : Lanes[(i + first) % Lanes.Length];
+                    f.Lane = k.Boss ? 0 : big ? (i % 2 == 0 ? -.25 : .3) : f.Stack > 1 ? 1.1 : Lanes[(i + first) % Lanes.Length];
                     f.Cool = .1 + .3 * random.NextDouble();
                     f.Fast = (big ? 1 : .99 + .02 * random.NextDouble()) * (Stop.Fast ? FastFoes : 1);
                     if (i >= ahead) f.X = from + k.Wide + 420 + FoodAt(i - ahead) + 40 * random.NextDouble();
@@ -991,7 +997,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>A big one before one with some health before a small one; three joined look for a swollen Toad first of all.</summary>
-        static int Rate(RoadUnit f, int size = 1) => size >= 3 && f.Swollen ? 3 : f.Of.HeavyEvery > 0 ? 2 : f.Of.Small ? 0 : 1;
+        static int Rate(RoadUnit f, int size = 1) => size >= 3 && (f.Swollen || f.Stack > 1) ? 4 : f.Of.HeavyEvery > 0 ? 3 : f.Stack > 1 ? 2 : f.Of.Small ? 0 : 1;
 
         /// <summary>Where a ball so wide burns the most, `seconds` from now, on the ground.</summary>
         (double x, double z) Thickest(double wide, double seconds, double turn)
@@ -1137,6 +1143,7 @@ namespace Drakepg.Rules
         {
             f.Walking = false;
             if (f.Down) return;
+            if (f.Topples > 0) return;
             if (f.Rolls > 0) { Roll(f, dt); return; }
             if (Carried(f, dt)) return;
             Slide(f, dt);
@@ -1236,7 +1243,7 @@ namespace Drakepg.Rules
                 Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, 1, by: Heroes.FindIndex(h => h.Kind == Frost)));
                 return;
             }
-            if (Wall <= 0) { Take(t, f, f.Might, 0); return; }
+            if (Wall <= 0) { Take(t, f, f.Might * Math.Max(1, f.Stack), 0); return; }
             Events.Add(new RoadEvent(RoadCue.Stopped, f.Id, t.X, 0, f.Might, wallSeat));
             if (f.Of.Boss) return;
             Hurt(f, f.Might * 2, wallSeat, 1);
@@ -1356,13 +1363,14 @@ namespace Drakepg.Rules
         void Hurt(RoadUnit to, double amount, int by, int size, int link = 0, double shown = 0, bool burns = false, bool shard = false)
         {
             // Whoever flies to his end is out of it: an arrow on the way must not drop him where he is.
-            if (to.Down || amount <= 0 || (to.Rolls > 0 || to.Wrong > 0) && to.doomed) return;
+            if (to.Down || amount <= 0 || (to.Rolls > 0 || to.Wrong > 0 || to.Topples > 0) && to.doomed) return;
             if (to.Ice > 0) amount *= 2;
             bool dull = Shrugs(to, by);
             if (dull) amount *= Dulled;
             if (by >= 0) Heroes[by].Dealt += Math.Min(amount, to.Hp);
             to.Hp -= amount;
             Events.Add(new RoadEvent(RoadCue.Hurt, to.Id, to.X, size, shown > 0 ? shown : amount, by, burst: link > 0, dull: dull));
+            if (to.Foe && Knocks(to, by, size, link == 0 && !shard && !seeds && by >= 0)) return;
             if (size >= 3 && link == 0 && !shard && !seeds && by >= 0 && to.Swollen) { Burst(to, by); return; }
             if (to.Hp <= 1e-6 && (to == lasts || to.Wrong > 0 && !to.Blundered)) { to.Hp = .5; to.doomed = true; }
             if (to.Hp > 1e-6) { if (link == 0) Smoulders(to, by, size); return; }
@@ -1425,6 +1433,8 @@ namespace Drakepg.Rules
             f.Shove += px / f.Of.Weight;
             f.Doing = RoadAct.None;
             f.Cool = Math.Max(f.Cool, .4);
+            // (Three on each other's shoulders only stagger.)
+            if (f.Stack > 1) return;
             if (f.Air <= 0) f.Air = f.AirOf = seconds / Math.Sqrt(f.Of.Weight);
         }
 

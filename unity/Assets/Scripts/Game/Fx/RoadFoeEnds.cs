@@ -22,6 +22,8 @@ namespace Drakepg
             Tint(Color.white);
             if (Of.Of.Boss) GoOver();
             else if (bursting) Pop();
+            // Under the raccoons' coat (RoadFoeCoat.cs).
+            else if (pressed) Flatten();
             else if (slid && by == Frost) SlipOut();
             else if (frost > .2f) Shatter();
             // By one of its own (RoadFoeHelmet.cs, RoadFoeSpikes.cs).
@@ -154,6 +156,7 @@ namespace Drakepg
                     foreach (var (kind, many) in stop.Waves[k]) Need(kind, now[kind] = many + (now.TryGetValue(kind, out int had) ? had : 0));
             }
             if (stop.Help != null) foreach (var (kind, many) in stop.Help) Need(kind, InRow * many);
+            if (stop.Coat) Need(RoadKits.Coat, 2);
             int all = 0;
             foreach (var kv in most)
             {
@@ -161,6 +164,8 @@ namespace Drakepg
                 int many = of.Boss ? 1 : Mathf.Min(of.Small ? MostSmall : MostBig, kv.Value);
                 Bodies(world, of.Art, many);
                 if (of.Gulps > 0 && Art.Has(FullArt(of))) Bodies(world, FullArt(of), many);
+                if (of.Coat > 0 && Art.Has(TwoArt(of))) Bodies(world, TwoArt(of), many);
+                if (of.Coat > 0 && Art.Has(EmptyArt)) Bodies(world, EmptyArt, many);
                 all += many;
             }
             while (shadesReady.Count < all && MaskClimbScreen.MakeShade(world, "foe") is SpriteRenderer one) Give(one, world);
@@ -489,6 +494,7 @@ namespace Drakepg
                 Leave();
                 stuck?.Clear();
                 DropFull();
+                DropTwo();
                 var art = Fig.ArtRoot;
                 if (art != null && art.parent != Fig.transform) art.SetParent(Fig.transform, false);
                 Give(Fig, world);

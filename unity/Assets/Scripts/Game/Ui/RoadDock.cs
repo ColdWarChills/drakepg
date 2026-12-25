@@ -24,7 +24,7 @@ namespace Drakepg
         static readonly float[] X = { 12, 113, 231, 331, 427 }, Wide = { 101, 118, 100, 96, 95 };
         static readonly string[] Names = { "Town", "Heroes", "Shop", "Tree", "Map" }, Ids = { "road-home", "road-heroes", "road-shop", "road-tree", "road-earlier" }, Signs = { "town", "heroes", "shop", "tree", "fights" };
         /// <summary>Who waits in each of the ten fights.</summary>
-        public static readonly string[] Foes = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother" };
+        public static readonly string[] Foes = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother", "Stranger" };
         /// <summary>His head, for a fight counted from 0.</summary>
         public static string FoeArt(int fight) => "ui_foe_" + (RoadKits.Road[Mathf.Clamp(fight, 0, RoadKits.Road.Length - 1)].Face + 1);
         /// <summary>What kind of fight it is, where it is not one like the others: the one place that says it.</summary>

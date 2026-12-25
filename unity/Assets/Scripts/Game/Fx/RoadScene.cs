@@ -124,6 +124,8 @@ namespace Drakepg
                 var f = new RoadFoe(world, u, Fx);
                 Foes.Add(f);
                 foeOf[u.Id] = f;
+                // Whoever comes in somebody's coat is not on the road's list yet, and is made ready with it.
+                if (u.Wears != null) foreach (var o in u.Wears) Foes.Add(foeOf[o.Id] = new RoadFoe(world, o, Fx) { In = u.Id });
             }
         }
 
@@ -279,6 +281,22 @@ namespace Drakepg
                 // The Revenant's (RoadFxHelmet.cs).
                 case RoadCue.Wrong: if (foe != null && foe.Made) Fx.Wrong(foe); break;
                 case RoadCue.Blunder: if (foe != null && foe.Made) Fx.Blunder(foe, (float)e.Amount); break;
+                // The raccoons in one coat (RoadFxCoat.cs).
+                case RoadCue.Knocked:
+                    if (foe == null || !foe.Made) break;
+                    FoeOf((int)e.Amount)?.KnockedOut();
+                    Fx.Knocked(foe, e.Size);
+                    foe.Lower(e.Size);
+                    break;
+                case RoadCue.Undressed: if (foe != null && foe.Made) { FoeOf((int)e.Amount)?.StepsOut(); Fx.Undressed(foe); foe.Sinks(); } break;
+                case RoadCue.Topples: if (foe != null && foe.Made) Fx.Topples(foe); break;
+                case RoadCue.Timber:
+                    if (foe == null || !foe.Made) break;
+                    foreach (var f in Foes) if (f.Inside && f.In == e.Who) f.WentOver();
+                    Fx.Timber(foe, (float)e.Amount);
+                    foe.Lies((float)e.Amount);
+                    break;
+                case RoadCue.Flat: foe?.Presses(); break;
                 // The second weapons of Ram and Frost (RoadFxArms.cs).
                 case RoadCue.Heaped: Fx.Heaped(e.X, e.Z, e.Size, (int)e.Amount); break;
                 case RoadCue.Slammed: Fx.Slammed(e.X, e.Z, e.Size, (float)e.Amount); break;

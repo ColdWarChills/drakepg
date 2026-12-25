@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The small illustrations for the road's cards and pages (2026-12-25): twenty-four talents, nine deeds of a weapon or a hero, ten heads of
-monsters, the shop's table and the map. Drawn here as SVG round our own inked pictures (scripts/climb_cards_ink), shot by Edge.
+"""The small illustrations for the road's cards and pages (2026-12-25): twenty-four talents, nine deeds of a weapon or a hero, eleven heads
+of monsters, the shop's table and the map. Drawn here as SVG round our own inked pictures (scripts/climb_cards_ink), shot by Edge.
 
   python scripts/climb_cards.py                     all of them, six at a time
   python scripts/climb_cards.py ui_talent_ram_1 ... only these (the start of a name is enough)
@@ -1597,7 +1597,7 @@ def map_table(p):
     p.solid(f'M{x1 - F} {y0 + 1}L{x1 - F + 3} {y0 + F - 3}L{x1 - 1} {y0 + F}Z', '#e6d7b4', '#b89f73', None, 2.6, 5)
 
 
-# ---------------------------------------------------------------- the ten heads
+# ---------------------------------------------------------------- the eleven heads
 # where the head ends, on the picture 800 high; round ones are taken whole, all look left
 CUT = {
     'mossling': None,
@@ -1608,6 +1608,9 @@ CUT = {
     'sunken_revenant': [(0, 0), (950, 0), (950, 250), (908, 284), (830, 296), (752, 290), (704, 332), (640, 374), (590, 350), (540, 420), (490, 352), (440, 376), (384, 326), (330, 296), (290, 310), (200, 330), (80, 326), (20, 292), (0, 240)],
     'bogmother': [(0, 0), (720, 0), (720, 540), (640, 612), (560, 668), (470, 702), (360, 716), (240, 702), (130, 652), (50, 560), (0, 460)],
     'thornheart': [(188, 0), (620, 0), (612, 140), (562, 206), (590, 276), (584, 287), (521, 291), (521, 357), (471, 349), (455, 397), (425, 378), (396, 346), (384, 342), (364, 373), (325, 402), (308, 352), (305, 319), (237, 318), (236, 288), (206, 286), (181, 270), (214, 226), (192, 196)],
+    # the top one of the three with hat and collar, and the second one looking out below him; the sleeves are torn off
+    'long_coat': [(180, 0), (430, 0), (430, 178), (408, 196), (440, 230), (500, 300), (500, 372), (466, 398), (440, 372), (418, 402), (398, 378), (386, 400), (382, 448), (388, 470), (352, 486), (356, 512), (322, 504), (304, 534), (278, 506),
+                  (252, 540), (232, 508), (200, 520), (190, 484), (152, 482), (158, 440), (138, 408), (116, 434), (94, 404), (60, 420), (60, 300), (150, 240), (190, 230), (180, 190)],
 }
 
 
@@ -1644,6 +1647,12 @@ def head(name):
             for part, x in ((im.crop((0, 0, a, 800)), 0), (mid, a), (im.crop((b, 0, im.width, 800)), a + mid.width)):
                 if part.width: on.paste(part, (x, 0))
             im = on
+        # and what is tall is drawn in the other way: the hat, or it is half of the picture, and what lies between the two faces
+        for a, b, q in {'long_coat': [(280, 318, .3), (56, 120, .25)]}.get(name, []):
+            mid = im.crop((0, a, im.width, b)).resize((im.width, round((b - a) * q)), Image.LANCZOS)
+            on = Image.new('RGBA', (im.width, im.height - (b - a) + mid.height))
+            for part, y in ((im.crop((0, 0, im.width, a)), 0), (mid, a), (im.crop((0, b, im.width, im.height)), a + mid.height)): on.paste(part, (0, y))
+            im = on
         im = im.crop(im.getbbox())
         k = 2 * 376 / max(im.size)
         im = rim(im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS), 16)
@@ -1659,7 +1668,7 @@ def head(name):
 CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger') for n in (1, 2, 3, 4)}
 CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
                                                         ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'))})
-FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother')
+FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother', 'long_coat')
 PAGES = {'bg_road_shop': shop_table, 'bg_road_map': map_table}
 
 
@@ -1736,7 +1745,7 @@ def take(folder=None):
 def main():
     a = sys.argv[1:]
     if a[:1] == ['take']: return take(*a[1:2])
-    keys = [*CARDS, *[f'ui_foe_{i + 1}' for i in range(10)], *PAGES]
+    keys = [*CARDS, *[f'ui_foe_{i + 1}' for i in range(len(FOES))], *PAGES]
     if a: keys = [k for k in keys if any(k == q or (q not in keys and k.startswith(q)) for q in a)]
     with ProcessPoolExecutor(6) as pool:
         for k in pool.map(make, keys): print(k)

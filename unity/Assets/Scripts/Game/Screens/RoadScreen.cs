@@ -87,6 +87,7 @@ namespace Drakepg
             var kinds = new HashSet<int>();
             foreach (var w in Fight.Stop.Waves) foreach (var (kind, _) in w) kinds.Add(kind);
             if (Fight.Stop.Help != null) foreach (var (kind, _) in Fight.Stop.Help) kinds.Add(kind);
+            if (Fight.Stop.Coat) kinds.Add(RoadKits.Coat);
             foreach (int k in kinds) RoadFoe.Preload(k);
             if (RoadKits.Foes[Fight.Stop.Face].Boss) Art.Preload(RoadStage.GateArt(Fight.Stop.Place));
             lead = (float)Fight.Heroes[0].X;
