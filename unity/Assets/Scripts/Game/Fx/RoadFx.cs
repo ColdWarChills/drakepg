@@ -748,6 +748,7 @@ namespace Drakepg
             StepDread();
             StepRings();
             StepPicks(dt);
+            StepForks(dt, heroes);
             cuts?.Step(dt);
             StepBits(dt);
         }

@@ -4,6 +4,7 @@ sword, a sheet of paper, a lock ... each a thing everybody knows, drawn by hand 
 the upper right. Everything else of the menus (frames, buttons, the wooden bar) is painted by the game itself: Game/Ui/RoadKit.cs.
 
   python scripts/climb_kit.py               all of them: src/assets/art/ui_ic_<name>@2x.webp, 160 x 160 (then run unity_art.py)
+  python scripts/climb_kit.py quake sap     only these
   python scripts/climb_kit.py look out.png  the whole set on one sheet, big and as small as they are used
   python scripts/climb_kit.py shapes        whoever is not his yet: ui_shape_<mask>, the outline of ui_face_<mask> (scripts/climb_flat.py) in the dark
 
@@ -65,7 +66,7 @@ IC['throw'] = P('M4 34C6 14 24 7 35 15L39 9L45 27L27 28L31 22C23 17 14 22 13 35Z
 IC['team'] = P('M10 4H15V45H10Z','#8a5a34')+P('M15 6H42L35 15L42 24H15Z','#3f8ee0')+F('M16.500 18H36L40 22.500H16.500Z','#2a62ae')
 IC['again'] = P('M24 6C33 6 40 11 43 19L47 15V32H30L36 26C34 19 30 15 24 15A10.5 10.5 0 1 0 33 33L40 39A19.500 19.500 0 1 1 24 6Z','#ffe0a0')+F('M22 8A17.500 17.500 0 0 0 12 38A20 20 0 0 1 22 8Z','#d9a94f')
 
-# What the skills do, one sign for each of the twelve talents and for each thing a number can count.
+# What the skills do, one sign for each of the talents and for each thing a number can count.
 BOLT = "M29 3L9 27H20L15 45L39 18H27L34 3Z"
 IC["bolt"] = P(BOLT, "#ffd25e") + F("M28 5L12.5 25.500H22L18.5 39L22 24L18 23Z", "#dd9320") + F("M31 5L27 14L30 5Z", "#fff6c9")
 
@@ -103,6 +104,47 @@ IC["overflow"] = "".join(P(d, "#c9ee86", 2.6) for d in ("M12 16L3 6L20 11Z", "M3
 IC["heal"] = P("M24 43C10 32 4 25 4 16C4 9 9 5 14 5C19 5 22 8 24 12C26 8 29 5 34 5C39 5 44 9 44 16C44 25 38 32 24 43Z", "#5fb84a") + F("M24 40C12 30 6 24 6 16C6 13 7 10 9 9C9 22 14 30 27 37Z", "#35803a") + P("M20 14H28V20H34V28H28V34H20V28H14V20H20Z", "#fffbe6", 2.4)
 IC["flower"] = (P("M22 30C21 38 21 42 20 46H28C27 41 27 36 27 30Z", "#3f8a35", 2.6) + P("M27 41C33 34 40 34 44 36C41 43 34 45 27 43Z", "#6cc04a", 2.4) +
                 "".join(f'<g transform="rotate({72 * i} 24 18)">' + P("M24 17C16 14 17 2 24 1C31 2 32 14 24 17Z", "#f28fb0", 2.6) + "</g>" for i in range(5)) + P("M24 12A6 6 0 1 1 23.900 12Z", "#ffd25e", 2.4))
+# The second pair of each hero (one sign a talent), and the one for "takes little harm from".
+IC["quake"] = (P("M2 46V34L10 30L13 33L20 22L22 34L18 38L23 46Z", "#a9a6bd") + F("M3.500 44.500V35L9.500 32L12 35.500L9 44.500Z", "#726c8c") + P("M46 46V32L40 28L36 31L29 18L27 32L31 37L27 46Z", "#a9a6bd") + F("M28.500 44.500L32.500 37L28.500 32L29.800 23L35 33L33 44.500Z", "#726c8c") +
+               "".join(P(f"M{x} {y - r}A{r} {r} 0 1 1 {x - .1} {y - r}Z", a, 2.6) + F(f"M{x - 2} {y - r + 1.500}A{r - 1.500} {r - 1.500} 0 0 0 {x + 4} {y + r - 2.500}A{r} {r} 0 0 1 {x - 2} {y - r + 1.500}Z", b) for x, y, r, a, b in ((13, 11, 7.5, "#9fd136", "#6ea324"), (38, 9, 7, "#8f55ea", "#6536b4"))) +
+               L("M13 23V26M38 20V23", INK, 5.500) + L("M13 23V26M38 20V23", "#f3e9d2", 2.4))
+IC["secondwall"] = (P("M2 45V31L8 34L12 27L17 33L21 31V45Z", "#7d7894", 2.8) + F("M3.500 43.500V33.500L7.500 35.500V43.500Z", "#565070") + P("M4 13L13 10L16 19L7 22Z", "#7d7894", 2.6) + F("M5.800 14L8 13.300L10 19.500L7.800 20.200Z", "#565070") +
+                    P("M23 23H46V45H23Z", "#cbc7d8") + F("M24.500 24.500H28.500V43.500H24.500Z", "#918ba8") + L("M24 34H45M35 24V33M30 35V44M40 35V44", INK, 2.6) + P("M34.500 0L45 11H39V19H30V11H24Z", "#f5c65a", 2.8) + F("M34.500 2.500V17.500H31.500V9.500H27.500Z", "#c98a2a"))
+IC["hunger"] = (P("M24 3C37 3 46 12 46 24C46 36 37 45 24 45C11 45 2 36 2 24C2 12 11 3 24 3Z", "#d3432f") + F("M20 5C9 7 3.500 15 3.500 24C3.500 35 12 43.500 24 43.500C32 43.500 35 42 38 39C20 40 9 24 20 5Z", "#8f2b2c") +
+                P("M24 9C34 9 40 15 40 24C40 33 34 39 24 39C14 39 8 33 8 24C8 15 14 9 24 9Z", "#3a1326", 2.4) + "".join(P(d, "#fffbe6", 2.2) for d in ("M11 13L15 22L20 9Z", "M37 13L33 22L28 9Z", "M11 35L15 27L20 39Z", "M37 35L33 27L28 39Z")) +
+                P("M20.500 15H27.500V20.500H33V27.500H27.500V33H20.500V27.500H15V20.500H20.500Z", "#7ecb45", 2.6) + F("M22 16.500H24V22H22ZM16.500 22H22V26H16.500ZM22 26H24V31.500H22Z", "#4b952b"))
+
+
+def dashed(y, ink, dark):
+    """A dashed way to the right."""
+    return (P(f"M2 {y - 4}H9V{y + 4}H2Z", ink, 2.8) + P(f"M14 {y - 4}H21V{y + 4}H14Z", ink, 2.8) + P(f"M26 {y - 10}L46 {y}L26 {y + 10}Z", ink, 2.8) +
+            F(f"M3.400 {y + .5}H7.600V{y + 2.6}H3.400ZM15.400 {y + .5}H19.600V{y + 2.6}H15.400ZM27.400 {y + .5}H42L27.400 {y + 7.5}Z", dark))
+
+
+IC["twice"] = dashed(12, "#f5c65a", "#c98a2a") + dashed(36, "#e2482c", "#9c2a24")
+IC["deepfrost"] = (P("M3 13L13 3H45V34L35 45H3Z", "#8fd3ee") + F("M4.500 14.500L14 4.500H43.500L34 14.500Z", "#effaff") + F("M35.500 15.500L43.500 7V33.500L35.500 42Z", "#4b93c0") + P("M9 40V28C9 21 13 18.500 19 18.500C25 18.500 29 21 29 28V40Z", "#5a3a9a", 2.4) +
+                   P("M12 24L18 27.500C18 31.500 12 31.500 12 24Z", "#ffefa6", 1.6) + P("M26 24L20 27.500C20 31.500 26 31.500 26 24Z", "#ffefa6", 1.6) + L("M3.500 14H35V44M35 14L44 4.500", INK, 2.4) + L("M8 24V19", "#ffffff", 2.4))
+IC["coldskin"] = (P("M21 5C32 5 40 13 40 25C40 37 32 44 21 44C10 44 3 36 3 25C3 13 10 5 21 5Z", "#9fd136") + F("M9 13C3 21 3 33 11 39C16 43 25 43.500 30 40C18 38 9 28 9 13Z", "#6ea324") + P("M17 7C10 6 8 2 9 -.5C15 -.5 18 2 17 7Z", "#9fd136", 2.4) +
+                  P("M2 24L22 27L4 38C2 33 1.500 28 2 24Z", "#4a1a30", 2.4) + P("M5 24.500L9 31L13 25.500Z", "#fffbe6", 1.8) + P("M6 36.500L9 31L13 33Z", "#fffbe6", 1.8) + P("M6 15L17 19C15 24 6 23 6 15Z", "#fffbe6", 2) +
+                  P("M23 3L29 9L36 1L37 11L47 11L41 20L48 27L40 31L43 42L33 39L28 47L23 39L27 30L21 22L27 14Z", "#bfeaf8") + F("M27.500 14.500L30 10.500L33 22L30 31L34 37L28 44L25 39L29 30L23 22Z", "#6fb9de") + L("M37 16L33.500 22L37 28", "#ffffff", 2.6))
+IC["embers"] = (flame(3, 9, .72, 2.8) + flame(31, 9, .72, 2.8) + flame(14.500, 1, 1.02, 2.8) + P("M3 36L8 27L17 29L24 25L32 29L41 27L45 36L41 45H7Z", "#4a3a48") + F("M4.500 36L8.500 29L13 30L11 43.500H8Z", "#2c2130") +
+                L("M12 34L18 38L16 43M25 30L28 36L24 42M37 31L34 37L39 41", "#ff9a2e", 2.8))
+IC["wildfire"] = (flame(14.500, 21, .98, 2.8) + flame(0, 1, .8, 2.8) + flame(33, 1, .8, 2.8) + L("M11 38C5 36 4 32 5 28M37 38C43 36 44 32 43 28", INK, 6.5) + L("M11 38C5 36 4 32 5 28M37 38C43 36 44 32 43 28", "#ffd25e", 2.8))
+IC["rescue"] = (P("M17 1H31V10H40V24H31V33H17V24H8V10H17Z", "#7ecb45") + F("M18.500 2.500H22V14H9.500V11.500H18.500ZM9.500 14H22V31.500H18.500V22.500H9.500Z", "#4b952b") + P("M2 35H46V46H2Z", "#2a2438") + F("M4.500 37.500H13V43.500H4.500Z", "#e2482c") + F("M4.500 41H13V43.500H4.500Z", "#a3222f"))
+IC["sap"] = (IC["sword"] + P("M24 25C24 14 33 13 45 21C38 31 29 33 24 25Z", "#7ecb45", 2.6) + F("M25.500 26C28 25 36 23 43 21.500C37 29 30 31 25.500 26Z", "#4b952b") + P("M21 22C10 24 6 14 9 3C20 6 27 14 21 22Z", "#7ecb45", 2.6) + F("M20 21C17 16 12 9 10 5C8.500 14 11 22 20 21Z", "#4b952b") +
+             L("M29 45L36 39.500M37 46L45 39.500", INK, 6) + L("M29 45L36 39.500M37 46L45 39.500", "#f3e9d2", 2.6))
+IC["topple"] = (P("M38 31A7.500 7.500 0 1 1 37.900 31Z", "#9fd136", 2.8) + F("M35 33A6 6 0 1 0 42 44A8 8 0 0 1 35 33Z", "#6ea324") + '<g transform="rotate(38 23 45)">' + P("M2 45V20C2 8 23 8 23 20V45H15.500V39H9.500V45Z", "#8f55ea") +
+                F("M3.500 43.500V20C3.500 15.500 6 13 9 12C7 21 8 31 10 37.500H8V43.500Z", "#6536b4") + P("M6 20L12 23C11 28 6 27 6 20Z", "#ffefa6", 1.8) + P("M20 20L14.500 23C15 28 20 27 20 20Z", "#ffefa6", 1.8) + "</g>" +
+                L("M3 24C4 14 9 7 17 3", INK, 6) + L("M3 24C4 14 9 7 17 3", "#f3e9d2", 2.6))
+IC["nailed"] = (P("M1 40L10 37L18 41L24 46H1ZM47 40L38 37L30 41L24 46H47Z", "#8a5a34", 2.8) + dart(24, 46, 90, 1.12, "#c08a50") + P("M7 34C1 24 11 16 24 16C37 16 47 24 41 34C34 37.500 14 37.500 7 34Z", "#9fd136") + F("M8.500 33C4 25 11 18.700 20 17.700C12 24 14 31 23 35C17 35.300 11.500 34.600 8.500 33Z", "#6ea324") +
+                L("M12 22L17 26L12 30M36 22L31 26L36 30", INK, 2.8) + P("M21.500 10H26.500V21H21.500Z", "#c08a50", 2.4))
+IC["resist"] = (P("M2 10L7 5H22L27 10V30C27 38 21 42 14.500 46C8 42 2 38 2 30Z", "#a9a6bd") + F("M3.500 10.700L7.500 6.500H11V42C6 38.500 3.500 35.500 3.500 30Z", "#726c8c") + F("M20 6.500H21.500L25.500 10.700V19H20Z", "#d9d6e4") + L("M3 19H26M3 31H26M14.500 6V18M9 20V30M20 20V30M14.500 32V45", INK, 2.4) +
+                P("M31 2L41 7L36 17L30 14L27 8Z", "#dfe6f2", 2.6) + F("M30.500 4.500L34 6.200L32.500 13.800L30.700 13L28.500 8.200Z", "#9fb0cb") + P("M29 24L36 23L43 33L37 38L31 31Z", "#dfe6f2", 2.6) + F("M31 25.500L33 25.200L39 35L37.300 36L32 30.200Z", "#9fb0cb") +
+                P("M32 40L45 30L47.500 33.500L35 43.500Z", "#e0a23a", 2.4) + P("M41 38.500L44.500 36L48 42L44 45Z", "#7a4a2a", 2.4))
+
+# These reach over their field: a little smaller, so that no line is cut.
+for _n, _k, _x, _y in (("coldskin", .94, -.3, .8), ("nailed", .93, 0, 1.4), ("resist", .96, -.4, 0), ("sap", .96, 0, -.4), ("secondwall", .96, 0, .4), ("wildfire", .92, .2, -.3)):
+    IC[_n] = f'<g transform="translate({24 - 24 * _k + _x:.2f} {24 - 24 * _k + _y:.2f}) scale({_k})">{IC[_n]}</g>'
 # The menus' own.
 IC["left"] = P("M22 6V16H44V32H22V42L3 24Z", "#f5c65a") + F("M20.500 38L5 24H42.500V30.500H20.500Z", "#c17c22")
 IC["quit"] = P("M6 4H30V44H6Z", "#8a5a34") + F("M7.500 5.500H13V42.500H7.500Z", "#5f3a24") + P("M10 8H26V44H10Z", "#241824", 2.4) + P("M46 24L35 13V20H20V28H35V35Z", "#f5c65a", 2.8) + F("M35 31.500V26.500H21.500V24.500H44Z", "#c17c22")
@@ -137,7 +179,7 @@ def shapes():
 def main():
     if sys.argv[1:2] == ["shapes"]:
         return shapes()
-    names = list(IC)
+    names = [n for n in sys.argv[1:] if n in IC] or list(IC)
     if len(sys.argv) > 2 and sys.argv[1] == "look":
         big, small = sheet(120, 1, names), sheet(40, 1, names)
         look = Image.new("RGBA", (big.width, big.height + small.height + 20), (43, 37, 64, 255))

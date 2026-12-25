@@ -44,7 +44,7 @@ namespace Drakepg
             all.usageHints = UsageHints.DynamicTransform;
 
             RoadKit.Frame(all, 42, 62, 798, 600, head: 112, headFill: won ? Design.Hex(0x1f4a30) : Design.Hex(0x4a1c2c));
-            RoadCut.Part(all, 52, 71, 778, 104, ctx => Band(ctx, won)).usageHints = UsageHints.None;
+            RoadCut.Part(all, 52, 71, 778, 104, ctx => Band(ctx, won, 778)).usageHints = UsageHints.None;
             RoadKit.Hard(RoadKit.Mid(all, 42, 72, 798, won ? "Victory" : "Defeat", 74, won ? RoadKit.Gold : Design.Hex(0xf0604f), true), 4);
 
             // (Under everything that is to be read.)
@@ -52,7 +52,7 @@ namespace Drakepg
 
             // Which one it was, and what it brought.
             RoadKit.MakeSlot(all, 68, 194, 200, 290, RoadKit.Slot.Up);
-            RoadKit.Mid(all, 68, 206, 200, "Fight", 17, RoadKit.Gold, true);
+            RoadKit.Mid(all, 68, 206, 200, gains.Climb > 0 ? $"Climb {gains.Climb + 1}, fight" : "Fight", 17, RoadKit.Gold, true);
             RoadKit.Mid(all, 68, 226, 200, $"{number + 1} of {RoadKits.Road.Length}", 30, RoadKit.Text, true);
             RoadKit.Mid(all, 68, 264, 200, RoadDock.Foes[number], 17, RoadKit.Dim);
             RoadKit.Line(all, 88, 300, 160, Design.Hex(0x5c5180));
@@ -94,17 +94,20 @@ namespace Drakepg
             var b = new RoadKit.Knob(all, 68, 508, 200, 122, RoadKit.Push.Plain, "road-home", () => If(town));
             RoadKit.Icon(b.Face, "town", 71, 13, 58);
             RoadKit.Mid(b.Face, 0, 78, 200, "Town", 23, RoadKit.Text, true);
-            b = new RoadKit.Knob(all, 286, 508, 206, 122, RoadKit.Push.Plain, "road-heroes", () => If(heroes));
             // As on the bar between two fights: the one in front first and biggest.
             var team = gains.Three();
-            for (int i = team.Length - 1; i >= 0; i--)
-                if (i == 0) RoadKit.Face(b.Face, team[0].Kind, 74, 14, 58); else RoadKit.Face(b.Face, team[i].Kind, i == 1 ? 109 : 49, 20, 50);
-            RoadKit.Mid(b.Face, 0, 78, 206, "Heroes", 23, RoadKit.Text, true);
             bool rises = false, waits = false;
             foreach (var k in team) { rises |= gains.CanGive(k.Kind); waits |= gains.Waits(k.Kind); }
+            // Lost, and he could be stronger: that is the thing to press, not the same fight once more.
+            var look = !won && (rises || waits) ? RoadKit.Push.Pay : RoadKit.Push.Plain;
+            b = new RoadKit.Knob(all, 286, 508, 206, 122, look, "road-heroes", () => If(heroes));
+            for (int i = team.Length - 1; i >= 0; i--)
+                if (i == 0) RoadKit.Face(b.Face, team[0].Kind, 74, 14, 58); else RoadKit.Face(b.Face, team[i].Kind, i == 1 ? 109 : 49, 20, 50);
+            RoadKit.Mid(b.Face, 0, 78, 206, "Heroes", 23, RoadKit.Words(look), true);
             new RoadKit.Tag(all, 389, 498).Word = waits ? "New talent" : rises ? "Level up" : null;
             go = new RoadGo(all, 510, 508, 302, 122, "road-go", () => If(on));
-            go.Say(next, next == number ? "Fight again" : $"Fight {next + 1}");
+            if (won && gains.Top) go.Say(0, $"Climb {gains.Climb + 2}", line: "Harder");
+            else go.Say(next, next == number ? "Fight again" : $"Fight {next + 1}", shrugged: RoadResist.Of(gains.Stop(next), gains.Team));
 
             if (!won)
             {
@@ -123,10 +126,10 @@ namespace Drakepg
         readonly VisualElement falls;
         static readonly Color[] Coloured = { Design.Hex(0xf5c65a), Design.Hex(0xfff2d2), Design.Hex(0x7ecb45), Design.Hex(0xe0503c), Design.Hex(0x4f9be0) };
 
-        /// <summary>The field behind the word, 778 x 104.</summary>
-        static void Band(MeshGenerationContext ctx, bool won)
+        /// <summary>The field behind the word, w x 104.</summary>
+        internal static void Band(MeshGenerationContext ctx, bool won, float w)
         {
-            RoadKit.Rays(ctx, 778, 104, won ? Design.Hex(0x2f6a42) : Design.Hex(0x63232f), won ? Design.Hex(0x24543a) : Design.Hex(0x4a1c2c), new Vector2(389, 62), 26);
+            RoadKit.Rays(ctx, w, 104, won ? Design.Hex(0x2f6a42) : Design.Hex(0x63232f), won ? Design.Hex(0x24543a) : Design.Hex(0x4a1c2c), new Vector2(w * .5f, 62), 26);
             if (!won) return;
             for (int layer = 0; layer < 2; layer++)
                 for (int side = -1; side <= 1; side += 2)
@@ -134,7 +137,7 @@ namespace Drakepg
                     {
                         // Up along a bow, a leaf to its outer side, one to its inner side, the last one at its tip.
                         float a = Mathf.Lerp(62, -58, i / 10f) * Mathf.Deg2Rad;
-                        var at = new Vector2(389 + side * (132 + 40 * Mathf.Cos(a)), 55 + 40 * Mathf.Sin(a));
+                        var at = new Vector2(w * .5f + side * (w * .17f + 40 * Mathf.Cos(a)), 55 + 40 * Mathf.Sin(a));
                         var up = new Vector2(side * Mathf.Sin(a), -Mathf.Cos(a));
                         var outer = new Vector2(side * Mathf.Cos(a), Mathf.Sin(a));
                         var to = i == 10 ? up : (up + outer * (i % 2 == 0 ? .75f : -.75f)).normalized;

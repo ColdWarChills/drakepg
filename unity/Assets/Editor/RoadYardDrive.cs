@@ -115,7 +115,7 @@ namespace Drakepg.EditorTools
                 Time.captureFramerate = 60;
                 Random.InitState(7);
                 var fight = RoadFight.ForYard();
-                fight.Enter(kind, steps, arm, pick);
+                fight.Enter(kind, steps, arm, pick > 2 ? 0 : pick, fork: pick > 2 ? pick - 2 : 0);
                 fight.Full();
                 var s = new Yard { Fight = fight };
                 GameRoot.I.Go(s, 0);
@@ -128,6 +128,8 @@ namespace Drakepg.EditorTools
                     if (word[0] == "cast") fight.Cast(int.Parse(word[1]));
                     else if (word[0] == "ring") { if (!fight.Rears()) Debug.LogWarning("RoadYardDrive: nobody draws back"); }
                     else if (word[0] == "hurt") fight.Stands.Hp = fight.Stands.MaxHp * .5;
+                    else if (word[0] == "low") fight.Stands.Hp = fight.Stands.MaxHp * .3;
+                    else if (word[0] == "come") fight.Come(int.Parse(word[1]));
                     else if (word[0] == "tough") s.Tough = true;
                     else if (word[0] == "wait") for (int i = int.Parse(word[1]); i > 0; i--) yield return wait;
                     else if (word[0] == "keep") { yield return wait; File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), RoadDrive.Grab(rt, buffer)); made++; }

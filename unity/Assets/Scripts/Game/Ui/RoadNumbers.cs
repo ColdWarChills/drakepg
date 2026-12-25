@@ -73,15 +73,16 @@ namespace Drakepg
         static readonly float[] Letters = { 28, 40, 52, 68, 72 }, Life = { .55f, .8f, .95f, 1.15f, 1.35f }, Jump = { 1.2f, 1.3f, 1.35f, 1.4f, 1.5f };
         // Each mask's ink for them, light enough to stand on its own fire (Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang).
         static readonly long[] Inks = { 0x74e0ff, 0xffd257, 0xd9bfff, 0xbdf27f, 0xfff08c, 0xe2f6ff, 0xfbeac6, 0x9ff0d6, 0xffc49a, 0xcfe3fa };
-        static readonly Color Edge = Design.Hex(0x1a1322), Loss = Design.Hex(0xff5a42), Kept = Design.Hex(0xfff2d2), Gain = Design.Hex(0x9df06a);
+        static readonly Color Edge = Design.Hex(0x1a1322), Dulls = Design.Hex(0xa39cb4), Loss = Design.Hex(0xff5a42), Kept = Design.Hex(0xfff2d2), Gain = Design.Hex(0x9df06a);
 
         readonly VisualElement layer;
         readonly List<One> all = new List<One>();
 
         public RoadNumbers(VisualElement layer) => this.layer = layer;
 
-        /// <summary>`size`: 0 his own blow, 1 to 3 a skill. `kind`: whose (the mask's number). `burst`: not the skill itself, one of its dead burst.</summary>
-        public void Add(RoadFoe foe, double amount, int kind, int size, bool burst = false)
+        /// <summary>`size`: 0 his own blow, 1 to 3 a skill. `kind`: whose (the mask's number). `burst`: not the skill itself, one of its dead burst. `dull`: it resists him,
+        /// the number is small and grey.</summary>
+        public void Add(RoadFoe foe, double amount, int kind, int size, bool burst = false, bool dull = false)
         {
             int id = foe.Of.Id;
             One n = null;
@@ -108,8 +109,8 @@ namespace Drakepg
             {
                 bool boss = foe.Of.Of.Boss;
                 // One great arrow, one great number; the sun writes on a whole crowd.
-                float letters = (burst ? 36 : Letters[size]) * (size == Drakepg.Rules.RoadFight.Round && kind == 0 ? 1.3f : 1) * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
-                Stand(n, text, letters, Color.white, boss
+                float letters = (dull ? .78f : 1) * (burst ? 36 : Letters[size]) * (size == Drakepg.Rules.RoadFight.Round && kind == 0 ? 1.3f : 1) * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
+                Stand(n, text, letters, dull ? Dulls : Color.white, boss
                     ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
                     : new Vector2(foe.Feet.x + Random.Range(-8f, 8f), foe.Feet.y - foe.Lift - foe.Tall - (size > 0 ? 30 : 14)));
             }

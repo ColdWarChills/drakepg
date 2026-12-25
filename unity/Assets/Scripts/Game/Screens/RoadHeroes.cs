@@ -63,6 +63,7 @@ namespace Drakepg
         int Arm => tries >= 0 ? tries : gains.Holds[about];
         int Steps => gains.Owns(about) ? gains.StepsOf(about) : Math.Max(gains.StepsOf(about), gains.Weakest);
         int Worn => gains.Picks[about];
+        int Forked => gains.Forks[about];
         double Might => RoadKits.Of(about).Might * RoadGains.Power(Steps);
 
         public override void Enter()
@@ -80,7 +81,7 @@ namespace Drakepg
             Root.AddToClassList(FeltPass.Keep);
             PaperMonster.Inked(true);
 
-            Fight.Enter(about, Steps, Arm, Worn, at);
+            Fight.Enter(about, Steps, Arm, Worn, at, Forked);
             Fight.Full();
             // Stone's block that comes back flies to his single one on the board.
             scene = new RoadScene(World, Fight, at, 0) { Told = (e, h, f) => { if (e.Cue == RoadCue.Back) comes = RoadFx.HomeIn; } };
@@ -101,9 +102,9 @@ namespace Drakepg
             scene.Numbers.Least = RoadRoster.Foot + 24;
             Bring();
             sheet = new RoadSheet(Root, gains, Pay, Team, () => Go(RoadPlace.Tree));
-            skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Pick, Choice);
+            skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Choice);
             roster = new RoadRoster(Root, gains, () => Ready, Choose);
-            dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, () => Leave(new RoadScreen(gains.Next), .24f), Menu);
+            dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, () => Leave(gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(gains.Next), .24f), Menu);
             paper = new RoadPaper(Root, null, gains.Paper);
             RoadTown.Read(gains);
             Turn(0);
@@ -149,7 +150,7 @@ namespace Drakepg
         void Turn(int from)
         {
             sheet.Turn(about, from);
-            skills.Turn(about, Arm, Steps, Worn, from);
+            skills.Turn(about, Arm, Steps, Worn, Forked, from);
             roster.Say(about);
             // He shows what he can do as soon as the view is there.
             greets = from == 0 ? .5f : .42f;
@@ -171,7 +172,7 @@ namespace Drakepg
             at += from * Apart;
             // Somebody may still stand there from a moment ago, and he himself elsewhere.
             scene.Sweep(kind, at, Apart * .5f);
-            Fight.Enter(kind, Steps, Arm, Worn, at);
+            Fight.Enter(kind, Steps, Arm, Worn, at, Forked);
             Fight.Full();
             Bring();
             Turn(from);
@@ -191,14 +192,14 @@ namespace Drakepg
         {
             script = null;
             scene.Send(hero);
-            Fight.Enter(about, Steps, Arm, Worn, at);
+            Fight.Enter(about, Steps, Arm, Worn, at, Forked);
             Bring();
         }
 
         void Said()
         {
             sheet.Say();
-            skills.Say(Arm, Steps, Worn);
+            skills.Say(Arm, Steps, Worn, Forked);
             roster.Say(about);
             dock.Say();
         }
@@ -207,7 +208,7 @@ namespace Drakepg
 
         /// <summary>One moment of what he shows, `At` seconds after its beginning: the big one draws back, health is taken from him, he does his block of
         /// this size, so many come running.</summary>
-        struct Beat { public float At; public bool Ring; public int Hurt, Cast, Come; }
+        struct Beat { public float At; public bool Ring, Low; public int Hurt, Cast, Come; }
         Beat[] script;
         int beat;
         float clock, idle;
@@ -217,12 +218,26 @@ namespace Drakepg
 
         static Beat Ring(float at = 0) => new Beat { At = at, Ring = true };
         static Beat Hurts(int size, float at = 0) => new Beat { At = at, Hurt = size };
+        /// <summary>He is nearly down.</summary>
+        static Beat Low() => new Beat { Low = true };
         static Beat Do(int size, float at = 0) => new Beat { At = at, Cast = size };
         static Beat Come(int many, float at) => new Beat { At = at, Come = many };
+
+        /// <summary>What shows a talent of his seventh level, the first or the second.</summary>
+        static Beat[] Second(int kind, int arm, bool one)
+        {
+            if (kind == Stone) return one ? new[] { Ring(), Do(2, (float)Math.Max(.1, 1.55 - RoadFight.WallTime[1])) } : new[] { Do(3), Come(4, 1.0f), Come(2, 1.5f) };
+            if (kind == Ram) return one ? new[] { Low(), Do(3, .2f) } : new[] { Do(3), Come(4, .4f) };
+            if (kind == Frost) return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(6, .4f), Come(4, 1.6f) };
+            if (kind == Fire) return one ? new[] { Do(1), Come(3, 1.2f) } : arm == 1 ? new[] { Do(3), Come(6, .2f) } : new[] { Do(3) };
+            if (kind == Thorn) return one ? new[] { Low(), Do(2, .5f) } : new[] { Do(2), Come(6, .4f), Come(4, 2f) };
+            return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(5, .5f) };
+        }
 
         /// <summary>What shows this block, or this card, best.</summary>
         static Beat[] Script(int kind, int arm, int block, int card)
         {
+            if (card > 2) return Second(kind, arm, card == 3);
             bool one = card == 1;
             // The wall has to stand when the ring has closed, and that takes 1.3 s.
             if (kind == Stone) return card == 0 ? new[] { Ring(), Do(block, (float)Math.Max(.1, 1.55 - RoadFight.WallTime[block - 1])) } : one ? new[] { Ring(), Do(1, 1.05f) } : new[] { Do(3) };
@@ -266,7 +281,7 @@ namespace Drakepg
         {
             if (!Ready) return;
             greets = -1;
-            Fight.Stands.Pick = Worn;
+            Wears(0);
             // There has to be something to heal.
             if (about == Thorn && (Arm == 0 || size == RoadFight.Round) && Worn != 2) Lacks(size);
             Fight.Cast(size);
@@ -275,6 +290,13 @@ namespace Drakepg
             if (script == null) return;
             beat = script.Length;
             clock = 0;
+        }
+
+        /// <summary>He wears what he has, and of this card's pair this one (0: only what he has).</summary>
+        void Wears(int card)
+        {
+            Fight.Stands.Pick = card == 1 || card == 2 ? card : Worn;
+            Fight.Stands.Fork = card > 2 ? card - 2 : Forked;
         }
 
         /// <summary>He lacks as much health as this block of Thorn's gives: the number over him is the one under it.</summary>
@@ -301,7 +323,7 @@ namespace Drakepg
                 if (ring && Fight.Closing == null && !Fight.Rears() && idle < 4.5f) return;
                 beat = ring ? 1 : 0;
                 clock = ring && Fight.Closing != null ? (float)Fight.Closing.T : 0;
-                Fight.Stands.Pick = shown.card > 0 ? shown.card : Worn;
+                Wears(shown.card);
                 Fight.Stands.Hp = Fight.Stands.MaxHp;
             }
             clock += dt;
@@ -310,6 +332,7 @@ namespace Drakepg
                 var b = script[beat++];
                 if (b.Ring) Fight.Rears();
                 if (b.Hurt > 0) Lacks(b.Hurt);
+                if (b.Low) Fight.Stands.Hp = Fight.Stands.MaxHp * .3;
                 if (b.Cast > 0) { Fight.Cast(b.Cast); skills.Pops(b.Cast); }
                 if (b.Come > 0) Fight.Come(b.Come);
             }
@@ -348,11 +371,12 @@ namespace Drakepg
                 if (to == hero) hero.Paid();
                 hero.Waits = false;
                 Sfx.Play("levelup");
-                if (before == 0 || before + 1 == RoadGains.PickAt) Sfx.Play("rare", .9f);
+                bool talent = before + 1 == RoadGains.PickAt || before + 1 == RoadGains.ForkAt;
+                if (before == 0 || talent) Sfx.Play("rare", .9f);
                 if (about != kind || leaving) return;
-                // His special is what the second level brought: he does it once. The third lets him choose a talent.
+                // His special is what the second level brought: he does it once. The third and the seventh let him choose a talent.
                 if (before == 0) Show(RoadFight.Round, 0, false);
-                if (before + 1 == RoadGains.PickAt && gains.Waits(kind)) chooses = .7f;
+                if (talent && gains.Waits(kind)) chooses = .7f;
             });
             Keep(were);
         }
@@ -363,50 +387,44 @@ namespace Drakepg
             foreach (int k in gains.Rest) if (k != but && gains.Owns(k) && gains.StepsOf(k) > were[k]) roster.Tells(k, $"Keeps up: level {gains.StepsOf(k) + 1}", 3);
         }
 
-        /// <summary>A talent is pressed: he has it at once, and it can be changed as often as one likes.</summary>
-        void Pick(int pick)
-        {
-            if (!Ready) return;
-            if (gains.Pick(about, pick)) Picked(pick);
-            Show(0, pick, on.card == pick);
-        }
-
-        void Picked(int pick)
-        {
-            RoadStore.Save();
-            PlayLog.RoadDeed("chose_" + pick, about, gains);
-            Sfx.Play("equip");
-            Said();
-            hero.Paid();
-        }
-
-        /// <summary>His first talent: the two side by side, and who he is beside them.</summary>
-        void Choice()
+        /// <summary>A talent of his: the two of his third level side by side (1), or of his seventh (2), and who he is beside them. 0: the one that waits. He has it at
+        /// once, shows it, and it can be changed as often as one likes.</summary>
+        void Choice(int row)
         {
             chooses = -1;
-            if (!Ready || !gains.Waits(about)) return;
+            if (!Ready) return;
+            if (row == 0) row = gains.PickWaits(about) ? 1 : gains.ForkWaits(about) ? 2 : 0;
+            if (row == 0 || !(row == 1 ? gains.Picking(about) : gains.Forking(about))) return;
             Sfx.Play("page");
+            int has = row == 1 ? Worn : Forked;
             var cards = new List<RoadChoice.Card>();
             for (int i = 1; i <= 2; i++)
             {
-                int pick = i;
+                int pick = i, n = row == 1 ? i : i + 2;
                 cards.Add(new RoadChoice.Card
                 {
-                    Id = "road-card-" + i, Key = $"ui_talent_{RoadKit.Key(about)}_{i}", Sign = RoadTold.CardSign(about, i), Name = RoadTold.Card(about, i), Small = "Talent for " + RoadTold.Skill(about, gains.Holds[about]),
-                    Does = RoadTold.CardDoes(about, gains.Holds[about], i).Replace('\n', ' '), Press = () =>
+                    Id = "road-card-" + i, Key = $"ui_talent_{RoadKit.Key(about)}_{n}", Sign = RoadTold.CardSign(about, n), Name = RoadTold.Card(about, n), Small = "Talent for " + RoadTold.Skill(about, gains.Holds[about]),
+                    Does = RoadTold.CardDoes(about, gains.Holds[about], n).Replace('\n', ' '), Mark = has == i ? "In use" : null, Button = has == i ? "Keep" : "Choose", Press = () =>
                     {
                         if (leaving || panel == null) return;
                         Off();
-                        if (gains.Pick(about, pick)) Picked(pick);
-                        Show(0, pick, false);
+                        if (row == 1 ? gains.Pick(about, pick) : gains.Fork(about, pick))
+                        {
+                            RoadStore.Save();
+                            PlayLog.RoadDeed("chose_" + n, about, gains);
+                            Sfx.Play("equip");
+                            Said();
+                            hero.Paid();
+                        }
+                        Show(0, n, false);
                     }
                 });
             }
-            panel = new RoadChoice(Root, "Choose a talent", "Free, and you can change it at any time", cards, Shut, 316);
+            panel = new RoadChoice(Root, has > 0 ? "Change the talent" : "Choose a talent", "Free, and you can change it at any time", cards, Shut, 316);
             RoadSheet.Still(panel, gains, about);
         }
 
-        /// <summary>The pointer is on this weapon or this talent, 1 or 2. A weapon that is not his yet he tries, if the pointer stays there.</summary>
+        /// <summary>The pointer is on this weapon, 1 or 2, or this talent, 1 to 4. A weapon that is not his yet he tries, if the pointer stays there.</summary>
         void Over(int weapon, int card)
         {
             Points(0, card);
@@ -541,7 +559,7 @@ namespace Drakepg
         {
             time += dt;
             StepShow(dt);
-            if (chooses >= 0 && (chooses -= dt) < 0) Choice();
+            if (chooses >= 0 && (chooses -= dt) < 0) Choice(0);
             if (trying >= 0 && (trying -= dt) < 0 && Ready) Tries(1);
             if (comes >= 0 && (comes -= dt) < 0) skills.Lands();
             scene.Play(dt);

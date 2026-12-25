@@ -143,7 +143,7 @@ namespace Drakepg.Rules
                 if (t == null) break;
                 if (!hit.Contains(t)) hit.Add(t);
                 were.Add((t, t.meant));
-                t.meant += big ? h.Might * SunSeedHits : Feels(t, h.Might * SeedHits);
+                t.meant += (big ? h.Might * SunSeedHits : Feels(t, h.Might * SeedHits)) * Part(t, h.Seat);
             }
             for (int i = were.Count - 1; i >= 0; i--) were[i].f.meant = were[i].meant;
             return hit;
@@ -269,7 +269,8 @@ namespace Drakepg.Rules
             if (f.Down || f.Big && !f.Struck || f.Rolls > 0) return;
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
-            f.Ice = f.IceOf = Math.Max(f.Ice, ChillTime[size - 1] * (f.Of.Boss ? IceGiant : 1));
+            f.Ice = f.IceOf = Math.Max(f.Ice, (f.deep ? DeepTime : ChillTime[size - 1]) * (f.Of.Boss ? IceGiant : 1));
+            f.deep = false;
             Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, size, by: Heroes.FindIndex(o => o.Kind == Frost)));
         }
 
@@ -299,6 +300,7 @@ namespace Drakepg.Rules
 
         void Sow(RoadUnit h, int size)
         {
+            Rescue(h, size);
             for (int i = 0; i < size; i++)
             {
                 bool big = size == 3 && i == 0;
@@ -333,7 +335,7 @@ namespace Drakepg.Rules
             s.Wait = wait;
             s.whole = whole;
             s.aim = t;
-            t.meant += Feels(t, s);
+            t.meant += Feels(t, s) * Part(t, w.By);
         }
 
         void StepFlowers(double dt)

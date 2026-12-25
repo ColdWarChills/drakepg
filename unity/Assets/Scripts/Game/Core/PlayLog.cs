@@ -1105,11 +1105,14 @@ namespace Drakepg
                 foreach (var h in fight.Heroes) steps[MaskName(h.Kind)] = h.Steps;
                 var arms = new List<string>();
                 foreach (var h in fight.Heroes) if (h.Arm > 0) arms.Add(MaskName(h.Kind));
+                // The two he wears, of his third and his seventh level: 0 none, 1 or 2.
+                var talents = new List<string>();
+                foreach (var h in fight.Heroes) talents.Add($"{MaskName(h.Kind)} {h.Pick}/{h.Fork}");
                 var took = new Dictionary<string, int>();
                 for (int i = 0; i < fight.Took.Length; i++) if (fight.Took[i] > 0) took[RoadKits.Foes[i].Art] = (int)Math.Round(fight.Took[i]);
                 climbBuffer.Add(new PlayLogText.Line(T, "road").Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
                     .Add("result", result).Add("s", Math.Round(fight.Time, 1)).Add("stood", Math.Round(fight.Stood, 1)).Add("left", left).Add("hurt_by", took)
-                    .Add("fight", number + 1).Add("done", Math.Round(fight.Done, 2)).Add("fell", fight.Fell).Add("many", fight.Many).Add("steps", steps).Add("other_weapon", arms).Add("brought", fight.Paper).Add("paper", gains.Paper)
+                    .Add("climb", gains.Climb + 1).Add("talents", talents).Add("fight", number + 1).Add("done", Math.Round(fight.Done, 2)).Add("fell", fight.Fell).Add("many", fight.Many).Add("steps", steps).Add("other_weapon", arms).Add("brought", fight.Paper).Add("paper", gains.Paper)
                     .Add("big", fight.Smashes).Add("big_stopped", fight.Walled).Add("big_sent_back", fight.Sent).Add("rings_broken", fight.Broken)
                     .Add("casts", casts).Add("driven", Driven).ToString());
                 ClimbFlush();

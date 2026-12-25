@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The small illustrations for the road's cards and pages (2026-12-25): twelve talents, nine deeds of a weapon or a hero, ten heads of
+"""The small illustrations for the road's cards and pages (2026-12-25): twenty-four talents, nine deeds of a weapon or a hero, ten heads of
 monsters, the shop's table and the map. Drawn here as SVG round our own inked pictures (scripts/climb_cards_ink), shot by Edge.
 
   python scripts/climb_cards.py                     all of them, six at a time
@@ -502,7 +502,7 @@ def turned(p, name, x, y, h, rot):
     p.raw(f'<image href="{f.as_uri()}" x="{x - w / 2:.2f}" y="{y - H / 2:.2f}" width="{w:.2f}" height="{H:.2f}" transform="rotate({rot} {x} {y})"/>')
 
 
-# ---------------------------------------------------------------- the twelve talents, 310 x 196
+# ---------------------------------------------------------------- the talents, 310 x 196
 def stone_1(p):
     ground(p, 'stone', .62, .5)
     fig(p, 'foe_thornheart', 252, 206, 206, -7, oval=150)
@@ -704,6 +704,222 @@ def ranger_2(p):
         shaft(p, x, y, 116, 62, z=1.35)
         X, Y = turn(-74, 0, 116)
         dashes(p, x + X, y + Y, 116, 1, 16, 1, '#cfe6ff', 2.6)
+
+
+# ---------------------------------------------------------------- the second pair of each hero
+def way(p, pts, c, w=7, head=17, dash=15, gap=9, sw=2.6):
+    """A dashed way that somebody runs, with a head at its end."""
+    ln = curve(pts, 24)
+    at = [0]
+    for a, b in zip(ln, ln[1:]): at.append(at[-1] + math.dist(a, b))
+    end = at[-1] - head
+    q = end
+    while q > 0:
+        s = [ln[i] for i in range(len(ln)) if max(0, q - dash) <= at[i] <= q]
+        if len(s) > 1: p.solid(poly(band(s, lambda t: w / 2)), c[0], c[1], None, sw, w * .3)
+        q -= dash + gap
+    k = max(i for i in range(len(ln)) if at[i] <= end + 3)
+    a = math.degrees(math.atan2(ln[-1][1] - ln[k][1], ln[-1][0] - ln[k][0]))
+    x, y = ln[k]
+    p.solid(poly([(x + X, y + Y) for X, Y in (turn(u, v, a) for u, v in ((0, head * .8), (head, 0), (0, -head * .8)))]), c[0], c[1], c[2], sw, w * .4, w * .25)
+
+
+def shade(p, name, x, y, h, rot, flip=False):
+    """Where he was a moment ago: himself in two browns, the ink line kept."""
+    k = p.key()
+    p.raw(f'<filter id="{k}" color-interpolation-filters="sRGB"><feColorMatrix values=".2 .4 .1 0 .36  .16 .32 .08 0 .24  .1 .2 .05 0 .16  0 0 0 1 0"/></filter><g filter="url(#{k})">')
+    fig(p, name, x, y, h, rot, flip, oval=False)
+    p.raw('</g>')
+
+
+def leaf(p, x, y, l, a, c=('#8fdc44', '#4a9a30', '#d8f78c'), sw=2.3):
+    """A leaf, its stalk at x, y."""
+    p.solid(f'M0 0Q{l * .3} {-l * .42} {l} 0Q{l * .3} {l * .42} 0 0Z', c[0], c[1], c[2], sw, l * .12, l * .07, f'translate({x} {y}) rotate({a})')
+    X, Y = turn(l * .68, 0, a)
+    p.path(f'M{x} {y}L{x + X:.1f} {y + Y:.1f}', 'none', 1.3, '#2f6d2a')
+
+
+def clod(p, x, y, w, h, a, c=('#8b86a2', '#5b5672', '#b9b4c9')):
+    """A piece of the road, thrown up: a jagged slab with its foot in the ground."""
+    q = [turn(X, Y, a) for X, Y in ((-w * .5, 4), (-w * .42, -h * .55), (-w * .1, -h), (w * .18, -h * .72), (w * .5, -h * .3), (w * .5, 4))]
+    p.solid(poly([(x + X, y + Y) for X, Y in q]), c[0], c[1], c[2], 2.6, 3.6, 2)
+
+
+def lick(p, x, y, h, a=0, sw=2.6):
+    """A small flame that sits on something: round below, its foot at x, y."""
+    q = h / 27
+    p.raw(f'<g transform="translate({x} {y}) rotate({a}) scale({q:.3f}) translate(-9 -26)">')
+    p.path('M10 0C11 6 18 9 18 17C18 23 14 27 9 27C4 27 0 23 0 17C0 13 3 11 4 6C6 7.500 7 9 7 11C9.500 8.500 10.500 4 10 0Z', '#ee6a2c', sw / q)
+    p.path('M4 9C3 12 1.500 14 1.500 17.500C1.500 22 5 25.500 9 25.500C4.500 22 4.500 15 4 9Z', '#c23a22')
+    p.path('M10 11C13.500 15 14.500 18 14 20.500C13.500 23.800 11 25 9 25C6 25 4.500 22.500 5 20C5.500 17 9 15.500 10 11Z', '#ffd84a')
+    p.raw('</g>')
+
+
+def stone_3(p):
+    ground(p, 'stone', .4, .5)
+    fig(p, 'foe_thornheart', 166, 178, 150, -6, oval=110)
+    fig(p, 'hero_stone', 38, 186, 106)
+    wall(p, 80, 184, 2, 5, 22, 18, 5)
+    burst(p, 124, 104, 24, 9, ('#ffb52e', '#fff6d8'))
+    # the road breaks open from the wall on, and who stood there flies
+    for x, w, h, a in ((226, 32, 34, 12), (258, 36, 50, 4), (294, 38, 38, 14)): clod(p, x, 176, w, h, a)
+    for x, w, h, a in ((140, 26, 18, 16), (166, 30, 26, 10), (200, 34, 34, 14), (236, 32, 26, 4), (270, 38, 36, 12), (304, 30, 24, 8)): clod(p, x, 196, w, h, a, ('#77728d', '#484460', '#aaa5bd'))
+    for x, y in ((238, 100), (284, 88)): dashes(p, x, y, -90, 3, -24, 11, sw=3.6)
+    sprout(p, 240, 92, 58, -20, 'hurt', False)
+    tadpole(p, 280, 78, 50, 16, 'hurt', False)
+
+
+def stone_4(p):
+    ground(p, 'stone', .4, .6)
+    fig(p, 'foe_thornback_boar', 260, 186, 96, 0, True, wide=2.9)
+    fig(p, 'hero_stone', 40, 186, 112)
+    # the old one goes down
+    wall(p, 154, 184, 2, 3, 25, 19, 8, moss=False)
+    r = random.Random(3)
+    for x, y, a, s in ((164, 114, -18, 25), (190, 100, 24, 24), (166, 82, 34, 23), (194, 66, -28, 22), (164, 48, 12, 18), (220, 84, 44, 15), (214, 48, 20, 13)):
+        m, d, l = r.choice(GREYS)
+        p.solid(poly(rock(0, 0, s, s * .78, r)), m, d, l, 2.4, 3, 1.7, f'translate({x} {y}) rotate({a})')
+    burst(p, 206, 140, 25, 9, ('#ffb52e', '#fff6d8'))
+    # the new one comes up
+    wall(p, 90, 187, 2, 3, 21, 15, 5)
+    for x, w, h, a in ((84, 18, 15, -16), (104, 17, 11, -4), (124, 17, 12, 6), (140, 18, 15, 18)): clod(p, x, 192, w, h, a, ('#77728d', '#484460', '#aaa5bd'))
+    p.solid('M111 58L131 84H120V122H102V84H91Z', '#ffd84a', '#d69a22', '#fff3b0', 2.8, 3.4, 2)
+
+
+def ram_3(p):
+    ground(p, 'ram', .3, .5)
+    fig(p, 'hero_ram', 70, 188, 134, 4)
+    sprout(p, 196, 186, 64, -34, 'hurt')
+    tadpole(p, 262, 186, 60, 10, 'hurt')
+    hit(p, 178, 126, 17)
+    for pts in (((204, 118), (186, 72), (146, 48), (106, 40)), ((264, 114), (244, 44), (176, 16), (106, 24))): arrow(p, pts, 2.5, 6.5, 17, '#8fe04a')
+    heart(p, 72, 30, 25, ('#74cf3c', '#3b8a30', '#d2f58a'), 3)
+    plus(p, 72, 27, 11, ('#fffbe4', '#cfe8a8', None), 2.2)
+    for x, y, s in ((228, 98, 10), (284, 96, 10), (214, 62, 8), (284, 54, 8)): plus(p, x, y, s, sw=2.3)
+
+
+def ram_4(p):
+    ground(p, 'ram', .75, .5)
+    Y, R = ('#ffd84a', '#d69a22', '#fff3b0'), ('#f04a26', '#a5261f', '#ff9a78')
+    foot(p, 50, 186, 84)
+    shade(p, 'hero_ram', 48, 188, 124, 10)
+    way(p, [(268, 58), (246, 24), (170, 12), (92, 16), (52, 36), (40, 56)], Y, 9, 22, 17, 9)
+    way(p, [(92, 158), (130, 158), (178, 158)], R, 11, 22, 17, 8)
+    foot(p, 214, 188, 100)
+    sprout(p, 276, 100, 54, 40, 'hurt', False)
+    tadpole(p, 284, 188, 52, 12, 'hurt', short=True)
+    burst(p, 266, 130, 32, 10)
+    fig(p, 'hero_ram', 206, 190, 140, 14, oval=False)
+
+
+def frost_3(p):
+    ground(p, 'frost', .62, .5)
+    fig(p, 'hero_frost', 42, 186, 122)
+    foot(p, 208, 186, 210)
+    x0, x1, y0, y1, X, Y = 106, 286, 38, 184, 18, 15
+    front = [(x0, y0 + 6), (x0 + 7, y0), (x1 - 7, y0), (x1, y0 + 6), (x1, y1), (x0, y1)]
+    top = [(x0 + 5, y0), (x0 + 5 + X, y0 - Y), (x1 - 4 + X, y0 - Y), (x1 - 4, y0)]
+    side = [(x1, y0 + 4), (x1 + X, y0 - Y + 5), (x1 + X, y1 - Y), (x1, y1)]
+    p.path(poly(front), '#3b8cc6')
+    k = p.clip(poly(front))
+    p.raw(f'<g clip-path="url(#{k})">')
+    fig(p, 'foe_sunken_revenant', 190, 182, 116, 12, True, oval=False)
+    p.path(poly(front), '#9fdcf8', op=.34)
+    for a, b in ((120, 20), (148, 8), (250, 12)): p.path(poly([(a, y1), (a + b, y1), (a + b + 62, y0), (a + 62, y0)]), '#effaff', op=.4)
+    p.raw('</g>')
+    p.path(poly(side), '#5fb0df', 3)
+    p.path(poly(top), '#effaff', 3)
+    p.path(poly(front), 'none', 3.2)
+    p.path(f'M{x0 + 9} {y0 + 44}V{y0 + 10}H{x0 + 40}M{x0 + 9} {y0 + 56}V{y0 + 66}', 'none', 3.6, '#ffffff')
+    for x, l, w, a in ((110, 34, 17, -112), (128, 22, 14, -84), (260, 24, 15, -96), (282, 40, 19, -74), (301, 28, 15, -62)): shard(p, x, 191, l, w, a, 2.6)
+
+
+def frost_4(p):
+    ground(p, 'frost', .5, .55)
+    tadpole(p, 160, 176, 96, 6, 'angry')
+    fig(p, 'hero_stone', 62, 188, 160)
+    sprout(p, 272, 186, 62, 0)
+    # it has his hand between its teeth and is ice from there on
+    p.solid('M126 100Q104 94 86 114L104 132L90 146Q104 170 134 162Q150 132 126 100Z', '#5a1a56', '#3a1040', None, 2.8, 4)
+    for d in ('M91 109L97 127L105 101Z', 'M106 101L112 121L121 99Z', 'M93 152L102 138L109 161Z', 'M110 161L117 144L126 163Z'): p.solid(d, '#fffbe4', '#d8c8a8', None, 2.3, 1.6)
+    d = [(120, 96), (134, 76), (162, 66), (190, 74), (214, 98), (242, 114), (238, 144), (216, 162), (192, 181), (140, 180), (128, 164), (142, 134)]
+    ice(p, poly(d), .46, 3, ('M148 82L138 102', 'M159 78L144 108'), poly([(190, 74), (214, 98), (242, 114), (238, 144), (216, 162), (192, 181), (186, 150), (202, 120)]))
+    for x, y, l, w, a in ((214, 162, 24, 14, 52), (240, 122, 26, 15, -20), (208, 90, 26, 16, -50), (176, 68, 28, 16, -80), (142, 71, 24, 15, -116)): shard(p, x, y, l, w, a, 2.5)
+    for x, y, l, w, a in ((132, 190, 20, 12, -100), (150, 192, 26, 14, -86), (190, 192, 24, 14, -92), (206, 191, 18, 11, -72)): shard(p, x, y, l, w, a, 2.5)
+    for x, y, l, w, a in ((74, 118, 19, 12, -112), (64, 118, 13, 10, -82), (72, 135, 16, 11, 96)): shard(p, x, y, l, w, a, 2.3)
+
+
+def fire_3(p):
+    ground(p, 'fire', .5, .5)
+    for x, y, h, a in ((106, 80, 50, -26), (208, 80, 50, 26), (134, 54, 48, -10), (184, 54, 48, 10)): lick(p, x, y, h, a)
+    fig(p, 'foe_bogmother', 155, 188, 158, 0, True)
+    for x, y, h, a in ((158, 56, 56, 0), (110, 92, 36, -14), (208, 98, 40, 12), (90, 146, 42, -8), (222, 150, 44, 8), (186, 130, 32, 0), (126, 182, 36, -4), (180, 186, 40, 4)): lick(p, x, y, h, a)
+    for x, y, s in ((62, 78, 5), (42, 120, 4), (254, 66, 5), (272, 108, 4), (80, 34, 4), (232, 28, 4.4), (288, 52, 3.4), (26, 52, 3.4)): p.path(f'M{x} {y - s * 1.7}L{x + s} {y}L{x} {y + s * 1.7}L{x - s} {y}Z', '#ffd84a', 2)
+
+
+def fire_4(p):
+    ground(p, 'fire', .5, .55)
+    foot(p, 155, 182, 100)
+    burst(p, 155, 112, 58, 12)
+    sprout(p, 155, 138, 48, 0, 'hurt', False)
+    for f, x, y, h, a, F in ((tadpole, 40, 100, 46, -6, False), (sprout, 270, 98, 50, 8, False), (sprout, 44, 190, 52, -4, True), (tadpole, 266, 190, 48, 4, False)):
+        f(p, x, y, h, a, 'hurt', y > 150, flip=F)
+    for x, y, h, a in ((38, 66, 42, -6), (270, 62, 44, 6), (44, 152, 42, -6), (258, 154, 42, 6)): lick(p, x, y, h, a)
+    for pts in (((118, 76), (98, 42), (64, 48)), ((192, 76), (212, 38), (246, 42)), ((112, 130), (92, 114), (68, 132)), ((198, 130), (214, 112), (236, 130))): arrow(p, pts, 2, 5, 16, '#ffd84a')
+
+
+def thorn_3(p):
+    ground(p, 'thorn', .64, .42)
+    fig(p, 'hero_thorn', 48, 186, 132)
+    foot(p, 214, 184, 170)
+    burst(p, 212, 70, 72, 13, ('#5fbf38', '#c4f064', '#fbffe4'))
+    fig(p, 'hero_fire', 266, 172, 116, -72, oval=False)
+    bandage(p, 188, 142, 11, -30)
+    heart(p, 212, 58, 41, ('#74cf3c', '#3b8a30', '#d2f58a'), 3.2)
+    plus(p, 212, 53, 19, ('#fffbe4', '#cfe8a8', None), 2.6)
+    for x, y, s in ((142, 112, 9), (290, 100, 11), (130, 42, 8), (290, 36, 9)): plus(p, x, y, s, ('#f4ffd0', '#a9d874', '#ffffff'), 2.3)
+
+
+def thorn_4(p):
+    ground(p, 'thorn', .5, .5)
+    for x, wx, wy, n in ((46, 79, 102, 'hero_stone'), (142, 175, 106, 'hero_ram'), (240, 280, 96, 'hero_frost')):
+        for a in (-178, -134, -90, -46, -2, 50): leaf(p, wx + 11 * math.cos(math.radians(a)), wy + 11 * math.sin(math.radians(a)), 25, a)
+        fig(p, n, x, 188, 120)
+        for a in (120, 60): leaf(p, wx - 3, wy + 27, 19, a)
+        # twice as fast
+        for k in (0, 1):
+            X, Y = wx - 25 + k * 21, 36
+            p.solid(f'M{X - 5} {Y - 17}H{X + 8}L{X + 23} {Y}L{X + 8} {Y + 17}H{X - 5}L{X + 9} {Y}Z', '#ffd84a', '#d69a22', '#fff3b0', 2.7, 3, 1.8)
+
+
+def ranger_3(p):
+    ground(p, 'ranger', .5, .5)
+    fig(p, 'hero_ranger', 40, 186, 114)
+    foot(p, 214, 186, 180)
+    fig(p, 'foe_thornheart', 128, 176, 160, 42, True, oval=False)
+    sprout(p, 232, 188, 54, 12, 'hurt', False, sx=1.25, sy=.85)
+    tadpole(p, 280, 189, 46, 6, 'hurt', False, sx=1.05, sy=.85, short=True)
+    hit(p, 156, 92, 18)
+    shaft(p, 160, 94, 14, 60, True, z=1.4)
+    stars(p, 244, 62, 36, 4)
+    arrow(p, [(118, 40), (150, 10), (206, 6), (250, 28)], 2, 6.5, 20)
+
+
+def ranger_4(p):
+    ground(p, 'ranger', .5, .3)
+    # each arrow goes through him and into the road
+    at = ((56, 189, 44), (172, 189, 52), (266, 189, 50))
+    for x, y, u in at:
+        p.path(f'M{x - 26} {y - 1}L{x - 12} {y - 5}L{x} {y + 3}L{x + 12} {y - 5}L{x + 26} {y - 1}M{x - 4} {y}L{x - 9} {y + 7}M{x + 4} {y}L{x + 10} {y + 7}', 'none', 3.4)
+        p.solid(f'M{-u} -3.600H0V3.600H{-u}Z', '#d39a5e', '#8a5732', None, 2.6, 2.4, tr=f'translate({x} {y}) rotate(108)')
+    for x, w in ((50, 62), (148, 88), (236, 76)): foot(p, x, 184, w)
+    fig(p, 'foe_bramble_bandit', 148, 178, 122, -9, True, oval=False)
+    sprout(p, 50, 176, 76, -14, oval=False)
+    tadpole(p, 236, 176, 66, -10, oval=False)
+    for x, y, u in at:
+        X, Y = turn(-u, 0, 108)
+        hit(p, x + X, y + Y, 17)
+        shaft(p, x + X, y + Y, 108, 74, True, z=1.7)
 
 
 # ---------------------------------------------------------------- the nine deeds, 352 x 214
@@ -1248,7 +1464,7 @@ def head(name):
 
 
 # ---------------------------------------------------------------- made into files
-CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger') for n in (1, 2)}
+CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger') for n in (1, 2, 3, 4)}
 CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
                                                         ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'))})
 FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother')

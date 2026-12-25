@@ -69,13 +69,22 @@ namespace Drakepg
         float going, time, quiet = .45f, near;
         Vector3 view = new Vector3(640, 360, 1);
 
+        /// <summary>The end of a climb over it, and in how many seconds it opens by itself (under 0: it does not).</summary>
+        RoadSummit summit;
+        float ends = -1;
+
         public RoadTown() : this(RoadPlace.Town) { }
 
-        /// <summary>It opens in this place: from the heroes' screen he goes straight to the shop.</summary>
-        internal RoadTown(RoadPlace at) => first = at;
+        /// <summary>It opens in this place: from the heroes' screen he goes straight to the shop. `summit`: the end of the climb opens at once.</summary>
+        internal RoadTown(RoadPlace at, bool summit = false)
+        {
+            first = at;
+            // By itself only once, when what the last fight brought has flown to the tree.
+            if (gains.Top && (summit || gains.Told == 0)) ends = gains.Told == 0 ? 2.4f : .3f;
+        }
 
         /// <summary>A press means something here now.</summary>
-        bool Ready => !leaving && menu == null && settings == null && choice == null && InputEnabled && time > quiet;
+        bool Ready => !leaving && menu == null && settings == null && choice == null && summit == null && InputEnabled && time > quiet;
 
         public override void Enter()
         {
@@ -124,7 +133,7 @@ namespace Drakepg
             }
             Names();
             pages = RoadCut.Part(Root, 0, 0, 1280, 720);
-            dock = new RoadDock(Root, gains, RoadPlace.Town, () => Ready, To, () => Go(gains.Next), Menu);
+            dock = new RoadDock(Root, gains, RoadPlace.Town, () => Ready, To, Onward, Menu);
             // Before his first fight there is nothing to count.
             paper = new RoadPaper(Root, null, gains.Paper - brought - also) { On = gains.Fights > 0 || gains.Paper > 0 };
             Ahead();
@@ -161,11 +170,11 @@ namespace Drakepg
                     Art.Preload("hero_" + RoadBody.Name(k.Kind, arm));
                     if (k.Arms > 1) Art.Preload(RoadTold.WeaponArt(k.Kind, arm));
                 }
-                for (int i = 1; i < 3; i++) Art.Preload($"ui_talent_{key}_{i}");
+                for (int i = 1; i < 5; i++) Art.Preload($"ui_talent_{key}_{i}");
             }
             // The heroes' page lies in the wood; and the next fight, with whoever waits there.
             RoadStage.ReadIn(0);
-            var next = RoadKits.Road[gains.Next];
+            var next = gains.Stop(gains.Next);
             if (next.Place > 0) RoadStage.ReadIn(next.Place);
             foreach (var wave in next.Waves) foreach (var (kind, _) in wave) RoadFoe.Preload(kind);
             foreach (int k in RoadFight.YardFoes) RoadFoe.Preload(k);
@@ -443,6 +452,7 @@ namespace Drakepg
             {
                 if (settings != null) settings.Close();
                 else if (choice != null) choice.Back();
+                else if (summit != null) summit.Back();
                 else if (menu != null) Back();
                 else if (page != null) { if (!page.Back()) dock.Press(RoadPlace.Town); }
                 else Menu();
@@ -451,14 +461,16 @@ namespace Drakepg
             if (!Ready) return;
             if (keys.hKey.wasPressedThisFrame) { Look(-1); return; }
             // Alt and Enter together are the window's, not his answer.
-            if (page == null && !keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Go(gains.Next);
+            if (page == null && !keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Onward();
         }
 
         /// <summary>One frame of it, `dt` seconds on.</summary>
         internal void Step(float dt)
         {
             time += dt;
-            bool live = !leaving && menu == null && choice == null && settings == null;
+            bool live = !leaving && menu == null && choice == null && settings == null && summit == null;
+            if (ends >= 0 && page == null && Ready && (ends -= dt) < 0) Summit();
+            summit?.Step(dt);
             near = Mathf.MoveTowards(near, page is RoadTreePage ? 1 : 0, dt / .42f);
             float u = MaskClimbScreen.Smooth(0, 1, near);
             bud.Over = live && overTree;
@@ -504,6 +516,44 @@ namespace Drakepg
             GameRoot.I.ViewNow(to.x, to.y, to.z);
             hud.style.scale = new Scale(new Vector3(to.z, to.z, 1));
             hud.style.translate = new Translate(640 - to.x * to.z, 360 - to.y * to.z);
+        }
+
+        // --- The end of a climb ---
+
+        /// <summary>The red button: the next fight, and with all ten won the next climb.</summary>
+        void Onward()
+        {
+            if (gains.Top) { if (Ready) Summit(); }
+            else Go(gains.Next);
+        }
+
+        void Summit()
+        {
+            ends = -1;
+            bool fresh = gains.Told == 0;
+            if (fresh) { gains.Told = 1; RoadStore.Save(); }
+            if (page != null) Open(RoadPlace.Town);
+            Sfx.Play(fresh ? "victory" : "page");
+            summit = new RoadSummit(Root, gains, fresh, Stay, Again);
+        }
+
+        /// <summary>He stays: the red button says "Climb 2" until he goes.</summary>
+        void Stay()
+        {
+            if (leaving || summit == null) return;
+            Sfx.Play("page");
+            summit.RemoveFromHierarchy();
+            summit = null;
+            quiet = time + .3f;
+        }
+
+        /// <summary>From the foot again: the map shows who resists whom in the first of them.</summary>
+        void Again()
+        {
+            if (leaving || summit == null || !gains.Again()) return;
+            RoadStore.Save();
+            PlayLog.RoadDeed("climbs_" + (gains.Climb + 1), gains.Three()[0].Kind, gains);
+            Leave(new RoadTown(RoadPlace.Fights));
         }
 
         /// <summary>They set out along the road.</summary>

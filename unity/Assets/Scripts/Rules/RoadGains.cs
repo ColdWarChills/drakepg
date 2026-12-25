@@ -75,8 +75,8 @@ namespace Drakepg.Rules
 
         /// <summary>He is his and has his third level: he may wear one of the two.</summary>
         public bool Picking(int kind) => Owns(kind) && StepsOf(kind) >= PickAt;
-        /// <summary>He could wear one and wears none.</summary>
-        public bool Waits(int kind) => Picking(kind) && Picks[kind] == 0;
+        /// <summary>He could wear one, of these two or of the two of his seventh level, and wears none.</summary>
+        public bool Waits(int kind) => PickWaits(kind) || ForkWaits(kind);
 
         /// <summary>He wears this card from now on. The next fight shows it first.</summary>
         public bool Pick(int kind, int pick)
@@ -214,6 +214,7 @@ namespace Drakepg.Rules
                 foreach (var some in new[] { RoadKits.Guests, RoadKits.First }) foreach (var k in some) if (!Goes(k.Kind)) Rest[n++] = k.Kind;
             }
             KeepUp();
+            MendClimb();
             MendTree();
         }
     }

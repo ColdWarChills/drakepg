@@ -59,7 +59,7 @@ namespace Drakepg
         {
             gains = RoadStore.Gains;
             Number = number < 0 ? gains.Next : Mathf.Min(number, gains.Next);
-            Fight = new RoadFight(gains.Three(), RoadKits.Road[Number], seed != 0 ? seed : Environment.TickCount, gains.Steps, gains.Holds, fresh: gains.Newest, picks: gains.Picks);
+            Fight = new RoadFight(gains.Three(), gains.Stop(Number), seed != 0 ? seed : Environment.TickCount, gains.Steps, gains.Holds, fresh: gains.Newest, picks: gains.Picks, forks: gains.Forks);
         }
 
         public override void Enter()
@@ -382,8 +382,8 @@ namespace Drakepg
             return x - Stage.Ahead - (at - 640) / Stage.Zoom;
         }
 
-        /// <summary>The red button.</summary>
-        void On() => Leave(new RoadScreen(Next));
+        /// <summary>The red button. With the last one won it leads home, where the climb ends and the next one begins.</summary>
+        void On() => Leave(Fight.Won && gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(Next));
 
         /// <summary>To the heroes: to one who can be made stronger, if there is one.</summary>
         void Team()

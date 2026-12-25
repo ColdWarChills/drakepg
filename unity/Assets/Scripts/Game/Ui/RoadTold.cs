@@ -109,9 +109,10 @@ namespace Drakepg
 
         // --- His two talents ---
 
-        /// <summary>The name of a talent of his third level, 1 or 2 (RoadPicks.cs).</summary>
+        /// <summary>The name of a talent: 1 and 2 of his third level (RoadPicks.cs), 3 and 4 of his seventh (RoadForks.cs).</summary>
         public static string Card(int kind, int pick)
         {
+            if (pick > 2) return Fork(kind, pick == 3);
             bool one = pick == 1;
             switch (kind)
             {
@@ -126,6 +127,7 @@ namespace Drakepg
 
         public static string CardSign(int kind, int pick)
         {
+            if (pick > 2) return ForkSign(kind, pick == 3);
             bool one = pick == 1;
             switch (kind)
             {
@@ -141,6 +143,7 @@ namespace Drakepg
         /// <summary>And what it does, on two short lines.</summary>
         public static string CardDoes(int kind, int arm, int pick)
         {
+            if (pick > 2) return ForkDoes(kind, arm, pick == 3);
             bool one = pick == 1;
             switch (kind)
             {
@@ -150,6 +153,46 @@ namespace Drakepg
                 case Fire: return one ? "A single block\ngoes off twice" : "Joined blocks\ngo off again";
                 case Thorn: return arm == 1 ? one ? "Roots grow too\nand slow them" : "Dying flowers\nburst into seeds" : one ? "The roots stay\nand slow them" : "Spare healing\nturns to spikes";
                 default: return one ? "Five arrows in\none: it explodes" : arm == 1 ? "Two bolts\ninstead of one" : "Twice the arrows,\nall over them";
+            }
+        }
+
+        /// <summary>The talents of his seventh level (RoadForks.cs), numbered on: 3 and 4.</summary>
+        static string Fork(int kind, bool one)
+        {
+            switch (kind)
+            {
+                case Stone: return one ? "Quake" : "Second wall";
+                case Ram: return one ? "Hunger" : "Back again";
+                case Frost: return one ? "Deep frost" : "Cold skin";
+                case Fire: return one ? "Embers" : "Wildfire";
+                case Thorn: return one ? "Rescue" : "Fresh sap";
+                default: return one ? "Topple" : "Nailed";
+            }
+        }
+
+        static string ForkSign(int kind, bool one)
+        {
+            switch (kind)
+            {
+                case Stone: return one ? "quake" : "secondwall";
+                case Ram: return one ? "hunger" : "twice";
+                case Frost: return one ? "deepfrost" : "coldskin";
+                case Fire: return one ? "embers" : "wildfire";
+                case Thorn: return one ? "rescue" : "sap";
+                default: return one ? "topple" : "nailed";
+            }
+        }
+
+        static string ForkDoes(int kind, int arm, bool one)
+        {
+            switch (kind)
+            {
+                case Stone: return one ? "Stop a heavy blow:\nthey all fall over" : "Joined blocks bring\nup a second wall";
+                case Ram: return one ? "Whoever he fells\ngives him health" : arm == 1 ? "Joined blocks\npull them twice" : "Joined blocks\nrun twice";
+                case Frost: return one ? "Stop a heavy blow:\nit stays frozen long" : "After joined blocks\nwhoever bites freezes";
+                case Fire: return one ? "A single block sets\nthe big ones on fire" : "Joined blocks: the\ndead burst far wider";
+                case Thorn: return one ? arm == 1 ? "Also heals whoever\nis nearly down" : "Triple healing for\nwhoever is nearly down" : "After joined blocks\nall strike twice as fast";
+                default: return one ? "Stop a heavy blow:\nit falls on the others" : "Joined blocks nail\nthem to the ground";
             }
         }
 

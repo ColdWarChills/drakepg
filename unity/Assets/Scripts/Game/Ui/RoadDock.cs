@@ -100,16 +100,19 @@ namespace Drakepg
                 RoadCut.Fill(ctx, RoadCut.Circle(mid, 5.5f, 40), Design.Hex(0xe2503c));
             });
             here.usageHints = UsageHints.DynamicTransform;
-            which = RoadKit.Hard(RoadKit.Mid(bar, RoadX - 10, Top + 77, 262, "", 17, RoadKit.Text, true));
+            which = RoadKit.Hard(RoadKit.Mid(bar, RoadX - 20, Top + 77, 282, "", 17, RoadKit.Text, true));
             this.fight = new RoadGo(bar, 958, Top - 14, 304, 114, "road-go", () => { if (ready()) fight(); });
 
             var box = RoadKit.Frame(root, 1156, 14, 104, 46, plates: false, rim: 4);
             RoadKit.Icon(box, "gear", 10, 9, 27);
             var word = RoadKit.Say(box, 43, 11, "Menu", 19, RoadKit.Text, true);
             RoadCut.Feels(box, 0, 0, 104, 46, "road-menu", o => { word.style.color = o ? Color.white : RoadKit.Text; if (o) Sfx.Once("tap", 1.2f, .05f); }, menu);
-            shown = gains.Next;
+            shown = Next;
             Say();
         }
+
+        /// <summary>The next one on the road, from 0; 10: all are won, there is none.</summary>
+        int Next => gains.Top ? 10 : gains.Next;
 
         /// <summary>He has just won: the road still shows fight `before` as the next one, and then goes on to the new one.</summary>
         public void Comes(int before)
@@ -158,7 +161,7 @@ namespace Drakepg
             tags[(int)RoadPlace.Shop].Word = told > 0 ? "After 3 fights" : some > 1 ? $"{some} weapons" : some == 1 ? "New weapon" : null;
             tags[(int)RoadPlace.Tree].Word = gains.Open ? "New hero" : null;
             lockShop.style.display = gains.Shops ? DisplayStyle.None : DisplayStyle.Flex;
-            if (moves <= 0) shown = gains.Next;
+            if (moves <= 0) shown = Next;
             int next = shown;
             for (int i = 0; i < 10; i++)
             {
@@ -167,19 +170,22 @@ namespace Drakepg
                 faces[i].style.unityBackgroundImageTintColor = i > next ? new Color(.80f, .76f, .88f) : Color.white;
             }
             here.style.left = RoadX + Step1 * next - 18;
+            here.style.display = next > 9 ? DisplayStyle.None : DisplayStyle.Flex;
             road.MarkDirtyRepaint();
-            which.text = $"Fight {next + 1} of 10";
-            fight.Say(gains.Next);
+            string climb = gains.Climb > 0 ? $"Climb {gains.Climb + 1}: " : "";
+            which.text = next > 9 ? (climb == "" ? "All" : climb + "all") + " 10 won" : $"{climb}{(climb == "" ? "F" : "f")}ight {next + 1} of 10";
+            if (gains.Top) fight.Say(0, $"Climb {gains.Climb + 2}", line: "Harder");
+            else fight.Say(gains.Next, shrugged: RoadResist.Of(gains.Stop(gains.Next), gains.Team));
         }
 
         void Road(MeshGenerationContext ctx)
         {
-            int next = shown;
+            int next = shown, last = Mathf.Min(next, 9);
             Color won = Design.Hex(0x7ecb45), later = Design.Hex(0x8a6a4a);
             float X(int i) => RoadX + Step1 * i;
             RoadCut.Line(ctx, RoadKit.Ink, 9, new Vector2(X(0), RoadY), new Vector2(X(9), RoadY));
-            RoadCut.Line(ctx, later, 4, new Vector2(X(next), RoadY), new Vector2(X(9), RoadY));
-            if (next > 0) RoadCut.Line(ctx, won, 4, new Vector2(X(0), RoadY), new Vector2(X(next), RoadY));
+            if (last < 9) RoadCut.Line(ctx, later, 4, new Vector2(X(last), RoadY), new Vector2(X(9), RoadY));
+            if (last > 0) RoadCut.Line(ctx, won, 4, new Vector2(X(0), RoadY), new Vector2(X(last), RoadY));
             for (int i = 0; i < 10; i++)
             {
                 var c = new Vector2(X(i), RoadY);
@@ -255,13 +261,18 @@ namespace Drakepg
             RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) return; e.StopPropagation(); down = 1; act?.Invoke(); });
         }
 
-        /// <summary>`fight`: counted from 0. `words`: instead of "Fight", as "Fight again".</summary>
-        public void Say(int fight, string words = null)
+        VisualElement plate;
+
+        /// <summary>`fight`: counted from 0. `words`: instead of "Fight", as "Fight again"; `line`: instead of who waits there. `shrugged`: those of the three whom
+        /// the big one there resists.</summary>
+        public void Say(int fight, string words = null, string line = null, System.Collections.Generic.List<int> shrugged = null)
         {
+            plate?.RemoveFromHierarchy();
+            plate = shrugged == null || shrugged.Count == 0 ? null : RoadResist.Plate(seen, w * .5f + 20, -17, "resists", shrugged);
             title.text = words ?? "Fight";
             title.style.fontSize = words == null ? 44 : 31;
             title.style.top = h * .5f - (words == null ? 37 : 29);
-            who.text = RoadDock.Foes[fight];
+            who.text = line ?? RoadDock.Foes[fight];
             var art = Art.Get(RoadDock.FoeArt(fight));
             head.style.backgroundImage = art != null ? new StyleBackground(art) : new StyleBackground(StyleKeyword.None);
             head.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);

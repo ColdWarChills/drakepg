@@ -7,14 +7,15 @@ namespace Drakepg
 {
     /// <summary>
     /// What he can do, on the right of the heroes' screen (2026-12-25): his skill in one sentence and his blocks as they lie in the fight, one, two and three
-    /// joined, with one number under each; his special, the round block; his two weapons; his two talents. He does on the road whatever is pressed or
-    /// pointed at here (RoadHeroes). What is not his yet is a dark place with a lock that says when it comes, and it turns over the moment it is his.
+    /// joined, with one number under each; his special, the round block; his two weapons; his talents, one of his third level and one of his seventh. He does on
+    /// the road whatever is pressed or pointed at here (RoadHeroes). What is not his yet is a dark place with a lock that says when it comes, and it turns over
+    /// the moment it is his.
     /// </summary>
     internal sealed class RoadSkillSheet
     {
         public const float X = 868;
         const float Y = 74, W = 392, H = 508, In = 20, Wide = W - 2 * In, SlotW = 112, SlotH = 118, SlotGap = 8, TileGap = 10, TileW = (Wide - TileGap) * .5f,
-            PieceW = 46, PieceH = 58, SlotsY = 74, SpecialY = 206, WeaponY = 291, TalentY = 378;
+            PieceW = 46, PieceH = 58, SlotsY = 74, SpecialY = 206, WeaponY = 288, TalentY = 375, RowH = 43, RowGap = 4;
         /// <summary>How big his blocks lie there: three joined have to fit as well.</summary>
         static readonly float[] Big = { .92f, .92f, .76f };
         /// <summary>The middle of his single block.</summary>
@@ -22,44 +23,44 @@ namespace Drakepg
         const int Round = RoadFight.Round;
 
         readonly RoadGains gains;
-        readonly Action<int> points, press, weapon, card;
+        readonly Action<int> points, press, weapon, talent;
         readonly Action<int, int> over;
-        readonly Action fruit;
         readonly VisualElement root;
-        VisualElement body, special, talent;
+        VisualElement body, special;
         Label skill, does;
         readonly Label[] numbers = new Label[3];
         readonly VisualElement[] signs = new VisualElement[3], lying = new VisualElement[Round];
         readonly float[] pops = new float[Round];
         readonly Arm[] arms = new Arm[2];
-        readonly RoadKit.Hole[] talents = new RoadKit.Hole[2];
-        readonly Label[] says = new Label[2];
+        readonly VisualElement[] rows = new VisualElement[2];
         /// <summary>What shakes because it cannot be had yet.</summary>
         VisualElement shaken;
-        /// <summary>What stands there now: a lock (0), the gold button (1), the two (2); the special (0 locked, 1 his). Under 0: nothing yet.</summary>
-        int choice = -1, round = -1;
-        int kind, arm, steps, pick;
+        /// <summary>What stands in the two rows now: a lock (0), the button (1; 2: gold), and from 3 on the talent he has. The special: 0 locked, 1 his. Under 0:
+        /// nothing yet.</summary>
+        readonly int[] choice = { -1, -1 };
+        int round = -1;
+        int kind, arm, steps, pick, fork;
         float turn = 1, side, shake;
 
         bool His => gains.Owns(kind);
 
-        /// <summary>`points`: the pointer is on a block of this size (0: on none any longer); `press`: it is pressed. `over`: it is on this weapon or this talent, 1 or 2 (0, 0: on none);
-        /// `weapon`, `card`: pressed. `fruit`: the gold button that lets him choose.</summary>
-        public RoadSkillSheet(VisualElement parent, RoadGains gains, Action<int> points, Action<int> press, Action<int, int> over, Action<int> weapon, Action<int> card, Action fruit)
+        /// <summary>`points`: the pointer is on a block of this size (0: on none any longer); `press`: it is pressed. `over`: it is on this weapon, 1 or 2, or on this talent, 1 to 4
+        /// (0, 0: on none); `weapon`: pressed. `talent`: he wants to choose the first (1) or the second (2).</summary>
+        public RoadSkillSheet(VisualElement parent, RoadGains gains, Action<int> points, Action<int> press, Action<int, int> over, Action<int> weapon, Action<int> talent)
         {
-            (this.gains, this.points, this.press, this.over, this.weapon, this.card, this.fruit) = (gains, points, press, over, weapon, card, fruit);
+            (this.gains, this.points, this.press, this.over, this.weapon, this.talent) = (gains, points, press, over, weapon, talent);
             root = RoadCut.Part(parent, 0, 0, 1280, 720);
         }
 
         /// <summary>It is about him from now on. `from`: the side he comes from (0: it was not open).</summary>
-        public void Turn(int kind, int arm, int steps, int pick, int from)
+        public void Turn(int kind, int arm, int steps, int pick, int fork, int from)
         {
             this.kind = kind;
             body?.RemoveFromHierarchy();
             body = RoadCut.Part(root, 0, 0, 1280, 720);
             body.usageHints = UsageHints.DynamicTransform;
             (side, turn, shake, shaken) = (from, from == 0 ? 1 : 0, 0, null);
-            choice = round = -1;
+            choice[0] = choice[1] = round = -1;
             Array.Clear(pops, 0, pops.Length);
             var board = RoadKit.Frame(body, X, Y, W, H);
             skill = RoadKit.Say(board, In, 11, "", 26, RoadKit.Text, true);
@@ -74,15 +75,17 @@ namespace Drakepg
             arms[0] = arms[1] = null;
             if (His) for (int i = 0; i < 2; i++) arms[i] = new Arm(this, board, i, In + i * (TileW + TileGap), WeaponY + 22);
             else Shut(RoadCut.Part(board, In, WeaponY + 22, Wide, 58), 58, "When he joins", "road-weapon-0");
-            talent = RoadCut.Part(board, In, TalentY, Wide, 98);
-            Say(arm, steps, pick);
+            RoadKit.Say(board, In, TalentY, "Talents", 16, RoadKit.Gold, true);
+            for (int i = 0; i < 2; i++) rows[i] = RoadCut.Part(board, In, TalentY + 21 + (RowH + RowGap) * i, Wide, RowH);
+            Say(arm, steps, pick, fork);
             Step(0);
         }
 
         /// <summary>He has another weapon, level or talent: everything as it is now. What has just become his turns over.</summary>
-        public void Say(int arm, int steps, int pick)
+        public void Say(int arm, int steps, int pick, int fork)
         {
-            (this.arm, this.steps, this.pick) = (arm, steps, pick);
+            bool other = arm != this.arm;
+            (this.arm, this.steps, this.pick, this.fork) = (arm, steps, pick, fork);
             double might = RoadKits.Of(kind).Might * RoadGains.Power(steps);
             skill.text = RoadTold.Skill(kind, arm);
             does.text = RoadTold.SkillDoes(kind, arm);
@@ -95,14 +98,15 @@ namespace Drakepg
             int now = steps > 0 ? 1 : 0;
             if (now != round) { bool came = round == 0; round = now; Special(might, came); }
             else if (hits != null) hits.text = RoadTold.SpecialDoes(kind, might);
-            now = !His || !gains.Picking(kind) ? 0 : gains.Waits(kind) ? 1 : 2;
-            if (now != choice) { bool came = choice == 0; choice = now; Talents(came); }
-            if (choice != 2) return;
             for (int i = 0; i < 2; i++)
             {
-                talents[i].Look = pick == i + 1 ? RoadKit.Slot.On : RoadKit.Slot.Up;
-                says[i].text = RoadTold.CardDoes(kind, arm, i + 1);
-                says[i].style.color = pick == i + 1 ? RoadKit.Text : RoadKit.Dim;
+                bool waits = i == 0 ? gains.PickWaits(kind) : gains.ForkWaits(kind);
+                // One gold thing at a time: the first one first.
+                now = !(i == 0 ? gains.Picking(kind) : gains.Forking(kind)) ? 0 : waits ? i == 0 || !gains.PickWaits(kind) ? 2 : 1 : 2 + (i == 0 ? pick : 2 + fork);
+                if (now == choice[i] && !(other && now > 2)) continue;
+                bool came = choice[i] == 0;
+                choice[i] = now;
+                Talent(i, now, came);
             }
         }
 
@@ -225,34 +229,33 @@ namespace Drakepg
 
         // --- His talents ---
 
-        void Talents(bool came)
+        /// <summary>A row: his third level's, or his seventh's. It says what he has there and changes it with one press.</summary>
+        void Talent(int row, int now, bool came)
         {
-            talent.Clear();
-            RoadKit.Say(talent, 0, 0, "Talent", 16, RoadKit.Gold, true);
-            if (choice == 0) { Shut(RoadCut.Part(talent, 0, 22, Wide, 72), 72, His ? $"At level {RoadGains.PickAt + 1}" : "When he joins", "road-card-1"); return; }
-            // It turns over inside the board: what of it swings out farther is not seen.
-            var hold = RoadCut.Part(talent, -10, 18, Wide + 20, 80);
-            hold.style.overflow = Overflow.Hidden;
-            var turns = RoadCut.Part(hold, 10, 4, Wide, 72);
-            if (choice == 1)
+            var on = rows[row];
+            on.Clear();
+            string id = "road-talent-" + (row + 1);
+            if (now == 0) { Shut(on, RowH, His ? $"At level {(row == 0 ? RoadGains.PickAt : RoadGains.ForkAt) + 1}" : "When he joins", id); return; }
+            if (now < 3)
             {
-                var bright = RoadCut.Part(turns, 0, 0, Wide, 72);
-                RoadKit.Button(bright, 0, 6, Wide, 60, RoadKit.Push.Pay, "Choose a talent", 24, "road-fruit", fruit);
+                // It turns over inside the board: what of it swings out farther is not seen.
+                var hold = RoadCut.Part(on, -10, -2, Wide + 20, RowH + 4);
+                hold.style.overflow = Overflow.Hidden;
+                var turns = RoadCut.Part(hold, 10, 2, Wide, RowH);
+                var bright = RoadCut.Part(turns, 0, 0, Wide, RowH);
+                RoadKit.Button(bright, 0, 0, Wide, RowH, now == 2 ? RoadKit.Push.Pay : RoadKit.Push.Plain, "Choose a talent", 21, id, () => talent(row + 1));
                 if (!came) return;
-                var dark = RoadCut.Part(turns, 0, 0, Wide, 72);
-                RoadKit.MakeSlot(dark, 0, 0, Wide, 72);
+                var dark = RoadCut.Part(turns, 0, 0, Wide, RowH);
+                RoadKit.MakeSlot(dark, 0, 0, Wide, RowH);
                 RoadShape.Turn(turns, dark, bright, .1f, "equip");
                 return;
             }
-            RoadKit.Right(talent, 0, 0, Wide, "Free to change", 16, RoadKit.Dim);
-            for (int i = 0; i < 2; i++)
-            {
-                int n = i + 1;
-                var t = talents[i] = RoadKit.Tap(turns, i * (TileW + TileGap), 0, TileW, 72, RoadKit.Slot.Up, "road-card-" + n, () => card(n), on => over(0, on ? n : 0));
-                RoadKit.Icon(t, RoadTold.CardSign(kind, n), 7, 16, 40);
-                RoadKit.Say(t, 53, 6, RoadTold.Card(kind, n), 19, RoadKit.Text, true);
-                says[i] = RoadKit.Say(t, 53, 29, "", 15, RoadKit.Dim);
-            }
+            int n = now - 2;
+            var t = RoadKit.Tap(on, 0, 0, Wide, RowH, RoadKit.Slot.Up, id, () => talent(row + 1), o => over(0, o ? n : 0));
+            RoadKit.Icon(t, RoadTold.CardSign(kind, n), 7, 5, 33);
+            RoadKit.Say(t, 49, 2, RoadTold.Card(kind, n), 17, RoadKit.Text, true);
+            RoadCut.Fit(RoadKit.Say(t, 49, 21, RoadTold.CardDoes(kind, arm, n).Replace('\n', ' '), 16, RoadKit.Dim), Wide - 58, 16);
+            RoadKit.Right(t, 0, 2, Wide - 11, "Change", 16, RoadKit.Gold, true);
         }
 
         /// <summary>A dark row with a lock that says when it comes.</summary>

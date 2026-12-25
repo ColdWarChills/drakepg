@@ -150,8 +150,8 @@ namespace Drakepg.Rules
             foreach (var o in Heroes)
             {
                 if (o.Down) continue;
-                double got = Math.Min(o.MaxHp - o.Hp, Heals(size, h.Might));
-                Spike(h, o, size, 1 - got / Heals(size, h.Might));
+                double gives = Gives(h, o, size), got = Math.Min(o.MaxHp - o.Hp, gives);
+                Spike(h, o, size, 1 - got / gives);
                 if (got < .5) continue;
                 o.Hp += got;
                 Events.Add(new RoadEvent(RoadCue.Healed, o.Id, o.X, size, got, h.Seat));
@@ -301,6 +301,7 @@ namespace Drakepg.Rules
                 bool closes = next == Closing && !next.Struck && Breaks(next, s.Size);
                 Hurt(next, s.Power, s.By, s.Size);
                 if (closes) Break(next, s.By);
+                Nail(next, s.By, s.Size);
                 Sticks(next, s.By, s.Size);
             }
             return true;

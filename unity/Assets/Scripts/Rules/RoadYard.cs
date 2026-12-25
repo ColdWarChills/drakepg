@@ -34,7 +34,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>He comes to stand there: so strong, with this weapon and this card. `at`: his place on the road.</summary>
-        public RoadUnit Enter(int kind, int steps, int arm, int pick, double at = Start)
+        public RoadUnit Enter(int kind, int steps, int arm, int pick, double at = Start, int fork = 0)
         {
             bool same = Stands != null && Stands.Kind == kind;
             foreach (var h in Heroes)
@@ -47,6 +47,7 @@ namespace Drakepg.Rules
                 h.X = at;
                 h.Arm = arm;
                 h.Pick = pick;
+                h.Fork = fork;
                 h.fury = 0;
                 Level(steps);
             }

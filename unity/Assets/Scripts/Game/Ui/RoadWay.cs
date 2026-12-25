@@ -51,7 +51,9 @@ namespace Drakepg
             });
             float s = giant ? 74 : 56;
             RoadKit.Pic(way, RoadDock.FoeArt(number), W - 32 - s * .5f, H * .5f - s * .5f, s, s);
-            if (giant) foe = new RoadFoeBoard(this, 640 - RoadFoeBoard.W * .5f, 10, number, true) { Shown = 0 };
+            if (!giant) return;
+            foe = new RoadFoeBoard(this, 640 - RoadFoeBoard.W * .5f, 10, number, true) { Shown = 0 };
+            foe.Resists(fight.Stop, fight.Heroes);
         }
 
         /// <summary>`boss`: the giant is there. `over`: the last words stand there now.</summary>
@@ -96,6 +98,13 @@ namespace Drakepg
             RoadKit.Icon(box, "heart", 79, 42, 24);
             bar = new RoadBar(box, W - 108 - 20, 18);
             bar.At(new Vector2(108 + (W - 128) * .5f, 45));
+        }
+
+        /// <summary>Under it, whose blows he resists.</summary>
+        public void Resists(RoadStop stop, System.Collections.Generic.List<RoadUnit> heroes)
+        {
+            var dull = RoadResist.Of(stop, heroes.ConvertAll(h => h.Kind));
+            if (dull.Count > 0 && stop.Hard == stop.Face) RoadResist.Plate(box, W * .5f, H - 7, "resists", dull);
         }
 
         /// <summary>What is left, in words.</summary>

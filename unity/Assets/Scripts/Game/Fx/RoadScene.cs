@@ -165,7 +165,7 @@ namespace Drakepg
                         foe.Struck(e.Amount, e.Size);
                         Fx.Hit(foe, e);
                         // Of the small ones only those that still stand: where a crowd dies one sees it die, not numbers.
-                        if (e.By >= 0 && !(foe.Of.Of.Small && foe.Of.Down)) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst);
+                        if (e.By >= 0 && !(foe.Of.Of.Small && foe.Of.Down)) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
                     }
                     break;
                 case RoadCue.Land: Fx.Land(e.Look, (float)e.X, e.Size); break;
@@ -209,6 +209,13 @@ namespace Drakepg
                 case RoadCue.Slips: if (foe != null) { foe.Slip(); Fx.Slipped(foe); } break;
                 case RoadCue.Sticks: if (foe != null) Fx.Stick(foe); break;
                 case RoadCue.Quills: if (foe != null) Fx.Quills(foe); break;
+                // The cards of the seventh level (RoadFxForks.cs).
+                case RoadCue.Quake: Fx.Quake((float)e.X); break;
+                case RoadCue.Second: Fx.Second(); break;
+                case RoadCue.Skin: Fx.Skinned(Heroes); break;
+                case RoadCue.Sap: Fx.Sapped(Heroes); break;
+                case RoadCue.Toppled: if (foe != null && foe.Made) Fx.Toppled(foe, (float)e.Amount); break;
+                case RoadCue.Nailed: if (foe != null) Fx.Nail(foe); break;
                 // The second weapons of Ram and Frost (RoadFxArms.cs).
                 case RoadCue.Heaped: Fx.Heaped((float)e.X, e.Size, (int)e.Amount); break;
                 case RoadCue.Slammed: Fx.Slammed((float)e.X, e.Size, (float)e.Amount); break;
@@ -242,9 +249,36 @@ namespace Drakepg
         readonly Dictionary<int, RoadBar> bars = new Dictionary<int, RoadBar>();
         readonly List<RoadBar> spare = new List<RoadBar>();
         readonly List<int> gone = new List<int>();
+        /// <summary>Over every big one that resists one of those who go: the sign and whose blows it resists. The giant's is on his own board (RoadWay).</summary>
+        readonly Dictionary<int, VisualElement> tags = new Dictionary<int, VisualElement>();
+        List<int> dull;
+
+        void StepTags()
+        {
+            if (dull == null)
+            {
+                dull = new List<int>();
+                foreach (var h in Fight.Heroes) if (Fight.Stop.Shrugs(h.Kind)) dull.Add(h.Kind);
+            }
+            if (dull.Count == 0) return;
+            gone.Clear();
+            foreach (var kv in tags) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
+            foreach (int id in gone) { tags[id].RemoveFromHierarchy(); tags.Remove(id); }
+            foreach (var f in Foes)
+            {
+                var u = f.Of;
+                if (u.Kind != Fight.Stop.Hard || u.Down || u.Of.Boss || !f.Made) continue;
+                if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = RoadResist.Plate(hud, 180, 0, null, dull, 24);
+                var at = Stage.Hud(f.Feet.x, f.Feet.y - f.Lift - f.Tall - 14);
+                bool seen = at.x > -60 && at.x < 1340;
+                t.style.display = seen ? DisplayStyle.Flex : DisplayStyle.None;
+                if (seen) t.style.translate = new Translate(at.x - 180, at.y - 40);
+            }
+        }
 
         void StepBars(float dt)
         {
+            StepTags();
             gone.Clear();
             foreach (var kv in bars) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
             foreach (int id in gone) { bars[id].On = false; spare.Add(bars[id]); bars.Remove(id); }

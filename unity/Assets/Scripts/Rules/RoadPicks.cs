@@ -87,6 +87,7 @@ namespace Drakepg.Rules
             Rolling.Clear();
             Beds.Clear();
             ClearArms();
+            ClearForks();
         }
 
         void StepPicks(double dt)
@@ -95,14 +96,17 @@ namespace Drakepg.Rules
             {
                 var (at, seat, size) = again[i];
                 if (Time < at) continue;
-                again.RemoveAt(i--);
                 var h = Heroes[seat];
+                // Another block of Ram's is under way: his second run comes behind that one.
+                if (h.Kind == Ram && !h.Down && h.Doing == RoadAct.Skill && !Won && !Lost) continue;
+                again.RemoveAt(i--);
                 if (h.Down || Won || Lost) continue;
                 Begin(h, RoadAct.Skill, 0, size >= 3 ? .46 : .32);
                 h.Struck = true;
                 h.Size = size;
                 Events.Add(new RoadEvent(RoadCue.Act, h.Id, h.X + h.Wide, size, Off));
                 if (h.Kind == Bow) Bolt(h, size);
+                else if (h.Kind == Ram) { if (Other(h, size)) UseOther(h, size); else Charge(h, size, 0); }
                 else if (h.Arm == 1 && h.Pick == 1) Kindle(h, size, TwinFlames);
                 else Burns(h, size);
             }
@@ -216,7 +220,7 @@ namespace Drakepg.Rules
                 s.Wait = i * .022;
                 s.aim = t;
                 if (t == null) continue;
-                t.meant += power;
+                t.meant += power * Part(t, h.Seat);
                 had.Add(t);
             }
         }
