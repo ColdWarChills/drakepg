@@ -63,7 +63,11 @@ namespace Drakepg.Rules
         Wrong, Blunder, Swept,
         /// <summary>The raccoons in one coat (RoadCoat.cs): the lowest, Amount, is knocked out from under the others, Size of them still stand; Who is empty, and
         /// Amount steps out of it; all Size of them go over, Amount px far; there they lie, on Size others; Who is flat under them.</summary>
-        Knocked, Undressed, Topples, Timber, Flat
+        Knocked, Undressed, Topples, Timber, Flat,
+        /// <summary>Stone's frying pan (RoadPan.cs): his block (Who: Stone, Size) tosses Amount small ones up before X; Who flies up from X, as the Size-th of them
+        /// (0 the first), onto the head of Amount (-1: it comes down on the road); it comes down at X, in the pile on Amount's head as the Size-th from below (-1:
+        /// in none); it slides off Amount's head, alive, and gets up on the road at X.</summary>
+        Toss, Tossed, Splat, Slides
     }
 
     public readonly struct RoadEvent
