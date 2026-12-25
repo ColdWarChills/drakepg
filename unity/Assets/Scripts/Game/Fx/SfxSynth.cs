@@ -580,6 +580,21 @@ namespace Drakepg
                     m.Tone(0.06, Wave.Sine, 1500 * v, 430 * v, 0.30, 0.15);
                     m.Tone(0.06, Wave.Triangle, 1504 * v, 432 * v, 0.30, 0.05);
                     return true;
+                case "whoops":
+                    // Somebody big loses her balance: up it goes in a start, and down with her.
+                    m.Tone(0, Wave.Sine, 260 * v, 640 * v, 0.13, 0.17);
+                    m.Tone(0.12, Wave.Sine, 640 * v, 120 * v, 0.24, 0.20);
+                    m.Tone(0.12, Wave.Triangle, 644 * v, 121 * v, 0.24, 0.07);
+                    return true;
+                case "heave":
+                    // Many small ones push as one: a strained little choir.
+                    for (int i = 0; i < 3; i++)
+                    {
+                        m.Tone(0.012 * i, Wave.Triangle, (330 + 74 * i) * v, (430 + 88 * i) * v, 0.15, 0.085);
+                        m.Tone(0.15 + 0.012 * i, Wave.Triangle, (430 + 88 * i) * v, (350 + 70 * i) * v, 0.07, 0.05);
+                    }
+                    m.Hiss(0, 0.14, 0.05, Pass.Bandpass, 900 * v, 1500, 1.4);
+                    return true;
                 case "crinkle":
                     // Paper being struck or folded (paper monsters, World/Paper.cs): a few dry crackles.
                     m.Hiss(0, 0.05, 0.22, Pass.Bandpass, 3200 * v, 2600, 2);

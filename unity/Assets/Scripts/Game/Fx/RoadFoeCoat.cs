@@ -158,6 +158,7 @@ namespace Drakepg
         /// <summary>As flat as a pancake, and it stays so for a moment.</summary>
         void Flatten()
         {
+            UnderHer();
             var art = Fig.ArtRoot;
             Vector3 rest = art.localPosition, from = art.localScale;
             float lean = Mathf.DeltaAngle(0, art.localEulerAngles.z);

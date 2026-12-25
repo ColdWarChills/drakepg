@@ -443,6 +443,7 @@ namespace Drakepg
             var body = Fig.Body;
             if (body == null) { Drop(); return; }
             bool boss = Of.Of.Boss;
+            Sits(false);
             float tall = Tall;
             var art = Fig.ArtRoot;
             // As it stands right now: leaning, reared up and bigger. From there it goes over.

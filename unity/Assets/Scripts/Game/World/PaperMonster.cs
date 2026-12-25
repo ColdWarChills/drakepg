@@ -163,6 +163,7 @@ namespace Drakepg
             contact = .42f;
             magic = false;
             Tongue = Nod = 1;
+            Paddle = 0;
         }
 
         public void Dispose()
@@ -268,6 +269,8 @@ namespace Drakepg
         public float Tongue = 1;
         /// <summary>Which way its head looks: 1 as it was painted, -1 the other way round, in between it turns like a card.</summary>
         public float Nod = 1;
+        /// <summary>On its back its legs paddle in the air (0 not at all, 1 for dear life).</summary>
+        public float Paddle;
         enum Joint { Body, Head, Jaw, Wing, Weapon, Elbow, Arm, Claw, Tail, Flame, Lid, Tongue, Plume, Eye }
         sealed class Part
         {
@@ -510,6 +513,12 @@ namespace Drakepg
                 float scale = 1;
                 switch (p.Joint)
                 {
+                    case Joint.Claw:
+                        if (Paddle <= 0) break;
+                        // Stretched out of the body as far as they go.
+                        angle += Paddle*(27*Mathf.Sin(time*17 + p.Pivot.x*.19f) + 5*Mathf.Sin(time*41 + p.Pivot.x));
+                        parent = new Pin(p.Pivot,body.Move(p.Pivot + V(0,5.5f*Paddle)),pitch);
+                        break;
                     case Joint.Head:
                         scale = Nod;
                         angle -= 1.4f*beat + recoil*6;

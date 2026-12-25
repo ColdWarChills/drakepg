@@ -171,6 +171,7 @@ namespace Drakepg
             else if (!Of.Walking && Of.Air <= 0) angle += Mathf.Sin(time * 2.1f + Of.Id * 1.7f) * 2.4f * (1 - walk);
             StepWrong(dt, ref x, ref angle, ref up, ref crouch, ref grow, ref raise, ref hit);
             StepCoat(dt, ref angle, ref up, ref raise);
+            StepMother(dt, ref x, ref angle, ref up, ref crouch);
 
             Lift = (float)Of.High;
             if (Of.Rolls > 0)
@@ -266,9 +267,11 @@ namespace Drakepg
             if (Of.Wrong > 0) Fig.Order = Design.Depth(floor + 90);
             // (And their fall before the blast that brought them down.)
             if (Of.Topples > 0) Fig.Order = RoadFx.Over + 8;
+            // (On her back she lies before the other big ones, and as she comes up over all who helped her.)
+            if (Of.OnBack > 0) Fig.Order = Design.Depth(ComesOver ? floor + 64 : RoadStage.Y(.45));
             Tall = Fig.TopY;
             // A mirrored one's own turn goes the other way round. In the air it turns about its middle, and about the same point until it has landed.
-            float own = small ? angle : -angle, pivot = Tall * .48f * (slid ? 1 : Mathf.Clamp01(Mathf.Max(Lift, landing > 0 ? landHigh : 0) / 40)), rad = own * Mathf.Deg2Rad;
+            float own = small ? angle : -angle, pivot = Tall * .48f * (slid ? 1 : Mathf.Max(balled, Mathf.Clamp01(Mathf.Max(Lift, landing > 0 ? landHigh : 0) / 40))), rad = own * Mathf.Deg2Rad;
             var art = Fig.ArtRoot;
             art.localPosition = new Vector3(pivot * Mathf.Sin(rad), up + Lift + pivot * (1 - Mathf.Cos(rad)), 0) / (Design.PixelsPerUnit * Fig.transform.localScale.y);
             art.localRotation = Quaternion.Euler(0, 0, own);
@@ -293,6 +296,7 @@ namespace Drakepg
                 foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, x, floor, 0, 0);
             }
             if (Of.InRing) Wet(line != 0);
+            else if (Of.Of.Tips > 0) Sits(Of.OnBack > 0);
             Shade(1 - .45f * wet);
         }
 

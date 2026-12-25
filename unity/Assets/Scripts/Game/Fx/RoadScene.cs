@@ -165,6 +165,7 @@ namespace Drakepg
                     built = true;
                 }
                 f.Lit = Aimed.Contains(f.Of.Id);
+                if (f.Of.Helps != 0 && !f.Helping) f.Goes(FoeOf(f.Of.Helps));
                 f.Step(dt, Seen(f, 260));
             }
             Profiler.EndSample();
@@ -297,6 +298,12 @@ namespace Drakepg
                     foe.Lies((float)e.Amount);
                     break;
                 case RoadCue.Flat: foe?.Presses(); break;
+                // The Bogmother on her back (RoadFxMother.cs).
+                case RoadCue.Tipped:
+                    if (foe == null || !foe.Made) break;
+                    Fx.Tipped(foe);
+                    break;
+                case RoadCue.Upright: if (foe != null && foe.Made) Fx.Upright(foe, e.Size); break;
                 // The second weapons of Ram and Frost (RoadFxArms.cs).
                 case RoadCue.Heaped: Fx.Heaped(e.X, e.Z, e.Size, (int)e.Amount); break;
                 case RoadCue.Slammed: Fx.Slammed(e.X, e.Z, e.Size, (float)e.Amount); break;

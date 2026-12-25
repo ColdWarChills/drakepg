@@ -49,6 +49,9 @@ namespace Drakepg.Rules
         public double Blunder;
         /// <summary>So many raccoons stand on each other in its coat (RoadCoat.cs).</summary>
         public int Coat;
+        /// <summary>It can be tipped over: so many seconds until it stands again, and so many small ones come to help it up (RoadMother.cs).</summary>
+        public double Tips;
+        public int Helpers;
         /// <summary>One of the crowd: a block of Fire's fells it, and there it bursts.</summary>
         public bool Small => Hp < 40;
         /// <summary>How much of a fight it is beside one of the crowd.</summary>
@@ -133,7 +136,7 @@ namespace Drakepg.Rules
             new RoadFoeKind { Art = "mon_cut_bog_lurker", Tall = 104, Hp = 180, Reach = 24, Speed = 220, Wide = 118, Weight = 1.6, Paper = 6, Heavy = 52, HeavyEvery = 4.5, Charge = 910 },
             new RoadFoeKind { Art = "mon_cut_sunken_revenant", Tall = 208, Hp = 380, Reach = 28, Speed = 150, Wide = 96, Weight = 2.8, Paper = 12, Heavy = 62, HeavyEvery = 4, Blunder = 420 },
             new RoadFoeKind { Art = "mon_cut_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
-                HeavyEvery = 7.5, HeavyWind = 1.9 },
+                HeavyEvery = 7.5, HeavyWind = 1.9, Tips = 2.2, Helpers = 11 },
             // (Three of the raccoons: their health together, the blows of as many as are in it. It leaves nothing itself.)
             new RoadFoeKind { Art = "mon_cut_long_coat", Tall = 380, Hp = 180, Might = 8, Every = 1.1, Reach = 24, Speed = 330, Wide = 62, Weight = 2.2, Coat = 3 }
         };

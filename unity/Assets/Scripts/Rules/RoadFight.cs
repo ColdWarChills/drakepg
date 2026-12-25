@@ -63,7 +63,10 @@ namespace Drakepg.Rules
         Wrong, Blunder, Swept,
         /// <summary>The raccoons in one coat (RoadCoat.cs): the lowest, Amount, is knocked out from under the others, Size of them still stand; Who is empty, and
         /// Amount steps out of it; all Size of them go over, Amount px far; there they lie, on Size others; Who is flat under them.</summary>
-        Knocked, Undressed, Topples, Timber, Flat
+        Knocked, Undressed, Topples, Timber, Flat,
+        /// <summary>The Bogmother (RoadMother.cs): she tips over on her back for Amount seconds, and Size small ones come to help her up; back on her feet she came down
+        /// on Size of them (each is then told as flat, Amount: under whom).</summary>
+        Tipped, Upright
     }
 
     public readonly struct RoadEvent
@@ -1147,9 +1150,11 @@ namespace Drakepg.Rules
             if (f.Rolls > 0) { Roll(f, dt); return; }
             if (Carried(f, dt)) return;
             Slide(f, dt);
+            if (Paddles(f, dt)) return;
             if (f.Air > 0) { f.Air = Math.Max(0, f.Air - dt); return; }
             if (f.Ice > 0) { f.Ice = Math.Max(0, f.Ice - dt); return; }
             if (f.Nailed > 0) { f.Nailed -= dt; return; }
+            if (Helps(f, dt)) return;
             if (Wrongs(f, dt)) return;
             if (Won || Lost)
             {
@@ -1258,6 +1263,8 @@ namespace Drakepg.Rules
             Begin(f, RoadAct.Blow, seconds, f.Of.Boss ? .55 : .4);
             f.Big = true;
             Closing = f;
+            // (The Bogmother calls her small ones with it: RoadMother.cs.)
+            if (f.Of.Tips > 0) help = 0;
             if (Answer() >= 0) NextBlock = Math.Min(NextBlock, .1);
             Events.Add(new RoadEvent(RoadCue.Rear, f.Id, f.X));
         }
@@ -1293,6 +1300,8 @@ namespace Drakepg.Rules
             }
             if (now && Heroes[wallSeat].Arm == 1) Thunder(f);
             else if (now) Back(f, held);
+            // (The Bogmother it does not send back: she loses her balance. RoadMother.cs.)
+            if (now && held >= 1) Tips(f, wallSeat);
             if (held >= 1) Quake(f);
         }
 
@@ -1429,7 +1438,7 @@ namespace Drakepg.Rules
         void Throw(RoadUnit f, double seconds, double px)
         {
             // Whoever draws back stands firm: only an arrow breaks that.
-            if (f.Big || f.Rolls > 0) return;
+            if (f.Big || f.Rolls > 0 || f.OnBack > 0) return;
             f.Shove += px / f.Of.Weight;
             f.Doing = RoadAct.None;
             f.Cool = Math.Max(f.Cool, .4);
@@ -1549,15 +1558,15 @@ namespace Drakepg.Rules
             Sheds(f, by);
             Topple(f, by);
             if (f.Down) return;
-            bool wrong = ripe && Turns(f, by);
+            bool wrong = ripe && Turns(f, by), over = !lifting && Tips(f, by);
             if (Heroes[by].Kind == Frost && Heroes[by].Fork == 1)
             {
                 f.deep = true;
                 f.Ice = f.IceOf = DeepTime * (f.Of.Boss ? IceGiant : 1);
                 Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, 3, by: by));
             }
-            // (With its helmet back to front it stays on its feet: it has something to do. RoadHelmet.cs.)
-            else if (!wrong) Throw(f, .45, f.Of.Boss ? 40 : 110);
+            // (With its helmet back to front it stays on its feet: it has something to do. RoadHelmet.cs. And who lies on her back lies there: RoadMother.cs.)
+            else if (!wrong && !over) Throw(f, .45, f.Of.Boss ? 40 : 110);
             f.Cool = Math.Max(f.Cool, .9);
             f.HeavyIn = Math.Max(f.HeavyIn, f.Of.HeavyEvery * .7);
         }
