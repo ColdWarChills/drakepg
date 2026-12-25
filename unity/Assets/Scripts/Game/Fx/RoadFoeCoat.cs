@@ -49,7 +49,6 @@ namespace Drakepg
         {
             if (!Made || left != 2 || two == null || Fig == two) return;
             White(false);
-            fx.Unstick(this);
             Fig.gameObject.SetActive(false);
             Fig = two;
             round = Fig.Shadow;

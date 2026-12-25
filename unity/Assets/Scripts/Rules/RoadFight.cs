@@ -1057,7 +1057,7 @@ namespace Drakepg.Rules
             else if (h.Kind == Ram)
             {
                 double turn = Runs(h, size);
-                hit = Within(Storms(h, size, turn)).FindAll(f => Along(f, turn, RamLane[size - 1]) || size == Round && Along(f, Math.PI, RamLane[size - 1]));
+                hit = Within(Storms(h, size, turn)).FindAll(f => f.Rolls <= 0 && (Along(f, turn, RamLane[size - 1]) || size == Round && Along(f, Math.PI, RamLane[size - 1])));
             }
             else if (h.Kind == Thorn || h.Kind == Frost) hit = Within(Gets(h.Kind, size));
             else if (h.Kind == Fire && size == Round) hit = Seen();
@@ -1097,7 +1097,7 @@ namespace Drakepg.Rules
             else if (h.Arm == 1)
             {
                 hit = Seen();
-                if (Around) { double turn = Toward(h, size, BoltLane, Sight); hit.RemoveAll(f => !Along(f, turn, BoltLane)); }
+                if (Around) { double turn = Toward(h, size, BoltLane, Sight); hit.RemoveAll(f => f.Rolls > 0 || !Along(f, turn, BoltLane)); }
                 if (hit.Count > BoltThrough[size - 1]) hit.RemoveRange(BoltThrough[size - 1], hit.Count - BoltThrough[size - 1]);
             }
             else
@@ -1120,7 +1120,8 @@ namespace Drakepg.Rules
                 var up = h.Kind == Frost && Other(h, size) && hit.Count > 0 && Lifts(hit[0], size) ? hit[0] : null;
                 double x = up?.X ?? 0, turn = up?.Turn ?? 0;
                 if (up != null) { var to = Down(up, size); if (Around) Place(up, to.x, to.z); else up.X = to.x; }
-                Bangs(hit, size, h.Kind == Bow || h.Kind == Ram || h.Kind == Frost);
+                // (An arrow flies and Ram runs; ice, rod and hook strike at once.)
+                Bangs(hit, size, h.Kind == Bow || h.Kind == Ram || h.Kind == Frost, h.Kind == Frost || h.Kind == Ram && h.Arm == 1 ? 0 : .2);
                 if (up != null) { up.X = x; up.Turn = turn; }
             }
             foreach (var f in hit) ids.Add(f.Id);

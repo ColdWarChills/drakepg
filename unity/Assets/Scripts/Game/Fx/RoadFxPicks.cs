@@ -635,6 +635,9 @@ namespace Drakepg
         sealed class Quiver { public RoadFoe Of; public Figure On; public readonly List<SpriteRenderer> In = new List<SpriteRenderer>(); public float Shook; }
         readonly Dictionary<int, Quiver> quivers = new Dictionary<int, Quiver>();
         // Where they stick (parts of its height from its feet's middle) and how they point, degrees.
+        // On a wheel (RoadFoeHoop.cs) all round its rim, pointing out.
+        static readonly Vector3[] Wheeled = { OnRim(30), OnRim(102), OnRim(174), OnRim(246), OnRim(318) };
+        static Vector3 OnRim(float a) => new Vector3(.40f * Mathf.Cos(a * Mathf.Deg2Rad), .5f + .40f * Mathf.Sin(a * Mathf.Deg2Rad), a - 180);
         static readonly Vector3[] Spots = { new Vector3(-.16f, .56f, -12), new Vector3(-.02f, .70f, -36), new Vector3(-.20f, .34f, 12), new Vector3(.10f, .50f, -24), new Vector3(-.06f, .42f, -2) };
         static Sprite shaft;
         static readonly float[] Vane = { -70, 17, -36, 17, -24, 3, -56, 3 };
@@ -711,6 +714,7 @@ namespace Drakepg
                 float unit = f.Fig.DrawnHeight / Design.PixelsPerUnit, own = Mathf.Abs(f.Fig.transform.localScale.y), k = Mathf.Clamp(f.Tall / 135, .74f, 1.7f) / Mathf.Max(.01f, own);
                 // On the side of it that looks to the three, whichever way it is turned: it is turned with it.
                 int face = Around ? f.Of.Of.Tall < 100 ? 1 : -1 : f.Fig.Facing;
+                var spots = f.Wheels ? Wheeled : Spots;
                 void Hang(SpriteRenderer a, Vector3 spot)
                 {
                     a.transform.SetParent(f.Fig.ArtRoot, false);
@@ -723,7 +727,7 @@ namespace Drakepg
                 {
                     foreach (var a in q.In) q.On.Renderers.Remove(a);
                     q.On = f.Fig;
-                    for (int i = 0; i < q.In.Count; i++) if (q.In[i] != null) Hang(q.In[i], Spots[i]);
+                    for (int i = 0; i < q.In.Count; i++) if (q.In[i] != null) Hang(q.In[i], spots[i]);
                 }
                 while (q.In.Count < many)
                 {
@@ -731,14 +735,14 @@ namespace Drakepg
                     if (a == null) return;
                     a.sortingOrder = 14 + q.In.Count;
                     Hole(a, true);
-                    Hang(a, Spots[q.In.Count]);
+                    Hang(a, spots[q.In.Count]);
                     q.In.Add(a);
                 }
                 // It quivers when it goes in; with four in it all of them do, one more and they burst.
                 q.Shook = Mathf.Max(0, q.Shook - dt * 3.2f);
                 float shake = 13 * q.Shook * q.Shook * Mathf.Sin(time * 74) + (many == RoadFight.QuillsIn - 1 ? 3 * Mathf.Sin(time * 47) : 0);
                 for (int i = 0; i < q.In.Count; i++)
-                    if (q.In[i] != null) q.In[i].transform.localRotation = Quaternion.Euler(0, 0, (Spots[i].z + shake * (i % 2 == 0 ? 1 : -1)) * face);
+                    if (q.In[i] != null) q.In[i].transform.localRotation = Quaternion.Euler(0, 0, (spots[i].z + shake * (i % 2 == 0 ? 1 : -1)) * face);
             }
             // Taken off the road without falling: what stuck in it went with it.
             foreach (int id in gone) quivers.Remove(id);

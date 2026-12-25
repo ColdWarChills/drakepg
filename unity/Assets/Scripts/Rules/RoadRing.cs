@@ -92,8 +92,11 @@ namespace Drakepg.Rules
         double Between(RoadUnit a, double x, double z) => Around ? Length(a.Gx - x, a.Gz - z) : Math.Abs(a.X - x);
 
         /// <summary>Where it will be then (Lead), on the ground.</summary>
-        (double x, double z) Then(RoadUnit f, double seconds) =>
-            !Around ? (Lead(f, seconds), 0) : f.line != null ? (f.line.At(f.line.T + seconds), f.line.AtZ(f.line.T + seconds)) : Ground(Lead(f, seconds), f.Turn);
+        (double x, double z) Then(RoadUnit f, double seconds)
+        {
+            if (f.Hoop) { var (x, turn) = HoopAt(f, f.hoopFar, f.hoopTurn, f.hoopWay, f.Hooped + seconds); return Ground(x, turn); }
+            return !Around ? (Lead(f, seconds), 0) : f.line != null ? (f.line.At(f.line.T + seconds), f.line.AtZ(f.line.T + seconds)) : Ground(Lead(f, seconds), f.Turn);
+        }
 
         /// <summary>There it is now: its side and how far off.</summary>
         static void Place(RoadUnit f, double x, double z)
@@ -138,7 +141,8 @@ namespace Drakepg.Rules
                 mid = 0;
                 foreach (var f in all)
                 {
-                    if (f.doomed || !(wide < 0 ? OnSide(f, turn, -wide) : Along(f, turn, wide))) continue;
+                    // (Whoever rolls is out of a lane before anything that runs down it is there.)
+                    if (f.doomed || wide > 0 && f.Rolls > 0 || !(wide < 0 ? OnSide(f, turn, -wide) : Along(f, turn, wide))) continue;
                     // The big ones first, and the nearer the better.
                     double much = (f.Of.HeavyEvery > 0 ? 5 : f.Of.Small ? 1 : 2) * (1.2 - .4 * (f.X - Line) / RingSight);
                     sum += much;

@@ -225,15 +225,15 @@ namespace Drakepg.Rules
         }
 
         /// <summary>For the preview: whom the full ones among these would take with them as a block of three bursts them, and whom a big one would strike or roll over if
-        /// this block turned its own blow against them. `breaks`: it can break a ring (only Ranger's, Ram's and Frost's can).</summary>
-        void Bangs(List<RoadUnit> hit, int size, bool breaks)
+        /// this block turned its own blow against them. `breaks`: it can break a ring (only Ranger's, Ram's and Frost's can); `there`: seconds until it does.</summary>
+        void Bangs(List<RoadUnit> hit, int size, bool breaks, double there)
         {
             for (int i = 0; i < hit.Count; i++)
             {
                 var toad = hit[i];
                 if (toad.Stack > 1) { if (size >= 3) Toppled(toad, hit, toad.X); continue; }
-                // (As it looks now: what flies to it takes a moment, and the ring closes meanwhile.)
-                bool ripe = breaks && toad == Closing && !toad.Struck && Breaks(toad, size) && (size >= 3 || toad.Wind - toad.T <= Gold + .2);
+                // (The ring goes on closing while something flies to it.)
+                bool ripe = breaks && toad == Closing && !toad.Struck && Breaks(toad, size) && (size >= 3 || toad.Wind - toad.T <= Gold + there + 1e-6);
                 if (Spiky(toad)) { if (ripe || size >= 3 && toad.Swollen) Rolled(toad, hit); continue; }
                 if (ripe && toad.Of.Blunder > 0) foreach (var f in Foes) if (BehindIt(f, toad) && !hit.Contains(f)) hit.Add(f);
                 if (ripe && toad.Of.Hoops > 0) Mown(toad, hit);

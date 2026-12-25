@@ -290,7 +290,7 @@ namespace Drakepg
                     if (foe == null || !foe.Made) break;
                     var sweeps = FoeOf((int)e.Amount);
                     foe.Sweep(sweeps);
-                    if (sweeps != null && sweeps.Of.Hoop) Fx.Skittle(foe, sweeps);
+                    if (foe.Skittled) Fx.Skittle(foe, sweeps);
                     break;
                 // The Lurker as a wheel (RoadFxHoop.cs).
                 case RoadCue.Hoop: if (foe != null && foe.Made) Fx.Hoop(foe, e.Size > 0); break;

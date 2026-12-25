@@ -19,7 +19,8 @@ namespace Drakepg
         {
             sweptAt = Time.frameCount;
             sweptTo = by == null ? Aside : Feet.x >= by.Feet.x ? 1 : -1;
-            skittled = by != null && by.Wheels;
+            // (In its first moment it does not look like a wheel yet, in its last it is none any more.)
+            skittled = by != null && (by.Wheels || by.Of.Hoop);
         }
         bool Swept => Time.frameCount - sweptAt <= 1;
         /// <summary>A wheel has just run into it.</summary>

@@ -17,7 +17,7 @@ namespace Drakepg
         static string HoopArt(RoadFoeKind of) => of.Art + "_hoop";
 
         /// <summary>It is a wheel just now.</summary>
-        bool Wheels => hoop != null && Fig == hoop;
+        public bool Wheels => hoop != null && Fig == hoop;
 
         void MakeHoop()
         {
@@ -38,12 +38,19 @@ namespace Drakepg
         void Turns(bool on)
         {
             White(false);
-            fx.Unstick(this);
+            // (What the water cuts off the one is cut off the other, and is whole again on the one that is put away.)
+            bool wet = cut;
+            Wet(false);
             Fig.gameObject.SetActive(false);
             Fig = on ? hoop : straight;
             round = Fig.Shadow;
             Fig.SetFeet(Feet.x, Feet.y);
             Fig.gameObject.SetActive(true);
+            if (wet) Wet(true);
+            if (Of.InRing && !on) Fig.SetFacing(-Side);
+            Tall = Fig.TopY;
+            // (It may have slipped on Frost's ice into this: it never flew, so it does not land either.)
+            slid = false;
             if (on)
             {
                 wheel = 0;
@@ -101,7 +108,7 @@ namespace Drakepg
             if ((dusty += go) > 58)
             {
                 dusty = 0;
-                fx.Dust(Feet.x - 46 * broad * mirrored, Feet.y, 4);
+                if (Of.InRing && RoadStage.Water(Of.Gx, Of.Gz) > .3f) Puff(0, 4); else fx.Dust(Feet.x - 46 * broad * mirrored, Feet.y, 4);
             }
         }
 
