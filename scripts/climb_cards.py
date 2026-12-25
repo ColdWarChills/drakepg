@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The small illustrations for the road's cards and pages (2026-12-25): twenty-four talents, nine deeds of a weapon or a hero, eleven heads
+"""The small illustrations for the road's cards and pages (2026-12-25): twenty-four talents, ten deeds of a weapon or a hero, eleven heads
 of monsters, the shop's table and the map. Drawn here as SVG round our own inked pictures (scripts/climb_cards_ink), shot by Edge.
 
   python scripts/climb_cards.py                     all of them, six at a time
@@ -1092,7 +1092,7 @@ def ranger_4(p):
         shaft(p, x + X, y + Y, 108, 74, True, z=1.7)
 
 
-# ---------------------------------------------------------------- the nine deeds, 352 x 214
+# ---------------------------------------------------------------- the ten deeds, 352 x 214
 def thunder(p):
     ground(p, 'stone', .5, .4)
     fig(p, 'hero_stone_thunder', 60, 204, 158)
@@ -1105,6 +1105,17 @@ def thunder(p):
     bolt(p, [(166, 146), (216, 180), (282, 172)], 6)
     for x, y, r in ((218, 118, 15), (288, 98, 16), (282, 172, 16)): burst(p, x, y, r, 8, HIT, sw=2.4)
     burst(p, 158, 94, 15, 8, HIT, sw=2.4)
+
+
+def pancakes(p):
+    ground(p, 'stone', .68, .42)
+    fig(p, 'hero_stone_pan', 62, 206, 160)
+    fig(p, 'foe_thornback_boar', 270, 206, 112, 0, True)
+    # the pile on his head, the lowest first; the last is still on its way
+    for i, (x, small) in enumerate(((237, sprout), (231, tadpole), (240, sprout), (233, sprout))):
+        small(p, x, 133 - 15 * i, 62 if small is sprout else 50, (-3, 4, 2, -5)[i], 'hurt', False, sx=1.25 if small is sprout else .95, sy=.36)
+    arrow(p, [(130, 62), (156, 24), (204, 24), (229, 60)], 2, 6, 17)
+    sprout(p, 170, 88, 54, -150, 'hurt', False)
 
 
 def lantern(p):
@@ -1666,7 +1677,7 @@ def head(name):
 
 # ---------------------------------------------------------------- made into files
 CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger') for n in (1, 2, 3, 4)}
-CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
+CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('pan', 'pancakes'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
                                                         ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'))})
 FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother', 'long_coat')
 PAGES = {'bg_road_shop': shop_table, 'bg_road_map': map_table}

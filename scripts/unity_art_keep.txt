@@ -545,3 +545,8 @@ mon_cut_long_coat_two_parts
 mon_cut_coat_empty
 mon_cut_bog_lurker_hoop
 ui_foe_11
+# Stone's third weapon, 2026-12-26
+hero_stone_pan
+weapon_pan
+road_pan
+ui_deed_pan

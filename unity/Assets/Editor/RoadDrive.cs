@@ -19,7 +19,8 @@ namespace Drakepg.EditorTools
         static bool active;
 
         /// <summary>
-        /// `hand`: 0 nobody, 1 the first piece at once, 2 waits for threes, 3 spends pairs, 4 keeps whoever breaks a ring for the moment it is gold. `every`: seconds between presses.
+        /// `hand`: 0 nobody, 1 the first piece at once, 2 waits for threes, 3 spends pairs, 4 keeps whoever breaks a ring for the moment it is gold,
+        /// 5 keeps Stone for a crowd right before them. `every`: seconds between presses.
         /// `at`: the seconds at which a picture is taken; `moments`: also one of every hero's one, two and three, the
         /// giant. The end is always kept: "over" right after the last blow, "end" the board. `until`: stop there. `point`: rest the pointer on this place of the row. `real`: no
         /// pictures, real time, and Status says how long the frames took. `start`: what he has won before (null: the first day); it
@@ -39,7 +40,9 @@ namespace Drakepg.EditorTools
         /// <summary>
         /// The movement of one thing, picture by picture: `what` are names like "h6_0" (hero of mask 6 strikes by himself),
         /// "h1_3" (mask 1's three), "f4_Blow" (monster 4 strikes), "ring1" (its ring closes), "fall0_1" (monster 0 falls by mask 1, -1
-        /// nobody's), "sent", "pop", a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt", a Boar's "spiked", "bowl" and "shed", a Revenant's "wrong", the Bogmother's "mother" (she tips over), the raccoons' coat "knock" (the lowest goes), "timber" (all of them go over) and "steps" (the last one comes out by himself). Each comes once as a sheet of 5 by 4 small pictures,
+        /// nobody's), "sent", "pop", a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt", a Boar's "spiked", "bowl" and "shed", a Revenant's "wrong", the Bogmother's
+        /// "mother" (she tips over), the raccoons' coat "knock" (the lowest goes), "timber" (all of them go over) and "steps" (the last one comes out by himself),
+        /// "toss" (Stone's pan has five or more up in the air; "tossgiant": three or more over a giant). Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
         public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null, int wide = 480)
@@ -285,6 +288,7 @@ namespace Drakepg.EditorTools
                 var from = cut.x < 0 ? new Rect(400, 210, cut.width, cut.height) : cut;
                 var last = new Dictionary<int, RoadAct>();
                 var fed = new Dictionary<int, int>();
+                var crowd = new List<RoadUnit>();
                 while (f.Time < until && what.Count + (now != null ? 1 : 0) > 0)
                 {
                     yield return wait;
@@ -334,6 +338,10 @@ namespace Drakepg.EditorTools
                             fed[u.Id] = u.Belly;
                         }
                         if (f.Tongues.Count > 0) Start("lick");
+                        // (Whom the pan has is not on the road's list.)
+                        foreach (var u in f.Foes) if (u.Of.Small && !crowd.Contains(u)) crowd.Add(u);
+                        var up = crowd.FindAll(u => u.Aloft && u.On >= 0);
+                        if (up.Count >= 3 && f.Unit(up[0].On) is RoadUnit head && (head.Of.Boss || up.Count >= 5)) Start(head.Of.Boss ? "tossgiant" : "toss", head);
                     }
                     void Start(string name, RoadUnit of = null)
                     {
@@ -442,6 +450,21 @@ namespace Drakepg.EditorTools
                 }
                 if (c != null) return left < .42 ? breaks : -1;
                 return other >= 0 ? other : had > 3 || f.Row.Count >= 9 ? breaks >= 0 ? breaks : 0 : -1;
+            }
+            // The hand that keeps Stone's blocks for a crowd right before them; with a giant there it lets the crowd come.
+            if (hand == 5)
+            {
+                int close = 0, his = -1, other = -1;
+                foreach (var e in f.Foes) if (!e.Down && e.Of.Small && e.X - f.Heroes[0].X < 250) close++;
+                bool giant = f.Boss != null && f.Boss.X - f.Heroes[0].X < 700;
+                for (int i = 0; i < f.Row.Count; i++)
+                {
+                    if (f.Row[i].Round) continue;
+                    if (f.Heroes[f.Row[i].Seat].Kind != 6) { if (other < 0) other = i; }
+                    else if (his < 0 || f.PieceAt(i).size > f.PieceAt(his).size) his = i;
+                }
+                if (his >= 0 && close >= 4) return his;
+                return giant && f.Row.Count < 9 ? -1 : other;
             }
             for (int i = 0; i < f.Row.Count; i++)
             {

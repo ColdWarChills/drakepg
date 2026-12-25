@@ -33,6 +33,7 @@ PINK, ROSE, DEEP = "ef3d8f", "ff86b8", "a81c63"     # his colour, the light on i
 PLUM, VIOLET, NIGHT = "6f4884", "43285a", "2c1a40"  # coat, mane, muzzle and paws
 CREAM, SAND = "fbe3c0", "d8ab84"
 GOLD, WOOD, IRON = "e9ab34", "8a5230", "9d98a8"
+TEAR = "9bdcf2"
 PAW, EDGE = "3a2352", "8f1a57"                      # his hands and feet; the thick edge of his mask
 SHEET, SHEET2, PASTE = "f6e6c4", "e3cba0", "e6f0ec"  # his papers, those under the first one, and the paste
 DIM = (.74, .66, .80)                                # a plane in the shade: what is left of the colour
@@ -45,12 +46,12 @@ class Sheet(Table):
         super().__init__(w, h, k)
         self.mul = np.ones((self.H, self.W, 3), np.float32)
         self.add = np.zeros((self.H, self.W), np.float32)
-        self.way = None     # (size, about x, y, then moved by x, y): a piece drawn at another size, its ink as wide as everywhere
+        self.way = None     # (size, about x, y, then moved by x, y, turned by): a piece drawn at another size, its ink as wide as everywhere
 
     def mask(self, shape, pad=12):
         if self.way:
-            z, x, y, dx, dy = self.way
-            shape = [(np.asarray(p, float)[:, :2] - (x, y)) * z + (x + dx, y + dy) for p in (shape if isinstance(shape, list) else [shape])]
+            z, x, y, dx, dy, a = self.way
+            shape = [turned(np.asarray(p, float)[:, :2], a, at=(x, y), size=z, to=(x + dx, y + dy)) for p in (shape if isinstance(shape, list) else [shape])]
         return super().mask(shape, pad)
 
     def lay(self, shape, colour, inside=None, keep=False, ready=None):
@@ -153,26 +154,31 @@ def body(t):
 
 
 def arm_far(t):
-    s = [strip([(560, 596), (660, 650), (764, 738)], [84, 84, 80]), oval(764, 738, 40, 40), strip([(764, 738), (792, 800), (788, 880)], [80, 74, 64])]
-    t.lay(s, PINK)
-    t.plane(s, (.76, .70, .82))
+    """His left arm: it comes out from behind the other one, bends, and goes down to the edge of the stack."""
+    up = [strip([(560, 596), (680, 662), (800, 738)], [92, 92, 88]), oval(800, 738, 44, 44)]
+    fore = strip([(804, 744), (816, 806), (798, 872)], [74, 70, 58])
+    t.lay([fore, oval(804, 744, 37, 37)], PINK)
+    t.lay(up, PLUM)
+    t.lay(turned(np.array([(-52, -15), (52, -15), (50, 15), (-50, 15)]), 8, to=(806, 772)), VIOLET)     # the cuff
+    t.plane([fore, *up], (.76, .70, .82))
 
 
 def papers(t):
     """A stack of his own faces, pale sheets under his left arm: only the top one is seen."""
-    for dx, dy, a in ((44, 8, 19), (34, -2, 1), (20, 10, 12), (0, 0, 6)):
-        p = turned(np.array([(-90, -112), (88, -110), (90, 4), (86, 110), (-30, 107), (-92, 112), (-88, 10)]), a, to=(662 + dx, 806 + dy))
+    for dx, dy, a in ((32, 6, 15), (24, -2, 1), (14, 8, 10), (0, 0, 6)):
+        p = turned(np.array([(-90, -112), (88, -110), (90, 4), (86, 110), (-30, 107), (-92, 112), (-88, 10)]), a, to=(646 + dx, 814 + dy))
         t.lay(grownpoly(p, 4), HOLE)
-        t.lay(p, SHEET if (dx, dy) == (0, 0) or dx == 34 else SHEET2)
-    visage(t, lambda p: turned(np.array(p, float) * .34, 6, to=(654, 806)), small=True)
+        t.lay(p, SHEET if (dx, dy) == (0, 0) or dx == 24 else SHEET2)
+    visage(t, lambda p: turned(np.array(p, float) * .34, 6, to=(634, 812)), small=True)
 
 
 def hand_far(t):
-    """His left hand carries them from below: the fingers lie over the edge."""
-    x, y = 778, 896
-    t.lay(C((x - 62, y - 18), (x - 54, y - 38), (x - 38, y - 34, 1), (x - 30, y - 54), (x - 12, y - 50, 1), (x - 2, y - 66), (x + 18, y - 58), (x + 34, y - 24), (x + 30, y + 14), (x + 2, y + 32), (x - 30, y + 20)), PAW)
-    for dx, dy in ((-38, -34), (-12, -50)):
-        t.line([(x + dx, y + dy), (x + dx + 18, y + dy + 30)], [7, 4])
+    """His left hand: the wrist outside the stack, four fingers over its edge."""
+    x, y = 786, 888
+    t.lay(C((x + 32, y - 30), (x + 36, y + 6), (x + 18, y + 40), (x - 20, y + 49), (x - 62, y + 49), (x - 76, y + 37), (x - 68, y + 25, 1), (x - 84, y + 20), (x - 88, y + 8), (x - 76, y, 1), (x - 90, y - 5), (x - 91, y - 17), (x - 78, y - 25, 1),
+            (x - 84, y - 34), (x - 72, y - 45), (x - 12, y - 44)), PAW)
+    for dy, a, b in ((24, -64, -26), (0, -78, -26), (-24, -80, -26)):
+        t.line([(x + a, y + dy), (x + b, y + dy - 1)], [7, 4])
 
 
 ELBOW, FIST = (512, 742), (814, 650)
@@ -196,19 +202,22 @@ def arm(t):
         t.line([(x + 6, y + dy - 2), (x + 46, y + dy)], [4, 7])
 
 
-def brush(t, at, lean):
+def brush(t, at, lean, drip=True):
     """A flat broad brush for wall paper: straight bristles, paste on the lower half of them, one long drip."""
     T = lambda p: turned(np.array(p, float), lean, to=at)
     t.lay(T(C((-15, 92), (15, 92), (17, 60), (13, 0), (14, -140), (30, -176, 1), (-30, -176, 1), (-14, -140), (-13, 0), (-17, 60))), WOOD)
-    hair = np.array([(-84, -232), (84, -232), (90, -352), (70, -346), (52, -356), (30, -347), (8, -357), (-14, -348), (-40, -357), (-62, -347), (-90, -354)])
+    hair = np.array([(-84, -232), (84, -232), (92, -290), (100, -340), (84, -334), (78, -354), (54, -342), (40, -362), (20, -346), (2, -358), (-22, -344), (-44, -364), (-58, -346), (-80, -358), (-86, -336), (-102, -342), (-94, -290)])
     # The drip hangs straight down, whatever the brush does.
-    a, b = T([(90, -330)])[0], T([(84, -262)])[0]
-    t.lay(C((a[0] - 24, a[1] - 6), (a[0] + 6, a[1] - 14), (a[0] + 15, a[1] + 20), (b[0] + 24, b[1] + 26), (b[0] + 26, b[1] + 62), (b[0] + 10, b[1] + 78), (b[0] - 6, b[1] + 62), (b[0] - 2, b[1] + 20), (a[0] - 26, a[1] + 30)), PASTE)
+    a, b = T([(96, -326)])[0], T([(88, -262)])[0]
+    if drip:
+        t.lay(C((a[0] - 24, a[1] - 6), (a[0] + 6, a[1] - 14), (a[0] + 15, a[1] + 20), (b[0] + 24, b[1] + 26), (b[0] + 26, b[1] + 62), (b[0] + 10, b[1] + 78), (b[0] - 6, b[1] + 62), (b[0] - 2, b[1] + 20), (a[0] - 26, a[1] + 30)), PASTE)
     t.lay(T(hair), SAND)
     keep = t.cover(T(hair))
-    for x in (-62, -40, -18, 6, 28, 50, 70):
-        t.line(T([(x, -236), (x * 1.05, -352)]), [6, 5], "a9764e", inside=keep)
-    t.lay(T(np.array([(-110, -380), (110, -380), (110, -292), (86, -280), (62, -300), (40, -284), (16, -306), (-12, -290), (-36, -304), (-60, -278), (-110, -296)])), PASTE, inside=keep)
+    # One mass of hair: its shadow side, two places where it parts, and the paste it was dipped in.
+    t.plane(T(np.array([(-120, -220), (-46, -220), (-60, -300), (-52, -380), (-120, -380)])), (.78, .68, .70), inside=keep)
+    t.lay(T(C((-120, -390, 1), (120, -390, 1), (120, -276, 1), (92, -262), (66, -290), (34, -300), (10, -278), (-14, -270), (-34, -298), (-70, -304), (-120, -290, 1))), PASTE, inside=keep)
+    for x, y in ((-24, -262), (44, -268)):
+        t.line(T([(x, -240), (x * 1.06, y)]), [7, 2], "a9764e", inside=keep)
     t.lay(T(np.array([(-90, -168), (90, -168), (90, -196), (-90, -196)])), WOOD)
     t.lay(T(np.array([(-88, -194), (88, -194), (90, -244), (-90, -244)])), IRON)
     for x in (-58, 0, 58):
@@ -220,8 +229,6 @@ def mane(t):
     t.lay(np.concatenate([curve(tufts([(262, 700), (196, 610), (176, 500), (182, 390), (214, 270)], 5, 58, -.75, (.6, .9, 1.1)), 6, closed=False),
                           curve([(214, 270), (400, 300), (560, 480), (560, 600), (470, 610), (380, 600), (320, 640), (262, 700)], 8, closed=False)]), VIOLET)
     t.plane(np.concatenate([curve(tufts([(318, 690), (262, 600), (240, 490), (246, 380)], 4, 40, -.75), 6, closed=False), np.array([(700, 300), (700, 700)])]), (.72, .68, .78))
-    # the band that holds the mask
-    t.lay(strip([(330, 372), (250, 384), (150, 420)], [44, 42, 38]), EDGE, inside=t.a.copy())
 
 
 def crest(t):
@@ -241,10 +248,12 @@ def ear(t, x, y, rx, ry, tilt, torn=False):
 BACK = [(352, 150), (300, 206), (270, 290), (262, 380), (282, 470), (330, 540), (410, 584)]     # where the mask ends behind: a carved edge, not fur
 
 
-def head(t):
-    """The mask: one carved board with a thick edge, bound on over the mane, and it laughs."""
+def head(t, wide=False):
+    """The mask: one carved board with a thick edge, worn before the mane, and it laughs. `wide`: with its mouth torn open."""
     ear(t, 602, 128, 66, 92, 14)
     front = [(440, 120), (540, 128), (612, 164), (664, 232), (724, 290), (800, 330), (846, 376), (850, 430), (818, 492), (744, 548), (640, 590), (520, 602)]
+    if wide:
+        front = [*front[:7], (852, 430), (838, 500), (832, 580), (806, 664), (742, 712), (640, 712), (520, 668)]
     skull = C(*front, *BACK[::-1])
     ear(t, 268, 172, 96, 110, -30, True)
     t.lay(C(*[(x, y) for x, y in front[:1]], (520, 180), (520, 560), (500, 594), *[(x - 34, y + 13) for x, y in BACK[::-1]]), EDGE)
@@ -253,16 +262,25 @@ def head(t):
     # Planes: the side of the mask in the shade, the brow in the light.
     t.plane(C((180, 120), (356, 150), (322, 250), (316, 350), (344, 470), (450, 560), (640, 640), (200, 640)), inside=keep)
     t.plane(C((400, 90), (470, 150, 1), (560, 190), (610, 260), (700, 330, 1), (760, 300), (640, 120)), .22, inside=keep)
-    # The muzzle: long, broad and dark, its edge ragged where the dark ends.
-    muzzle = C((640, 318, 1), (700, 292), (780, 300), (880, 360), (880, 460), (800, 560), (660, 620), (560, 620), (552, 560, 1), (506, 520, 1), (560, 484, 1), (536, 436, 1), (596, 418, 1), (588, 366, 1))
+    # The muzzle: long, broad and dark. The dark ends in a bow round it, where the snout grows out of the face.
+    muzzle = C((640, 318, 1), (700, 292), (780, 300), (880, 360), (880, 460), (800, 560), (660, 620), (560, 640, 1), (532, 580), (524, 500), (542, 424), (584, 360))
+    if wide:
+        muzzle = C((640, 318, 1), (700, 292), (780, 300), (900, 360), (900, 600), (840, 740), (640, 760, 1), (572, 660), (530, 540), (542, 424), (584, 360))
     t.lay(muzzle, NIGHT, inside=keep)
     t.lay(C((636, 392, 1), (668, 336), (730, 312), (790, 328), (770, 366), (720, 384)), VIOLET, inside=keep)
     # The grin: from under the nose right up his cheek.
     mouth = C((826, 428, 1), (770, 456), (680, 470), (580, 466), (480, 436), (396, 384), (344, 316, 1), (332, 384), (366, 466), (450, 532), (560, 564), (690, 554), (780, 508))
+    if wide:
+        mouth = C((826, 434, 1), (770, 456), (680, 470), (580, 466), (480, 436), (396, 384), (344, 316, 1), (340, 400), (384, 500), (460, 586), (570, 648), (690, 664), (768, 632), (806, 550))
     t.lay(mouth, HOLE)
     m = (~grown(t.cover(mouth) < .5, 7 * t.k)).astype(np.float32)
     teeth(t, [(334, 316), (396, 384), (480, 436), (580, 466), (680, 470), (770, 456), (830, 426)], [(326, 392), (372, 446), (458, 494), (570, 524), (680, 524), (770, 496), (826, 446)], 9, m, gold=6, sharp=(1, 7, 8))
-    teeth(t, [(350, 486), (440, 542), (560, 578), (690, 566), (800, 510)], [(350, 446), (430, 486), (550, 526), (680, 534), (800, 482)], 8, m, gaps=(5, 6), jag=-.05, seed=8)
+    if wide:
+        t.lay(C((470, 640), (492, 566), (560, 540), (640, 566), (700, 548), (764, 580), (780, 680), (600, 720)), ROSE, inside=m)
+        t.line([(632, 572), (650, 612), (654, 640)], [5, 8, 3], DEEP, inside=m)
+    low = [[(400, 536), (470, 612), (575, 664), (690, 680), (784, 640)], [(424, 496), (494, 566), (590, 618), (690, 632), (764, 594)]] if wide else [
+        [(350, 486), (440, 542), (560, 578), (690, 566), (800, 510)], [(350, 446), (430, 486), (550, 526), (680, 534), (800, 482)]]
+    teeth(t, *low, 8, m, gaps=(5, 6), jag=-.05, seed=8)
     t.line([(312, 336), (330, 306), (368, 298)], [4, 11, 4])
     # The nose.
     t.lay(C((776, 338, 1), (812, 316), (850, 332), (872, 372), (852, 408), (812, 404), (786, 378)), HOLE)
@@ -287,9 +305,9 @@ def visage(t, T, small=False):
     """What he has painted on his papers: himself, as badly as he can. A thick brush, the colour laid beside its lines. About 480 wide round (0, 0), looking right."""
     rnd = np.random.default_rng(4)
     head_ = C((-196, 10), (-178, -90), (-96, -146), (10, -142), (76, -92), (110, -40), (190, -28), (236, 10), (226, 84), (150, 136), (20, 168), (-110, 146), (-180, 90))
-    snout = C((86, -62), (160, -56), (232, -34), (262, 14), (246, 78), (176, 124), (92, 134), (70, 60, 1), (104, 30, 1), (64, -4, 1))
+    snout = C((86, -62), (160, -56), (232, -34), (262, 14), (246, 78), (176, 124), (96, 136, 1), (70, 74), (62, 4))
     ear_ = curve([(-176, -78), (-232, -130), (-226, -206), (-164, -238, 1), (-150, -190, 1), (-122, -202, 1), (-112, -164, 1), (-78, -160, 1), (-70, -122), (-110, -80)], 10)
-    crest_ = np.array([(-74, -120), (-92, -226), (-44, -168), (-22, -252), (14, -170), (54, -230), (56, -150), (98, -176), (72, -84)])
+    crest_ = np.array([(-72, -118), (-22, -252), (14, -170), (54, -230), (56, -150), (98, -176), (72, -84)])
     off = np.array([0, 0]) if small else np.array([9, -8])
     w = 15 if small else 13
 
@@ -353,28 +371,49 @@ def ragged(pts, step, deep, seed):
     return np.array(out)
 
 
-def face(px=400, flip=False):
+def rounded(p):
+    """A sheet of 640 x 640 laid round a barrel of a body: its edges bow outwards, what is near them is pressed together."""
+    p = np.asarray(p, float)
+    n = np.maximum(1, np.ceil(np.linalg.norm(np.roll(p, -1, 0) - p, axis=1) / 14)).astype(int)
+    p = np.concatenate([a + (b - a) * (np.arange(m) / m)[:, None] for a, b, m in zip(p, np.roll(p, -1, 0), n)])
+    u, v = (p[:, 0] - 320) / 285 * .92, (p[:, 1] - 310) / 240 * .86
+    return np.stack([320 + 285 / .82 * np.sin(u) * np.cos(v * .50), 310 + 240 / .80 * np.sin(v) * np.cos(u * .56)], 1)
+
+
+def face(px=400, flip=False, on=False):
     """What he pastes on them: a sheet of paper torn off by hand, his face painted on it, paste running out under it, one corner coming off.
-    `flip`: he looks to the left on it."""
+    `flip`: he looks to the left on it; `on`: it lies round somebody's side, whose shadow side darkens it too."""
     k = 1.6
-    M = (lambda p: np.array([640, 0]) + np.array(p, float)[:, :2] * (-1, 1)) if flip else (lambda p: np.array(p, float)[:, :2])
+    bow = rounded if on else (lambda p: p)
+    M = (lambda p: np.array([640, 0]) + bow(np.array(p, float)[:, :2]) * (-1, 1)) if flip else (lambda p: bow(np.array(p, float)[:, :2]))
     t = Sheet(640, 640, k=k)
     # Paste: under the lower edge it runs down, at the upper one the brush went over.
     t.lay([M(C((x - w, 470), (x + w, 470), (x + w * .9, y - w), (x + w * .6, y), (x, y + w * .5), (x - w * .8, y - 4), (x - w * .8, y - 40))) for x, y, w in ((150, 588, 17), (232, 556, 13), (404, 604, 19), (470, 566, 12))], PASTE)
     t.lay(M(np.array([(36, 100), (180, 58), (330, 70), (300, 110), (90, 150), (54, 200), (24, 190)])), PASTE)
+    if on:      # the brush went over more than the sheet covers: under two of its edges, and where the corner came off
+        t.lay(M(C((420, 60), (520, 48), (612, 70), (640, 180), (622, 300), (596, 330), (560, 200), (440, 120))), PASTE)
+        t.lay(M(C((30, 420), (24, 520), (60, 566), (180, 552), (320, 556), (460, 548), (480, 500), (300, 480), (100, 440))), PASTE)
     paper = ragged([(56, 108), (470, 78), (598, 210), (590, 512), (330, 524), (44, 536)], 26, 8, 3)
     inner = ragged([(74, 126), (462, 96), (580, 214), (572, 494), (330, 506), (62, 516)], 30, 7, 8)
+    if on:
+        t.lay(grownpoly(M(paper), 5), HOLE)
     t.lay(M(paper), "fff8e8")
     keep = t.cover(M(paper))
     t.lay(M(inner), SHEET, keep=True)
     # It was folded once: one half lies in the shade.
     t.plane(M(np.array([(0, 0), (300, 0), (316, 640), (0, 640)])), (.93, .90, .93), inside=keep)
     draw = Sheet(640, 640, k=k)
-    visage(draw, lambda p: M(turned(np.array([q[:2] for q in p], float) * .97, -4, to=(302, 318))))
+    visage(draw, lambda p: M(turned(np.array([q[:2] for q in p], float) * (.88 if on else .97), -4, to=(298, 326) if on else (302, 318))))
     im = t.done(5, 6, side=9, shade=.16)
     d = draw.picture()
     d.putalpha(Image.fromarray((np.asarray(d, np.float32)[..., 3] * keep).astype(np.uint8)))
     im.alpha_composite(d)
+    if on:
+        # His round side turns away from the lamp: a bow of shade along the lower and the back edge.
+        m = keep * (1 - t.cover(M(oval(236 if flip else 404, 214, 336, 292))))
+        q = np.asarray(im, np.float32).copy()
+        q[..., :3] *= 1 - m[..., None] * (1 - np.array((.66, .60, .74), np.float32))
+        im = Image.fromarray(q.astype(np.uint8), "RGBA")
     # The corner: it comes off, rolls over and shows its back, and its shadow lies on the sheet.
     c = Sheet(640, 640, k=k)
     sh = Image.fromarray((c.cover(M(C((452, 74, 1), (604, 214, 1), (560, 262), (470, 280), (416, 232), (420, 150)))) * keep * 95).astype(np.uint8))
@@ -410,7 +449,7 @@ def hero(k=1.5, size=(1200, 1200), pose=None):
                 leg(t, 366)
             else:
                 if p in ("head", "crest"):
-                    t.way = (.89, 440, 560, 4, -16)
+                    t.way = (.89, 440, 560, 4, -16, 0)
                 globals()[p](t)
             KEPT[p, k] = t.done(4 if p == "papers" else 6, pin=(*SHOULDER, 74, *ELBOW) if p == "arm" else None)
         im = KEPT[p, k]
@@ -418,6 +457,97 @@ def hero(k=1.5, size=(1200, 1200), pose=None):
         if turn:
             im = im.convert("RGBa").rotate(-turn, Image.BICUBIC, center=(x * k, y * k)).convert("RGBA")
         out.alpha_composite(im)
+    return out
+
+
+# --- bent double: the same hero, when it has worked --------------------------------------------------------------------
+
+def bent_tail(t):
+    t.lay(strip([(300, 800), (206, 800), (138, 742), (124, 660)], [56, 60, 58, 50]), PINK)
+    t.lay(np.concatenate([curve(tufts([(96, 690), (54, 610), (70, 520), (150, 470)], 4, 38, .5, (.7, 1.1)), 5, closed=False),
+                          curve([(150, 470), (196, 540), (190, 630), (158, 690), (96, 690)], 6, closed=False)]), VIOLET)
+
+
+def bent_leg(t, far=False):
+    """Knees knocking together, feet apart."""
+    way, x = ([(480, 800), (508, 874), (566, 950)], 566) if far else ([(340, 800), (368, 884), (290, 950)], 290)
+    t.lay(strip(way, [112, 100, 82]), PINK)
+    t.lay(C((x - 48, 926, 1), (x + 38, 922, 1), (x + 76, 946), (x + 92, 976), (x + 86, 1000, 1), (x - 50, 1000, 1)), PAW)
+    for dx in (42, 66):
+        t.line([(x + dx, 972), (x + dx + 3, 1000)], [5, 7])
+    if far:
+        t.plane([np.array([(400, 780), (700, 780), (700, 1010), (400, 1010)])], (.76, .70, .82))
+
+
+def bent_body(t):
+    coat = np.concatenate([curve([(212, 838), (206, 740), (256, 640), (366, 580), (500, 566), (620, 620), (664, 720), (628, 800), (590, 858)], 10, closed=False),
+                           np.array([(544, 914), (494, 850), (436, 920), (380, 850), (314, 906), (278, 832)])])
+    t.lay(coat, PLUM)
+    keep = t.cover(coat)
+    t.plane(C((180, 600), (290, 600), (300, 730), (420, 830), (560, 870), (560, 960), (180, 940)), inside=keep)
+    t.lay(strip([(196, 730), (300, 752), (440, 796), (640, 806)], [48] * 4), HOLE, inside=t.a.copy())
+
+
+def bent_mane(t):
+    t.lay(np.concatenate([curve(tufts([(250, 730), (236, 620), (300, 510), (400, 420), (520, 340)], 5, 66, -.55, (.7, 1, 1.1)), 6, closed=False),
+                          curve([(520, 340), (680, 420), (700, 620), (560, 690), (420, 640), (330, 660), (250, 730)], 8, closed=False)]), VIOLET)
+
+
+def bent_far(t):
+    """His left arm points at the one who gets it."""
+    up, fore = strip([(600, 740), (690, 800), (780, 836)], [88, 88, 84]), strip([(770, 834), (860, 850), (950, 838)], [76, 72, 60])
+    t.lay(fore, PINK)
+    t.lay(up, PLUM)
+    t.lay(turned(np.array([(-15, -52), (15, -50), (15, 50), (-15, 52)]), 14, to=(790, 838)), VIOLET)
+    t.plane([fore, up], (.76, .70, .82))
+    x, y = 972, 836
+    t.lay(C((x - 36, y - 32), (x + 4, y - 46), (x + 34, y - 38), (x + 110, y - 42), (x + 124, y - 26), (x + 108, y - 12), (x + 44, y - 8, 1), (x + 50, y + 8), (x + 34, y + 20, 1), (x + 36, y + 36), (x + 6, y + 46), (x - 34, y + 30)), PAW)
+    t.line([(x + 4, y - 6), (x + 44, y - 9)], [4, 7])
+    t.line([(x, y + 20), (x + 34, y + 20)], [4, 6])
+
+
+def bent_near(t):
+    """His right one holds his belly."""
+    fore = [strip([(372, 836), (464, 862), (560, 822)], [98, 92, 74]), oval(372, 836, 50, 50)]
+    t.lay(fore, PINK)
+    keep = t.cover(fore)
+    for x, y, rx, ry in ((452, 872, 18, 13), (508, 838, 12, 9)):
+        t.lay(oval(x, y, rx, ry, wob=.1, seed=int(x)), DEEP, inside=keep)
+    t.lay([strip([(440, 676), (384, 752), (368, 826)], [116, 114, 108]), oval(440, 676, 58, 58)], PLUM)
+    t.lay(turned(np.array([(-62, -17), (62, -16), (60, 17), (-62, 16)]), -4, to=(376, 832)), VIOLET)
+    x, y = 592, 800
+    t.lay(C((x - 48, y - 12), (x - 26, y - 44), (x + 8, y - 60), (x + 28, y - 52), (x + 24, y - 34, 1), (x + 50, y - 36), (x + 58, y - 20), (x + 38, y - 8, 1), (x + 60, y), (x + 60, y + 18), (x + 34, y + 20, 1), (x + 42, y + 36), (x + 26, y + 48),
+            (x - 14, y + 48), (x - 44, y + 36)), PAW)
+    for dy, a in ((-33, 0), (-8, 4), (20, 0)):
+        t.line([(x + a - 2, y + dy + 4), (x + a + 32, y + dy)], [4, 7])
+
+
+def drop(x, y, size, turn=0):
+    """A tear, its point at the top."""
+    return turned(np.array(C((0, -1.5, 1), (.62, -.1), (.78, .55), (0, 1.1), (-.78, .55), (-.62, -.1)))[:, :2] * size, turn, to=(x, y))
+
+
+def bent_head(t):
+    head(t, True)
+    t.lay(drop(530, 352, 40, -6), TEAR)
+    t.lay([drop(728, 176, 42, 38), drop(832, 236, 32, 62)], TEAR)
+
+
+BENT = ("bent_tail", "bent_far", "far_leg", "near_leg", "bent_body", "bent_mane", "crest", "bent_head", "bent_near")
+
+
+def laughing(k=1.5, size=(1200, 1200)):
+    """Bent double with laughter, his soles at y = 1000 as before."""
+    out = Image.new("RGBA", (round(size[0] * k), round(size[1] * k)))
+    for p in BENT:
+        t = Sheet(*size, k=k)
+        if p.endswith("leg"):
+            bent_leg(t, p == "far_leg")
+        else:
+            if p in ("crest", "bent_head"):
+                t.way = (.89, 440, 560, 150, 128, -8)
+            globals()[p](t)
+        out.alpha_composite(t.done(6, pin=(440, 676, 74, 368, 826) if p == "bent_near" else None))
     return out
 
 
@@ -569,6 +699,13 @@ def dust(on, x, y, size, seed=1, way=-90, lean=0):
     on.alpha_composite(im, (max(0, x), max(0, y)), (max(0, -x), max(0, -y)))
 
 
+def puff(on, x, y, size, seed=1, way=-90):
+    """The same dust with the ink round it that everything else has."""
+    im = Image.new("RGBA", on.size)
+    dust(im, x, y, size, seed, way)
+    on.alpha_composite(rimmed_on(im, 3))
+
+
 def blow(on, x, y, r, n=7, turn=0, seed=1):
     """Where a blow lands: a star with straight sides, no two points as long, in the dust's pale colours."""
     rnd = np.random.default_rng(seed)
@@ -634,8 +771,8 @@ def bang(x, y, turn=0, size=1.0):
 GREEN, LILAC, SOLE, MAW = "7d9a3e", "7450bf", "35313c", "1d1730"
 
 
-def small(kind, mouth=False, legs=()):
-    """A Sprout or a Tadpole as the game has it, on a bigger table. `mouth`: torn wide open, to bite; `legs`: its own short legs thrown out, each
+def small(kind, mouth=False, legs=(), dazed=False):
+    """A Sprout or a Tadpole as the game has it, on a bigger table. `mouth`: torn wide open, to bite; `dazed`: its eyes two crosses; `legs`: its own short legs thrown out, each
     (where it leaves the body, where its foot is), in px of its picture."""
     im = art(f"mini_cut_{kind}")
     a = 200
@@ -666,7 +803,37 @@ def small(kind, mouth=False, legs=()):
         for x, y, w, h in ((82, 536, 40, 74), (150, 524, 38, 58), (222, 534, 44, 84), (124, 792, 36, -62), (232, 786, 40, -70)):
             t.lay(z([(x - w / 2, y), (x + w / 2, y), (x + 2, y + h)]), "fff3da")
         on.alpha_composite(t.picture())
+    if dazed:
+        t = Sheet(*on.size, k=1)
+        for x, y, r in ((92, 484, 58), (284, 484, 82)):
+            t.lay(oval(x + a + r * .2, y + a - r * .3, r * 1.4, r * 1.3), skin, inside=(np.asarray(im.getchannel("A").crop((-a, -a, im.width + a, im.height + a)), np.float32) / 255 > .5) * 1.0)
+            t.lay(oval(x + a, y + a, r + 10, r + 10), "1a1322")
+            t.lay(oval(x + a, y + a, r, r), "fff3da")
+            t.lay([turned(np.array([(-r * .8, -13), (r * .8, -13), (r * .8, 13), (-r * .8, 13)]), g, to=(x + a, y + a)) for g in (75, -15)], "1a1322")
+        on.alpha_composite(t.picture())
     return on
+
+
+def dropped():
+    """His brush as it lies on the ground, in a splash of its paste."""
+    t = Sheet(700, 420, k=1.5)
+    t.lay(C((330, 250), (396, 214), (470, 226), (560, 196), (640, 240), (690, 270), (640, 320), (560, 312), (500, 344), (420, 316), (350, 306)), PASTE)
+    t.plane(C((330, 262), (420, 296), (500, 316), (560, 290), (690, 280), (640, 330), (480, 356), (340, 320)), (.80, .84, .88), inside=t.cover(np.array([(0, 0), (700, 0), (700, 420), (0, 420)])))
+    b = Sheet(700, 420, k=1.5)
+    brush(b, (190, 232), 96, drip=False)
+    im = t.done()
+    im.alpha_composite(b.done())
+    return im
+
+
+def sheet_down():
+    """One of his papers on the ground, seen from the side."""
+    t = Sheet(400, 300, k=2)
+    G = lambda p: (turned(np.array([q[:2] for q in p], float), -14) * (1, .52)) @ np.array([[1, 0], [-.35, 1]]) + (200, 150)
+    p = np.array([(-150, -170), (146, -166), (152, 6), (144, 166), (-60, 160), (-154, 170), (-146, 10)])
+    t.lay(G(p), SHEET)
+    visage(t, lambda p: G(np.array([q[:2] for q in p], float) * .56 + (-14, 0)), small=True)
+    return t.done(4)
 
 
 def grownpoly(p, d):
@@ -676,17 +843,101 @@ def grownpoly(p, d):
     return wider(p if way > 0 else p[::-1], d) if len(a) else p
 
 
-def startled(boar):
-    """The Boar with his eye torn open: he does not know what he has done to them."""
-    t = Sheet(*boar.size, k=1)
-    x, y = 1156, 486
-    t.lay(oval(x, y, 78, 80), "1a1322")
-    t.lay(oval(x, y, 66, 68), "ffd04f")
-    t.lay(oval(x + 14, y + 4, 15, 27), "1a1322")
-    t.lay(turned(np.array([(-92, -84), (-20, -118), (70, -104), (92, -70), (10, -78), (-84, -46)], float), -14, to=(x, y)), "2e3850")
-    im = boar.copy()
-    im.alpha_composite(t.picture())
-    return im
+def reared(t):
+    """The Boar pulled off his feet: up on his hind legs, the forelegs in the air, the mouth torn open. His own shapes (climb_foes.py, boar), put anew."""
+    from climb_foes import Put, along, blob, horn, eye, tufts, TAN
+    S, R, K = ["2e3850", "435271", "5f7294", "8799b7"], ["6e2434", "a8413f"], "2a2138"
+    P = Put(t, on_body)
+    H = Put(t, on_head)
+
+    def leg(part, hip, foot, c, w=1.0, flat=False):
+        """From the hip to the hoof, however it is thrown. `flat`: the hoof stands on the ground."""
+        t.part = part
+        hip, foot = np.array(hip, float), np.array(foot, float)
+        d = foot - hip
+        turn, top = math.degrees(math.atan2(d[1], d[0])) - 90, np.linalg.norm(d) + 40
+        L = lambda p: turned(np.array(p, float), turn, to=foot)
+        t.lay(L(blob([(-46 * w, 44 - top), (-24 * w, 6 - top), (24 * w, 6 - top), (46 * w, 44 - top), (36 * w, -72), (25, -20, 1), (-25, -20, 1), (-36 * w, -72)])), S[c])
+        t.lay(turned(np.array([(-27, -30), (27, -30), (35, 0), (6, 0), (1, -16), (-4, 0), (-33, 0)], float), 0 if flat else turn, to=foot), K, shade=.36, drop=2)
+    leg("far hind leg", (250, 300), (318, 462), 0, 1.1, True)
+    leg("far fore leg", (500, 206), (640, 268), 0, 1.0)
+    t.part = "tail"
+    t.lay(strip([tuple(on_body([(92, 240)])[0]), (18, 290), TAIL], [24, 15, 12]), S[1])
+    t.part = "body"
+    q, _, _ = along([(84, 226), (128, 164), (226, 122), (346, 92), (466, 74), (566, 104)])
+    d = np.gradient(q, axis=0)
+    for n, L, c, off in ((10, 112, R[0], .0), (9, 90, R[1], .05)):
+        ps = []
+        for i in range(n):
+            u = (i + .5) / n * .95 + off
+            j = int(min(u, 1) * (len(q) - 1))
+            k = .40 + .72 * min(1, u * 1.15)
+            ps.append(turned(curve([(-32 * k, 26, 1), (-24 * k, -L * k * .38), (-14 * k, -L * k, 1), (14 * k, -L * k * .36), (32 * k, 26, 1)], 6), math.degrees(math.atan2(d[j][1], d[j][0])) - 10, to=q[j]))
+        P.lay(ps, c)
+    P.lay(blob([(70, 290), (84, 214), (138, 156), (232, 122), (350, 94), (470, 76), (566, 108), (614, 196), (606, 290), (548, 366), (430, 396), (300, 392), (180, 386), (92, 350)]), S[1])
+    P.lay(blob([(84, 318)] + tufts([(120, 312), (260, 322), (400, 322), (520, 308)], 7, 20, .30) + [(560, 322), (548, 366), (430, 396), (300, 392), (180, 386), (92, 350)]), S[0], shade=0)
+    P.lay(blob([(508, 84), (578, 128), (610, 214), (596, 300), (530, 360)] + tufts([(452, 384), (356, 352), (300, 268), (306, 184), (372, 104)], 6, 40, .30)), S[2])
+    leg("near hind leg", (146, 300), (62, 470), 1, 1.38, True)
+    leg("near fore leg", (420, 238), (520, 414), 2, 1.18)
+    t.part = "head"
+    # The far ear, pulled long by the one who hangs on it.
+    H.lay(strip([(608, 172), (656, 126), (700, 98), EAR], [104, 88, 58, 34]), S[1])
+    H.lay(strip([(628, 158), (664, 124), (704, 98), (728, 86)], [44, 44, 28, 8]), R[0], shade=0)
+    # The lower jaw hangs down, the mouth between them, then the head over both.
+    H.lay(blob([(560, 330), (584, 416), (636, 462), (690, 474), (728, 456), (736, 430), (700, 420), (656, 404), (626, 368), (620, 330)]), S[3])
+    H.lay(blob([(604, 340, 1), (660, 346), (728, 344, 1), (734, 400), (722, 436), (686, 440), (640, 416)]), "1a1322")
+    H.lay(blob([(632, 398), (664, 390), (704, 402), (718, 430), (686, 438), (650, 424)]), "b8485e", shade=0)
+    for x in (650, 676):
+        H.lay(np.array([(x - 10, 344), (x + 10, 344), (x + 1, 368)]), "f3e3c4", shade=0)
+    cheek = tufts([(596, 392), (538, 350), (514, 286), (512, 224), (540, 160)], 5, 36, .30)
+    H.lay(blob([(738, 346), (690, 356), (640, 350), (612, 366)] + cheek + [(590, 130), (640, 142), (678, 190), (708, 240), (738, 268), (748, 320)]), S[3])
+    H.lay(blob([(572, 194), (536, 150), (530, 80, 1), (580, 98), (616, 136), (614, 180)]), S[2])
+    H.lay(blob([(576, 176), (553, 140), (546, 104, 1), (576, 120), (597, 148)]), R[0], shade=0)
+    # An eye as wide as it goes, the brow far above it.
+    H.lay(oval(636, 226, 40, 42), "ffd04f")
+    H.lay(oval(644, 228, 7, 12), "1a1322", shade=0)
+    H.lay(turned(blob([(-44, 4, 1), (-30, -14), (4, -22), (34, -12), (46, 8, 1), (6, -2)]), 14, to=(642, 176)), S[0], shade=0)
+    H.lay(blob([(676, 262), (712, 252), (742, 266), (754, 306), (746, 346), (708, 352), (676, 344), (662, 308)]), S[2])
+    H.lay(turned(oval(0, 0, 25, 47), 7, to=(740, 304)), "9c4450")
+    for y in (284, 322):
+        H.lay(turned(oval(0, 0, 7.5, 11), 7, to=(744, y)), "5a2234", shade=0)
+    horn(H, [(668, 452), (708, 430), (724, 386), (706, 322)], [42, 36, 25, 3], TAN, bands=0)
+
+
+REAR, EAR, TAIL = -23, (752, 76), (-44, 360)     # how far he is up, degrees; the tip of his far ear in his head's own px, the end of his tail in the scene's
+
+
+def on_body(p):
+    """From a spot of the Boar as he stands to where it is now: turned up about his hind legs, and pressed together from both ends."""
+    return turned((np.asarray(p, float)[:, :2] - (160, 330)) * (.92, 1.07), REAR, to=(160, 322))
+
+
+def on_head(p):
+    """The same for his head, which is thrown back a little more and not pressed."""
+    return turned(np.asarray(p, float)[:, :2], REAR - 6, at=(560, 230), to=on_body([(560, 230)])[0])
+
+
+def mobbed(on, x0, foot, high, wide=4):
+    """The Boar reared up, looking left, 0 of his drawing at x0. Gives back the way from a spot of his drawing to the scene. `high`: when he stands."""
+    import climb_foes
+    z = high / 478
+    climb_foes.FOES["boar_reared"] = dict(tall=230, draw=reared, field=(-160, -260, 860, 520))
+    tables, box, scale, _ = climb_foes.laid("boar_reared")
+    # Every piece throws its short hard shadow on what lies under it, as the game does it.
+    out = Image.new("RGBA", (tables[0][2].shape[1], tables[0][2].shape[0]))
+    d = round(9 * scale)
+    for _, c, a in tables:
+        q = np.asarray(out, np.float32) / 255
+        q[..., :3] *= 1 - (climb_foes.moved(a, d) * (1 - a) * .40)[..., None] * (1 - ink("2a1a4a"))
+        out = Image.fromarray((q * 255 + .5).astype(np.uint8), "RGBA")
+        out.alpha_composite(Image.fromarray((np.dstack([np.clip(c, 0, 1), np.clip(a, 0, 1)]) * 255 + .5).astype(np.uint8), "RGBA"))
+    k = z / scale
+    out = out.convert("RGBa").resize((round(out.width * k), round(out.height * k)), Image.LANCZOS).convert("RGBA")
+    x, y = round(x0 - box[2] * z), round(foot - (470 - box[1]) * z)
+    here = Image.new("RGBA", on.size)
+    here.alpha_composite(out, (max(0, x), max(0, y)), (max(0, -x), max(0, -y)))
+    on.alpha_composite(rimmed_on(here, wide))
+    return lambda p: (x0 - p[0] * z, foot - (470 - p[1]) * z)
 
 
 def mini(on, kind, x, y, high, turn=0, flip=False, wide=1.0, **how):
@@ -699,7 +950,7 @@ def mini(on, kind, x, y, high, turn=0, flip=False, wide=1.0, **how):
 
 def trick():
     boar = art("mon_cut_thornback_boar")
-    sheet = face(800, True)
+    sheet = face(800, True, True)
     W = Image.new("RGBA", (1600, 800))
     high = 306
     Z = high / 951
@@ -711,50 +962,36 @@ def trick():
     a = wood(800, 800, 600, 1.3, 2, 1.5)
     B = on_boar(524, 648 - high / 2, 0)
     stand(a, boar, 524, 648, high, flip=True, wide=4)
-    put(a, sheet, *B(822, 452), 5, .262)
+    put(a, sheet, *B(776, 484), 5, .262)
     stand(a, hero(1.5, pose={"arm": -3, "head": -4}), 138, 650, 268, wide=3.8)
     for q, x, y, h, f in (("sprout", 330, 742, 90, True), ("tadpole", 470, 744, 70, False), ("sprout", 610, 742, 88, False), ("tadpole", 726, 700, 68, False)):
         stand(a, art(f"mini_cut_{q}"), x, y, h, flip=f)
     strokes(a, bang(330, 640, -6, 1) + bang(622, 640, 8, 1))
     W.paste(a, (0, 0))
-    # Right: they are all on him.
+    # Right: they are all on him, and he is off his feet.
     b = wood(800, 800, 600, 1.3, 7, 1.5)
     low = Image.new("L", b.size)
-    ImageDraw.Draw(low).ellipse([280, 628, 760, 690], fill=100)
+    ImageDraw.Draw(low).ellipse([420, 632, 700, 688], fill=100)
     b.paste((36, 22, 34, 255), (0, 0), low)
-    c, turn = (520, 500), 7
-    B = on_boar(*c, turn)
-    dust(b, 400, 380, 62, 3, -130, 50)
-    dust(b, 712, 452, 62, 5, -55, 50)
-    dust(b, 560, 372, 52, 8, -90, 40)
-    # one comes down on his back head first
-    mini(b, "tadpole", 578, 296, 82, -52, mouth=True)
-    put(b, rimmed(to_high(startled(boar), high), 4), *c, turn, flip=True)
-    put(b, sheet, *B(822, 452), 5 + turn, .262)
-    x, y = B(1120, 318)                                                                      # both feet on his ear
-    blow(b, x - 6, y - 12, 34, 8, 12, 3)
-    mini(b, "sprout", x - 14, y - 82, 98, 14, True, .95, legs=[((250, 830), (190, 1040)), ((430, 830), (480, 1040))])
-    x, y = B(60, 660)
-    mini(b, "tadpole", x + 26, y + 2, 82, 14, mouth=True)                                    # bites his tail
-    x, y = B(420, 260)
-    mini(b, "sprout", x + 24, y - 20, 98, -34, mouth=True)                                   # bites his back
-    x, y = B(250, 520)
-    blow(b, x, y, 36, 7, 40, 5)
-    mini(b, "sprout", x + 84, y - 26, 96, 66, legs=[((230, 830), (170, 1060)), ((420, 830), (400, 1090))])       # both feet into his side
-    dust(b, 352, 690, 66, 11, -140, 50)
-    dust(b, 716, 684, 66, 6, -40, -50)
-    x, y = B(300, 760)
-    mini(b, "sprout", x - 66, y + 52, 94, -8, True, mouth=True)                              # bites his leg
-    x, y = B(930, 800)
-    blow(b, x - 26, y - 6, 28, 7, 5, 8)
-    mini(b, "tadpole", x + 6, y + 58, 80, 34, legs=[((160, 760), (70, 880))])                # butts his chin from below
-    dust(b, 492, 722, 46, 2, -120, 60)
-    dust(b, 656, 722, 46, 9, -60, -50)
-    # two fly off again
-    mini(b, "tadpole", 724, 236, 74, 140)
-    mini(b, "sprout", 300, 256, 80, -120)
-    strokes(b, speed(692, 284, -52) + speed(334, 304, -122, 30))
-    stand(b, hero(1.5, pose={"arm": 1, "head": -13}), 138, 652, 268, turn=-4, wide=3.8)
+    puff(b, 452, 664, 30, 3, -150)
+    puff(b, 716, 668, 34, 5, -30)
+    B = mobbed(b, 680, 662, high)
+    put(b, sheet, *B(on_body([(372, 246)])[0]), 4 - REAR, .262)
+    x, y = B(on_head([EAR])[0])
+    mini(b, "sprout", x - 28, y - 22, 92, 30, True, mouth=True)                              # hangs on his ear
+    x, y = B(on_head([(530, 80)])[0])
+    blow(b, x, y, 34, 8, 12, 3)
+    mini(b, "tadpole", x + 20, y - 60, 84, 10, legs=[((420, 800), (330, 1040)), ((800, 800), (800, 1060))])      # jumps on his head
+    x, y = B(on_body([(76, 226)])[0])
+    blow(b, x - 6, y + 2, 38, 8, 40, 5)
+    mini(b, "sprout", x + 66, y - 32, 92, 62, legs=[((230, 830), (150, 1120)), ((420, 830), (420, 1150))])       # both feet into his behind
+    x, y = B(TAIL)
+    mini(b, "tadpole", x + 28, y + 22, 84, 62, mouth=True)                                   # bites his tail
+    mini(b, "sprout", 722, 232, 90, 150, dazed=True)                                         # flies off again
+    strokes(b, speed(686, 290, -58))
+    put(b, dropped(), 392, 722, 0, .268 / 1.5)
+    put(b, sheet_down(), 268, 730, 0, .268 / 2)
+    stand(b, laughing(), 140, 690, 214, wide=3.8)
     W.paste(b, (800, 0))
     ImageDraw.Draw(W).rectangle([796, 0, 803, 800], fill=INK + (255,))
     words(W, "He pastes his face on", 400, 26)

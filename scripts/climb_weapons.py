@@ -155,6 +155,7 @@ def parted(kind, soft):
 
 IRON = {"lip": (164, 168, 186), "lit": (112, 114, 133), "mild": (88, 89, 108), "iron": (72, 72, 90), "dim": (54, 53, 69), "deep": (38, 35, 49)}
 BAND = (206, 210, 224)     # the lip of the one on the road
+BEATEN = {"lit": (201, 205, 221), "steel": (139, 143, 163), "dim": (96, 98, 118)}     # where somebody hit it: gone bright
 TEETH = {"tip": (232, 234, 242), "lit": (184, 188, 204), "iron": (136, 139, 157), "dim": (92, 93, 112)}
 WOOD = {"lit": (214, 154, 92), "wood": (178, 116, 62), "dim": (130, 79, 43), "cut": (232, 190, 134)}
 
@@ -233,78 +234,38 @@ def stroke(points, wide, end=None):
     return left + oval(*points[-1], end / 2, end / 2, a, a - 180, 12) + right[::-1] + oval(*points[0], wide / 2, wide / 2, b, b - 180, 12)
 
 
-def around(*shapes):
-    """The skin round some shapes."""
-    from climb_measure import hull
-    return hull([(round(x, 2), round(y, 2)) for s in shapes for x, y in s])
-
-
-def bumped(points, dents):
-    """An outline with dents: (where, how wide, how deep), each a flat blow from outside, `where` in degrees round its middle."""
-    cx, cy = (sum(p[i] for p in points) / len(points) for i in (0, 1))
-    out = []
-    for x, y in points:
-        a = math.degrees(math.atan2(y - cy, x - cx))
-        r = 1.0
-        for at, wide, deep in dents:
-            d = abs((a - at + 180) % 360 - 180) / wide
-            r -= deep * max(0, 1 - d * d) if d < 1 else 0
-        out.append((cx + (x - cx) * r, cy + (y - cy) * r))
-    return out
-
-
 def somebody(c, x, y, size, squeeze, on, hollow, turn=-7):
-    """The dent somebody left in the iron who ran into it: a round head with a leaf on it, as the Sprouts have. No line goes round it: it is light on one rim
-    and shade on the other. The eyes are two folds, the mouth stands open with three bad teeth. `hollow`: seen from the side he came from; from the other
-    one it stands out. The light is up on the right. Laid when all lines are drawn (`only` of the pan), or each of its steps would get one."""
+    """The dent somebody left in the iron who ran into it: a round head with a leaf on it, as the Sprouts have. The iron is beaten bright there, so that one
+    sees him from far away; his eyes are pressed shut, the mouth stands open with two bad teeth. `hollow`: seen from the side he came from; from the other
+    one he stands out. The light is up on the right. Laid when all lines are drawn (`only` of the pan), or each of its steps would get one."""
     s, o = math.sin(math.radians(turn)), math.cos(math.radians(turn))
-    ink, deep, dim, lit, lip = (26, 19, 34), IRON["deep"], IRON["dim"], IRON["lit"], IRON["lip"]
+    ink = (26, 19, 34)
 
     def at(points, dx=0, dy=0):
         """In px of the head's half; `dx`, `dy` in the picture, after its turn."""
         return [(x + ((px * o - py * s) * squeeze + dx) * size, y + (px * s + py * o + dy) * size) for px, py in points]
 
-    def crease(points, wide, dark=ink, bright=lit):
-        """A fold: thick in its middle, sharp at both ends, with the light on the far side of it."""
-        p = curve(points, shut=False)
-        n = len(p) - 1
-        side = [[], []]
-        for i, (px, py) in enumerate(p):
-            a, b = p[max(0, i - 1)], p[min(n, i + 1)]
-            d = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
-            w = wide / 2 * math.sin(math.pi * (.06 + .88 * i / n)) ** .7
-            for q, way in zip(side, (1, -1)):
-                q.append((px - way * (b[1] - a[1]) / d * w, py + way * (b[0] - a[0]) / d * w))
-        shape = side[0] + side[1][::-1]
-        k = 1 if hollow else -1
-        c.lay(at(shape, -.055 * k, .065 * k), bright, on)
-        c.lay(at(shape), dark, on)
-
     # Squashed: wider than high, flat where his forehead met the iron, one cheek pushed out.
     face = curve([(-.10, -.66), (.34, -.64), (.76, -.46), (1.02, -.06), (1.04, .34), (.80, .70), (.38, .86), (-.10, .88), (-.60, .82), (-.98, .56), (-1.10, .16), (-.96, -.26), (-.58, -.54)])
-    top = curve([(-.15, -.58), (-.34, -.84), (-.33, -1.14), (-.04, -1.36), (.36, -1.42), (.31, -1.12), (.17, -.84), (.13, -.58)])
-    both = lambda dx=0, dy=0: ImageChops.lighter(c.mask(at(face, dx, dy)), c.mask(at(top, dx, dy)))
-    whole, floor = both(), IRON["dim" if hollow else "mild"]
-    # The bent edge up on the right, then the hollow with its shade there and its light down on the left (or the other way round).
-    c.lay(both(.045, -.045), lip if hollow else lit, on)
-    if not hollow:
-        c.lay(both(-.075, .075), deep, on)
-    c.lay(whole, floor, on)
-    c.lay(whole, deep if hollow else lit, on, without=[both(-.13, .13)])
-    c.lay(whole, (138, 140, 160) if hollow else IRON["iron"], on, without=[both(.10, -.10)])
-    # The leaf is one crease that runs into the head.
-    crease([(.27, -1.32), (.05, -1.10), (-.05, -.86), (-.02, -.46)], .11)
-    # Eyes shut tight, one fold each, the left one squeezed more; a wrinkle beside it.
-    crease([(-.84, -.20), (-.62, -.02), (-.38, .02), (-.16, -.12)], .17)
-    crease([(-.92, .02), (-.76, .13), (-.62, .15)], .08)
-    crease([(.88, -.22), (.68, -.09), (.44, -.08), (.21, -.20)], .15)
-    # His mouth is torn open, its corners down: it hurt.
-    mouth = [(-.60, .66), (-.50, .40), (-.18, .22), (.20, .20), (.52, .32), (.70, .54), (.48, .68), (.06, .72), (-.34, .78)]
+    leaf = curve([(-.02, -.50), (-.08, -.68), (-.28, -.86), (-.33, -1.12), (-.14, -1.34), (.20, -1.42), (.58, -1.47), (.53, -1.14), (.38, -.86), (.22, -.68), (.24, -.50)])
+    # Head and leaf are one blow. In a hollow the shade lies up on the right and its bent edge shines down on the left; where he stands out it is the other way round.
     k = 1 if hollow else -1
-    c.lay(at(curve(mouth), -.06 * k, .07 * k), lit, on)
-    m = c.lay(at(curve(mouth)), ink, on)
-    for bad in ([(-.42, .16), (-.12, .10), (-.12, .47), (-.29, .52)], [(.24, .10), (.44, .14), (.42, .40), (.27, .39)], [(.02, .90), (.02, .58), (.21, .55), (.28, .90)]):
-        c.lay(at(bad), lip, m)
+    both = lambda dx=0, dy=0: ImageChops.lighter(c.mask(at(face, dx, dy)), c.mask(at(leaf, dx, dy)))
+    c.lay(both(.07 * k, -.07 * k), IRON["deep"], on)
+    c.lay(both(-.05 * k, .05 * k), BEATEN["lit"], on)
+    whole = c.lay(both(), BEATEN["steel"], on)
+    for shape, over in ((leaf, [c.mask(at(face))]), (face, [])):
+        c.lay(at(shape), BEATEN["dim"], whole, without=[c.mask(at(shape, -.13 * k, .13 * k))] + over)
+    c.lay(at(stroke(curve([(.12, -.66), (.08, -.86), (.25, -1.20)], shut=False), .09, .05)), ink, on)
+    # Eyes pressed shut, > <, the left one more.
+    for eye in ([(-.78, -.28), (-.30, -.05), (-.74, .16)], [(.74, -.30), (.30, -.07), (.72, .11)]):
+        c.lay(at(stroke(eye[:2], .15, .17)), ink, on)
+        c.lay(at(stroke(eye[1:], .17, .15)), ink, on)
+    # His mouth is torn open, its corners down: it hurt.
+    mouth = curve([(-.62, .68), (-.50, .40), (-.18, .24), (.20, .22), (.52, .34), (.70, .58), (.46, .68), (.06, .70), (-.34, .78)])
+    m = c.lay(at(mouth), ink, on)
+    for bad in ([(-.38, .10), (-.08, .10), (-.09, .48), (-.30, .52)], [(.22, .10), (.46, .14), (.43, .46), (.25, .44)]):
+        c.lay(at(bad), BEATEN["lit"], m)
 
 
 def handle(c, root, end, way, pale=False):
@@ -326,33 +287,36 @@ def pan(k=2, bottom=False, up=False, long=316, only=False):
     ry, rx, way = 200, 172, -1 if up else 1
     top, low = -ry - 8 - (long if up else 0), ry + 8 + (0 if up else long)
     c = Cut((-rx - 22, top, rx + 40, low), k)
+    # Its bottom is the rim's own form, a little smaller and pushed back to the right; its outline is one smooth curve round both.
+    base = lambda less=0: oval(31, 0, 166 - less, 190 - less)
+    skin = lambda less=0: oval(12.5, 0, 184.5 - less, ry - less)
     if only:
         if bottom:
-            somebody(c, 46, 28, 108, .92, c.mask(oval(46, 0, 130, 153)), True)
+            somebody(c, 36, 36, 115, .92, c.mask(base(16)), True)
         else:
-            somebody(c, 30, 28, 108, .92, c.mask(oval(30, 4, 131, 152)), False)
+            somebody(c, 28, 33, 109, .92, c.mask(oval(30, 4, 131, 152)), False)
         return c
-    dents = [(-38, 15, .045), (152, 13, .05)]
-    lip = bumped(oval(0, 0, rx, ry), dents)
+    lip = oval(0, 0, rx, ry)
     eye = handle(c, ry, ry + long, way, bottom)
     if not bottom:
-        c.lay(around(lip, oval(44, 0, 150, 176)), IRON["dim"])
-        c.lay(lip, IRON["lip"])
-        inner = c.lay(bumped(oval(1, 0, rx - 17, ry - 19), dents), IRON["iron"])
+        whole = c.lay(skin(), IRON["dim"])
+        c.lay(lip, IRON["lip"], whole)
+        edge = oval(1, 0, rx - 17, ry - 19)
+        inner = c.lay(edge, IRON["iron"])
         # Its wall: the light lies in it at the lower left, the shade under its upper edge.
         c.lay([(1, 0)] + oval(1, 0, 400, 400, 78, 196, 30), IRON["lit"], inner)
         c.lay([(1, 0)] + oval(1, 0, 400, 400, 196, 352, 30), IRON["deep"], inner)
         c.lay(oval(30, 4, 134, 155), IRON["iron"], inner)
-        c.line(bumped(oval(1, 0, rx - 17, ry - 19), dents), 6)
+        c.line(edge, 6)
         c.line(oval(30, 4, 134, 155), 3.5, inner)
     else:
-        # Its lip is a pale band all along the side away from us, or the pan sinks into a dark road.
-        c.lay(around(lip, oval(44, 0, 150, 176)), BAND)
-        wall = c.lay(around(bumped(oval(15, 0, rx - 15, ry - 21), dents), oval(46, 0, 148, 170)), IRON["mild"])
-        c.lay([(44, 0)] + oval(44, 0, 400, 400, 212, 330, 30), IRON["lit"], wall)
-        base = c.lay(oval(46, 0, 148, 172), IRON["lip"])
-        c.lay(oval(46, 0, 133, 156), IRON["iron"], base)
-        c.line(oval(46, 0, 148, 172), 6)
+        # Its lip is a pale band, everywhere as wide, all along the side away from us, or the pan sinks into a dark road.
+        whole = c.lay(skin(), BAND)
+        wall = c.lay(skin(15), IRON["mild"])
+        c.lay([(31, 0)] + oval(31, 0, 400, 400, 212, 330, 30), IRON["lit"], wall)
+        c.lay(base(), IRON["lip"], whole)
+        c.lay(base(13), IRON["iron"])
+        c.line(base(), 6, whole)
     c.hole(eye)
     return c
 
