@@ -6,7 +6,8 @@ namespace Drakepg
     /// <summary>
     /// Somebody of the town goes to another place, through the air and slow enough to be followed (2026-12-24, his "I just pressed swap now, don't know
     /// what I did even"): out of the tree's blossom to the road, from the road to his work at the trunk, or one place on in the row. He belongs to
-    /// his new place from the first moment, this only says how far from it he still is: whatever else moves him goes on.
+    /// his new place from the first moment, this only says how far from it he still is: whatever else moves him goes on, and is set (RoadHero.Off) before
+    /// this takes its step.
     /// </summary>
     internal sealed class RoadTownFlight
     {
@@ -40,7 +41,7 @@ namespace Drakepg
         void Put(float u)
         {
             float s = MaskClimbScreen.Smooth(0, 1, u);
-            Of.Off = off * (1 - s);
+            Of.Off = Vector2.Lerp(off, Of.Off, s);
             Of.Big = Mathf.Lerp(small, big, s);
             Of.Air = air * (1 - u * u) + 4 * high * u * (1 - u);
         }

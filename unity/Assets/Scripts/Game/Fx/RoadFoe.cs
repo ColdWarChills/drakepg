@@ -56,7 +56,7 @@ namespace Drakepg
             Fig = Figure.Create(world, Feet.x, Feet.y, new Look { Shape = "blob", Color = 0x6a8a4a, Accent = 0xf2e6c8, Art = new List<string> { Of.Of.Art } }, small ? 1 : -1);
             Fig.SetScale((float)Of.Of.Tall / Mathf.Max(1, Fig.TopY));
             Fig.SetLight(Color.white);
-            // It throws its own shape as a shadow, not the soft round one.
+            // The road's own flat spot lies under it, not the soft round one.
             foreach (var r in Fig.Renderers) if (r != null && r.name == "shadow") { r.enabled = false; round = r; }
             shade = MaskClimbScreen.MakeShade(world, "foe");
             Step(0, true);
@@ -207,7 +207,7 @@ namespace Drakepg
                 if (Of.Big) tint = Color.Lerp(tint, new Color(1.9f, 1.55f, 1.2f, 1), (rams ? 1 : raise) * (.35f + .25f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
                 if (frost > 0) tint = Color.Lerp(tint, new Color(.60f, .88f, 1.32f, 1) * (1 + .5f * bright), .8f * frost);
                 Tint(tint);
-                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, x, floor);
+                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, x, floor, 0, 0);
             }
             Shade(1);
         }
@@ -216,11 +216,8 @@ namespace Drakepg
         {
             var body = Fig.Body;
             if (body == null) return;
-            var at = Design.FromWorld(body.transform.position);
-            var k = body.transform.lossyScale * Design.PixelsPerUnit;
-            // It begins a little behind the feet, or whoever is tall hovers.
-            float back = Tall * .045f;
-            MaskClimbScreen.LayShade(shade, body.sprite, Feet - new Vector2(0, back), Feet.y - back - at.y, k.x, k.y, Tall, .62f * strength, RoadStage.Hard, RoadStage.Fall);
+            // How far its feet are off the road: thrown, leaping or in its step.
+            RoadHero.Oval(shade, Feet.x, Feet.y, (float)Of.Wide * (small ? 2.8f : Of.Of.Boss ? 1.6f : 2.2f), Lift, strength);
         }
 
         // The whole figure in the pale of the card's back for a blink.

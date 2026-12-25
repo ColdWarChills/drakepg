@@ -29,6 +29,7 @@ ART = str(HERE.parent / 'src' / 'assets' / 'art') + '/'
 BOOK = HERE.parent / 'unity' / 'Assets' / 'Resources' / 'Data' / 'foes.json'
 HIGH, PAD = 960, 5
 CREAM, DARK = 'fbf1dc', '1d1530'
+LINE = 2.8          # the dark line round a figure, px of the road (RoadBody.Border)
 TAN, TAN2 = 'd8b98a', 'b08a5c'
 
 
@@ -43,6 +44,7 @@ class Sheet(Table):
         self.s, self.box, self.turn, self.only = scale / k, box, turn, only
         super().__init__((box[2] - box[0]) * self.s, (box[3] - box[1]) * self.s, k)
         self.part, self.parts = 'body', []
+        self.dark = np.zeros((self.H, self.W), np.float32)
 
     def mask(self, shape, pad=12):
         x0, y0, x1, _ = self.box
@@ -56,11 +58,21 @@ class Sheet(Table):
             m = np.where(grown(whole & (m <= .5), 2), np.maximum(m, soft), m)
         return m, x, y
 
-    def lay(self, shape, colour, **kw):
+    def lay(self, shape, colour, shade=.42, drop=2.6, soft=0, lip=0, under=0, **kw):
+        """Flat and with nothing round it: lines are found where one colour ends (inkd). The shadow it throws has a hard edge and is kept apart in
+        `dark` until the lines are there, or it would get lines of its own."""
         if self.part not in self.parts:
             self.parts.append(self.part)
-        if self.only is None or self.only == self.part:
-            super().lay(shape, colour, **kw)
+        if self.only is not None and self.only != self.part:
+            return
+        m, x, y = super().lay(shape, colour, shade=0, drop=drop, lip=0, under=0, **kw) or (None, 0, 0)
+        if m is None:
+            return
+        s = np.s_[y:y + m.shape[0], x:x + m.shape[1]]
+        d = max(1, round(drop * self.k * .9))
+        sh = np.zeros_like(m)
+        sh[d:, :-d] = m[:-d, d:]
+        self.dark[s] = np.maximum(self.dark[s], sh * shade) * (1 - m)
 
     def cover(self, shape):
         """The shape as a mask of the whole table, to keep other sheets inside it."""
@@ -286,14 +298,13 @@ def thornheart(t):
     t.part = 'far arm'
     for x, y, a, L in ((306, 176, 38, 62), (344, 214, 58, 56)):
         claw(t, x, y, a, L, 28)
-    t.lay([strip([(262, 204), (330, 236), (366, 296), (376, 362)], [80, 78, 72, 62]), oval(264, 206, 40, 40)] + fringe([(364, 247), (396, 332)], 3, 42, 25, 126), G[1])
-    t.lay(leafy(46, 25, 376, 368, 11, 27, 17, rnd, core=.82, bare=56), G[2], shade=.40, drop=2.6)
+    t.lay([strip([(262, 204), (330, 236), (366, 296), (376, 362)], [80, 78, 72, 62]), oval(264, 206, 40, 40)] + fringe([(364, 247), (396, 332)], 2, 50, 34, 126), G[1])
+    t.lay(leafy(46, 25, 376, 368, 8, 32, 25, rnd, core=.82, bare=56), G[2], shade=.40, drop=2.6)
     fist(t, 378, 394, 82, 62, G[3], G[3])
-    # The body: heaps of leaves, one on the other, lighter to the middle, and in the middle a hollow.
+    # The body: three heaps of big leaves, one on the other, lighter to the middle, and in the middle a hollow.
     t.part = 'body'
     claw(t, 98, 160, -30, 62, 28)
-    for rx, ry, dx, dy, c, n, big, wide in ((142, 158, -4, 0, G[0], 24, 58, 31), (118, 130, 4, 6, G[1], 20, 50, 29), (92, 100, 14, 12, G[2], 16, 43, 27),
-                                            (66, 70, 24, 16, G[3], 13, 35, 23)):
+    for rx, ry, dx, dy, c, n, big, wide in ((144, 158, -4, 0, G[0], 14, 82, 56), (112, 122, 6, 8, G[1], 11, 68, 52), (74, 80, 24, 16, G[2], 9, 50, 42)):
         t.lay(leafy(rx, ry, 186 + dx, 286 + dy, n, big, wide, rnd, core=.86, jit=4), c, shade=.44, drop=4.2, lip=.13)
     hx, hy = 216, 306
     t.lay(oval(hx, hy, 41, 45, n=70), '0f2036', shade=0, lip=0, under=0)
@@ -307,18 +318,16 @@ def thornheart(t):
     # The near arm.
     t.part = 'near arm'
     claw(t, 66, 208, -58, 52, 28)
-    t.lay([strip([(104, 214), (66, 284), (74, 388)], [84, 78, 70]), oval(104, 214, 42, 42)] + fringe([(40, 262), (38, 360)], 3, 36, 22, 218), G[1], shade=.44, drop=4.2, lip=.14)
-    t.lay(leafy(64, 50, 102, 216, 14, 38, 24, rnd, core=.84, jit=4), G[2], shade=.42, drop=3.4, lip=.14)
-    t.lay(leafy(42, 30, 106, 212, 10, 30, 20, rnd, core=.84, jit=4), G[3], shade=.38, drop=2.6, lip=.15)
-    t.lay(leafy(48, 27, 74, 396, 12, 28, 18, rnd, core=.82, bare=56), G[2], shade=.40, drop=2.8)
+    t.lay([strip([(104, 214), (66, 284), (74, 388)], [84, 78, 70]), oval(104, 214, 42, 42)] + fringe([(40, 262), (38, 360)], 2, 46, 32, 218), G[1], shade=.44, drop=4.2, lip=.14)
+    t.lay(leafy(66, 54, 102, 214, 9, 50, 40, rnd, core=.84, jit=4), G[2], shade=.42, drop=3.4, lip=.14)
+    t.lay(leafy(48, 27, 74, 396, 8, 33, 26, rnd, core=.82, bare=56), G[2], shade=.40, drop=2.8)
     fist(t, 76, 424, 92, 68, G[3], G[3])
     # The head.
     t.part = 'head'
     x = 232
     horn(t, [(x - 44, 98), (x - 82, 76), (x - 102, 44), (x - 96, 6)], [46, 36, 22, 3])
     horn(t, [(x + 42, 98), (x + 80, 76), (x + 100, 44), (x + 94, 6)], [46, 36, 22, 3])
-    t.lay(leafy(94, 80, x - 2, 120, 19, 42, 24, rnd, core=.84, jit=3), G[1], shade=.46, drop=4, lip=.14)
-    t.lay(leafy(74, 60, x + 2, 124, 16, 30, 19, rnd, core=.84, jit=3), G[2], shade=.38, drop=2.6, lip=.14)
+    t.lay(leafy(96, 82, x - 2, 120, 12, 56, 42, rnd, core=.84, jit=3), G[1], shade=.46, drop=4, lip=.14)
     x += 4
     t.lay([blob([(x - 54, 110), (x - 38, 84), (x, 76), (x + 38, 84), (x + 54, 110), (x + 48, 144), (x, 158), (x - 48, 144)])] +
           [turned(leaf(L, 22, .04)[0], 180 + a, to=(x + dx, 140)) for dx, L, a in ((-40, 42, 16), (-21, 56, 8), (0, 64, 0), (21, 56, -8), (40, 42, -16))],
@@ -356,10 +365,13 @@ def bogmother(t):
     t.lay(oval(121, 42, 10, 8), CREAM, shade=0, lip=0, under=0)
     t.lay(oval(148, 35, 8, 6.5), CREAM, shade=0, lip=0, under=0)
     # Its back, sheet on sheet; the last one is its face.
-    for x, rx, ry, c in ((216, 210, 180, S[0]), (234, 193, 174, S[1]), (252, 175, 167, S[2]), (271, 156, 160, S[3])):
+    for x, rx, ry, c in ((216, 210, 180, S[1]), (262, 166, 164, S[3])):
         t.lay(oval(x, 250, rx, ry, n=120), c, shade=.46, drop=4.2, lip=.15)
-    keep = t.cover(oval(271, 250, 156, 160, n=120))
-    for x, y, rx, ry, c in ((306, 340, 146, 108, O[0]), (320, 350, 118, 82, O[1]), (336, 356, 84, 54, O[2])):
+    # Warts on it, big ones and few.
+    for x, y, r in ((62, 216, 17), (44, 270, 12), (84, 318, 20), (66, 372, 11)):
+        t.lay(oval(x, y, r, r * .92, n=40), S[3], shade=.30, drop=2, lip=.2)
+    keep = t.cover(oval(262, 250, 166, 164, n=120))
+    for x, y, rx, ry, c in ((306, 340, 146, 108, O[0]), (326, 350, 112, 78, O[2])):
         t.lay(oval(x, y, rx, ry, n=90), c, shade=.34, drop=3.4, lip=.14, inside=keep)
     # The lip.
     line = [(142, 326), (166, 284), (224, 250), (306, 235), (388, 250), (430, 292)]
@@ -380,9 +392,8 @@ def bogmother(t):
             p = q[int((i + .5) / n * (len(q) - 1))]
             ps.append(turned(leaf(L * rnd.uniform(.85, 1.2), wide, 0)[0], 180 + (p[0] - 235) * -.16 + rnd.uniform(-6, 6), to=p))
         return sum(([p] if isinstance(p, np.ndarray) else p for p in ps), [])
-    t.lay(moss([(80, 142), (142, 92), (236, 68), (328, 82), (398, 134)], [10, 42, 50, 42, 10], 12, 52, 32), M[0], shade=.46, drop=3.8, lip=.14)
-    t.lay(moss([(112, 110), (164, 80), (238, 62), (314, 72), (366, 104)], [8, 34, 42, 34, 8], 9, 38, 29), M[1], shade=.40, drop=3, lip=.15)
-    t.lay(moss([(158, 82), (200, 64), (250, 56), (298, 66)], [8, 26, 26, 8], 5, 27, 24), M[2], shade=.36, drop=2.4, lip=.16)
+    t.lay(moss([(80, 142), (142, 92), (236, 68), (328, 82), (398, 134)], [10, 42, 50, 42, 10], 8, 60, 46), M[0], shade=.46, drop=3.8, lip=.14)
+    t.lay(moss([(112, 110), (164, 80), (238, 62), (314, 72), (366, 104)], [8, 34, 42, 34, 8], 6, 42, 42), M[2], shade=.40, drop=3, lip=.15)
 
 
 def mossling(t):
@@ -728,8 +739,26 @@ FOES = {
 
 # --- From the table to the pictures ---
 
+def inkd(c, a, name, dark=None):
+    """The last thing that is done to a figure or to one of its parts: its ink (climb_flat.py, inky), as wide on the road for all of them, wider on
+    the two giants. Done before the picture is turned back: the shade lies at the lower left on the road."""
+    from climb_flat import inky
+    tall = FOES[name]['tall'] if name in FOES else SMALL[name][1]
+    k = HIGH / tall
+    im = Image.fromarray(np.dstack([(np.clip(c, 0, 1) * 255 + .5).astype('uint8'), (np.clip(a, 0, 1) * 255 + .5).astype('uint8')]), 'RGBA')
+    big = 1.75 if tall > 400 else 1
+    q = np.asarray(inky(im, 1.35 * k * big, 1.25 * k * big, max(3.4, tall * .024) * k, lit=1.6 * k * big, light=.20, least=14,
+                              lo=9 if big == 1 else 3.5, hi=26 if big == 1 else 10), np.float32) / 255
+    c = q[..., :3]
+    if dark is not None:
+        c = c * (1 - dark[..., None] * (1 - ink('2a1a4a')))
+    # What is not solid is the soft edge or nothing: it takes the ink's colour.
+    return np.where((a > .5)[..., None], c, ink('1a1322')), a
+
+
 def laid(name, px=HIGH, room=14):
-    """Every part of one figure drawn whole on a table of its own, all of them of one size, and where on that the figure's picture lies."""
+    """Every part of one figure drawn whole on a table of its own, all of them of one size, and where on that the figure's picture lies. The shadow a
+    part throws on what lies under it is not in its picture: the game draws it, hard, wherever the part is just then (PaperMonster.Shade)."""
     f = FOES[name]
     k = px / f['tall']
     rough = Sheet((-80, -60, 1560, 560), f['tall'], .5, px)
@@ -745,26 +774,7 @@ def laid(name, px=HIGH, room=14):
     for part in rough.parts:
         t = Sheet(box, f['tall'], scale, px, only=part)
         f['draw'](t)
-        c, a = t.c, t.a
-        if low is not None and part not in f.get('flat', ()):
-            # Its own short shadow goes along with it, but only over parts that lie under it: the rim is cut round everything there is.
-            d = max(1, round(3 * k * .72))
-            joint, pin, pull, strike, sway = f['joints'].get(part, ('Body', None, 0, 0, 0))
-            # The edge of what lies under it, drawn in a little and soft: there its shadow runs out.
-            under = _blur((~grown(~(low > .5), 3 * k)).astype(np.float32), max(1, round(k * .7)))
-            sh = _blur(moved(a, d), max(1, round(k * .72))) * (1 - a) * .40 * under
-            if pin is not None:
-                # It turns with the part, so it is left out wherever it would come to hang over nothing in one of its poses.
-                px_, py = (box[2] - pin[0]) * scale, (pin[1] - box[1]) * scale
-                flat = Image.fromarray((under * 255).astype('uint8'))
-                more = 1.65 if joint in ('Tail', 'Plume') else 1.4
-                for turn in (pull, strike, sway * more, -sway * more, pull / 2, strike / 2):
-                    co, si = math.cos(math.radians(turn)), math.sin(math.radians(turn))
-                    m = (co, si, px_ - co * px_ - si * py, -si, co, py + si * px_ - co * py)
-                    sh = sh * (np.asarray(flat.transform(flat.size, Image.AFFINE, m, Image.BILINEAR), np.float32) / 255)
-            o = a + sh
-            c = np.where(o[..., None] > 1e-4, (c * a[..., None] + ink('150d25') * sh[..., None]) / np.maximum(o, 1e-4)[..., None], 0)
-            a = o
+        c, a = inkd(t.c, t.a, name, t.dark)
         tables.append((part, c, a))
         low = a if low is None else a + low * (1 - a)
     return tables, box, scale, low
@@ -797,7 +807,7 @@ def one(name, folder):
     k = HIGH / f['tall']
     g = round(5 * k)
     s = np.s_[max(0, ys.min() - PAD - g):ys.max() + PAD + g, max(0, xs.min() - PAD - g):xs.max() + PAD + g]
-    rc, ra = rimmed(c, a, k, 4.5)
+    rc, ra = rimmed(c, a, k, LINE)
     new = image(rc[s], ra[s])
     cx = (a.sum(0) * np.arange(a.shape[1])).sum() / a.sum() - xs.min()
     oa = np.asarray(old, float)[..., 3]
@@ -889,7 +899,7 @@ SMALL = {'sprout': ('mini_climb_sprout@2x', 96, 26, (0, .38, .30, .62)), 'tadpol
 
 
 def small(name):
-    """The two small painted ones stay as they are; only their broad old border is cut off and the same rim as all others have laid round them."""
+    """The two small painted ones: their broad old border is cut off, then they get the flat tones, the ink and the dark line all others have."""
     old, tall, near, spare = SMALL[name]
     q = np.asarray(Image.open(ART + old + '.webp').convert('RGBA'), np.float32)
     # The old border is one flat colour: everything like it that can be reached from outside goes, and a little of the edge under it.
@@ -900,7 +910,7 @@ def small(name):
     free = np.pad(free, 2, constant_values=True)
     body = ~flooded(free, frame(free.shape))[2:-2, 2:-2]
     r = q.shape[0] / 480
-    body = _blur(np.pad((~grown(~body, 1.5 * r)).astype(np.float32), 8), max(1, round(r)))[8:-8, 8:-8]
+    body = _blur(np.pad((~grown(~body, 1.5 * r)).astype(np.float32), 8), max(2, round(2.2 * r)))[8:-8, 8:-8]
     a = np.clip((body - .5) * 2 + .5, 0, 1)
     ys, xs = np.where(a > .5)
     k = HIGH / tall
@@ -910,9 +920,19 @@ def small(name):
     im = bled(Image.fromarray(np.dstack([q[..., :3].astype('uint8') * (a > .02)[..., None], (a * 255 + .5).astype('uint8')])[cut], 'RGBA'))
     size = (round(im.width * s), round(im.height * s))
     rgb, al = (np.asarray(b, np.float32) / 255 for b in (im.convert('RGB').resize(size, Image.LANCZOS), im.getchannel('A').resize(size, Image.LANCZOS)))
-    n = int(12 * k)          # room for the rim, which is first laid wider and then drawn in again
+    n = int(12 * k)          # room for the line round it
     c, a = np.pad(rgb, ((n, n), (n, n), (0, 0))), np.pad(np.clip(al, 0, 1), n)
-    c, a = rimmed(c, a, k, 3.6)
+    # Pressed into flat tones like the heroes, inked, and with its outer line in the picture: the game lays none round these.
+    from climb_flat import piece
+    from climb_papercut import near as far
+    half = lambda v: (v[::2, ::2] + v[1::2, ::2] + v[::2, 1::2] + v[1::2, 1::2]) / 4
+    c, a = c[:c.shape[0] // 2 * 2, :c.shape[1] // 2 * 2], a[:a.shape[0] // 2 * 2, :a.shape[1] // 2 * 2]
+    flat_ = piece(np.dstack([half(c), half(a[..., None])]), .008, 7, 10)
+    c = np.asarray(Image.fromarray((np.clip(flat_, 0, 1) * 255 + .5).astype('uint8'), 'RGB').resize((c.shape[1], c.shape[0]), Image.BICUBIC), np.float32) / 255
+    c, a = inkd(c, a, name)
+    line = LINE * k
+    big = np.clip(line - far(a > .5, int(line + 6)) + .5, 0, 1)
+    c, a = c * a[..., None] + ink('1a1322') * (1 - a[..., None]), a + big * (1 - a)
     ys, xs = np.where(a > .3)
     y0 = ys.max() + 1 + PAD - HIGH
     c, a = c[y0:y0 + HIGH, xs.min() - PAD:xs.max() + 1 + PAD], a[y0:y0 + HIGH, xs.min() - PAD:xs.max() + 1 + PAD]
@@ -923,7 +943,7 @@ def small(name):
 # --- To look at ---
 
 def carded(c, a, r):
-    """The pale border as the game lays it round a jointed figure (MonsterPaper.shader, passes 2 and 3), `r` px wide. `c` times its cover."""
+    """The dark border as the game lays it round a jointed figure (MonsterPaper.shader, passes 2 and 3), `r` px wide. `c` times its cover."""
     def moved_to(q, dx, dy):
         return np.roll(q, (round(dy), round(dx)), (0, 1))
 
@@ -931,7 +951,7 @@ def carded(c, a, r):
         return np.max([q] + [moved_to(q, math.cos(i * math.tau / 14) * r / 2, math.sin(i * math.tau / 14) * r / 2) for i in range(14)], 0)
     big = pushed(pushed(a))
     lies = np.maximum(moved_to(a, .6 * r / 4.6, 2.4 * r / 4.6), moved_to(a, -.6 * r / 4.6, 1.3 * r / 4.6))
-    c = c + ink('f6ead3') * ((1 - .30 * lies) * (1 - a))[..., None]
+    c = c + ink('1a1322') * ((1 - .30 * lies) * (1 - a))[..., None]
     return Image.fromarray(np.dstack([(np.clip(c, 0, 1) * 255 + .5).astype('uint8'), (np.clip(big, 0, 1) * 255 + .5).astype('uint8')]), 'RGBA')
 
 
@@ -976,7 +996,7 @@ def posed(name):
             q = np.asarray(piece.transform((W, H), Image.AFFINE, m, Image.BICUBIC), np.float32) / 255
             c = q[..., :3] + c * (1 - q[..., 3:])
             a = q[..., 3] + a * (1 - q[..., 3])
-        out.append(carded(c, a, 4.5 * 100 * px / FOES[name]['tall']))
+        out.append(carded(c, a, LINE * 100 * px / FOES[name]['tall']))
     return out
 
 
@@ -994,7 +1014,7 @@ def look(folder):
     def shown(im, n, high):
         """At this height, with the game's border if it is one of those that get it: the picture and how far it stands out below the foot line."""
         im = im.convert('RGBa').resize((round(im.width * high * 2 / im.height), high * 2), Image.LANCZOS).convert('RGBA')
-        im, out = flat(im, 4.5 * high * 2 / tall[n]) if n in FOES else (im, 0)
+        im, out = flat(im, LINE * high * 2 / tall[n]) if n in FOES else (im, 0)
         return im.convert('RGBa').resize((im.width // 2, im.height // 2), Image.LANCZOS).convert('RGBA'), out // 2
     # Large, in two rows of pairs.
     page = Image.new('RGB', (2560, 2 * 2 * 400 + 180), dark)
@@ -1025,7 +1045,7 @@ def look(folder):
             page.paste(p, (x, 480 * r + 460 + out - p.height), p)
             x += p.width + 14
     page.save(Path(folder) / 'foes_small.jpg', quality=94)
-    with ProcessPoolExecutor(8) as pool:
+    with ProcessPoolExecutor(6) as pool:
         rows = dict(zip(FOES, pool.map(posed, FOES)))
     strips = []
     for n, r in rows.items():
@@ -1063,7 +1083,7 @@ if __name__ == '__main__':
         look(sys.argv[2])
     else:
         t0 = time.time()
-        with ProcessPoolExecutor(8) as pool:
+        with ProcessPoolExecutor(6) as pool:
             jobs = [pool.submit(made, n) for n in sorted(FOES, key=lambda n: FOES[n]['tall'])] + [pool.submit(small, n) for n in SMALL]
             got = [j.result() for j in jobs]
         book = {}

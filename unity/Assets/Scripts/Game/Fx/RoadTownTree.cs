@@ -9,14 +9,14 @@ namespace Drakepg
 {
     /// <summary>
     /// The great tree in the middle of the town (2026-12-24, his "rebuild the world tree ... just gotta have the direction"): a bare
-    /// trunk at first, torn by the monsters. Every scrap that comes home sticks to it as a leaf: clumps of paper leaves open round
-    /// their own pins, one after the other, in the order of Resources/Data/tree.json (scripts/climb_tree.py), and stay there for
-    /// good. Its crown moves a little in the night wind.
+    /// trunk at first, torn by the monsters (drawn with the town, scripts/climb_day.py). Every scrap that comes home sticks to it as a leaf: clumps of
+    /// leaves open round their own pins, one after the other, in the order of Resources/Data/tree.json (scripts/climb_tree.py), and stay there for
+    /// good. Its crown moves a little in the wind. From two of its boughs hangs the sign that tells how far it is (RoadTownBud).
     /// </summary>
     internal sealed class RoadTownTree
     {
         /// <summary>Behind whoever stands in the town, over the houses: the clumps behind the wood, the wood, those before it.</summary>
-        const int Behind = 3000, Wood = 4000, Before = 5000;
+        const int Shade = -31000, Behind = 3000, Wood = 4000, Chain = 4500, Before = 5000;
         const float OpenTime = .55f;
 
         sealed class Clump
@@ -29,7 +29,8 @@ namespace Drakepg
         }
 
         readonly List<Clump> clumps = new List<Clump>();
-        readonly Transform root;
+        readonly List<SpriteRenderer> chains = new List<SpriteRenderer>();
+        readonly Transform root, shade;
         float time, wind;
         /// <summary>How far it has grown with what is on it now, 0 to 1.</summary>
         public float Grown { get; private set; }
@@ -46,8 +47,26 @@ namespace Drakepg
             var data = JObject.Parse(file.text);
             var foot = RoadTownStage.Tree;
             var wood = data["tree"];
-            float w = (float)wood["w"], h = (float)wood["h"];
+            // The crown was laid out for a bigger tree: its places and its leaves come down to this one.
+            float w = (float)wood["w"], h = (float)wood["h"], k = (float)wood["k"];
             Put(root, bare, Wood, w, h, new Vector2((float)wood["footX"], (float)wood["footY"])).transform.parent.position = Design.World(foot.x, foot.y);
+            // What it throws on the square, wider with every leaf.
+            var dark = Art.Get("ui_tree_shade");
+            if (dark != null)
+            {
+                var d = Put(root, dark, Shade, 560, 130, new Vector2(280, 65));
+                d.color = new Color(1, 1, 1, .30f);
+                shade = d.transform.parent;
+                shade.position = Design.World(foot.x - 46, foot.y + 40);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                var link = Art.Get("ui_town_chain_" + (i + 1));
+                if (link == null) continue;
+                var c = Put(root, link, Chain, 18, i == 0 ? 90 : 54, new Vector2(9, 0));
+                c.transform.parent.position = Design.World(i == 0 ? 502 : 630, i == 0 ? 252 : 288);
+                chains.Add(c);
+            }
             var sprites = new List<(Sprite art, float w, float h, Vector2 pin)>();
             foreach (var s in data["sprites"]) sprites.Add((Art.Get((string)s["key"]), (float)s["w"], (float)s["h"], new Vector2((float)s["pinX"], (float)s["pinY"])));
             int n = 0;
@@ -62,7 +81,7 @@ namespace Drakepg
                 bool flip = c["flip"] != null && c["flip"].Type == JTokenType.Boolean ? (bool)c["flip"] : c["flip"] != null && (int)c["flip"] != 0;
                 var one = new Clump
                 {
-                    Root = r.transform.parent, R = r, Pin = foot + new Vector2((float)c["x"], (float)c["y"]), Size = (float)c["size"], Turn = (float)c["turn"], At = (float)c["at"], Phase = n * 2.4f
+                    Root = r.transform.parent, R = r, Pin = foot + new Vector2((float)c["x"], (float)c["y"]) * k, Size = (float)c["size"] * k, Turn = (float)c["turn"], At = (float)c["at"], Phase = n * 2.4f
                 };
                 // Turned over first, then turned about its pin, as it is laid in the script.
                 one.Root.localScale = new Vector3(flip ? -1 : 1, 1, 1);
@@ -122,24 +141,15 @@ namespace Drakepg
             foreach (var c in clumps) c.Shake = Mathf.Max(c.Shake, much * Mathf.Clamp01(1.2f - Vector2.Distance(c.Pin, at) / 620));
         }
 
-        /// <summary>A clump that hangs low and is open: something may fall out of it (none: the bare crown).</summary>
-        public Vector2 Low(Vector2 near)
-        {
-            var best = new Vector2(near.x, 250);
-            float far = 1e9f;
-            foreach (var c in clumps)
-            {
-                float d = Mathf.Abs(c.Pin.x - near.x) - .6f * c.Pin.y;
-                if (c.Up >= 1 && d < far) { far = d; best = c.Pin; }
-            }
-            return best;
-        }
+        /// <summary>What the sign hangs on is there as long as the sign is.</summary>
+        public float Chains { set { foreach (var c in chains) { c.enabled = value > 0; c.color = new Color(1, 1, 1, value); } } }
 
         public void Step(float dt)
         {
             time += dt;
             wind = .55f + .45f * Mathf.Sin(time * .37f);
             if (goal > Grown) Grown = Mathf.MoveTowards(Grown, goal, dt * Mathf.Max(.10f, (goal - Grown) * 1.6f));
+            if (shade != null) shade.localScale = new Vector3(.35f + .65f * Grown, .35f + .65f * Grown, 1);
             foreach (var c in clumps)
             {
                 if (c.Opens && c.Up < 1) c.Up = Mathf.Min(1, c.Up + dt / OpenTime);

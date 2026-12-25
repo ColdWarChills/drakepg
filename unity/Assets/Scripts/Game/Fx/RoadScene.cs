@@ -118,6 +118,7 @@ namespace Drakepg
         public void Draw(float dt, int seat, float lead)
         {
             foreach (var h in Heroes) h.Step(dt, h.Of.Seat == seat);
+            if (Fight.Boss != null) Stage.Giant((float)Fight.Boss.X, lead, !Fight.Boss.Walking && Fight.Boss.Ice <= 0);
             Stage.Step(dt, lead);
             // New figures are built well before they come into sight, one a frame at most.
             bool built = false;
@@ -215,10 +216,10 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Where a block lies in the row (Ui/RoadRow.cs), stage px; on the heroes' page his single one, under the road (Ui/RoadBlocks.cs).</summary>
+        /// <summary>Where a block lies in the row (Ui/RoadRow.cs), stage px; on the heroes' page his single one, on the board (Ui/RoadSkillSheet.cs).</summary>
         Vector2 Place(int block)
         {
-            var hud = Fight.Yard ? RoadBlocks.Single : new Vector2(216 + 106 * Mathf.Max(0, Fight.IndexOf(block)), 636);
+            var hud = Fight.Yard ? RoadSkillSheet.Single : new Vector2(216 + 106 * Mathf.Max(0, Fight.IndexOf(block)), 636);
             return new Vector2(Stage.Cam + (hud.x - 640) / Stage.Zoom, Stage.Middle + (hud.y - 360) / Stage.Zoom);
         }
 

@@ -17,9 +17,11 @@ namespace Drakepg.Rules
         /// <summary>So many small ones stand there, and one big one so far behind the first of them; the next come once no more than Left stand, so
         /// long after his last block; from so far off.</summary>
         const int Crowd = 9, Left = 3;
-        const double Behind = 170, Next = .8, YardFrom = 760;
+        const double Behind = 50, Next = .8, YardFrom = 760;
         /// <summary>px before him that are seen beside the page: nobody farther off is aimed at or struck. (Everybody in his place stands nearer.)</summary>
         const double YardSees = 560;
+        /// <summary>And Ram runs no farther, his herd aside: he would be gone behind the right board. Everybody who has come stands nearer.</summary>
+        const double YardRuns = 290;
         double room, cast = -9;
 
         public static RoadFight ForYard(int seed = 5)
@@ -70,9 +72,9 @@ namespace Drakepg.Rules
                 // With another bow in the same hand the arrows that stick in somebody stay: they are seen there.
                 if (!same) f.Quills = 0;
             }
-            // Stone's wall is about whoever stands right before him, Ram runs at them, the others strike from afar.
+            // All of them stand near: he is seen from near, between two boards (2026-12-25). Stone's wall is about whoever stands right before him.
             // Into the flames of the lantern they have walked already: those lie right before him.
-            room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : kind == Ram && arm == 0 ? 120 : 160;
+            room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : 60;
             return Stands;
         }
 

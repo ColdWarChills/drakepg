@@ -13,12 +13,7 @@ namespace Drakepg
     internal sealed partial class RoadFx
     {
         const int Thorn = 3, Lightning = 4, Frost = 5, Ram = 8;
-        static readonly long[] Leaves = { 0xabe576, 0x62bd4c, 0x2f7d2d, 0xeaffbc }, Splinters = { 0xffffff, 0xbde5fb, 0x8cc8ee, 0xe2f6ff };
-        // Ram's dust is the ivory of his horns: he may stand beside Fire, and fire is red already.
-        static Color[] horn;
-        static Color[] Horn => horn ??= MaskClimbScreen.Sheets(new long[] { 0x5a2c16, 0xb9743c, 0xf0c486, 0xfff0d0, 0xffffff }, .15f);
-        static Color[] Prickle => MaskClimbScreen.Card(MaskClimbScreen.ThornCard);
-        static Color[] Crystal => MaskClimbScreen.Card(MaskClimbScreen.CrystalCard);
+        static readonly long[] Leaves = { 0x9bd85a, 0x62bd4c, 0x4a9e3a }, Splinters = { 0xd2f3ff, 0xa9dcf8, 0x6cc4f2 };
 
         /// <summary>The skill of one he took in. `at`: where the nearest of them stands, or the edge of the one in front.</summary>
         void Taken(RoadHero h, int size, Vector2 at)
@@ -39,13 +34,13 @@ namespace Drakepg
             if (Armed(f, e, kind)) return;
             if (kind == Ram && size > 0)
             {
-                Raise(PaperShape.Crease, at.x, at.y, 74 + 26 * size, Horn, .30f, Over + 1, 14 + 4 * size, thick: 3, more: new Vector4(.26f, 0), up: .04f, glow: .3f);
+                Mark(Ram, at.x, at.y, 56 + 16 * size, .26f, Over + 1);
                 Sfx.Once("thud", Random.Range(1.05f, 1.25f), .035f);
                 bursts++;
                 return;
             }
             if (kind == Thorn && InBed(f, e)) Pricked(f);
-            if (size == 0) Raise(PaperShape.Star, at.x, at.y, kind == Ram ? 64 : 46, kind == Ram ? Horn : Ream(kind), .22f, Over + 1, turn: Random.Range(-20f, 20f), thick: 2.2f);
+            if (size == 0) Mark(kind, at.x, at.y, kind == Ram ? 50 : 36, .22f, Over + 1);
             Sfx.Once(size > 0 ? "hit" : "paper_light", Random.Range(.95f, 1.15f), .06f);
         }
 
@@ -68,7 +63,7 @@ namespace Drakepg
             rush = new Rush { Of = h, Last = (float)h.Of.Out };
             int big = Mathf.Min(size, 3);
             Dust(h.At.x - 20, h.Floor, 4 + 2 * big);
-            Shed(h.At.x, h.Floor - 14, 3 + 3 * big, -160, 320, clods, false);
+            Shed(h.At.x, h.Floor - 14, 2 + 2 * big, -160, 320, clods, Form.Chip);
             if (size == RoadFight.Round)
             {
                 for (int i = 0; i < 6; i++)
@@ -114,11 +109,11 @@ namespace Drakepg
             {
                 if (rush.Wake == null)
                 {
-                    rush.Wake = Raise(PaperShape.Comet, at.x, at.y - 96, 40 + 11 * big, Horn, 1, Over - 5, 9, thick: 3 + .4f * big, up: .05f, glow: .6f);
+                    rush.Wake = Raise(PaperShape.Brow, at.x, at.y - 96, 74 + 20 * big, RamInk, 1, Over - 5, up: .05f);
                     rush.Wake.Held = true;
-                    rush.Lamp = PaperLight.Hold(at, Light(Ram), .9f + .25f * big, 260 + 90 * big, 90);
+                    rush.Lamp = PaperLight.Hold(at, Light(Ram), .4f + .1f * big, 220 + 70 * big, 90);
                 }
-                rush.Wake.At = at + new Vector2(-6, -96);
+                rush.Wake.At = new Vector2(h.At.x + 122 + 16 * big, h.At.y + 26);
                 rush.Lamp.At = at;
                 if ((rush.Dusty += go) > 96) { rush.Dusty = 0; Dust(at.x - 90, RoadStage.Y(Random.Range(-.5f, .7f)), 4 + big); }
             }
@@ -127,9 +122,10 @@ namespace Drakepg
                 // As far as he goes: there he stamps, and leaps back.
                 rush.Back = true;
                 EndWake();
-                Raise(PaperShape.Crease, at.x + 10, at.y - 60, 120 + 55 * big, Horn, .34f + .05f * big, Over, 18 + 7 * big, thick: 3.4f, more: new Vector4(.24f, 0), glow: .4f);
+                Mark(Ram, at.x + 10, at.y - 60, 92 + 40 * big, .30f + .04f * big, Over);
+                Dust(at.x + 60, at.y + 6, 4 + 3 * big);
                 Shock(at, Ram, big);
-                Shed(at.x + 20, at.y - 16, 4 + 4 * big, 240, 460, clods, false);
+                Shed(at.x + 20, at.y - 16, 3 + 3 * big, 240, 460, clods, Form.Chip);
                 MaskClimbScreen.BlowSound(Ram, big == 3);
                 GameRoot.I.Kick(4 + 3 * big, 3 + 2 * big);
             }
@@ -145,7 +141,7 @@ namespace Drakepg
 
         void EndWake()
         {
-            rush.Wake?.Drop(.12f);
+            rush.Wake?.Drop(.04f);
             rush.Lamp?.Drop();
             rush.Wake = null;
             rush.Lamp = null;
@@ -169,15 +165,15 @@ namespace Drakepg
             bool own = size >= RoadFight.Round;
             int big = Mathf.Min(size, 3), n = 0;
             float far = (float)RoadFight.Far(Thorn, size);
-            CutIn(PaperShape.Tear, at + new Vector2(far * .5f, 0), far, Thorn, .75f + .15f * big, 8 + 3 * big, 0, .10f, .4f);
-            for (float x = 30; x < far; x += own ? 72 : 56, n++)
+            Lay(PaperShape.Torn, at + new Vector2(far * .5f, 0), far, Rooted, .75f + .15f * big, 7 + 2 * big, 0, .10f, .4f);
+            for (float x = 30; x < far; x += own ? 100 : 66, n++)
             {
                 float y = RoadStage.Y(n % 3 == 0 ? -.95f : n % 3 == 1 ? .8f : 0) + 8;
-                Raise(own ? PaperShape.Briar : PaperShape.Thorns, at.x + x + Random.Range(-9f, 9f), y, (own ? 158 : 82 + 24 * big) * Random.Range(.85f, 1.12f), Prickle, .5f + .13f * big + (own ? .5f : 0),
-                    Design.Depth(y) + 3, own ? 5 : 3 + big / 2, wait: .011f * n, thick: 2.6f, up: .11f, down: .24f);
+                Raise(own ? PaperShape.Bramble : PaperShape.Horns, at.x + x + Random.Range(-9f, 9f), y, (own ? 172 : 82 + 24 * big) * Random.Range(.85f, 1.12f), Thorns, .5f + .13f * big + (own ? .5f : 0),
+                    Design.Depth(y) + 3, own ? 5 : 3 + big / 2, wait: .011f * n, up: .11f, down: .24f);
             }
-            PaperLight.Flash(at + new Vector2(far * .3f, 0), Light(Thorn), .8f + .25f * big, 260 + 110 * big, .45f + .1f * big, 80);
-            if (big == 3) PaperLight.RunOut(at, Light(Thorn), 1.1f, 1300, 280, .9f, 40);
+            Glow(at + new Vector2(far * .3f, 0), Light(Thorn), .8f + .25f * big, 260 + 110 * big, .45f + .1f * big, 80);
+            Shed(at.x + far * .4f, at.y - 40, 2 + 2 * big, 120, 480, Leaves, Form.Leaf);
             Sfx.Play("rip", 1.2f - .12f * big);
             GameRoot.I.Kick(0, 2 + 2 * big);
         }
@@ -186,9 +182,9 @@ namespace Drakepg
         public void Healed(RoadHero h, int size)
         {
             int big = Mathf.Min(size, 3);
-            PaperLight.Flash(new Vector2(h.At.x, h.Floor), Light(Thorn), .7f + .2f * big, 170 + 40 * big, .5f, 100);
-            Raise(PaperShape.Crease, h.At.x, h.At.y + 8, 96 + 20 * big, Ream(Thorn), .5f, Behind, 18 + 4 * big, Random.Range(0, 30f), thick: 2.6f, more: new Vector4(.2f, 0), up: .08f, glow: .4f);
-            Shed(h.At.x, h.At.y + 10, 3 + 2 * big, 0, 420, Leaves);
+            Glow(new Vector2(h.At.x, h.Floor), Light(Thorn), .7f + .2f * big, 170 + 40 * big, .5f, 100);
+            Raise(PaperShape.Wreath, h.At.x, h.At.y + 8, 72 + 12 * big, Thorns, .5f, Behind, 5 + big, Random.Range(0, 30f), up: .08f, down: 0, line: 3);
+            Shed(h.At.x, h.At.y + 10, 1 + big, 0, 420, Leaves, Form.Leaf);
             Sfx.Once("heal", 1.15f - .08f * big, .12f);
         }
 
@@ -196,10 +192,10 @@ namespace Drakepg
         public void Risen(RoadHero h)
         {
             var at = new Vector2(h.At.x, h.Floor);
-            Raise(PaperShape.Thorns, at.x, at.y + 8, 132, Prickle, .8f, Design.Depth(at.y) - 2, 6, thick: 2.8f, up: .12f, down: .35f);
-            PaperLight.Flash(at, Light(Thorn), 1.6f, 420, .8f, 120);
-            PaperLight.RunOut(at, Light(Thorn), 1.1f, 1200, 260, .9f, 40);
-            Shed(at.x, at.y - 90, 14, 0, 560, Leaves);
+            Raise(PaperShape.Horns, at.x, at.y + 8, 132, Thorns, .8f, Design.Depth(at.y) - 2, 6, up: .12f, down: .35f);
+            Raise(PaperShape.Wreath, at.x, h.At.y, 130, Thorns, .7f, Behind, 9, up: .08f, down: 0);
+            Glow(at, Light(Thorn), 1.6f, 420, .8f, 120);
+            Shed(at.x, at.y - 90, 10, 0, 560, Leaves, Form.Leaf, 1.2f);
             Sfx.Play("heal", .8f);
             Sfx.Play("levelup", 1.1f);
         }
@@ -211,14 +207,13 @@ namespace Drakepg
             bool own = size >= RoadFight.Round;
             int big = Mathf.Min(size, 3), n = 0;
             float far = Mathf.Min(1300, (float)RoadFight.Far(Frost, size));
-            CutIn(PaperShape.Flake, at + new Vector2(Mathf.Min(380, far * .5f), 0), 120 + 60 * big + (own ? 60 : 0), Frost, 1 + .3f * big, up: .16f, down: .45f, thick: 3.5f);
+            Lay(PaperShape.Patch, at + new Vector2(Mathf.Min(380, far * .5f), 4), 150 + 75 * big + (own ? 70 : 0), Frozen, 1 + .3f * big, up: .16f, down: .45f);
             for (float x = 44; x < far; x += 104, n++)
             {
                 float y = RoadStage.Y(n % 2 == 0 ? -1.3f : 1.15f) + 8;
-                Raise(PaperShape.Crystals, at.x + x + Random.Range(-14f, 14f), y, (52 + 14 * big + (own ? 40 : 0)) * Random.Range(.8f, 1.15f), Crystal, .6f + .2f * big, Design.Depth(y) + 3, 3 + n % 2, wait: .016f * n, thick: 2.6f, up: .11f, down: .3f);
+                Raise(PaperShape.Spikes, at.x + x + Random.Range(-14f, 14f), y, (52 + 14 * big + (own ? 40 : 0)) * Random.Range(.8f, 1.15f), Ices, .6f + .2f * big, Design.Depth(y) + 3, 3 + n % 2, wait: .016f * n, up: .11f, down: .3f, line: 3.4f);
             }
-            PaperLight.Flash(at + new Vector2(far * .3f, 0), Light(Frost), .9f + .25f * big, 280 + 120 * big, .5f + .1f * big, 90);
-            if (big == 3) PaperLight.RunOut(at, Light(Frost), 1.2f, 1400, 300, 1, 40);
+            Glow(at + new Vector2(far * .3f, 0), Light(Frost), .9f + .25f * big, 280 + 120 * big, .5f + .1f * big, 90);
             Sfx.Play("freeze", 1.25f - .13f * big);
             GameRoot.I.Kick(0, 1 + big);
         }
@@ -226,11 +221,13 @@ namespace Drakepg
         // Who stands in ice, by its id, and what stands round it.
         readonly Dictionary<int, (RoadFoe foe, CutPiece ice)> cold = new Dictionary<int, (RoadFoe, CutPiece)>();
 
-        /// <summary>It stands in ice from now on.</summary>
+        /// <summary>It stands in ice from now on: one sees it through the block.</summary>
         public void Iced(RoadFoe f)
         {
             if (!f.Made || cold.ContainsKey(f.Of.Id)) return;
-            var p = Raise(PaperShape.Crystals, f.Feet.x, f.Feet.y + 9, Mathf.Clamp(f.Tall * (f.Of.Of.Tall < 100 ? 1.05f : .8f), 62, 270), Crystal, 1, f.Fig.Order + 5, f.Of.Of.Tall < 100 ? 4 : 6, thick: 2.4f, up: .09f);
+            // A block of ice round all of it, wide enough for its arms; the giant has it up to the chest.
+            float tall = f.Of.Of.Boss ? f.Tall * .8f : f.Tall * 1.14f, wide = Mathf.Max((float)f.Of.Of.Wide * 2, f.Tall * .86f) * 1.18f;
+            var p = Raise(PaperShape.IceBlock, f.Feet.x, f.Feet.y + 7, tall, Ices, 1, f.Fig.Order + 5, wide, up: .09f, line: 3.2f);
             p.Held = true;
             cold[f.Of.Id] = (f, p);
         }
@@ -243,7 +240,7 @@ namespace Drakepg
                 var (f, p) = kv.Value;
                 if (f.Of.Down || f.Of.Ice <= 0 || !f.Made) { gone.Add(kv.Key); continue; }
                 // Before it breaks it trembles.
-                p.At = f.Feet + new Vector2(f.Of.Ice < .35 ? Mathf.Sin(time * 80) * 2 : 0, 9 - f.Lift);
+                p.At = f.Feet + new Vector2(f.Of.Ice < .35 ? Mathf.Sin(time * 80) * 2 : 0, 7 - f.Lift);
                 p.Order = f.Fig.Order + 5;
                 p.Age = Mathf.Min(p.Age, .5f);
             }
@@ -252,7 +249,7 @@ namespace Drakepg
                 var (f, p) = cold[id];
                 p.Drop(.07f);
                 bool small = f.Of.Of.Tall < 100;
-                Shed(p.At.x, p.At.y - p.Size * .4f, small ? 3 : 9, 130, 360, Splinters, false);
+                if (!f.Of.Down) Shed(p.At.x, p.At.y - p.Size * .4f, small ? 1 : 6, 130, 360, Splinters, Form.Shard, small ? .9f : 1.3f);
                 Sfx.Once("shatter", Random.Range(1.35f, 1.6f), .06f);
                 cold.Remove(id);
             }
@@ -266,8 +263,9 @@ namespace Drakepg
             // With his first card it is the splinters one sees (Shards).
             bool bursts = false;
             foreach (var h in fight.Heroes) bursts |= h.Kind == Frost && h.Pick == 1;
-            if (!bursts) Raise(PaperShape.Star, at.x, at.y, small ? 120 : 230, Ream(Frost), .26f, Over + 1, turn: Random.Range(0, 45f), thick: 3, glow: .5f);
-            Shed(at.x, at.y, small ? 6 : 16, 260, 520, Splinters, false);
+            if (!bursts && Joined(PaperShape.Shards, Ices, at.x, at.y, small ? 96 : 180, Over + 1) == null)
+                Noted(Raise(PaperShape.Shards, at.x, at.y, small ? 96 : 180, Ices, .34f, Over + 1, small ? 5 : 8, Random.Range(0, 60f), up: 0, down: .01f, line: 3));
+            Shed(at.x, at.y, small ? 1 : 8, 260, 520, Splinters, Form.Shard, small ? .9f : 1.4f);
             Sfx.Once("shatter", Random.Range(1.1f, 1.35f), .04f);
         }
 
@@ -284,7 +282,7 @@ namespace Drakepg
             {
                 float x = to.x - Random.Range(20f, 130f);
                 Strike(new Vector2(x, -60), to, 21, .012f * jumps);
-                if (jumps++ < 7) CutIn(PaperShape.Tear, new Vector2(to.x, RoadStage.Floor), 170, Lightning, .7f, 8, Random.Range(-26f, 26f), .04f, .3f);
+                if (jumps++ < 7) Lay(PaperShape.Torn, new Vector2(to.x, RoadStage.Floor), 170, Cracked, .7f, 8, Random.Range(-26f, 26f), .04f, .3f);
                 return;
             }
             Strike(jumps == 0 ? new Vector2(wallAt + 44, RoadStage.Floor - 146) : jumpFrom, to, 7.5f + 2.5f * size, .02f * jumps);
@@ -296,8 +294,9 @@ namespace Drakepg
         {
             var d = b - a;
             float len = Mathf.Max(30, d.magnitude);
-            Raise(PaperShape.Bolt, a.x, a.y, len, Ream(Lightning), .26f, Before + 3, thick, Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg, wait, 3.2f, new Vector4(Mathf.Clamp(24 / len, .04f, .16f), 0), .03f, .16f, glow: 1);
-            Raise(PaperShape.Burst, b.x, b.y, 72 + 3.4f * thick, Ream(Lightning), .24f, Before + 4, 8, Random.Range(0, 60f), wait + .02f, 2.6f, new Vector4(0, .74f), .04f, glow: .8f);
+            Raise(PaperShape.Zigzag, a.x, a.y, len, BoltInk, .26f, Before + 3, thick, Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg, wait, new Vector4(Mathf.Clamp(24 / len, .04f, .16f), 0), .03f, .16f);
+            if (Joined(PaperShape.Pow, BoltInk, b.x, b.y, 50 + 2.4f * thick, Before + 4) == null)
+                Noted(Raise(PaperShape.Pow, b.x, b.y, 50 + 2.4f * thick, BoltInk, .24f, Before + 4, 7, Random.Range(0, 60f), wait + .02f, new Vector4(.35f, .66f), down: 0));
         }
 
         /// <summary>The wall has held a heavy blow in the right moment: the sky falls on them.</summary>
@@ -306,9 +305,8 @@ namespace Drakepg
             sky = true;
             jumps = 0;
             var at = new Vector2(wallAt + 40, RoadStage.Floor);
-            Raise(PaperShape.Burst, at.x, at.y - 130, 300, Ream(Lightning), .36f, Behind + 1, 14, Random.Range(0, 60f), thick: 4, more: new Vector4(0, .7f), glow: 1);
-            PaperLight.Flash(at + new Vector2(260, 0), Light(Lightning), 2.1f, 900, .55f, 160);
-            PaperLight.RunOut(at, Light(Lightning), 1.4f, 1600, 320, .8f, 40);
+            Raise(PaperShape.Pow, at.x, at.y - 130, 210, BoltInk, .36f, Behind + 1, 11, Random.Range(0, 60f), more: new Vector4(.35f, .6f), down: 0);
+            Glow(at + new Vector2(260, 0), Light(Lightning), 2, 800, .55f, 160);
             Sfx.Play("explode", .85f);
             Sfx.Play("zap", .8f);
             GameRoot.I.Kick(6, 12);
@@ -333,7 +331,7 @@ namespace Drakepg
                 if (!candles.TryGetValue(w.Id, out var p))
                 {
                     float y = RoadStage.Y(w.Lane) + 3;
-                    candles[w.Id] = p = Raise(PaperShape.Flame, (float)w.X, y, 62, Ream(Fire), 1, Design.Depth(y) + 2, thick: 2.2f, up: .14f);
+                    candles[w.Id] = p = Raise(PaperShape.Tongue, (float)w.X, y, 62, FireInk, 1, Design.Depth(y) + 2, 3, up: .14f);
                     p.Held = true;
                     Sfx.Once("burn", Random.Range(1.3f, 1.6f), .045f);
                 }
@@ -347,15 +345,15 @@ namespace Drakepg
             row ??= PaperLight.Hold(Vector2.zero, Light(Fire), 0, 200, 70);
             row.At = new Vector2((from + to) * .5f, RoadStage.Floor);
             row.Reach = (to - from) * .5f + 190;
-            row.Power = Mathf.Min(1.5f, .7f + .05f * burning.Count);
+            row.Power = Mathf.Min(.7f, .3f + .03f * burning.Count);
         }
 
         /// <summary>One of them has gone up at whoever ran into it.</summary>
         public void Caught(float x, float lane)
         {
             FlameAt(new Vector2(x, RoadStage.Y(lane) + 3), 112, 0, .45f);
-            Raise(PaperShape.Burst, x, RoadStage.Y(lane) - 40, 84, Ream(Fire), .24f, Over + 1, 9, Random.Range(0, 60f), thick: 2.6f, more: new Vector4(0, .6f), glow: .7f);
-            Shed(x, RoadStage.Floor - 40, 2, 120, 420, Embers);
+            Boom(x, RoadStage.Y(lane) - 40, 62, .24f, Over + 1, 8);
+            Shed(x, RoadStage.Floor - 40, 1, 120, 420, Embers, Form.Spark);
             Sfx.Once("fireball", Random.Range(1.5f, 1.8f), .05f);
         }
 
@@ -363,8 +361,8 @@ namespace Drakepg
         void Lit(RoadHero h, int size, Vector2 at)
         {
             var p = h.Lands(size);
-            Raise(PaperShape.Burst, p.x, p.y, 74 + 26 * size, Ream(Fire), .3f, Behind, 8 + 2 * size, Random.Range(0, 60f), more: new Vector4(0, .6f), glow: .7f);
-            PaperLight.RunOut(at, Light(Fire), .8f + .1f * size, 300 + 260 * size, 150, .55f, 20);
+            Boom(p.x, p.y, 50 + 18 * size, .3f, Behind, 7 + size);
+            Glow(at + new Vector2(120, 0), Light(Fire), .8f + .1f * size, 300 + 120 * size, .5f);
             Sfx.Play("fireball", 1.35f - .12f * size);
         }
     }

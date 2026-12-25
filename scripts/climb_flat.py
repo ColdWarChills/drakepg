@@ -6,23 +6,30 @@ They were painted, soft shades, feathers and grain. Here every loose piece of su
 edges: its strong lines stay where they are, everything between them becomes one sheet of one colour. Its shape, its size and its place in the
 picture do not change, so heroes.json (joints, hands) stays right.
 
-  python scripts/climb_flat.py                 all of them, about a minute (then climb_paperblocks.py and unity_art.py)
+  python scripts/climb_flat.py                 all of them and the six heads ui_face_<hero>, about a minute (then climb_paperblocks.py and unity_art.py)
   python scripts/climb_flat.py hero_fire ...   only these
   python scripts/climb_flat.py --into <folder> [key ...]    somewhere else, to look at them first
 
-The painted ones are taken out of the repo as they were before (WAS), never from the folder: pressed twice they would only lose.
+The painted ones are taken out of the repo as they were before (WAS), never from the folder: pressed twice they would only lose, inked twice their
+lines would run together.
+
+Last of all the heroes get their ink (2026-12-25, his "it looks like it's a 5 year old kindergarden project"; `finished`, with the pieces of
+climb_ink.py): a few things drawn on (MORE), dark lines, a hard shade at the lower left. The masks stay flat, they are only read by others.
 """
 import io
+import json
+import math
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / "src" / "assets" / "art"
+BOOK = ROOT / "unity" / "Assets" / "Resources" / "Data" / "heroes.json"
 WAS = "28e358a6"        # the last commit with the painted ones
 HEROES = ["hero_fire", "hero_fire_lantern", "hero_frost", "hero_frost_rod", "hero_ram", "hero_ram_hook", "hero_ranger", "hero_ranger_crossbow",
           "hero_stone", "hero_stone_thunder", "hero_thorn", "hero_thorn_seeds"]
@@ -170,8 +177,9 @@ def strongest(who, n, r, weight, bare=None):
     return lies
 
 
-def piece(q, lam=.010, k=6, merge=11, rimmed=False):
-    """One loose piece. q: its picture, 0 to 1. `rimmed`: it has its pale rim already (the masks)."""
+def piece(q, lam=.010, k=6, merge=11, rimmed=False, holes=True):
+    """One loose piece. q: its picture, 0 to 1. `rimmed`: it has its pale rim already (the masks);
+    `holes`: it has eyes or holes (a weapon has none: its dark wood stays wood)."""
     a = q[..., 3]
     v = lab(calm(filled(q[..., :3], a), lam))
     on = a > .6
@@ -181,13 +189,13 @@ def piece(q, lam=.010, k=6, merge=11, rimmed=False):
     # piece and nearly as dark, is no hole.
     grey = np.hypot(v[..., 1], v[..., 2])
     hole = on & (v[..., 0] < 25) & (grey < 17)
-    if not 40 <= hole.sum() < .25 * on.sum():
+    if not holes or not 40 <= hole.sum() < .25 * on.sum():
         hole[:] = False
     rim = on & (v[..., 0] > 82) & (grey < 24) & (blur((~on).astype(np.float32), 6) > .01) if rimmed else np.zeros_like(on)
     rest = on & ~hole & ~rim
     p = tones(v[rest], k, merge)
     who = ((v[:, :, None] * Z - p[None, None] * Z) ** 2).sum(-1).argmin(-1)
-    dark = (p[:, 0] < 26) & (np.hypot(p[:, 1], p[:, 2]) < 16) & (np.bincount(who[rest], minlength=len(p)) < .25 * on.sum())
+    dark = holes & (p[:, 0] < 26) & (np.hypot(p[:, 1], p[:, 2]) < 16) & (np.bincount(who[rest], minlength=len(p)) < .25 * on.sum())
     for m, is_hole in ((hole, True), (rim, False)):
         if m.any():
             who[m] = len(p)
@@ -216,7 +224,10 @@ def painted(key):
 
 
 def flat(key):
-    q = painted(key)
+    return pressed(painted(key), key)
+
+
+def pressed(q, key):
     H, W = q.shape[:2]
     out = q.copy()
     field, size = islands(np.pad(q[::4, ::4, 3] > .3, 1).astype(int))
@@ -249,9 +260,148 @@ def flat(key):
     return Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype("uint8"), "RGBA")
 
 
+# --- The ink ---
+
+def inky(im, wide, edge, side, shade=.30, lit=0, light=.18, lo=9, hi=26, least=30, pin=None, thin=0):
+    """The picture with its ink, everything in its own px. `wide`: a line where one colour ends inside; `edge`: the line along its own edge, inside it;
+    `side`: how far the hard shade reaches in from the lower left, `lit`: the light from the upper right; `least`: a line shorter than so many of its
+    widths is a crumb and goes. `pin`: (x, y, r, to x, to y): a joint and how far round it the edge fades, on the side away from `to`, so that no line
+    runs across a shoulder. `thin`: what is thinner than so many px keeps its colour (a string)."""
+    from climb_ink import INK, blur as soft, shift, smooth, steps
+    from climb_papercut import near
+    # The lines are found and drawn where one is about four px wide, whatever the picture's own size.
+    s = min(1.0, 4.4 / wide)
+    size = im.size
+    small = im if s == 1 else im.convert("RGBa").resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS).convert("RGBA")
+    air = 6
+    q = np.pad(np.asarray(small, np.float32) / 255, ((air, air), (air, air), (0, 0)))
+    rgb, a = q[..., :3].copy(), q[..., 3]
+    whole = a > .5
+    on = whole.astype(np.float32)
+    plain = filled(rgb, a)
+    rgb = np.where(whole[..., None], rgb, plain)
+    sh = np.zeros_like(on)
+    if shade:
+        d = max(1, round(side * s))
+        sh = smooth(soft(1 - shift(on, d, -d), 2), .40, .60) * on
+        rgb *= 1 - np.array([shade, shade * 1.08, shade * .72], np.float32) * sh[..., None]
+    if lit:
+        d = max(1, round(lit * s))
+        hl = smooth(soft(1 - shift(on, -d, d), 1), .40, .60) * on * (1 - sh)
+        rgb += (1 - rgb) * light * hl[..., None]
+    e = steps(plain, on, lo, hi)
+    line = smooth(soft(e, 2, 2), .34, .60)
+    who, many = islands(line > .4)
+    crumbs = (many < least * 4.4)[who] & (line > .02)
+    # A crumb goes with its soft rim: what is left is what lies within two px of a line that stays.
+    keep = near((line > .4) & ~crumbs, 4) < 2.5
+    line = np.where(keep, line, 0)
+    inside = near(~whole, max(4, int(edge * s + 6)))
+    rim = np.clip(edge * s - inside + 1, 0, 1)
+    if thin:
+        core = inside > thin * s * .5
+        slim = near(core, int(thin * s + 6)) > thin * s * .5 + 2.5
+        slim = soft(slim.astype(np.float32), 2, 1)
+        rim *= 1 - slim
+        line = line * (1 - slim)
+    if pin:
+        px, py, r, tx, ty = [v * s for v in pin]
+        yy, xx = np.mgrid[0:on.shape[0], 0:on.shape[1]].astype(np.float32) - air
+        n = math.hypot(tx - px, ty - py)
+        along = ((xx - px) * (tx - px) + (yy - py) * (ty - py)) / max(n, 1e-6)
+        rim *= np.clip(.12 + (along + r * .15) / (r * .75), .12, 1)
+    ink_ = np.maximum(line * .94, rim)[..., None]
+    dark = np.clip(plain * .13 + INK * .88, 0, 1)
+    rgb = rgb * (1 - ink_) + dark * ink_
+    out = Image.fromarray((np.clip(rgb, 0, 1) * 255 + .5).astype(np.uint8)[air:-air, air:-air], "RGB")
+    if out.size != size:
+        out = out.resize(size, Image.LANCZOS)
+    out = out.convert("RGBA")
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
+# What is drawn on where a piece was one empty sheet, before its lines: px inside the piece, a colour, and for a stroke its width (0: a filled shape).
+CRACK, GOLD, IRON = "1f1a28", "e9ab34", "b9b4bd"
+MORE = {
+    "stone": {"body": [([(262, 88), (240, 112), (254, 136), (232, 168)], CRACK, 6), ([(240, 112), (222, 120)], CRACK, 5), ([(92, 142), (112, 154), (104, 178)], CRACK, 6),
+                       ([(58, 296), (84, 314), (76, 342)], CRACK, 6), ([(300, 300), (282, 322), (292, 346)], CRACK, 6),
+                       ([(176, 214), (236, 214), (238, 276), (176, 278)], GOLD, 0), ([(192, 230), (221, 230), (222, 260), (192, 261)], "4a2a1c", 0)],
+              "leg": [([(66, 96), (82, 118), (70, 138)], CRACK, 6)], "farLeg": [([(66, 96), (82, 118), (70, 138)], CRACK, 6)]},
+    "fire": {"body": [([(62, 14), (118, 18), (150, 212), (82, 212), (82, 150)], "550417", 0), ([(176, 6), (232, 6), (228, 214), (182, 214)], "a5162c", 0),
+                      ([(204, 52), (204, 53)], GOLD, 15), ([(205, 104), (205, 105)], GOLD, 15), ([(205, 156), (205, 157)], GOLD, 15),
+                      ([(322, 92), (296, 150), (300, 206)], "470314", 6), ([(172, 204), (238, 204), (238, 260), (172, 260)], GOLD, 0),
+                      ([(188, 220), (222, 220), (222, 244), (188, 244)], CRACK, 0)],
+             "leg": [([(0, 84), (100, 84), (100, 110), (0, 110)], "c33a22", 0), ([(0, 180), (150, 180), (150, 200), (0, 200)], "3c0716", 0)],
+             "farLeg": [([(0, 84), (100, 84), (100, 110), (0, 110)], "9c2a1c", 0), ([(0, 180), (150, 180), (150, 200), (0, 200)], "30050f", 0)]},
+    "frost": {"leg": [([(0, 104), (96, 96), (96, 126), (72, 118), (48, 134), (26, 120), (0, 134)], "d4f1fd", 0), ([(0, 216), (130, 216), (130, 240), (0, 240)], "20509f", 0)],
+              "farLeg": [([(0, 104), (96, 96), (96, 126), (72, 118), (48, 134), (26, 120), (0, 134)], "a9d6ee", 0), ([(0, 216), (130, 216), (130, 240), (0, 240)], "1a4186", 0)]},
+    "ranger": {"body": [([(x - 13, y - 6), (x, y + 8), (x + 13, y - 6)], "0560ad", 6) for x, y in ((318, 128), (362, 112), (404, 134), (340, 164), (384, 172), (318, 200), (362, 208), (408, 200))] +
+                       [([(388, 226), (438, 220), (444, 278), (392, 282)], GOLD, 0), ([(402, 240), (426, 237), (430, 263), (405, 266)], "3a2018", 0)]},
+    "ram": {"body": [([a, b], "4a2212", 8) for y in (78, 122, 166) for a, b in (((206 + (y - 78) * .2, y), (300 + (y - 78) * .14, y + 24)), ((300 + (y - 78) * .14, y), (206 + (y - 78) * .2, y + 24)))]},
+    "thorn": {},
+}
+
+
+def drawn(im, strokes):
+    """The strokes laid on a piece, kept inside it."""
+    z = 4
+    out = im.convert("RGB")
+    for points, colour, wide in strokes:
+        m = Image.new("L", (im.width * z, im.height * z), 0)
+        d = ImageDraw.Draw(m)
+        p = [((x + .5) * z, (y + .5) * z) for x, y in points]
+        if wide:
+            d.line(p, fill=255, width=round(wide * z), joint="curve")
+            for x, y in (p[0], p[-1]):
+                d.ellipse([x - wide * z / 2, y - wide * z / 2, x + wide * z / 2, y + wide * z / 2], fill=255)
+        else:
+            d.polygon(p, fill=255)
+        out.paste(tuple(int(colour[i:i + 2], 16) for i in (0, 2, 4)), (0, 0), m.resize(im.size, Image.BOX))
+    out = out.convert("RGBA")
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
+def finished(im, key, entry=None):
+    """A hero's flat sheet with everything drawn on and inked, piece by piece: nothing of it moves."""
+    name = key.replace("hero_", "")
+    entry = entry or json.loads(BOOK.read_text(encoding="utf-8"))[name]
+    k = entry["tall"] / 1000
+    out = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    for part, v in entry.items():
+        if not isinstance(v, dict):
+            continue
+        x, y, w, h = v["rect"]
+        q = im.crop((x, y, x + w, y + h))
+        q = drawn(q, MORE.get(name.split("_")[0], {}).get(part, ()))
+        pin = None
+        if part == "arm":
+            px, py = v["pin"][0] - x, v["pin"][1] - y
+            pin = (px, py, 64 * k, v["middle"][0] - x, v["middle"][1] - y)
+        out.paste(inky(q, 6 * k, 5.5 * k, 19 * k, lit=8 * k, pin=pin, thin=11 * k if part == "arm" else 0), (x, y))
+    return out
+
+
+def face(sheet, name):
+    """His head alone with the dark line all round it, for the menus: 420 px square."""
+    from climb_ink import rim
+    x, y, w, h = json.loads(BOOK.read_text(encoding="utf-8"))[name]["head"]["rect"]
+    head = rim(sheet.crop((x - 4, y - 4, x + w + 4, y + h + 4)), 13)
+    side = max(head.size)
+    out = Image.new("RGBA", (side, side), (26, 19, 34, 0))
+    out.paste(head, ((side - head.width) // 2, (side - head.height) // 2))
+    return out.convert("RGBa").resize((420, 420), Image.LANCZOS).convert("RGBA")
+
+
 def make(job):
     key, to = job
     im = flat(key)
+    if key in HEROES:
+        from climb_heroes import bled
+        im = bled(finished(im, key), 6)
+        if key.count("_") == 1:
+            face(im, key[5:]).save(Path(to) / f"ui_face_{key[5:]}@2x.webp", lossless=True, quality=80, method=6)
     im.save(Path(to) / f"{key}@2x.webp", lossless=True, quality=80, method=6, exact=False)
     return key, im.size
 
@@ -261,7 +411,7 @@ def main():
     if args[:1] == ["--into"]:
         to, args = Path(args[1]), args[2:]
         to.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(11) as pool:
+    with ProcessPoolExecutor(6) as pool:
         for key, size in pool.map(make, [(k, str(to)) for k in args or HEROES + MASKS]):
             print(key, size, (to / f"{key}@2x.webp").stat().st_size // 1024, "KB")
 

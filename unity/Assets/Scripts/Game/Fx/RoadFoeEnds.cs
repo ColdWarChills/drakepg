@@ -5,8 +5,9 @@ using Object = UnityEngine.Object;
 namespace Drakepg
 {
     // How a monster of the road goes (2026-12-24, his "more juicy killings"): by the hero who felled it. In Fire's skill it swells up
-    // white-hot and bursts, Ranger cuts it in two and the halves fly on, Stone and Ram knock it clean out of the picture, whoever
-    // stands in Frost's ice breaks like it. Nothing holds the fight for it. Drawing only; what is left of the card draws Resources/Fx/PaperGone.cginc.
+    // red-hot and bursts, Ranger cuts it in two and the halves fly on, Stone and Ram knock it clean out of the picture, whoever
+    // stands in Frost's ice breaks like it. Nothing holds the fight for it. Drawing only; what is left of it draws Resources/Fx/PaperGone.cginc: the quarter on
+    // its kind asks for hard edges and a line of ink where it is cut.
     internal sealed partial class RoadFoe
     {
         const int Bow = 0, Fire = 1, Frost = 5, Stone = 6, Ram = 8, MostFlung = 34;
@@ -48,8 +49,8 @@ namespace Drakepg
                 if (Fig == null) return;
                 art.localScale = from * (1 + .34f * u * u);
                 art.localPosition = at + new Vector3(0, lift * u, 0);
-                Tint(Color.Lerp(Color.white, new Color(3.4f, 2.1f, .9f, 1), u));
-                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
+                Tint(Color.Lerp(Color.white, new Color(2.1f, 1.15f, .45f, 1), u));
+                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, Feet.x, Feet.y, 0, 0);
                 Shade(1 - .5f * u);
             }, Ease.Linear).OnComplete(Drop);
         }
@@ -64,8 +65,8 @@ namespace Drakepg
             {
                 if (Fig == null) return;
                 art.localScale = from * (1 + .10f * u);
-                Tint(Color.Lerp(new Color(.8f, 1.05f, 1.4f, 1), new Color(2.2f, 2.5f, 2.9f, 1), u));
-                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
+                Tint(Color.Lerp(new Color(.8f, 1.05f, 1.4f, 1), new Color(1.1f, 1.4f, 1.7f, 1), u));
+                foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, Feet.x, Feet.y, 0, 0);
             }, Ease.Linear).OnComplete(Drop);
         }
 
@@ -83,8 +84,8 @@ namespace Drakepg
                 foreach (var r in Fig.Renderers)
                 {
                     if (r == null || r == round) continue;
-                    MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
-                    MaskClimbScreen.GoneOn(r, 1, u, seed, 0, mid);
+                    MaskClimbScreen.CardOn(r, Feet.x, Feet.y, 0, 0);
+                    MaskClimbScreen.GoneOn(r, 1.25f, u, seed, 0, mid);
                 }
                 Shade(1 - Smooth(.35f, .9f, u));
             }, Ease.Linear).OnComplete(Drop);
@@ -107,7 +108,7 @@ namespace Drakepg
             {
                 float side = i == 0 ? 1 : -1;
                 var out_ = new Vector2(-Mathf.Sin(line), Mathf.Cos(line)) * side;
-                var h = halves[i] = new Half { Kind = 2 * side, At = heart + new Vector2(mirrored ? -out_.x : out_.x, -out_.y) * tall * .1f };
+                var h = halves[i] = new Half { Kind = 2.25f * side, At = heart + new Vector2(mirrored ? -out_.x : out_.x, -out_.y) * tall * .1f };
                 h.Pivot = new GameObject("half").transform;
                 h.Pivot.SetParent(world, false);
                 h.Pivot.position = Design.World(h.At.x, h.At.y);
@@ -147,7 +148,7 @@ namespace Drakepg
                     h.Pivot.position = Design.World(h.At.x, h.At.y);
                     h.Pivot.localRotation = Quaternion.Euler(0, 0, h.Turn);
                     h.Pivot.localScale = new Vector3(gone, gone * (h.Lies ? .6f : 1), 1);
-                    MaskClimbScreen.CardOn(h.R, h.At.x, floor);
+                    MaskClimbScreen.CardOn(h.R, h.At.x, floor, 0, 0);
                     MaskClimbScreen.GoneOn(h.R, h.Kind, u, seed, line, mid);
                 }
             }, Ease.Linear).OnComplete(() =>
@@ -187,8 +188,8 @@ namespace Drakepg
                 pivot.position = Design.World(at.x, at.y);
                 pivot.localRotation = Quaternion.Euler(0, 0, angle);
                 pivot.localScale = new Vector3(start.x * size * (Mathf.Abs(over) < .12f ? .12f : over), start.y * size, 1);
-                MaskClimbScreen.CardOn(body, at.x, floor, dark: Smooth(floor + 20, floor + 190, at.y) * .92f);
-                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - at.y), unit, unit * .6f, tall, .5f * (1 - Smooth(.12f, .5f, u)), RoadStage.Hard, RoadStage.Fall);
+                MaskClimbScreen.CardOn(body, at.x, floor, 0, 0, dark: Smooth(floor + 20, floor + 190, at.y) * .92f);
+                RoadHero.Oval(shade, at.x, floor, tall * .8f, floor - at.y, 1 - Smooth(.12f, .5f, u));
             }, Ease.Linear).OnComplete(() =>
             {
                 fx.Flung--;
@@ -197,14 +198,13 @@ namespace Drakepg
             });
         }
 
-        /// <summary>Over it goes, a cut-out that is only card, and is gone in shreds.</summary>
+        /// <summary>Over it goes, lies there for a moment, and is gone in its own dust.</summary>
         void GoOver()
         {
             var body = Fig.Body;
             if (body == null) { Drop(); return; }
             bool boss = Of.Of.Boss;
-            var mid = Mid(body, out _);
-            float tall = Tall, seed = Random.Range(1f, 50f);
+            float tall = Tall;
             var art = Fig.ArtRoot;
             // As it stands right now: leaning, reared up and bigger. From there it goes over.
             var rest = art.localPosition;
@@ -212,7 +212,7 @@ namespace Drakepg
             float lean = Mathf.DeltaAngle(0, art.localEulerAngles.z);
             float thick = body.sprite.bounds.size.x * .17f * Mathf.Abs(body.transform.lossyScale.x) / Mathf.Max(.01f, Mathf.Abs(Fig.transform.localScale.y) * Mathf.Abs(grown.x));
             float life = boss ? 1.9f : .95f, down = boss ? .52f : .36f;
-            bool landed = false;
+            bool landed = false, dusted = false;
             Fig.Order -= 160;
             Anim.Float(0, 1, life, u =>
             {
@@ -230,12 +230,17 @@ namespace Drakepg
                     Sfx.Play("thud", boss ? .6f : .95f);
                     if (boss) GameRoot.I?.Kick(0, 14);
                 }
-                float gone = Smooth(down + .2f, 1, u);
+                float gone = Smooth(.84f, 1, u);
+                if (!dusted && gone > 0)
+                {
+                    dusted = true;
+                    for (int i = 0; i < (boss ? 4 : 2); i++) fx.Dust(Feet.x + tall * (.15f + .28f * i), Feet.y + 6 - 5 * (i % 2), boss ? 12 : 6);
+                }
+                art.localScale *= 1 - gone;
                 foreach (var r in Fig.Renderers)
                 {
                     if (r == null || r == round) continue;
-                    MaskClimbScreen.CardOn(r, Feet.x, Feet.y);
-                    if (gone > 0) MaskClimbScreen.GoneOn(r, 4, gone, seed, 0, mid);
+                    MaskClimbScreen.CardOn(r, Feet.x, Feet.y, 0, 0);
                 }
                 Shade((1 - .8f * Smooth(0, down, u)) * (1 - gone));
             }, Ease.Linear).OnComplete(Drop);

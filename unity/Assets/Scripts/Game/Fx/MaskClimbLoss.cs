@@ -177,7 +177,7 @@ namespace Drakepg
             var blocks = Ui.Rect(row, 640, 4, W * n, H, Color.clear);
             blocks.pickingMode = PickingMode.Ignore;
             for (int i = 0; i < n; i++)
-                new PaperPiece(blocks, i * W, 0, W, H, kind).Set(kind, i == 0, i == n - 1, false, 1.5f);
+                new PaperPiece(blocks, i * W, 0, W, H, kind) { Of = n }.Set(kind, i == 0, i == n - 1, false, 1.5f);
             if (stops) new ClimbBox(blocks, -3, -3, W * n + 6, H + 6, 5).Set(Color.clear, ChargeColor(2, PaperLook), 2.5f);
             return blocks;
         }

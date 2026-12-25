@@ -5,12 +5,16 @@ using Random = UnityEngine.Random;
 
 namespace Drakepg
 {
-    /// <summary>The shapes of Resources/Fx/PaperStack.shader, by its numbers. From Slit on they are cut into the floor.</summary>
+    /// <summary>The shapes of Resources/Fx/PaperStack.shader, by its numbers. From Slit on they are cut into the floor. From Spikes on they are the
+    /// heroes' road's own, drawn with ink (Resources/Fx/RoadInk.shader): solid things with a dark line, from Blast on plain power without one.</summary>
     public enum PaperShape
     {
         Flame = 0, Comet = 1, Burst = 2, Star = 3, Moon = 4, Bolt = 5, Thorns = 6, Crystals = 7, Slabs = 8, Fan = 9, Ghost = 10, Claws = 11, Crease = 12,
         Zap = 13, Streamers = 14, Sight = 15, Cloud = 16, Briar = 17,
-        Slit = 20, Trail = 21, Burn = 22, Lace = 23, Tear = 24, Flake = 25, Wings = 26, Dots = 27, Shafts = 30
+        Slit = 20, Trail = 21, Burn = 22, Lace = 23, Tear = 24, Flake = 25, Wings = 26, Dots = 27, Shafts = 30,
+        Spikes = 40, Rocks = 41, Horns = 42, Bramble = 43, Boulder = 44, Shards = 45, Card = 46, Sheet = 47, IceBlock = 48, Ring = 49, Dart = 50, Wreath = 51,
+        Puff = 52, Scorch = 53, Patch = 54, Torn = 55,
+        Blast = 60, Tongue = 61, Ball = 62, Streak = 63, Pow = 64, Zigzag = 65, Wave = 66, Brow = 67, Slash = 68
     }
 
     /// <summary>One stack of cut sheets on the stage: what it is, where, and how it changes.</summary>
@@ -29,6 +33,8 @@ namespace Drakepg
         public Color[] Inks;
         public Color Glow = Color.clear;
         public float Thick = 3, Flat = 1;
+        /// <summary>The road's own: how wide its ink line is, stage px.</summary>
+        public float Line = 3.7f;
         public int Sheets = 4, Order;
         /// <summary>Burns until Drop (a shot in flight).</summary>
         public bool Held;
@@ -72,13 +78,16 @@ namespace Drakepg
     /// </summary>
     public sealed class PaperStack
     {
-        const int Most = 120, Sheets = 5;
+        const int Most = 160, Sheets = 5;
         // One material for each of the shader's three smaller programs: what burns, what is card, what is cut into the floor.
         static readonly string[] Sets = { "BURN_SET", "CARD_SET", "CUT_SET" };
         static readonly Material[] materials = new Material[3];
+        // The road's two: what is solid, what is power.
+        static readonly string[] InkSets = { "INK_SOLID", "INK_POWER" };
+        static readonly Material[] inkMaterials = new Material[2];
         static Mesh quad;
         static readonly int OfId = Shader.PropertyToID("_Of"), GoId = Shader.PropertyToID("_Go"), BoxId = Shader.PropertyToID("_Box"),
-            HowId = Shader.PropertyToID("_How"), GlowId = Shader.PropertyToID("_Glow"), MoreId = Shader.PropertyToID("_More"), InkId = Shader.PropertyToID("_Ink");
+            HowId = Shader.PropertyToID("_How"), GlowId = Shader.PropertyToID("_Glow"), MoreId = Shader.PropertyToID("_More"), LampId = Shader.PropertyToID("_Lamp"), InkId = Shader.PropertyToID("_Ink");
         readonly Transform root;
         readonly List<CutPiece> live = new List<CutPiece>();
         readonly Stack<MeshRenderer> free = new Stack<MeshRenderer>();
@@ -97,6 +106,13 @@ namespace Drakepg
                     materials[i] = new Material(shader) { name = "paper stack " + i, hideFlags = HideFlags.DontSave };
                     foreach (var word in Sets) materials[i].DisableKeyword(word);
                     materials[i].EnableKeyword(Sets[i]);
+                }
+                var ink = Resources.Load<Shader>("Fx/RoadInk");
+                for (int i = 0; ink != null && i < InkSets.Length; i++)
+                {
+                    inkMaterials[i] = new Material(ink) { name = "road ink " + i, hideFlags = HideFlags.DontSave };
+                    foreach (var word in InkSets) inkMaterials[i].DisableKeyword(word);
+                    inkMaterials[i].EnableKeyword(InkSets[i]);
                 }
                 quad = new Mesh { name = "paper stack", hideFlags = HideFlags.DontSave };
                 quad.vertices = new[] { new Vector3(-.5f, -.5f), new Vector3(.5f, -.5f), new Vector3(.5f, .5f), new Vector3(-.5f, .5f) };
@@ -132,7 +148,7 @@ namespace Drakepg
                 go.AddComponent<MeshFilter>().sharedMesh = quad;
                 p.R = go.AddComponent<MeshRenderer>();
             }
-            p.R.sharedMaterial = materials[p.Shape >= PaperShape.Slit ? 2 : p.Shape >= PaperShape.Crystals ? 1 : 0];
+            p.R.sharedMaterial = p.Shape >= PaperShape.Spikes ? inkMaterials[p.Shape >= PaperShape.Blast ? 1 : 0] : materials[p.Shape >= PaperShape.Slit ? 2 : p.Shape >= PaperShape.Crystals ? 1 : 0];
             p.Live = true;
             live.Add(p);
             Show(p, 0);
@@ -186,7 +202,7 @@ namespace Drakepg
             float up = p.Up > 0 ? Mathf.Clamp01(p.Age / p.Up) : 1;
             float down = p.Held || p.Down <= 0 ? 0 : Mathf.Clamp01((p.Age - (p.Life - p.Down)) / p.Down);
             p.Open = Ease(up) * (1 - down * down * (3 - 2 * down));
-            bool cut = p.Shape >= PaperShape.Slit;
+            bool inked = p.Shape >= PaperShape.Spikes, cut = p.Shape >= PaperShape.Slit && !inked;
             float S = p.Size, w, h, ox = 0, oy = 0, turn = p.Turn * Mathf.Deg2Rad;
             // The box the shape is drawn in, and its middle from the shape's own origin (y up).
             switch (p.Shape)
@@ -215,10 +231,29 @@ namespace Drakepg
                 case PaperShape.Trail: Lying(Mathf.Min(p.More.x, p.More.w) * .5f + 10, p.Count + 18, Mathf.Min(p.More.x, p.More.w) * .5f, out w, out h, out ox, out oy); break;
                 case PaperShape.Burn: w = S * 2.9f + 112; h = w * p.Flat; break;
                 case PaperShape.Lace: case PaperShape.Flake: case PaperShape.Wings: case PaperShape.Dots: w = S * 2.1f + 112; h = w * p.Flat; break;
+                case PaperShape.Spikes: case PaperShape.Rocks: case PaperShape.Horns: case PaperShape.Bramble: w = S * 2.2f + 30; h = S * 1.35f + 30; oy = S * .55f; break;
+                case PaperShape.Boulder: w = h = S * 2 + 24; break;
+                case PaperShape.Shards: w = h = S * 2.2f + 24; break;
+                case PaperShape.Card: w = p.Count + 40; h = S + 40; break;
+                case PaperShape.IceBlock: w = p.Count * 1.4f + 36; h = S * 1.2f + 36; oy = S * .5f; break;
+                case PaperShape.Ring: w = h = S * 2 + p.More.y * 2 + 24; break;
+                case PaperShape.Dart: w = S * 1.2f + 20; h = S * .6f + 20; break;
+                case PaperShape.Wreath: w = h = S * 2.9f + 24; break;
+                case PaperShape.Puff: w = S * 2.6f + 20; h = S * 1.5f + 20; oy = S * .15f; break;
+                case PaperShape.Torn: Lying(S * .5f, p.Count * 2.5f, 0, out w, out h, out ox, out oy); break;
+                case PaperShape.Blast: w = h = S * 2.7f + 16; oy = S * .1f; break;
+                case PaperShape.Tongue: w = S * 1.8f + 16; h = S * 1.2f + 24; oy = S * .52f; break;
+                case PaperShape.Ball: w = S * 6; h = S * 4; ox = -S * 1.5f; break;
+                case PaperShape.Streak: w = p.More.x + S * 4 + 20; h = S * 5 + 16; ox = -p.More.x * .5f; break;
+                case PaperShape.Pow: w = h = S * 2.1f + 10; break;
+                case PaperShape.Zigzag: w = S + 70; h = S * p.More.x * 2.8f + p.Count * 4.6f + 50; ox = S * .5f; break;
+                case PaperShape.Wave: w = S * 2 * (1 + p.More.x * .6f) + 16; h = w * p.Flat; break;
+                case PaperShape.Brow: w = S * 3.7f; h = S * 2.4f + 10; ox = -S * 1.35f; break;
+                case PaperShape.Slash: w = h = S * 1.5f + 24; break;
                 default: w = S * 2.3f + 24; h = w * p.Flat; break;
             }
             // Room for its glow, which ends inside the box.
-            if (!cut && p.Glow.a > 0) { w += 56; h += 56; }
+            if (!cut && !inked && p.Glow.a > 0) { w += 56; h += 56; }
             void Lying(float along, float across, float mid, out float bw, out float bh, out float bx, out float by)
             {
                 float c = Mathf.Cos(turn), s = Mathf.Sin(turn);
@@ -247,7 +282,14 @@ namespace Drakepg
             block.SetVector(OfId, new Vector4((int)p.Shape, S, p.Age, p.U));
             block.SetVector(GoId, new Vector4(p.Seed, p.Count, p.Open, lies ? turn : 0));
             block.SetVector(BoxId, new Vector4(w, h, ox, oy));
-            block.SetVector(HowId, new Vector4(cut ? 1 : 0, Mathf.Clamp(p.Sheets, 1, cut ? 3 : Sheets), p.Thick, p.Flat));
+            if (inked)
+            {
+                // The light stays where it is, whichever way the piece is turned.
+                float c = Mathf.Cos(turn), s = Mathf.Sin(turn);
+                block.SetVector(LampId, new Vector4(.64f * c + .77f * s, .77f * c - .64f * s, 0, 0));
+                block.SetVector(HowId, new Vector4(0, Sheets, p.Line, p.Flat));
+            }
+            else block.SetVector(HowId, new Vector4(cut ? 1 : 0, Mathf.Clamp(p.Sheets, 1, cut ? 3 : Sheets), p.Thick, p.Flat));
             block.SetVector(GlowId, p.Glow);
             block.SetVector(MoreId, p.More);
             block.SetVectorArray(InkId, inks);

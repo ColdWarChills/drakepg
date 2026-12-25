@@ -117,6 +117,7 @@ namespace Drakepg
                 int n = Span(i);
                 for (int j = i; j < i + n; j++)
                 {
+                    row[j].Piece.Of = n;
                     // A seam closes only once the two have met.
                     bool left = j == i || row[j].X - row[j - 1].X > Pitch + 1.5f, right = j == i + n - 1 || row[j + 1].X - row[j].X > Pitch + 1.5f;
                     row[j].Piece.Set(row[j].Kind, left, right, false, 1.8f);

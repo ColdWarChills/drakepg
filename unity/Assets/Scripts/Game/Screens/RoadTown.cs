@@ -8,62 +8,74 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The town between two fights, and where the game opens (2026-12-24, his "have a better menu, maybe a city like we used to, but everything must be
-    /// clear ... need a clear way to progress", and the same evening, over the first one: "I still feel like I see too much info in city. the UI and UX is
-    /// still rather complicated"). Four places, each with one word: the three stand on the road, "Heroes" (their own screen, RoadHeroes); before them the
-    /// sign to the next fight and who waits there (RoadTownWay); on the square the great paper tree, torn bare, which grows with all paper
-    /// ever brought home and brings the new heroes (RoadTownTree, RoadTownBud); and the shop, which sells weapons (RoadTownShop). Who stays at home works
-    /// round the trunk (RoadTownWork).
-    /// Three rules keep it so. No price, no level and no choice stands in the street: they are a press away, on one kind of page (RoadTownPanel). What
-    /// is not his yet is a shape of dark paper without a word (RoadShape), and turns over when it becomes his. And one thing at a time is gold, the next
-    /// thing to do (Now), all else is plain card.
+    /// The town between two fights, and where the game opens (2026-12-24, his "maybe a city like we used to, but everything must be clear"; begun again on 2026-12-25
+    /// after his six pictures of other games: "they all are really clear and understandable. the current one that we have looks like it's a 5 year old
+    /// kindergarden project ... it's not clear and it's confusing"). It is built the way those games do it: a town by day, everybody with his name and
+    /// level under him, and along the foot the wooden bar (RoadDock) with the five places, how far he is, and the red button that goes to the next fight.
+    /// The buildings can be pressed themselves. The great tree in the middle grows with all paper ever brought home and brings the new heroes (RoadTownTree,
+    /// RoadTownBud); who stays at home stands by it (RoadTownWork). The shop, the tree and the fights are pages over it (IRoadPage), the heroes a screen of
+    /// their own (RoadHeroes) with the same bar.
     /// </summary>
     public sealed class RoadTown : GameScreen
     {
-        /// <summary>What the last fight brought, until the town has shown it; the fight that opened with it (-1: none).</summary>
-        internal static int Brought, Opened = -1;
+        /// <summary>What the last fight brought, until the town has shown it; what he has read on the heroes' page by then, so that only the tree still has to grow by it;
+        /// the fight that opened with it (-1: none).</summary>
+        internal static int Brought, Grows, Opened = -1;
+
+        /// <summary>The heroes' page says how much he has by now: the town does not count it up once more.</summary>
+        internal static void Read(RoadGains gains)
+        {
+            Grows += Brought;
+            foreach (int c in gains.Caught) Grows += c;
+            Brought = 0;
+            Array.Clear(gains.Caught, 0, gains.Caught.Length);
+        }
         /// <summary>The game's name has hung here since it was started.</summary>
         internal static bool Named;
-        /// <summary>So many fights were over when he was last on the heroes' screen (-1: not since the game was started): whoever is strong enough for
-        /// the next fight already is sent there once after every fight, if there is paper for a level.</summary>
-        internal static int Looked = -1;
-
-        /// <summary>The next thing to do: go, choose a new hero, make one stronger, see what is new in the shop.</summary>
-        enum Do { Fight, Hero, Level, Shop }
 
         readonly RoadGains gains = RoadStore.Gains;
+        readonly RoadPlace first;
         RoadTownStage stage;
-        RoadTownWay way;
         RoadPaper paper;
-        /// <summary>The three who go, the one in front first, and on whom the pointer is.</summary>
+        RoadDock dock;
+        /// <summary>The three who go, the one in front first, their names under them, and on whom the pointer is.</summary>
         readonly RoadHero[] three = new RoadHero[3];
+        readonly RoadKit.NamePlate[] names = new RoadKit.NamePlate[3];
         readonly bool[] over = new bool[3];
         readonly VisualElement[] feel = new VisualElement[3];
         /// <summary>Those of them who are on their way to another place.</summary>
         readonly List<RoadTownFlight> flights = new List<RoadTownFlight>();
-        /// <summary>Who has just come out of the tree, while it is asked who stays at home for him (-1: nobody).</summary>
+        /// <summary>He has pressed for the new hero while the blossom was still opening.</summary>
+        bool asks;
+        /// <summary>Who has just come out of the tree, while it is asked who goes home for him (-1: nobody).</summary>
         int taken = -1;
-        /// <summary>Who has just joined the three, and until when their strip says so.</summary>
+        /// <summary>Who has just joined the three, until when that is said over his head, and the green word there.</summary>
         int joined = -1;
         float told;
+        RoadKit.Tag joins;
         const float Tells = 3.5f;
-        RoadTownStrip team;
         RoadTownTree tree;
         RoadTownBud bud;
-        RoadTownShop shop;
         RoadTownWork work;
-        VisualElement hud, title;
+        // What stands in the picture and moves with the view: names and what feels the pointer, and over them the tree's bud and its sign.
+        VisualElement hud, street, pages, title;
         RoadMenu menu;
-        RoadTownPanel panel;
-        ClimbSettingsPanel settings;
+        RoadChoice choice;
+        IRoadPage page;
+        RoadSettings settings;
         int priorRate;
-        bool priorLook, leaving;
-        // `quiet`: until then no press counts. It was meant for what stood there before, a block of the fight or the menu's button. `calm`: until then
-        // nothing is gold, what he has brought still flies. `seen`: how much of the town's words is to be seen, none under a page or the menu.
-        float going, time, quiet = .45f, calm, seen = 1;
+        bool priorLook, leaving, overTree, overShop;
+        // `quiet`: until then no press counts, it was meant for what stood there before. `near`: how far the view has gone to the tree.
+        float going, time, quiet = .45f, near;
+        Vector3 view = new Vector3(640, 360, 1);
+
+        public RoadTown() : this(RoadPlace.Town) { }
+
+        /// <summary>It opens in this place: from the heroes' screen he goes straight to the shop.</summary>
+        internal RoadTown(RoadPlace at) => first = at;
 
         /// <summary>A press means something here now.</summary>
-        bool Ready => !leaving && menu == null && settings == null && panel == null && InputEnabled && time > quiet;
+        bool Ready => !leaving && menu == null && settings == null && choice == null && InputEnabled && time > quiet;
 
         public override void Enter()
         {
@@ -79,39 +91,44 @@ namespace Drakepg
             Sfx.WarmUpNow();
             Root.AddToClassList(FeltPass.Keep);
 
-            int brought = Mathf.Clamp(Brought, 0, gains.Paper), before = Opened > 0 && Opened == gains.Won ? Opened - 1 : gains.Won;
+            int brought = Mathf.Clamp(Brought, 0, gains.Paper), before = Opened > 0 && Opened == gains.Won ? Opened - 1 : -1;
             // And what those at home have caught meanwhile.
             var caught = (int[])gains.Caught.Clone();
             Array.Clear(gains.Caught, 0, gains.Caught.Length);
+            // (Only what will fly in here: not of one who goes along by now, and no more than he has not spent on the heroes' page yet.)
             int also = 0;
-            foreach (int n in caught) also += n;
-            also = Mathf.Clamp(also, 0, gains.Paper - brought);
-            Brought = 0;
+            for (int k = 0; k < caught.Length; k++) also += caught[k] = gains.Owns(k) && !gains.Goes(k) ? Mathf.Clamp(caught[k], 0, gains.Paper - brought - also) : 0;
+            int home = Mathf.Max(0, gains.Home - brought - also - Grows);
+            bool came = brought + Grows > 0 || before >= 0;
+            Brought = Grows = 0;
             Opened = -1;
-            bool came = brought > 0 || before != gains.Won;
-            calm = came ? 1.35f : 0;
-            int home = Mathf.Max(0, gains.Home - brought - also);
-            stage = new RoadTownStage(World);
+            stage = new RoadTownStage(World, gains.Shops);
             tree = new RoadTownTree(World, (float)RoadGains.Grown(home));
-            stage.Grown = tree.Grown;
             Ground();
-            way = new RoadTownWay(Root, stage, before, gains.Won, () => Go(gains.Next));
             hud = RoadCut.Part(Root, 0, 0, 1280, 720);
-            work = new RoadTownWork(World, hud, gains, tree, kind => Make(kind, 0), () => Ready, Look);
-            shop = new RoadTownShop(World, hud, gains, came, Goods);
-            bud = new RoadTownBud(hud, gains, stage, tree, home, came, Join);
+            hud.style.transformOrigin = new TransformOrigin(0, 0);
+            hud.usageHints = UsageHints.GroupTransform;
+            RoadCut.Feels(hud, 470, 118, 462, 372, "road-tree", on => { overTree = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, Tree);
+            street = RoadCut.Part(hud, 0, 0, 1280, 720);
+            RoadCut.Feels(street, 938, 226, 334, 316, "road-stall", on => { overShop = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (!Ready) return; stage.Nudge(); dock.Press(RoadPlace.Shop); });
+            // Its shutters are down: until when stands under the lock.
+            if (!gains.Shops) new RoadKit.NamePlate(street, 1099, 463).Say($"Opens after {RoadGains.ShopFrom} fights", null, false);
+            work = new RoadTownWork(street, gains, kind => Make(kind, 0), () => Ready, Look);
+            bud = new RoadTownBud(hud, gains, tree, home, came, Tree);
             var kits = gains.Three();
+            for (int i = 0; i < 3; i++) names[i] = new RoadKit.NamePlate(street, RoadTownStage.Stand[i] - 5, 566);
             for (int i = kits.Length - 1; i >= 0; i--)
             {
                 Stand(three[i] = Make(kits[i].Kind, i), i);
                 Feels(i);
             }
-            // Before his first fight there is nothing to give them.
-            bool first = gains.Fights == 0 && gains.Paper == 0;
-            if (!first) team = new RoadTownStrip(hud, (RoadTownStage.Stand[0] + RoadTownStage.Stand[2]) * .5f, 689, 220, "road-heroes", false, () => Look(Joins ? joined : Now() == Do.Level ? Rising() : -1));
-            paper = new RoadPaper(Root, null, gains.Paper - brought - also) { On = !first };
+            Names();
+            pages = RoadCut.Part(Root, 0, 0, 1280, 720);
+            dock = new RoadDock(Root, gains, RoadPlace.Town, () => Ready, To, () => Go(gains.Next), Menu);
+            // Before his first fight there is nothing to count.
+            paper = new RoadPaper(Root, null, gains.Paper - brought - also) { On = gains.Fights > 0 || gains.Paper > 0 };
             Ahead();
-            // They bring it up the road, where they fought: to the count, and one scrap for every leaf that opens with it.
+            // They bring it: to the count, and one scrap for every leaf that opens with it.
             paper.Bring(brought, Road, .4f);
             work.Give(caught, paper, 1.1f);
             var leaves = tree.Grow((float)RoadGains.Grown(gains.Home));
@@ -120,26 +137,40 @@ namespace Drakepg
                 int leaf = leaves[i];
                 paper.Send(Road, tree.Where(leaf), .5f + Mathf.Min(.13f, 1.3f / leaves.Count) * i, () => tree.Open(leaf));
             }
-            if (!Named) MakeName();
+            if (before >= 0) dock.Comes(before);
+            if (first != RoadPlace.Town) { Open(first); near = first == RoadPlace.Tree ? 1 : 0; }
+            else if (!Named) MakeName();
             Named = true;
-            RoadCut.Plate(Root, 1221, 36, 80, 35, "Menu", 18.7f, Menu, "road-menu", out _);
             Step(0);
         }
 
-        /// <summary>What the heroes' screen shows is loaded before it is asked for: everybody's body, blocks and face, his weapons, and the crowd there.</summary>
+        /// <summary>Where the paper comes from that they bring: the three themselves.</summary>
+        static readonly Vector2 Road = new Vector2(258, 470);
+
+        /// <summary>What its pages and the heroes' screen show is loaded before it is asked for.</summary>
         void Ahead()
         {
             foreach (var k in RoadKits.All)
             {
-                foreach (string key in PaperPiece.Keys(k.Kind)) Art.Preload(key);
-                Art.Preload(MaskClimbScreen.MaskArtKeys[k.Kind]);
+                string key = RoadKit.Key(k.Kind);
+                foreach (string piece in PaperPiece.Keys(k.Kind)) Art.Preload(piece);
+                Art.Preload("ui_face_" + key);
+                Art.Preload("ui_shape_" + key);
                 for (int arm = 0; arm < k.Arms; arm++)
                 {
                     Art.Preload("hero_" + RoadBody.Name(k.Kind, arm));
                     if (k.Arms > 1) Art.Preload(RoadTold.WeaponArt(k.Kind, arm));
                 }
+                for (int i = 1; i < 3; i++) Art.Preload($"ui_talent_{key}_{i}");
             }
+            // The heroes' page lies in the wood; and the next fight, with whoever waits there.
+            RoadStage.ReadIn(0);
+            var next = RoadKits.Road[gains.Next];
+            if (next.Place > 0) RoadStage.ReadIn(next.Place);
+            foreach (var wave in next.Waves) foreach (var (kind, _) in wave) RoadFoe.Preload(kind);
             foreach (int k in RoadFight.YardFoes) RoadFoe.Preload(k);
+            Art.Preload("bg_road_shop");
+            Art.Preload("bg_road_map");
             // The first time Unity looks for what is under the pointer takes .15 to .3 s in the editor: it is had here, before the picture is there.
             if (ran) return;
             ran = true;
@@ -149,11 +180,10 @@ namespace Drakepg
             });
         }
         static bool ran;
-        static readonly Vector2 Road = new Vector2(300, 610);
 
         // --- Who stands here ---
 
-        /// <summary>One of them as he is now.</summary>
+        /// <summary>One of them as he is now, at ease.</summary>
         RoadHero Make(int kind, int seat)
         {
             var kit = RoadKits.Of(kind);
@@ -161,14 +191,14 @@ namespace Drakepg
             double much = RoadGains.Power(u.Steps);
             u.Hp = u.MaxHp = Math.Round(kit.Hp * much);
             u.Might = kit.Might * much;
-            return new RoadHero(World, u) { Plain = true };
+            return new RoadHero(World, u) { Rests = true };
         }
 
-        /// <summary>He stands on the road, at this place: the one in front before the others.</summary>
+        /// <summary>He stands at this place: the one in front before the others.</summary>
         static void Stand(RoadHero hero, int seat)
         {
             hero.Of.X = RoadTownStage.Stand[seat];
-            hero.Stands = RoadTownStage.RoadY(RoadTownStage.Stand[seat]) + 6;
+            hero.Stands = RoadTownStage.Floor(seat);
             hero.Big = RoadTownStage.Big;
             hero.Layer = RoadHero.Top + 30 - 10 * seat;
         }
@@ -179,38 +209,23 @@ namespace Drakepg
             feel[seat]?.RemoveFromHierarchy();
             over[seat] = false;
             int kind = three[seat].Of.Kind;
-            float x = RoadTownStage.Stand[seat];
-            feel[seat] = RoadCut.Feels(hud, x - 56, RoadTownStage.RoadY(x) - 170, 112, 176, "road-hero-" + kind, on => { over[seat] = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => Look(kind));
+            feel[seat] = RoadCut.Feels(street, RoadTownStage.Stand[seat] - 68, 348, 136, 250, "road-hero-" + kind, on => { over[seat] = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => Look(kind));
         }
 
-        /// <summary>Their strip says who has joined them.</summary>
-        bool Joins => joined >= 0 && time < told && time >= told - Tells;
-
-        // --- What comes next ---
-
-        /// <summary>The one thing that is gold: somebody new first, then what makes the three stronger, then what is new in the shop, else the fight.</summary>
-        Do Now()
+        /// <summary>Under each of the three his name and his level; over whoever has just joined them, for a moment, that he has.</summary>
+        void Names()
         {
-            if (gains.Open && bud.There) return Do.Hero;
-            int who = Rising();
-            // As long as one of them is under the level the next fight is made for and can be made stronger, that comes before it.
-            if (team != null && who >= 0 && (gains.Waits(who) || gains.StepsOf(who) < gains.Next || Looked != gains.Fights)) return Do.Level;
-            return shop.Offers ? Do.Shop : Do.Fight;
-        }
-
-        /// <summary>For whom he goes to the heroes' screen: who has a skill to choose, else the weakest of the three whose level can be paid (-1: nobody).</summary>
-        int Rising()
-        {
-            int best = -1;
-            foreach (var k in gains.Three())
+            joins?.RemoveFromHierarchy();
+            joins = null;
+            for (int i = 0; i < 3; i++)
             {
-                if (gains.Waits(k.Kind)) return k.Kind;
-                if (gains.CanGive(k.Kind) && (best < 0 || gains.StepsOf(k.Kind) < gains.StepsOf(best))) best = k.Kind;
+                int kind = three[i].Of.Kind;
+                names[i].Say(ClimbBook.MaskNames[kind], $"Level {gains.StepsOf(kind) + 1}", false);
+                if (kind == joined && time < told) joins = new RoadKit.Tag(street, RoadTownStage.Stand[i], 318) { Word = "Joins the team" };
             }
-            return best;
         }
 
-        /// <summary>Under everything else: a press beside what can be pressed makes the next thing to do give a hop.</summary>
+        /// <summary>Under everything else: a press beside what can be pressed makes the red button give a hop.</summary>
         void Ground()
         {
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
@@ -220,93 +235,109 @@ namespace Drakepg
             {
                 if (e.button != 0 || !Ready) return;
                 Sfx.Play("tap");
-                var now = Now();
-                if (now == Do.Hero) bud.Wink();
-                else if (now == Do.Shop) shop.Wink();
-                else if (now == Do.Fight) way.Wink();
-                else team.Wink();
+                if (page == null) dock.Wink();
             });
         }
 
-        // --- Looking at somebody ---
+        // --- The places ---
 
-        /// <summary>He is pressed: the heroes' screen opens on him (-1: on whoever has something to choose, or leads).</summary>
-        void Look(int kind) { if (Ready) Open(new RoadHeroes(kind)); }
+        /// <summary>The bar leads there.</summary>
+        void To(RoadPlace at)
+        {
+            if (at == RoadPlace.Heroes) { Heroes(-1); return; }
+            Open(at);
+            if (at == RoadPlace.Tree) Join();
+        }
 
-        void Open(RoadHeroes on)
+        void Open(RoadPlace at)
+        {
+            if (at == RoadPlace.Tree) bud.Now();
+            page?.Drop();
+            dock.At = at;
+            page = at == RoadPlace.Shop ? new RoadShopPage(pages, gains, paper, () => Ready, Bought, Look, () => dock.Press(RoadPlace.Tree)) : at == RoadPlace.Tree ? new RoadTreePage(pages, gains, () => bud.Open, Join)
+                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go) : (IRoadPage)null;
+            // What lies in the shop has been seen now.
+            dock.Say();
+            if (title != null && page != null) { title.RemoveFromHierarchy(); title = null; }
+        }
+
+        /// <summary>He is pressed: the heroes' screen opens on him.</summary>
+        void Look(int kind) { if (!Ready) return; Sfx.Play("page"); Heroes(kind); }
+
+        /// <summary>-1: on whoever has something to choose, or leads.</summary>
+        void Heroes(int kind)
         {
             leaving = true;
-            Sfx.Play("page");
-            GameRoot.I.Go(on, .12f);
+            GameRoot.I.Go(new RoadHeroes(kind), .12f);
         }
 
-        // --- The pages ---
-
-        /// <summary>`still`: so long a press on it counts for nothing (RoadTownPanel).</summary>
-        void Page(string title, string line, List<RoadTownPanel.Card> cards, bool small = false, float still = .5f)
+        /// <summary>The tree, its bud or its sign is pressed: its page, or whom to choose if it is in blossom.</summary>
+        void Tree()
         {
-            Sfx.Play("page");
-            panel = new RoadTownPanel(Root, title, line, cards, small, Close, still);
-            paper.Front();
+            if (!Ready) return;
+            if (dock.At == RoadPlace.Tree) { if (bud.Open) Join(); else bud.Wink(); return; }
+            dock.Press(RoadPlace.Tree);
         }
 
-        void Close()
-        {
-            if (leaving || panel == null) return;
-            Sfx.Play("page");
-            panel.RemoveFromHierarchy();
-            panel = null;
-            quiet = time + .3f;
-        }
-
-        /// <summary>The tree is in blossom: everybody who is not his yet stands there, a dark shape first that turns over at once, and he takes one.</summary>
+        /// <summary>It is in blossom: everybody who is not his yet stands there, a dark shape first that turns over at once, and he takes one.</summary>
         void Join()
         {
             if (!Ready) return;
-            var cards = new List<RoadTownPanel.Card>();
-            foreach (int kind in gains.Away)
+            // It is just opening: then, at once.
+            asks = !bud.Open && gains.Open && page is RoadTreePage;
+            if (!bud.Open) return;
+            var cards = new List<RoadChoice.Card>();
+            foreach (int k in gains.Away)
             {
-                int i = cards.Count;
-                cards.Add(new RoadTownPanel.Card
+                int kind = k;
+                cards.Add(new RoadChoice.Card
                 {
-                    Id = "road-take-" + kind, Name = ClimbBook.MaskNames[kind], Ink = RoadCut.Of(kind), Does = RoadTownThing.Does(kind, 0), Button = "Take",
-                    Picture = (on, x, foot, w, h) => RoadTownThing.Turns(on, x, foot, w, h, kind, 0, .10f + .11f * i, 1 + .1f * i), Press = _ => Take(kind)
+                    Id = "road-take-" + kind, Name = ClimbBook.MaskNames[kind], Small = RoadKit.Role(kind), SmallSign = RoadKit.RoleSign(kind), Does = RoadTownThing.Brings(kind), Key = "ui_deed_" + RoadKit.Key(kind), Kind = kind, Turns = true,
+                    Mark = "Free", Button = gains.Away.Count > 1 ? "Choose" : "Take " + ClimbBook.MaskNames[kind], Press = () => Take(kind)
                 });
             }
-            // No button of it lies where the blossom was pressed: "Take" counts from the start.
-            Page(cards.Count > 1 ? "Choose a new hero" : "A new hero", cards.Count > 2 ? "Free. The others come with the next flowers." : cards.Count > 1 ? "Free. The other one comes with the next flower." : "Free", cards, still: 0);
+            Sfx.Play("page");
+            choice = new RoadChoice(Root, cards.Count > 1 ? "Choose a new hero" : "A new hero", cards.Count > 1 ? "The tree brings the others later" : null, cards, Shut, 0, null, "tree");
         }
 
-        /// <summary>He joins: written down, and the same page asks who stays at home for him.</summary>
+        /// <summary>"Back" on a choice: nothing changes.</summary>
+        void Shut()
+        {
+            if (leaving || choice == null) return;
+            Sfx.Play("page");
+            choice.RemoveFromHierarchy();
+            choice = null;
+            quiet = time + .3f;
+        }
+
+        /// <summary>He joins: written down, and the next page asks who of the four goes home.</summary>
         void Take(int kind)
         {
-            if (leaving || !InputEnabled || panel == null || !gains.Take(kind)) return;
+            if (leaving || !InputEnabled || choice == null || !gains.Take(kind)) return;
             RoadStore.Save();
             PlayLog.RoadDeed("took_in", kind, gains);
             Sfx.Play("levelup");
             taken = kind;
-            // His dark shape at the trunk is gone, he comes himself.
-            work.Gone(kind);
-            panel.RemoveFromHierarchy();
-            panel = RoadStay.Page(Root, gains, kind, true, true, Settle, () => Settle(kind));
-            paper.Front();
+            choice.RemoveFromHierarchy();
+            choice = RoadStay.Ask(Root, gains, kind, true, Settle, () => Settle(kind));
         }
 
-        /// <summary>He has said who stays at home, one of the three or the new one himself. It is written down first; then it is to be seen: the new one comes out
-        /// of the blossom, a dark shape that turns over on its way, and lands where he belongs; whoever stays goes from the road to his work at the tree; who has another
-        /// place in the row now hops there. Nothing of it holds up a press.</summary>
+        /// <summary>He has said who goes home, one of the three or the new one himself. It is written down first; then it is to be seen in the town: the new one
+        /// comes out of the blossom, a dark shape that turns over on its way, and lands where he belongs; whoever stays goes through the air to the tree; who has
+        /// another place in the row now hops there. Nothing of it holds up a press.</summary>
         void Settle(int stays)
         {
-            if (leaving || panel == null || taken < 0) return;
+            if (leaving || choice == null || taken < 0) return;
             int comes = taken;
             taken = -1;
-            panel.RemoveFromHierarchy();
-            panel = null;
+            choice.RemoveFromHierarchy();
+            choice = null;
             quiet = time + .3f;
             Sfx.Play("whoosh");
             bud.Taken();
+            Open(RoadPlace.Town);
             // The ground under the blossom, and how high he is over it.
-            Vector2 under = new Vector2(RoadTownBud.Heart.x, 420);
+            var under = new Vector2(RoadTownBud.Heart.x, RoadTownStage.Tree.y);
             float air = under.y - RoadTownBud.Heart.y - 25;
             const float small = .25f, wait = .12f;
             if (stays == comes || !gains.Swap(comes, stays)) work.Comes(comes, under, air, small, 30, wait, true);
@@ -321,11 +352,13 @@ namespace Drakepg
                 for (int i = 0; i < kits.Length; i++)
                 {
                     int kind = kits[i].Kind, was = Array.FindIndex(were, h => h.Of.Kind == kind);
+                    var plate = names[i];
                     if (was < 0)
                     {
                         Stand(three[i] = Make(kind, i), i);
                         var one = three[i];
-                        flights.Add(new RoadTownFlight(one, under, air, small, 40, wait, 1, one.Paid));
+                        plate.style.opacity = 0;
+                        flights.Add(new RoadTownFlight(one, under, air, small, 40, wait, 1, () => { one.Paid(); plate.style.opacity = 1; }));
                         one.TurnsOver(wait + .45f, "rare");
                         one.Step(0, false);
                     }
@@ -333,7 +366,8 @@ namespace Drakepg
                     {
                         var from = new Vector2((float)were[was].Of.X, were[was].Stands ?? 0);
                         Stand(three[i] = were[was], i);
-                        flights.Add(new RoadTownFlight(three[i], from, 0, three[i].Big, 46, .10f, .55f));
+                        plate.style.opacity = 0;
+                        flights.Add(new RoadTownFlight(three[i], from, 0, three[i].Big, 46, .10f, .55f, () => plate.style.opacity = 1));
                     }
                     Feels(i);
                 }
@@ -343,81 +377,26 @@ namespace Drakepg
                 joined = comes;
                 told = time + 1.1f + Tells;
             }
-            // His other weapon lies in the shop now.
-            shop.Fresh();
-            calm = time + 1.2f + Tells;
+            Names();
+            // His other weapon lies in the shop now, and the tree swells for the next one.
+            dock.Say();
         }
 
-        /// <summary>The shop: the other weapon of every hero he has, each in its hero's hand.</summary>
-        void Goods()
+        /// <summary>A second weapon is his: he holds it at once, and with another weapon he is another body.</summary>
+        void Bought(int kind)
         {
-            if (!Ready || !shop.Open) return;
-            if (gains.Eye()) RoadStore.Save();
-            var cards = new List<RoadTownPanel.Card>();
-            foreach (int kind in gains.Goods)
-            {
-                int price = RoadKits.Of(kind).ArmPrice;
-                cards.Add(new RoadTownPanel.Card
-                {
-                    Id = "road-buy-" + kind, Name = RoadTold.Weapon(kind, 1), Ink = RoadCut.Of(kind), Whose = "For " + ClimbBook.MaskNames[kind], Does = RoadTownThing.Does(kind, 1), Button = $"{price} paper",
-                    Can = () => gains.Paper >= price, Picture = (on, x, foot, w, h) => RoadTownThing.Picture(on, x, foot, w, h, kind, 1), Press = c => Buy(c, kind, price)
-                });
-            }
-            Page("Shop", "Second weapons. Switch any time.", cards);
-        }
-
-        void Buy(RoadTownPanel.Card card, int kind, int price)
-        {
-            if (leaving || !InputEnabled || panel == null) return;
-            if (!gains.Buy(kind)) { Sfx.Play("denied"); panel.No(card); paper.Short(); return; }
-            RoadStore.Save();
-            PlayLog.RoadDeed("bought", kind, gains);
-            Sfx.Play("click");
-            paper.Settle();
-            panel.Have(card, "Bought");
-            panel.Fresh();
-            var at = panel.Middle(card);
-            paper.Pay(price, () => at, () => Sfx.Play("rare", 1.1f));
-            shop.Fresh();
-            // He holds it at once: with another weapon he is another body.
+            dock.Say();
+            Names();
             int seat = Array.FindIndex(three, h => h.Of.Kind == kind);
             if (seat < 0) { work.Anew(kind); return; }
             flights.RemoveAll(f => f.Of == three[seat]);
+            names[seat].style.opacity = 1;
             three[seat].Drop();
             Stand(three[seat] = Make(kind, seat), seat);
             three[seat].Step(0, false);
         }
 
-        /// <summary>The fights he has won, to be fought again for their paper.</summary>
-        void Earlier()
-        {
-            if (leaving || menu == null) return;
-            menu.RemoveFromHierarchy();
-            menu = null;
-            var cards = new List<RoadTownPanel.Card>();
-            for (int i = 0; i < gains.Won; i++)
-            {
-                int fight = i;
-                RoadTownParty party = null;
-                float x = 0, foot = 0;
-                cards.Add(new RoadTownPanel.Card
-                {
-                    Id = "road-fight-" + (fight + 1), Button = $"Fight {fight + 1}", Does = $"Gives {RoadKits.Pays(fight)} paper",
-                    Picture = (on, mid, floor, w, h) => { x = mid; foot = floor; party = new RoadTownParty(on, RoadKits.Road[fight].Face, w, h); },
-                    Moves = (now, up) => party.Step(x, foot, 1, now, up), Press = _ => Again(fight)
-                });
-            }
-            Page("Earlier fights", "Win one again for more paper", cards, true);
-        }
-
-        void Again(int fight)
-        {
-            if (leaving || !InputEnabled || panel == null) return;
-            panel.RemoveFromHierarchy();
-            panel = null;
-            quiet = 0;
-            Go(fight);
-        }
+        // --- The picture ---
 
         /// <summary>How many frames a second it may draw, as he has set it.</summary>
         void Cap()
@@ -428,23 +407,23 @@ namespace Drakepg
         public override void Exit()
         {
             ClimbSettings.Changed -= Cap;
-            stage.Drop();
             MaskClimbScreen.PaperLook = priorLook;
             Application.targetFrameRate = priorRate;
         }
 
-        /// <summary>The game's name in the empty sky beside the tree, for a moment and only when it has just been started. It stands over the menu too.</summary>
+        /// <summary>The game's name in the sky, for a moment and only when it has just been started.</summary>
         void MakeName()
         {
-            const float x = 243, y = 118, size = 64;
+            const float x = 590, y = 52, size = 66;
             title = Ui.Rect(Root, 0, 0, 1280, 200, Color.clear);
             title.pickingMode = PickingMode.Ignore;
             title.usageHints = UsageHints.DynamicTransform;
-            for (int i = 4; i >= 0; i--)
+            for (int i = 5; i >= 0; i--)
             {
-                var l = RoadCut.Word(title, x, y + i, MaskClimbTitle.GameName, size, i == 0 ? Design.Hex(0xfaf0da) : Design.Hex(0x8a6f56), .5f, true);
+                var l = RoadCut.Word(title, x, y + i, MaskClimbTitle.GameName, size, i == 0 ? Design.Hex(0xfff3dc) : RoadKit.Ink, .5f, true);
                 l.style.letterSpacing = 2.4f;
-                if (i == 4) l.style.textShadow = new TextShadow { offset = new Vector2(0, 4), blurRadius = 7, color = new Color(.02f, .02f, .08f, .75f) };
+                l.style.unityTextOutlineColor = RoadKit.Ink;
+                l.style.unityTextOutlineWidth = i == 0 ? .6f : 2.4f;
             }
         }
 
@@ -455,7 +434,6 @@ namespace Drakepg
                 var keys = NoteBox.Busy ? null : Keyboard.current;
                 if (keys != null) Keys(keys);
             }
-            menu?.Step(dt);
             Step(Mathf.Min(dt, .05f));
         }
 
@@ -464,60 +442,68 @@ namespace Drakepg
             if (keys.escapeKey.wasPressedThisFrame)
             {
                 if (settings != null) settings.Close();
-                else if (panel != null) panel.Back();
+                else if (choice != null) choice.Back();
                 else if (menu != null) Back();
+                else if (page != null) { if (!page.Back()) dock.Press(RoadPlace.Town); }
                 else Menu();
                 return;
             }
-            if (menu != null || settings != null || panel != null) return;
-            if (keys.hKey.wasPressedThisFrame && team != null) { Look(-1); return; }
+            if (!Ready) return;
+            if (keys.hKey.wasPressedThisFrame) { Look(-1); return; }
             // Alt and Enter together are the window's, not his answer.
-            if (!keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Go(gains.Next);
+            if (page == null && !keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Go(gains.Next);
         }
 
         /// <summary>One frame of it, `dt` seconds on.</summary>
         internal void Step(float dt)
         {
             time += dt;
-            bool live = going <= 0 && menu == null && panel == null;
-            // The one gold thing.
-            var now = Now();
-            bool calls = time >= calm && going <= 0 && (now != Do.Hero || bud.Open);
-            seen = Mathf.MoveTowards(seen, menu == null && panel == null ? 1 : 0, dt <= 0 ? 1 : dt * 8);
-            bud.Seen = shop.Seen = way.Seen = seen;
-            way.Calls = calls && now == Do.Fight;
-            way.Step(dt);
-            bud.Step(dt, calls && now == Do.Hero);
-            shop.Step(dt, calls && now == Do.Shop);
-            work.Step(dt, live);
+            bool live = !leaving && menu == null && choice == null && settings == null;
+            near = Mathf.MoveTowards(near, page is RoadTreePage ? 1 : 0, dt / .42f);
+            float u = MaskClimbScreen.Smooth(0, 1, near);
+            bud.Over = live && overTree;
+            bud.Sign = 1 - Mathf.Clamp01(u * 1.6f);
+            bud.Step(dt);
+            if (asks && !(page is RoadTreePage)) asks = false;
+            else if (asks && bud.Open) Join();
+            work.Off = new Vector2(760 * u, 0);
+            work.Step(dt, live && page == null);
             if (going > 0) Walk(dt);
+            foreach (var h in three) h.Off = new Vector2(-190, 40) * u;
             flights.RemoveAll(f => f.Step(dt));
-            int on = live ? Array.IndexOf(over, true) : -1;
-            for (int i = 0; i < 3; i++) three[i].Step(dt, i == on);
-            if (team != null)
+            int on = live && page == null ? Array.IndexOf(over, true) : -1;
+            for (int i = 0; i < 3; i++)
             {
-                bool level = calls && now == Do.Level;
-                team.Seen = seen;
-                team.Over = on >= 0;
-                // Pointed at, one says who he is and how strong. Somebody new has just joined them: that comes first.
-                if (Joins) team.Say($"{ClimbBook.MaskNames[joined]} joins you", false, 0, true);
-                else team.Say(on >= 0 ? $"{ClimbBook.MaskNames[three[on].Of.Kind]}, level {three[on].Of.Steps + 1}" : !level ? "Heroes" : gains.Waits(Rising()) ? "Choose a skill" : "Level up", level);
-                team.Step(dt);
+                three[i].Pointed = i == on;
+                three[i].Step(dt, i == on);
             }
+            if (told > 0 && time >= told) { told = 0; Names(); }
             tree.Step(dt);
-            stage.Grown = tree.Grown;
-            stage.Step(dt);
-            panel?.Step(dt);
+            stage.Step(dt, live && page == null && overShop);
+            page?.Step(dt);
+            choice?.Step(dt);
+            menu?.Step(dt);
+            dock.Step(dt);
             paper.Step(dt);
-            if (title != null) title.style.opacity = 1 - MaskClimbScreen.Smooth(2.4f, 3.1f, time);
-            if (going <= 0) return;
-            going += dt;
-            // The view sinks to the road they go along.
-            float u = MaskClimbScreen.Smooth(0, 1, going / .55f), zoom = 1 + .42f * u, x = Mathf.Lerp(640, 600, u), y = Mathf.Lerp(360, 560, u);
-            GameRoot.I.ViewNow(x, y, zoom);
-            way.Zoom(zoom, x, y, going);
-            hud.style.opacity = 1 - MaskClimbScreen.Smooth(0, .16f, going);
-            if (title != null) title.style.opacity = 0;
+            if (title != null) title.style.opacity = 1 - MaskClimbScreen.Smooth(2.6f, 3.3f, time);
+            // The view: near the tree while its page is open, along the road when they set out.
+            var to = new Vector3(Mathf.Lerp(640, 838.6f, u), Mathf.Lerp(360, 352, u), 1 + .45f * u);
+            if (going > 0)
+            {
+                going += dt;
+                float g = MaskClimbScreen.Smooth(0, 1, going / .55f);
+                to = new Vector3(640 + 60 * g, 360 + 40 * g, 1 + .25f * g);
+                dock.Gone = MaskClimbScreen.Smooth(0, .3f, going);
+                hud.style.opacity = 1 - MaskClimbScreen.Smooth(0, .16f, going);
+                if (title != null) title.style.opacity = 0;
+            }
+            street.style.opacity = 1 - Mathf.Clamp01(u * 2);
+            street.style.display = u >= .5f ? DisplayStyle.None : DisplayStyle.Flex;
+            if (to == view) return;
+            view = to;
+            GameRoot.I.ViewNow(to.x, to.y, to.z);
+            hud.style.scale = new Scale(new Vector3(to.z, to.z, 1));
+            hud.style.translate = new Translate(640 - to.x * to.z, 360 - to.y * to.z);
         }
 
         /// <summary>They set out along the road.</summary>
@@ -528,7 +514,6 @@ namespace Drakepg
                 h.Of.Walking = true;
                 h.Of.Walked += 330 * dt;
                 h.Of.X += 330 * dt;
-                h.Stands = RoadTownStage.RoadY((float)h.Of.X) + 6;
             }
         }
 
@@ -539,8 +524,9 @@ namespace Drakepg
         {
             if (!Ready) return;
             leaving = true;
-            going = .001f;
             Sfx.Play("click");
+            if (page != null) { GameRoot.I.Go(new RoadScreen(fight), .24f); return; }
+            going = .001f;
             Anim.After(.26f, () => GameRoot.I.Go(new RoadScreen(fight), .24f));
         }
 
@@ -555,14 +541,10 @@ namespace Drakepg
 
         void Menu()
         {
-            // "Back" of the heroes' screen lay in the same place: its second click is not meant for this.
-            if (leaving || menu != null || panel != null || time <= quiet) return;
+            // "Back" of the page before lay in the same place: its second click is not meant for this.
+            if (!Ready) return;
             Sfx.Play("page");
-            var lines = new List<(string, string, bool, Action)> { ("Back", "road-back", true, Back) };
-            if (gains.Won > 0) lines.Add(("Earlier fights", "road-earlier", false, Earlier));
-            lines.Add(("Settings", "road-settings", false, Settings));
-            lines.Add(("Quit", "road-quit", false, Quit));
-            menu = new RoadMenu(Root, MaskClimbTitle.GameName, lines.ToArray());
+            menu = new RoadMenu(Root, MaskClimbTitle.GameName, ("Back", "road-back", true, Back), ("Settings", "road-settings", false, Settings), ("Quit", "road-quit", false, Quit));
             if (!ClimbDev.On) return;
             menu.Small("The old climb", "road-old", () => { Leave(new MaskClimbTitle()); return ""; });
             float asked = -1;
@@ -573,7 +555,6 @@ namespace Drakepg
                 if (Time.unscaledTime < asked + .8f) return "Sure? All you won is gone";
                 RoadStore.Reset();
                 Named = false;
-                Looked = -1;
                 Leave(new RoadTown());
                 return "";
             });
@@ -590,7 +571,7 @@ namespace Drakepg
         void Settings()
         {
             if (leaving || settings != null) return;
-            settings = ClimbSettingsPanel.OnCard(Root, () => settings = null);
+            settings = new RoadSettings(Root, () => settings = null);
         }
 
         static void Quit()

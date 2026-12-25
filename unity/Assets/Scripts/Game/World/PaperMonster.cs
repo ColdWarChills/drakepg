@@ -94,6 +94,17 @@ namespace Drakepg
         public static float CardBorder;
         static readonly Color BorderColour = Design.Hex(0xf6ead3);
         readonly bool card = CardBorder > 0;
+        // Made on the heroes' road: its border is ink, and its head and arms throw a hard shadow on what lies under them.
+        static bool ink;
+        readonly bool inked = ink;
+
+        /// <summary>The heroes' road draws them with a dark line round them (2026-12-25), the older climb with its pale border: a screen of the
+        /// road says so on entering and takes it back on leaving.</summary>
+        public static void Inked(bool on)
+        {
+            ink = on;
+            CardBorder = on ? RoadBody.Border : 0;
+        }
         // How tall it is drawn, in design px, so the border is as wide on a small monster as on a big one.
         float drawn = 170;
 
@@ -175,7 +186,7 @@ namespace Drakepg
                     var spread = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
                     spread.wrapMode = TextureWrapMode.Clamp;
                     material.SetFloat(GrowId, (CardBorder > 0 ? CardBorder : 4) * 100 * pixels / drawn);
-                    material.SetColor(BorderId, BorderColour);
+                    material.SetColor(BorderId, inked ? RoadBody.Ink : BorderColour);
                     Graphics.Blit(pre, spread, material, 2);
                     material.SetTexture(SpreadId, spread);
                     Graphics.Blit(pre, done, material, 3);
@@ -263,13 +274,30 @@ namespace Drakepg
         {
             var pivot = parent.Move(p.Pivot);
             var pin = new Pin(p.Pivot, pivot, turn);
+            if (inked && p.Joint != Joint.Body && p.Joint != Joint.Eye && p.Joint != Joint.Lid)
+            {
+                // The big ones are painted looking right and seen looking left: here the shadow falls to the right.
+                float off = (2.6f + .012f*drawn)*100/drawn;
+                GL.End();
+                material.SetPass(4);
+                GL.Begin(GL.TRIANGLES);
+                Lay(p, pin, squeeze, V(off*.8f,off));
+                GL.End();
+                material.SetPass(0);
+                GL.Begin(GL.TRIANGLES);
+            }
             GL.Color(Color.white);
+            Lay(p, pin, squeeze, Vector2.zero);
+        }
+
+        void Lay(Part p, Pin pin, float squeeze, Vector2 off)
+        {
             foreach (int i in p.Triangles)
             {
                 var a = p.Points[i];
                 a.x = p.Pivot.x + (a.x-p.Pivot.x)*squeeze;
                 GL.TexCoord2(p.UV[i].x, p.UV[i].y);
-                Vertex(pin.Move(a));
+                Vertex(pin.Move(a) + off);
             }
         }
 

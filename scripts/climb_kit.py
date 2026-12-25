@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""The small signs of the road's menus (2026-12-25, after his six pictures of games that "are really clear and understandable"): a heart, a
+sword, a sheet of paper, a lock ... each a thing everybody knows, drawn by hand as a few filled shapes with an ink line round them, light from
+the upper right. Everything else of the menus (frames, buttons, the wooden bar) is painted by the game itself: Game/Ui/RoadKit.cs.
+
+  python scripts/climb_kit.py               all of them: src/assets/art/ui_ic_<name>@2x.webp, 160 x 160 (then run unity_art.py)
+  python scripts/climb_kit.py look out.png  the whole set on one sheet, big and as small as they are used
+  python scripts/climb_kit.py shapes        whoever is not his yet: ui_shape_<mask>, the outline of ui_face_<mask> (scripts/climb_flat.py) in the dark
+
+A sign is drawn on a field of 48 x 48; the picture shows one more on every side, so that no line is cut.
+"""
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageFilter
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from climb_svg import shoot  # noqa: E402
+
+ART = HERE.parent / "src" / "assets" / "art"
+INK = "#1a1322"
+SIDE = 160
+
+
+def P(d, fill, line=3):
+    """A piece with its ink line."""
+    return f'<path d="{d}" fill="{fill}" stroke="{INK}" stroke-width="{line}" stroke-linejoin="round" stroke-linecap="round"/>'
+
+
+def F(d, fill):
+    """A piece without one: a shadow side, a light."""
+    return f'<path d="{d}" fill="{fill}"/>'
+
+
+def L(d, ink, wide):
+    """A line."""
+    return f'<path d="{d}" fill="none" stroke="{ink}" stroke-width="{wide}" stroke-linejoin="round" stroke-linecap="round"/>'
+
+
+IC = {}
+IC['heart'] = P('M24 43C10 32 4 25 4 16C4 9 9 5 14 5C19 5 22 8 24 12C26 8 29 5 34 5C39 5 44 9 44 16C44 25 38 32 24 43Z','#d8353f')+F('M24 40C12 30 6 24 6 16C6 13 7 10 9 9C9 22 14 30 27 37Z','#a3222f')+F('M31 9C36 7 41 10 41 16C41 18 40 20 39 22C39 16 36 11 31 9Z','#ff8d84')
+IC['sword'] = P('M43 4L44 15L22 37L12 27L34 5Z','#dfe6f2')+F('M12.5 27.5L33 7L41 6L17 31.5Z','#9fb0cb')+P('M7 24L25 42L21 45L4 28Z','#e0a23a')+P('M12 35L15 38L8 45L3 40Z','#7a4a2a')
+IC['paper'] = P('M8 4L32 4L41 13L41 41L36 37L31 43L25 38L20 44L14 39L8 42Z','#f7dc93')+F('M9.5 5.5L15 5.5L15 37.5L14 37L9.5 39.5Z','#d9a94f')+P('M32 4L32 13L41 13Z','#fff3cb',2.4)+L('M20 19H35M20 26H35M20 32H29','#b98436',2.6)
+IC['lock'] = P('M13 22V15C13 8 18 4 24 4C30 4 35 8 35 15V22H29V15C29 12 27 10 24 10C21 10 19 12 19 15V22Z','#b9b3c9')+P('M8 21H40V44H8Z','#e0a23a')+F('M9.5 22.5H15V42.5H9.5Z','#a86d22')+F('M24 27A4 4 0 0 1 26 34V39H22V34A4 4 0 0 1 24 27Z',INK)
+IC['check'] = P('M5 26L13 17L20 25L36 6L44 14L21 41Z','#7ecb45')+F('M7 26L13 20L20.500 28L21 38Z','#4b952b')
+IC['up'] = P('M24 5L44 27H32V43H16V27H4Z','#7ecb45')+F('M24 8L24 41H18V25H8Z','#55a132')
+IC['clock'] = P('M24 4A20 20 0 1 1 23.900 4Z','#f3e9d2')+F('M24 6A18 18 0 0 0 24 42A22 22 0 0 1 24 6Z','#c9b792')+L('M24 13V25L32 30',INK,4)
+IC['town'] = P('M8 23H40V44H8Z','#ecd3a0')+F('M9.500 24H16V42.500H9.500Z','#c29c66')+P('M34 6H40V18H34Z','#9a8f8a',2.4)+P('M24 4L46 25H2Z','#c5483a')+F('M24 7L24 23.500H6Z','#8f2b2c')+P('M20 44V32C20 28 28 28 28 32V44Z','#7a4a2a',2.4)
+IC['shop'] = P('M7 22H41V44H7Z','#8a5a34')+F('M8.500 23H39.500V30H8.500Z','#4b2d22')+P('M4 32H44V37H4Z','#c08a50',2.4)+P('M7 5H41L46 20C46 27 38 27 38 21C38 27 29.500 27 29.500 21C29.500 27 18.500 27 18.500 21C18.500 27 10 27 10 21C10 27 2 27 2 20Z','#f6e6c4')+F('M8 6.500H14L10 21C10 25.500 3.500 25.500 3.500 20ZM20.500 6.500H27.500L29.500 21C29.500 25.500 18.500 25.500 18.500 21ZM34 6.500H40L44.500 20C44.500 25.500 38 25.500 38 21Z','#d3432f')+P('M7 5H41L46 20C46 27 38 27 38 21C38 27 29.500 27 29.500 21C29.500 27 18.500 27 18.500 21C18.500 27 10 27 10 21C10 27 2 27 2 20Z','none')
+IC['tree'] = P('M20 28H28L29 39L36 45H12L19 39Z','#8a5a34')+F('M21 30H24V44H14L20 39Z','#5f3a24')+P('M24 3C30 3 34 6 35 11C41 11 45 15 45 21C45 28 39 32 33 31C30 35 18 35 15 31C9 32 3 28 3 21C3 15 7 11 13 11C14 6 18 3 24 3Z','#4fa13f')+F('M13 12C7 12 4.500 16 4.500 21C4.500 27 10 30.500 15 29.500C18 33 29 33.500 32 29.500C22 30 13 24 13 12Z','#2c7040')+F('M27 5C31 6 33 8.500 33.500 12.500C38 12 42 14 43 19C38 17 34 18 32 20C32 14 30 8 27 5Z','#8ed05a')
+IC['fights'] = P('M4 11L17 5L31 11L44 5V37L31 43L17 37L4 43Z','#f0dcae')+F('M5.500 12.200L17 7V35.500L5.500 40.500ZM31 12.500L42.500 7.500V36L31 41Z','#d3b27a')+L('M10 34C16 26 18 33 24 28','#a8432f',3)+f'<circle cx="10" cy="34" r="3.200" fill="#a8432f"/>'+P('M27 28V12L39 17L28.500 22','#d3432f',2.6)
+IC['gear'] = P('M20 3H28L29.500 9L34 11L39.500 8L45 14L41 19L43 24L45 28L40 34L35 32L30 36L28 45H20L18.500 38L14 36L8 39L3 33L7 28L5 24L3 19L8 12L14 14L18.500 10Z','#b9b3c9')+F('M20 5L19 11L14 16L8.500 14L5 19L7 24L5.500 32L8 36.500L13 34C10 28 12 14 20 5Z','#7d7596')+P('M24 17A7 7 0 1 1 23.900 17Z','#2a2438')
+IC['flake'] = L('M24 5V43M7.500 14.500L40.500 33.500M40.500 14.500L7.500 33.500M18 8L24 14L30 8M18 40L24 34L30 40M7 23L14 18.500L12 11M41 23L34 18.500L36 11M7 25L14 29.500L12 37M41 25L34 29.500L36 37',INK,8)+L('M24 5V43M7.500 14.500L40.500 33.500M40.500 14.500L7.500 33.500M18 8L24 14L30 8M18 40L24 34L30 40M7 23L14 18.500L12 11M41 23L34 18.500L36 11M7 25L14 29.500L12 37M41 25L34 29.500L36 37','#9fe0f7',3.6)
+IC['shield'] = P('M24 4L42 9V22C42 33 34 40 24 45C14 40 6 33 6 22V9Z','#a9a6bd')+F('M24 6.500V42.500C15 38 7.500 32 7.500 22V10.500Z','#726c8c')
+IC['breaker'] = P('M24 4L42 9V22C42 33 34 40 24 45C14 40 6 33 6 22V9Z','#d98a45')+F('M24 6.500V42.500C15 38 7.500 32 7.500 22V10.500Z','#a35a2b')+L('M27 6L20 17L28 23L19 32L24 44',INK,5)
+IC['target'] = P('M24 5A19 19 0 1 1 23.900 5Z','#f3e9d2')+P('M24 12A12 12 0 1 1 23.900 12Z','#3f8ee0',2.4)+P('M24 19A5 5 0 1 1 23.900 19Z','#f3e9d2',2.4)+P('M42 3L45 6L39 13L27 25L23 21L35 9Z','#e0a23a',2.4)
+IC['flame'] = P('M26 3C28 12 40 17 40 30C40 39 33 45 24 45C15 45 8 39 8 30C8 23 13 20 14 13C18 15 19 18 19 21C24 17 26 10 26 3Z','#ee6a2c')+F('M14 16C14 22 9.500 24 9.500 30C9.500 38 16 43.500 24 43.500C14 39 14 28 14 16Z','#b5371f')+F('M25 25C31 30 33 33 32 37C31 41 27 42 24 42C20 42 17 39 18 35C19 32 24 31 25 25Z','#ffd25e')
+IC['leaf'] = P('M42 5C44 24 36 38 18 38L10 45L6 41L12 33C10 16 24 6 42 5Z','#6cc04a')+F('M18 36.500L10 43L8 41L38 9C38 22 32 34 18 36.500Z','#3f8a35')
+IC['shatter'] = P('M24 4L28 15L40 8L34 20L45 25L34 29L39 41L27 34L22 45L18 33L6 38L13 27L3 21L15 18L11 7L20 14Z','#bfeaf8')+F('M20 14L24 6L24 24L16 32L8 36L14 27L5 21.500L16 19L13 10Z','#6fb9de')+P('M24 17L31 24L24 32L17 24Z','#ffffff',2.4)
+IC['iceroad'] = P('M17 10H31L45 42H3Z','#8fd3ee')+F('M17.500 11.500H22L14 40.500H5Z','#5aa6cf')+L('M27 16L30 23L26 28L33 36M20 24L17 33','#ffffff',2.8)
+IC['fury'] = P('M4 7H14L24 24L14 41H4L13 24Z','#f5c65a')+P('M16 7H26L36 24L26 41H16L25 24Z','#ee7a33')+P('M28 7H36L46 24L36 41H28L37 24Z','#d3372f')
+IC['throw'] = P('M4 34C6 14 24 7 35 15L39 9L45 27L27 28L31 22C23 17 14 22 13 35Z','#ee7a33')+F('M6 33C9 18 20 12 29 14C19 14 12 22 11.500 33.500Z','#a9431f')+P('M9 34A6 6 0 1 1 8.900 34Z','#8fd04a',2.6)
+IC['team'] = P('M10 4H15V45H10Z','#8a5a34')+P('M15 6H42L35 15L42 24H15Z','#3f8ee0')+F('M16.500 18H36L40 22.500H16.500Z','#2a62ae')
+IC['again'] = P('M24 6C33 6 40 11 43 19L47 15V32H30L36 26C34 19 30 15 24 15A10.5 10.5 0 1 0 33 33L40 39A19.500 19.500 0 1 1 24 6Z','#ffe0a0')+F('M22 8A17.500 17.500 0 0 0 12 38A20 20 0 0 1 22 8Z','#d9a94f')
+
+# What the skills do, one sign for each of the twelve talents and for each thing a number can count.
+BOLT = "M29 3L9 27H20L15 45L39 18H27L34 3Z"
+IC["bolt"] = P(BOLT, "#ffd25e") + F("M28 5L12.5 25.500H22L18.5 39L22 24L18 23Z", "#dd9320") + F("M31 5L27 14L30 5Z", "#fff6c9")
+
+
+def dart(x, y, turn, size=1.0, shaft="#8a5a34"):
+    """An arrow of Ranger's; its point at (x, y), flying to the right before it is turned."""
+    return (f'<g transform="translate({x} {y}) rotate({turn}) scale({size})">' + L("M-34 0H-6", INK, 7.5) + L("M-34 0H-6", shaft, 3) +
+            P("M0 0L-11 -6.5L-9 0L-11 6.5Z", "#e7edf6", 2.6) + F("M-2 1L-10.500 5.500L-9 1Z", "#9fb0cb") +
+            P("M-28 0L-33 -6.500H-42L-38 0L-42 6.500H-33Z", "#3f8ee0", 2.6) + F("M-29.500 1H-39L-41 5.300H-33.500Z", "#2a62ae") + "</g>")
+
+
+IC["arrow"] = dart(44, 6, -45, 1.16)
+IC["quills"] = P("M24 22A12.500 12.500 0 1 1 23.900 22Z", "#a9764a") + F("M22 24A11 11 0 1 0 32 43A15 15 0 0 1 22 24Z", "#6f452c") + dart(19, 30, 58, .66) + dart(25, 28, 92, .66) + dart(31, 31, 126, .66)
+IC["rain"] = dart(8, 44, 106, .84) + dart(23, 37, 106, .84) + dart(35, 45, 106, .84)
+IC["wall"] = (P("M4 14L15 11L24 13L34 9L44 13V43H4Z", "#a9a6bd") + F("M5.500 15L13 13V41.500H5.500Z", "#726c8c") +
+              L("M5 28H43M18 13V27M32 12V27M12 29V42M26 29V42M38 29V42", INK, 2.6) + F("M34 11.200L42.500 14.500V18H34Z", "#d9d6e4"))
+IC["back"] = (P("M4 20L24 16V45H4Z", "#a9a6bd") + F("M5.500 21.300L10 20.400V43.500H5.500Z", "#726c8c") + L("M4.500 31.500H23.500M14.500 18.500V31", INK, 2.6) +
+              P("M30 42C46 38 48 14 32 8V1L15 11L32 21V15C38 20 37 31 26 35Z", "#7ecb45", 2.8) + F("M30.500 40C43 35 44 17 33.500 10.500C41 17 40 31 28 36.500Z", "#4b952b"))
+IC["rolls"] = (P("M30 8A17 17 0 1 1 29.900 8Z", "#a9a6bd") + F("M28 10A15 15 0 1 0 41 36A19 19 0 0 1 28 10Z", "#726c8c") + L("M30 9L28 18L36 24L46 22M28 18L18 24L14 30M36 24L33 34L37 40M33 34L22 36", INK, 2.6) +
+               L("M3 16H8M1.500 26H7M4 36H9", INK, 6.5) + L("M3 16H8M1.500 26H7M4 36H9", "#f3e9d2", 2.8))
+FLAME = "M10 0C11 6 18 9 18 17C18 23 14 27 9 27C4 27 0 23 0 17C0 13 3 11 4 6C6 7.500 7 9 7 11C9.500 8.500 10.500 4 10 0Z"
+
+
+def flame(x, y, s=1.0, line=3.0):
+    return (f'<g transform="translate({x} {y}) scale({s})">' + P(FLAME, "#ee6a2c", line / s) + F("M4 9C3 12 1.500 14 1.500 17.500C1.500 22 5 25.500 9 25.500C4.500 22 4.500 15 4 9Z", "#b5371f") +
+            F("M10 13C13 16 13.800 18 13.500 20.500C13 23.500 11 24.500 9 24.500C6.500 24.500 5 22.500 5.500 20C6 18 9 17 10 13Z", "#ffd25e") + "</g>")
+
+
+IC["twins"] = flame(3, 6, 1.22) + flame(24, 13, 1.12)
+STAR = "M24 2L29 14L41 8L36 20L47 25L36 30L41 42L29 36L24 47L19 36L7 42L12 30L1 25L12 20L7 8L19 14Z"
+IC["more"] = P(STAR, "#ee6a2c") + F("M22 8L19 16L10 11L14 21L5 25L14 29L10 39L17 35C12 28 14 16 22 8Z", "#b5371f") + P("M24 14L27 20L34 18L31 24L34 31L27 29L24 35L21 29L14 31L17 24L14 18L21 20Z", "#ffd25e", 2.4)
+IC["brambles"] = (L("M4 42C9 18 21 44 26 26C30 12 38 18 44 6", INK, 12) + L("M4 42C9 18 21 44 26 26C30 12 38 18 44 6", "#4fa13f", 6.2) + L("M5 40C10 22 19 40 24 27", "#2c7040", 2.4) +
+                  "".join(P(d, "#c9ee86", 2.4) for d in ("M7 31L1 20L14 26Z", "M17 35L20 47L25 32Z", "M24 24L15 13L29 16Z", "M31 19L39 29L39 14Z", "M37 14L31 2L44 9Z")))
+IC["overflow"] = "".join(P(d, "#c9ee86", 2.6) for d in ("M12 16L3 6L20 11Z", "M36 16L45 6L28 11Z", "M8 27L1 35L15 36Z", "M40 27L47 35L33 36Z", "M19 11L24 1L29 11Z")) + P("M24 43C14 35 9 29 9 21C9 15 13 12 17 12C21 12 23 14 24 17C25 14 27 12 31 12C35 12 39 15 39 21C39 29 34 35 24 43Z", "#4fa13f") + F("M24 40C15 32 11 27 11 21C11 18 12 16 14 15C14 25 19 32 26 38Z", "#2c7040")
+IC["heal"] = P("M24 43C10 32 4 25 4 16C4 9 9 5 14 5C19 5 22 8 24 12C26 8 29 5 34 5C39 5 44 9 44 16C44 25 38 32 24 43Z", "#5fb84a") + F("M24 40C12 30 6 24 6 16C6 13 7 10 9 9C9 22 14 30 27 37Z", "#35803a") + P("M20 14H28V20H34V28H28V34H20V28H14V20H20Z", "#fffbe6", 2.4)
+IC["flower"] = (P("M22 30C21 38 21 42 20 46H28C27 41 27 36 27 30Z", "#3f8a35", 2.6) + P("M27 41C33 34 40 34 44 36C41 43 34 45 27 43Z", "#6cc04a", 2.4) +
+                "".join(f'<g transform="rotate({72 * i} 24 18)">' + P("M24 17C16 14 17 2 24 1C31 2 32 14 24 17Z", "#f28fb0", 2.6) + "</g>" for i in range(5)) + P("M24 12A6 6 0 1 1 23.900 12Z", "#ffd25e", 2.4))
+# The menus' own.
+IC["left"] = P("M22 6V16H44V32H22V42L3 24Z", "#f5c65a") + F("M20.500 38L5 24H42.500V30.500H20.500Z", "#c17c22")
+IC["quit"] = P("M6 4H30V44H6Z", "#8a5a34") + F("M7.500 5.500H13V42.500H7.500Z", "#5f3a24") + P("M10 8H26V44H10Z", "#241824", 2.4) + P("M46 24L35 13V20H20V28H35V35Z", "#f5c65a", 2.8) + F("M35 31.500V26.500H21.500V24.500H44Z", "#c17c22")
+IC["pause"] = P("M10 6H20V42H10Z", "#f3e9d2") + F("M11.500 7.500H14.500V40.500H11.500Z", "#b9a98a") + P("M28 6H38V42H28Z", "#f3e9d2") + F("M29.500 7.500H32.500V40.500H29.500Z", "#b9a98a")
+IC["star"] = P("M24 3L30.500 17L46 19L34.500 29.500L37.500 45L24 37L10.500 45L13.500 29.500L2 19L17.500 17Z", "#f5c65a") + F("M23 8L18.500 18.500L6 20.500L15.500 29.500L12.500 42L20 37.500C15 30 17 16 23 8Z", "#c98a2a")
+IC["swap"] = P("M17 4L3 14L17 24V18H37V10H17Z", "#7ecb45") + F("M15.500 21L6 14H35.500V16.500H15.500Z", "#4b952b") + P("M31 24L45 34L31 44V38H11V30H31Z", "#f5c65a") + F("M32.500 41L42 34H12.500V36.500H32.500Z", "#c17c22")
+IC["crown"] = P("M4 38L2 13L14 23L24 6L34 23L46 13L44 38Z", "#f5c65a") + F("M6 36L4.500 17.500L15 26L22 13V36Z", "#c98a2a") + P("M4 38H44V44H4Z", "#e0a23a", 2.6) + P("M24 25A4 4 0 1 1 23.900 25Z", "#d8353f", 2)
+
+
+def sheet(cell, scale, names, clear=True):
+    """The signs side by side in one picture, ten in a row."""
+    rows = -(-len(names) // 10)
+    body = "".join(f'<svg x="{i % 10 * cell}" y="{i // 10 * cell}" width="{cell}" height="{cell}" viewBox="-1 -1 50 50">{IC[n]}</svg>' for i, n in enumerate(names))
+    with tempfile.TemporaryDirectory() as t:
+        out = Path(t) / "all.png"
+        shoot(f'<svg xmlns="http://www.w3.org/2000/svg" width="{10 * cell}" height="{rows * cell}">{body}</svg>', out, 10 * cell, rows * cell, scale, clear)
+        return Image.open(out).convert("RGBA")
+
+
+def shapes():
+    """A head as a dark shape with a thin lighter edge."""
+    for key in ("stone", "fire", "ranger", "ram", "frost", "thorn"):
+        out = Image.open(ART / f"ui_face_{key}@2x.webp").convert("RGBA").getchannel("A")
+        deep = out.filter(ImageFilter.MinFilter(7))
+        im = Image.new("RGBA", out.size, (106, 95, 133, 0))
+        im.paste((106, 95, 133, 255), (0, 0), out)
+        im.paste((75, 67, 100, 255), (0, 0), deep)
+        im.putalpha(out)
+        im.save(ART / f"ui_shape_{key}@2x.webp", lossless=True, exact=False)
+
+
+def main():
+    if sys.argv[1:2] == ["shapes"]:
+        return shapes()
+    names = list(IC)
+    if len(sys.argv) > 2 and sys.argv[1] == "look":
+        big, small = sheet(120, 1, names), sheet(40, 1, names)
+        look = Image.new("RGBA", (big.width, big.height + small.height + 20), (43, 37, 64, 255))
+        look.alpha_composite(big)
+        look.paste((90, 56, 38, 255), (0, big.height + 10, look.width, look.height))
+        look.alpha_composite(small, (20, big.height + 15))
+        look.convert("RGB").save(sys.argv[2])
+        return
+    all_ = sheet(SIDE, 1, names)
+    for i, n in enumerate(names):
+        x, y = i % 10 * SIDE, i // 10 * SIDE
+        all_.crop((x, y, x + SIDE, y + SIDE)).save(ART / f"ui_ic_{n}@2x.webp", lossless=True, exact=False)
+    print(len(names), "signs")
+
+
+if __name__ == "__main__":
+    main()

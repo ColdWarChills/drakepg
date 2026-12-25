@@ -21,7 +21,7 @@ namespace Drakepg.EditorTools
         /// <summary>
         /// `hand`: 0 nobody, 1 the first piece at once, 2 waits for threes, 3 spends pairs. `every`: seconds between presses.
         /// `at`: the seconds at which a picture is taken; `moments`: also one of every hero's one, two and three, the
-        /// giant and the end. `until`: stop there. `point`: rest the pointer on this place of the row. `real`: no
+        /// giant. The end is always kept: "over" right after the last blow, "end" the board. `until`: stop there. `point`: rest the pointer on this place of the row. `real`: no
         /// pictures, real time, and Status says how long the frames took. `start`: what he has won before (null: the first day); it
         /// lives in a file of its own in `folder`. `number`: which fight of the road, from 0 (-1: the next one). `home`: how they come
         /// back to the town too, picture by picture (home.jpg), and the town after it.
@@ -88,7 +88,6 @@ namespace Drakepg.EditorTools
                     RoadTown.Brought = name == "after" ? 58 : name == "opened" ? 61 : name == "last" ? 170 : 0;
                     RoadTown.Opened = name == "opened" ? 1 : name == "fen" ? 5 : name == "last" ? 10 : -1;
                     RoadTown.Named = name != "first";
-                    RoadTown.Looked = -1;
                     var s = new RoadTown();
                     GameRoot.I.Go(s, 0);
                     while (GameRoot.I.Screen != s) yield return wait;
@@ -98,11 +97,11 @@ namespace Drakepg.EditorTools
                     if (name == "after" || name == "opened" || name == "last") foreach (int i in new[] { 30, 60, 90, 120 }) { yield return Until(i); Keep($"{name}_{i:000}"); }
                     yield return Until(150);
                     if (name == "given") Press(s, "road-hero-6");
-                    if (name == "menu" || name == "settings" || name == "earlier") Press(s, "road-menu");
+                    if (name == "menu" || name == "settings") Press(s, "road-menu");
                     if (name == "settings") { yield return Until(156); Press(s, "road-settings"); }
                     if (name == "go") Press(s, "road-go");
-                    if (name == "earlier") { yield return Until(156); Press(s, "road-earlier"); }
-                    // The pointer on a mask; and the two pages.
+                    if (name == "earlier") Press(s, "road-earlier");
+                    // The pointer on a mask; and the pages.
                     if (name == "over") Point(s, "road-hero-1");
                     if (name == "tree") Press(s, "road-tree");
                     if (name == "shop") Press(s, "road-shop");
@@ -158,7 +157,6 @@ namespace Drakepg.EditorTools
                 RoadTown.Brought = brought;
                 RoadTown.Opened = -1;
                 RoadTown.Named = script.Length == 0 || script[0] != "title";
-                RoadTown.Looked = -1;
                 var s = new RoadTown();
                 GameRoot.I.Go(s, 0);
                 while (GameRoot.I.Screen != s) yield return wait;
@@ -352,6 +350,8 @@ namespace Drakepg.EditorTools
             while (GameRoot.I.Screen != title) yield return null;
             ClimbStore.Use(null);
             RoadStore.Use(null);
+            RoadTown.Brought = RoadTown.Grows = 0;
+            RoadTown.Opened = -1;
             active = false;
         }
 
@@ -364,6 +364,9 @@ namespace Drakepg.EditorTools
             if (File.Exists(road)) File.Delete(road);
             if (start != null) File.WriteAllText(road, JsonUtility.ToJson(start));
             RoadStore.Use(road);
+            // What the fight before brought home in this same Play is not this one's.
+            RoadTown.Brought = RoadTown.Grows = 0;
+            RoadTown.Opened = -1;
             // What those at home caught is told once and not kept in the file.
             if (start != null) Array.Copy(start.Caught, RoadStore.Gains.Caught, start.Caught.Length);
         }
@@ -510,15 +513,17 @@ namespace Drakepg.EditorTools
                         if (crowd > most) { most = crowd; if (crowd >= 8 && crowd % 3 == 0) Once("crowd" + crowd, 0); }
                         if (f.Row.Exists(b => b.Round && b.Slide <= 0)) Once("round", 12);
                         if (f.Paper > 0) { Once("paper_a", 14); Once("paper_b", 46); }
-                        if (f.Won || f.Lost) { Once("over", 60); Once("end", 190); }
                     }
+                    if (s.Over && seen.Add("over")) { due.Add((frame + 14, "over")); due.Add((frame + 110, "end")); }
                     foreach (var d in due) if (d.frame == frame) save = save == null ? d.name : save + "_" + d.name;
                     if (save != null && !real) { File.WriteAllBytes(Path.Combine(folder, save + ".jpg"), Grab(rt, buffer)); taken.Add(save); }
                     Status = $"{f.Time:0.0}s frame {frame} x {f.Heroes[0].X:0} team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))} pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, fell {f.Fell}/{f.Many}, giant {(f.Boss != null ? f.Boss.Hp / f.Boss.MaxHp : 0):0.00}, heavy {f.Smashes}, held {f.Walled}, sent {f.Sent}, broken {f.Broken}, most {most}";
-                    if (s.Over && (!moments || due.TrueForAll(d => d.frame <= frame)) && frame > 10) { if (!real || times.Count > 100) { if (moments || real) break; } }
+                    if (s.Over && due.TrueForAll(d => d.frame <= frame) && (!real || times.Count > 100)) break;
                 }
                 if (home && !real && s.Over)
                 {
+                    // The board after a fight goes only with a press.
+                    Press(s, "road-home");
                     while (!(GameRoot.I.Screen is RoadTown)) yield return wait;
                     const int w = 480, h = 270, across = 5;
                     var half = new RenderTexture(w, h, 0);

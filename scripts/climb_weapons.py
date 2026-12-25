@@ -12,6 +12,9 @@ The heroes' weapons (2026-12-24, "recruit, upgrade, equip, inspect"). Two jobs:
       the twelve weapons by themselves, for the city: a hero's first one off his arm (the handle closed where the fist was, the
       bow's string straight), the second one from its drawing. Writes src/assets/art/weapon_<name>@2x.webp.
 
+Both begin with the painted pictures as they are in the repo (climb_flat.py, WAS) and end with the flat paper and the ink every figure has
+(climb_flat.py), so making one again gives the same picture and nothing is ever inked twice.
+
 The drawings of the second ones (Qwen, off their magenta) are art/raw/weapon_<name>.png. Points of OFF and `fist` are px inside the
 old arm piece; `grip`, `tip`, `middle` are px of the drawing. Then `python scripts/unity_art.py`.
 """
@@ -25,6 +28,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import climb_flat as F  # noqa: E402
 import climb_heroes as H  # noqa: E402
 from climb_measure import measure  # noqa: E402
 
@@ -105,9 +109,14 @@ def heroes():
     return json.loads(DATA.read_text(encoding="utf-8"))
 
 
+def sheet_of(kind):
+    """His sheet as it was painted, before paper and ink."""
+    return Image.fromarray((F.painted(f"hero_{kind}") * 255 + .5).astype(np.uint8), "RGBA")
+
+
 def arm_of(kind):
     x, y, w, h = heroes()[kind]["arm"]["rect"]
-    return Image.open(SHEETS / f"hero_{kind}@2x.webp").convert("RGBA").crop((x, y, x + w, y + h))
+    return sheet_of(kind).crop((x, y, x + w, y + h))
 
 
 def parted(kind, soft):
@@ -128,9 +137,57 @@ def parted(kind, soft):
 
 # --- A second weapon in his hand ---
 
+def drawing(name):
+    """The drawing of a second weapon, with what ink would make crumbs of drawn anew in a few clean shapes: the mace's lightning and the bag's patch."""
+    im = Image.open(RAW / f"weapon_{name}.png").convert("RGBA")
+    if name == "thunder":
+        # Whatever is thinner than this is lightning.
+        a = im.getchannel("A").point(lambda v: 255 if v > 127 else 0)
+        thick = a.filter(ImageFilter.MinFilter(47)).filter(ImageFilter.MaxFilter(47)).filter(ImageFilter.MaxFilter(5))
+        im.putalpha(ImageChops.multiply(im.getchannel("A"), thick.filter(ImageFilter.GaussianBlur(1))))
+        bolts = [[(330, 232), (268, 196), (274, 226), (217, 176), (252, 262), (258, 238), (330, 282)],
+                 [(330, 318), (276, 322), (282, 344), (217, 372), (290, 384), (288, 362), (336, 366)],
+                 [(540, 214), (590, 172), (590, 204), (636, 132), (614, 246), (606, 222), (540, 268)],
+                 [(540, 306), (586, 316), (582, 336), (638, 372), (570, 380), (572, 358), (540, 356)]]
+        big = Image.new("RGBA", (im.width * 3, im.height * 3), (255, 226, 92, 0))
+        d = ImageDraw.Draw(big)
+        for b in bolts:
+            d.polygon([(x * 3, y * 3) for x, y in b], (255, 226, 92, 255))
+        big = big.resize(im.size, Image.LANCZOS)
+        big.alpha_composite(im)
+        im = big
+        # One bolt on its belt in place of the scales.
+        on = Image.new("RGBA", (im.width * 3, im.height * 3), (255, 250, 214, 0))
+        ImageDraw.Draw(on).polygon([(x * 3, y * 3) for x, y in [(462, 206), (396, 296), (432, 296), (412, 372), (490, 272), (450, 272), (484, 206)]], (255, 250, 214, 255))
+        im.alpha_composite(on.resize(im.size, Image.LANCZOS))
+    if name == "seeds":
+        d = ImageDraw.Draw(im)
+        at = np.argwhere(green(im))[:, ::-1]
+        (x, y), (w, h) = [int(v) for v in at.min(0)], [int(v) for v in np.ptp(at, 0)]
+        dark, pale = (32, 78, 40, 255), (178, 222, 92, 255)
+        for i in range(4):
+            u = 22 + i * (w - 52) // 3
+            for a, b in (((x + u, y - 9), (x + u + 6, y + 13)), ((x + u, y + h - 13), (x + u + 6, y + h + 9)), ((x - 9, y + u), (x + 13, y + u + 6)), ((x + w - 13, y + u), (x + w + 9, y + u + 6))):
+                d.line((a, b), dark, 7)
+        # A leaf on it, the stalk to the lower left.
+        mx, my = x + w / 2, y + h / 2
+        side = [(mx - 44 + 88 * t + 26 * math.sin(math.pi * t) * k, my + 44 - 88 * t + 26 * math.sin(math.pi * t) * k) for k, ts in ((1, range(0, 21)), (-1, range(20, -1, -1))) for t in (n / 20 for n in ts)]
+        d.polygon(side, pale)
+        d.line((mx - 58, my + 58, mx + 26, my - 26), dark, 6)
+    return im
+
+
+def green(im):
+    """The square patch: its one flat green, in the lower half of the bag."""
+    a = np.asarray(im.convert("RGB"), np.int16)
+    on = (a[..., 1] > 140) & (a[..., 0] < 110) & (a[..., 2] < 90)
+    on[:im.height // 2] = False
+    return on
+
+
 def laid(name, scale, angle, grip, at, size):
     """The drawing with `grip` of it on `at`, turned (clockwise) and scaled about it: smaller first, then the turn, so nothing thin breaks into pixels."""
-    im = H.bled(Image.open(RAW / f"weapon_{name}.png"), 10)
+    im = H.bled(drawing(name), 10)
     w, h = round(im.width * scale), round(im.height * scale)
     im = im.convert("RGBa").resize((w, h), Image.LANCZOS)
     c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
@@ -194,7 +251,7 @@ def hand(name):
     if not best:
         sys.exit(f"{name}: no room for {piece.size}")
     _, x, y, wide, high = best
-    src = Image.open(SHEETS / f"hero_{kind}@2x.webp").convert("RGBA")
+    src = sheet_of(kind)
     sheet = Image.new("RGBA", (wide, high), (0, 0, 0, 0))
     for r in others:
         b = (r[0] - 2, r[1] - 2, r[0] + r[2] + 2, r[1] + r[3] + 2)
@@ -202,12 +259,13 @@ def hand(name):
     sheet.paste(piece, (x, y))
     e["w"], e["h"] = wide, high
     e["arm"] = {"rect": [x, y, pw, ph], "pin": [pin[0] + x, pin[1] + y], "tip": [round(t[0]) + x, round(t[1]) + y], "middle": [round(m[0]) + x, round(m[1]) + y]}
-    sheet.save(SHEETS / f"hero_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
     # Only the arm is new: heel, toe and outline of all other pieces stay the hero's own numbers.
     measure(e, sheet)
     e.update({k: v for k, v in every[kind].items() if isinstance(v, dict) and k != "arm"})
     every[name] = e
     write(every)
+    sheet = F.finished(F.pressed(np.asarray(sheet, np.float32) / 255, f"hero_{name}"), f"hero_{name}", e)
+    H.bled(sheet, 6).save(SHEETS / f"hero_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
     print(f"{name}: sheet {wide} x {high}, arm {pw} x {ph}")
 
 
@@ -320,23 +378,36 @@ def sword():
     return out
 
 
+def closing(job):
+    """One of them at its size, pressed into flat tones and inked."""
+    name, im = job
+    im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 12 else 0).getbbox())
+    k = min(1, 480 / max(im.size))
+    size = (round(im.width * k), round(im.height * k))
+    im = im.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA")
+    air = Image.new("RGBA", (-(-(size[0] + 8) // 4) * 4, -(-(size[1] + 8) // 4) * 4), (0, 0, 0, 0))
+    air.paste(im, ((air.width - im.width) // 2, (air.height - im.height) // 2))
+    q = np.asarray(H.bled(air, 6), np.float32) / 255
+    flat = np.dstack([F.piece(q, .004, 8, 8, holes=False), q[..., 3]])
+    # Twice as big while the lines are drawn: its links and its string are thin.
+    big = Image.fromarray((np.clip(flat, 0, 1) * 255 + .5).astype(np.uint8), "RGBA").convert("RGBa").resize((air.width * 2, air.height * 2), Image.BICUBIC).convert("RGBA")
+    big = F.inky(big, 9, 9, 24, lit=10, thin=13)
+    air = big.convert("RGBa").resize((big.width // 2, big.height // 2), Image.LANCZOS).convert("RGBA")
+    H.bled(air, 6).save(SHEETS / f"weapon_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
+    return name, air.size
+
+
 def alone(only=()):
+    from concurrent.futures import ProcessPoolExecutor
     every = {"hammer": hammer(), "torch": torch(), "bow": bow(), "axe": axe(), "sword": sword(), "staff": staff()}
-    for name, drawing, *_, shade in KIT.values():
-        im = Image.open(RAW / f"weapon_{drawing}.png").convert("RGBA")
+    for _, which, *_, shade in KIT.values():
+        im = drawing(which)
         if shade:
             im = Image.fromarray((np.asarray(im) * np.float32([*shade, 1])).clip(0, 255).astype(np.uint8), "RGBA")
-        every[drawing] = im
-    for name, im in every.items():
-        if only and name not in only:
-            continue
-        im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 12 else 0).getbbox())
-        k = min(1, 480 / max(im.size))
-        im = im.convert("RGBa").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS).convert("RGBA")
-        air = Image.new("RGBA", (-(-(im.width + 8) // 4) * 4, -(-(im.height + 8) // 4) * 4), (0, 0, 0, 0))
-        air.paste(im, ((air.width - im.width) // 2, (air.height - im.height) // 2))
-        H.bled(air, 6).save(SHEETS / f"weapon_{name}@2x.webp", lossless=True, quality=80, method=4, exact=True)
-        print(f"weapon_{name}: {air.size}")
+        every[which] = im
+    with ProcessPoolExecutor(6) as pool:
+        for name, size in pool.map(closing, [(n, im) for n, im in every.items() if not only or n in only]):
+            print(f"weapon_{name}: {size}")
 
 
 if __name__ == "__main__":

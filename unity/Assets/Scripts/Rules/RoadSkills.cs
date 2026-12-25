@@ -88,7 +88,11 @@ namespace Drakepg.Rules
         double Own(RoadUnit h) => Math.Max(0, Line - h.X - h.Wide);
 
         /// <summary>px before the one in front that a block of his strikes: pressed while he is still out on the road, on from there.</summary>
-        double Storms(RoadUnit h, int size) => Math.Max(Gets(Ram, size), size == Round ? 0 : Math.Min(RamFar[2], h.Out - Own(h) + 160));
+        double Storms(RoadUnit h, int size)
+        {
+            double far = Math.Max(Gets(Ram, size), size == Round ? 0 : Math.Min(RamFar[2], h.Out - Own(h) + 160));
+            return Yard && size != Round ? Math.Min(YardRuns, far) : far;
+        }
 
         static double Soft(double u) { u = Math.Max(0, Math.Min(1, u)); return u * u * (3 - 2 * u); }
 

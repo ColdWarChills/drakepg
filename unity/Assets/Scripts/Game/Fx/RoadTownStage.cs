@@ -1,109 +1,62 @@
-using System;
 using UnityEngine;
-using Object = UnityEngine.Object;
 
 namespace Drakepg
 {
     /// <summary>
-    /// The picture of the town between two fights (2026-12-24, his "a better menu, maybe a city like we used to, but everything
-    /// must be clear", then "the city could use some overhaul"): a village of paper houses by night round one square (scripts/climb_village.py),
-    /// whose rings of sky and houses light up one by one from the great tree outward as it grows (RoadTownTree), and at its foot the road the
-    /// three stand on (Resources/Fx/RoadTown.shader). The sign on the road and who waits behind it is RoadTownWay, the stall RoadTownShop, who works by
-    /// the tree RoadTownWork.
+    /// The picture of the town between two fights (2026-12-25, after his six pictures of other games and "it looks like it's a 5 year old kindergarden
+    /// project"): by day, timber houses with tiled roofs round a cobbled square, all drawn by scripts/climb_day.py with one ink line. The great tree on
+    /// it is RoadTownTree's. The shop is a picture of its own: boards hang before it until it opens, and it gives way a little when it is pressed.
     /// </summary>
     internal sealed class RoadTownStage
     {
-        /// <summary>Where the three stand on the road, by their number in the team, the one in front on the right; and how big they are.</summary>
-        public const float Big = .86f;
-        public static readonly float[] Stand = { 422, 250, 100 };
-        /// <summary>Where the great tree stands: the middle of its trunk on the ground.</summary>
-        public static readonly Vector2 Tree = new Vector2(740, 402);
-        /// <summary>The middle of the road at its foot (as in the shader).</summary>
-        public static float RoadY(float x) { float u = (x - 640) / 640; return 660 - 34 * u * u; }
+        /// <summary>Where the three who fight stand, by their number in the team, the one in front on the right; and how big they are.</summary>
+        public const float Big = 1.02f;
+        public static readonly float[] Stand = { 412, 258, 104 };
+        public static float Floor(int seat) => seat == 1 ? 541 : 556;
+        /// <summary>Where the great tree stands: the middle of its trunk on the ground (scripts/climb_day.py).</summary>
+        public static readonly Vector2 Tree = new Vector2(699.1f, 440.5f);
+        /// <summary>Where the shop's picture lies.</summary>
+        static readonly Rect ShopAt = new Rect(900, 200, 380, 350);
 
-        /// <summary>How far the tree has grown, 0 to 1: so far its light reaches; and where on the road the wood ends and the fen begins.</summary>
-        public float Grown, Seam;
-        /// <summary>Light that runs once through the rings of the sky, 1 to 0 (the blossom opens).</summary>
-        public float Beat;
+        readonly SpriteRenderer light;
+        readonly Transform shop;
+        float lit, hop;
 
-        static readonly int WayId = Shader.PropertyToID("_TownWay"), BeatId = Shader.PropertyToID("_TownBeat"),
-            PartId = Shader.PropertyToID("_Part"), CardId = Shader.PropertyToID("_Card");
-        readonly Material[] materials = new Material[2];
-        readonly Mesh[] sheets = new Mesh[2];
-        float clock;
-
-        public RoadTownStage(Transform world)
+        /// <summary>`shops`: the shop is open.</summary>
+        public RoadTownStage(Transform world, bool shops)
         {
-            // The same lamp as on the road.
+            // Daylight: every figure in its own colours.
             RoadStage.Light(640);
-            Shader.SetGlobalVector("_PaperFigure", new Vector4(1.1f, 1.05f, .97f, 1));
-            var shader = Resources.Load<Shader>("Fx/RoadTown");
-            var day = Art.Get("bg_road_village");
-            var night = Art.Get("bg_road_village_night");
-            if (shader == null || !shader.isSupported || day == null || night == null)
-            {
-                // The picture as it is, with every light on.
-                Debug.LogWarning("The village's picture or its shader is missing.");
-                if (day == null) return;
-                var plain = new GameObject("city").AddComponent<SpriteRenderer>();
-                plain.transform.SetParent(world, false);
-                plain.sprite = day;
-                plain.transform.position = Design.World(640, 360);
-                plain.transform.localScale = Vector3.one * (Design.Width / Art.Size(day).x);
-                plain.sortingOrder = -32000;
-                return;
-            }
-            for (int i = 0; i < 2; i++)
-            {
-                var m = materials[i] = new Material(shader) { name = i == 0 ? "city" : "city road", hideFlags = HideFlags.DontSave };
-                m.mainTexture = day.texture;
-                m.SetTexture(CardId, night.texture);
-                m.SetFloat(PartId, i);
-            }
-            Quad(world, 0, new Rect(0, 0, 1280, 720), -32000);
-            // The road goes on under the picture: the view sinks to it when they go.
-            Quad(world, 1, new Rect(-160, 570, 1600, 490), -20000);
-            Send();
+            Shader.SetGlobalVector("_PaperFigure", Vector4.one);
+            var town = Art.Get("bg_road_town");
+            if (town == null) { Debug.LogWarning("The town's picture is missing."); return; }
+            RoadTownTree.Put(world, town, -32000, 1280, 720, new Vector2(640, 360));
+            var stall = Art.Get(shops ? "ui_town_shop" : "ui_town_shop_shut");
+            if (stall == null) return;
+            var foot = new Vector2(ShopAt.width * .5f, ShopAt.height);
+            shop = RoadTownTree.Put(world, stall, 1000, ShopAt.width, ShopAt.height, foot).transform.parent;
+            shop.position = Design.World(ShopAt.x + foot.x, ShopAt.yMax);
+            // The same once more in plain light, over it while the pointer is there.
+            light = RoadTownTree.Put(shop, stall, 1001, ShopAt.width, ShopAt.height, foot);
+            light.sharedMaterial = Fx.FillMaterial;
+            Fx.BindTexture(light);
+            light.enabled = false;
         }
 
-        void Quad(Transform world, int part, Rect r, int order)
-        {
-            var go = new GameObject(materials[part].name);
-            go.transform.SetParent(world, false);
-            var mesh = sheets[part] = new Mesh { name = go.name, hideFlags = HideFlags.DontSave };
-            Vector3 a = Design.World(r.xMin, r.yMax), b = Design.World(r.xMax, r.yMin);
-            mesh.vertices = new[] { new Vector3(a.x, a.y), new Vector3(b.x, a.y), new Vector3(b.x, b.y), new Vector3(a.x, b.y) };
-            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
-            mesh.RecalculateBounds();
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var draw = go.AddComponent<MeshRenderer>();
-            draw.sharedMaterial = materials[part];
-            draw.sortingOrder = order;
-        }
+        /// <summary>It is pressed.</summary>
+        public void Nudge() => hop = 1;
 
-        /// <summary>The screen is left.</summary>
-        public void Drop()
+        /// <summary>One frame. `over`: the pointer is on the shop.</summary>
+        public void Step(float dt, bool over)
         {
-            foreach (var m in materials) if (m != null) Object.Destroy(m);
-            foreach (var s in sheets) if (s != null) Object.Destroy(s);
-        }
-
-        public void Step(float dt)
-        {
-            clock += dt;
             PaperLight.Step(dt);
-            Beat = Mathf.Max(0, Beat - dt / 1.5f);
-            Send();
-        }
-
-        void Send()
-        {
-            foreach (var m in materials)
-            {
-                if (m == null) continue;
-                m.SetFloat(BeatId, Beat);
-                m.SetVector(WayId, new Vector4(Grown, clock, Seam, 0));
-            }
+            if (shop == null) return;
+            lit = Mathf.MoveTowards(lit, over ? 1 : 0, dt * 9);
+            if (light.enabled != lit > 0) light.enabled = lit > 0;
+            light.color = new Color(1, .96f, .84f, .15f * lit);
+            hop = Mathf.Max(0, hop - dt * 3.4f);
+            float much = .03f * Mathf.Sin(hop * 14) * hop;
+            shop.localScale = new Vector3(1 - much, 1 + much, 1);
         }
     }
 }

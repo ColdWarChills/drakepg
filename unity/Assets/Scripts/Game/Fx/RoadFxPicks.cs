@@ -13,9 +13,6 @@ namespace Drakepg
     // they burst, or come down as rain; Fire holds his second ball ready.
     internal sealed partial class RoadFx
     {
-        /// <summary>Shapes only the cards use (PaperStack.shader): splinters of ice, or with More.w 1 a block of the row as a card; ice on the road.</summary>
-        const PaperShape Splintered = (PaperShape)18, Sheet = (PaperShape)19;
-
         static float Soft(float a, float b, float x) => MaskClimbScreen.Smooth(a, b, x);
         CutPiece Hold(CutPiece p) { p.Held = true; return p; }
 
@@ -40,8 +37,6 @@ namespace Drakepg
 
         // --- Stone, "Comes back": the block that stopped the blow is his again ---
 
-        static Color[] slate;
-        static Color[] Slate => slate ??= MaskClimbScreen.Sheets(new long[] { 0xfff6e2, 0x6a5746, 0xd9c49c, 0xfbf0d2 }, .2f);
         sealed class Homing { public CutPiece Card, Tail; public SpriteRenderer Face; public Vector2 From, To, Last; public float T; }
         readonly List<Homing> homing = new List<Homing>();
         /// <summary>Seconds it is on its way.</summary>
@@ -52,8 +47,8 @@ namespace Drakepg
         {
             var at = new Vector2(wallAt + 36, RoadStage.Floor - 110);
             var c = new Homing { From = at, To = to, Last = at };
-            c.Tail = Hold(Raise(PaperShape.Streamers, at.x, at.y, 200, Rock, 1, Before + 70, 3, 90, thick: 2.4f));
-            c.Card = Hold(Raise(Splintered, at.x, at.y, 60, Slate, 1, Before + 72, 46, thick: 3.4f, more: new Vector4(1, 0, 0, 1), up: 0));
+            c.Tail = Hold(Raise(PaperShape.Streak, at.x, at.y, 15, RockInk, 1, Before + 70, turn: 90, more: new Vector4(190, 0)));
+            c.Card = Hold(Raise(PaperShape.Card, at.x, at.y, 60, Stones, 1, Before + 72, 46, more: new Vector4(1, 0), up: 0));
             var face = Block();
             if (face != null)
             {
@@ -109,7 +104,7 @@ namespace Drakepg
                 grow *= 1 + .24f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t));
                 c.Card.Size = 144 * grow;
                 c.Card.Count = 110 * grow;
-                c.Card.More = new Vector4(over, 0, 0, 1);
+                c.Card.More = new Vector4(over, 0);
                 c.Card.Turn = turn;
                 c.Tail.At = at;
                 if (way.sqrMagnitude > .01f) c.Tail.Turn = Mathf.Atan2(-way.y, way.x) * Mathf.Rad2Deg;
@@ -129,8 +124,6 @@ namespace Drakepg
         readonly List<(CutPiece piece, Vector2 off)> sunk = new List<(CutPiece, Vector2)>();
         float sunkAt = -9;
 
-        static Color[] boulder;
-        static Color[] Boulder => boulder ??= MaskClimbScreen.Sheets(new long[] { 0xf6ead0, 0x6b5946, 0xa38d70, 0xcab692, 0xe4d5b2 }, .25f);
         sealed class Wheel
         {
             public RoadRoller Of;
@@ -140,7 +133,7 @@ namespace Drakepg
             public float T, Turn, Dusty, Last, Knock;
         }
         readonly List<Wheel> wheels = new List<Wheel>();
-        /// <summary>px from its hub to the ends of its slabs.</summary>
+        /// <summary>px from its hub to its rim.</summary>
         const float WheelWide = 100;
 
         /// <summary>It is his rolling wall that struck: the small ones fly off it, and only a big one shows where.</summary>
@@ -163,17 +156,17 @@ namespace Drakepg
             while (w.Parts.Count < 3)
             {
                 int i = w.Parts.Count;
-                var p = Hold(Raise(PaperShape.Slabs, (float)r.X0 + 8 * i, RoadStage.Y(-1 + i) + 10, 190, Spike, 1, Over + 4 + i, 4, thick: 4));
+                var p = Hold(Raise(PaperShape.Rocks, (float)r.X0 + 8 * i, RoadStage.Y(-1 + i) + 10, 190, Stones, 1, Over + 4 + i, 4));
                 w.Parts.Add((p, p.At, p.Size));
             }
-            w.Core = Hold(Raise(PaperShape.Burst, (float)r.X0, RoadStage.Floor - WheelWide, 4, Boulder, 1, Over + 10, 9, thick: 4, more: new Vector4(0, .34f, 1, 0)));
+            w.Core = Hold(Raise(PaperShape.Boulder, (float)r.X0, RoadStage.Floor - WheelWide, 4, Stones, 1, Over + 10, 9, up: 0, line: 4));
             w.Shade = MaskClimbScreen.MakeShade(world, "wheel shade");
             wheels.Add(w);
             var foot = new Vector2((float)r.X0, RoadStage.Floor);
             PaperLight.Press(foot, -2.2f, 170, .5f);
             PaperLight.Ripple(foot, 1.8f, 420, 90, .7f, 30);
             Dust(foot.x - 30, foot.y + 10, 8);
-            Shed(foot.x, foot.y - 30, 18, 280, 560, Rubble, false);
+            Shed(foot.x, foot.y - 30, 10, 280, 560, Rubble, Form.Chip, 1.2f);
             Sfx.Play("quake", 1.05f);
             Sfx.Play("stamp", .8f);
             GameRoot.I.Kick(7, 6);
@@ -194,21 +187,22 @@ namespace Drakepg
                 {
                     var (p, from, size) = w.Parts[i];
                     p.At = Vector2.Lerp(from + new Vector2(x - (float)w.Of.X0, 0), hub, u);
-                    p.Size = Mathf.Lerp(size, WheelWide * 1.2f, u);
-                    p.Turn = u * (w.Turn + i * 360f / w.Parts.Count);
+                    // The slabs close up into one boulder: once that has its size they are inside it.
+                    p.Size = Mathf.Lerp(size, 8, u);
+                    p.Turn = u * w.Turn;
                     p.Order = Over + 4 + i;
                     p.Age = Mathf.Min(p.Age, .5f);
                 }
                 w.Core.At = hub;
                 w.Core.Turn = w.Turn;
-                w.Core.Size = WheelWide * .74f * u;
-                w.Core.Age = Mathf.Min(w.Core.Age, .28f);
+                w.Core.Size = Mathf.Max(4, WheelWide * u);
+                w.Core.Age = Mathf.Min(w.Core.Age, .5f);
                 MaskClimbScreen.LayShade(w.Shade, RoadHero.Spot(), new Vector2(hub.x + 6, floor - 4), 0, 230, 40, 40, .9f * u, 1.5f, new Vector2(0, 1));
                 if ((w.Dusty += go) > 62)
                 {
                     w.Dusty = 0;
                     Dust(hub.x - 60, RoadStage.Y(Random.Range(-.7f, .9f)), Random.Range(4, 7));
-                    Shed(hub.x - 40, floor - 20, 2, -120, 420, Rubble, false);
+                    Shed(hub.x - 40, floor - 20, 1, -120, 420, Rubble, Form.Chip);
                 }
                 // A corner comes down on the road every third of a turn.
                 if ((w.Knock += go) > WheelWide * 2.1f) { w.Knock = 0; GameRoot.I.Kick(1.5f, 3); Sfx.Once("thud", Random.Range(.7f, .85f), .08f); }
@@ -218,19 +212,21 @@ namespace Drakepg
                 {
                     var p = w.Parts[i].p;
                     var v = new Vector2(150 + 190 * i, -430 + 90 * i);
-                    float spin = -260 - 90 * i, was = p.Size, off = 0;
+                    float spin = -260 - 90 * i, was = 92 + 14 * i, off = 0;
+                    p.Count = 1;
+                    p.At = hub + new Vector2(-30 + 40 * i, 30);
                     p.Move = (c, d) => { off += d / .40f; v.y += 1700 * d; c.At += v * d; c.Turn += spin * d; c.Size = was * Mathf.Max(0, 1 - off * off); };
                     p.Drop(.42f);
                     p.Down = .01f;
                 }
-                w.Core.Drop(.12f);
+                w.Core.Kill();
                 if (w.Shade != null) Object.Destroy(w.Shade.gameObject);
                 var at = new Vector2(hub.x, RoadStage.Floor);
-                Raise(PaperShape.Burst, at.x, at.y - 78, 150, Boulder, .34f, Over + 3, 11, Random.Range(0, 60f), thick: 4, more: new Vector4(0, .4f, 1, 0));
+                Mark(Stone, at.x, at.y - 78, 150, .34f, Over + 3);
                 PaperLight.Press(at, -2, 150, .5f);
                 PaperLight.Ripple(at, 1.6f, 380, 80, .6f, 30);
                 Dust(at.x, at.y, 9);
-                Shed(at.x, at.y - 70, 26, 340, 560, Rubble, false);
+                Shed(at.x, at.y - 70, 16, 340, 560, Rubble, Form.Chip, 1.4f);
                 Sfx.Play("shatter", .8f);
                 Sfx.Play("quake", 1.1f);
                 GameRoot.I.Kick(5, 8);
@@ -240,8 +236,7 @@ namespace Drakepg
 
         // --- Ram, "Fury": his horns burn for as long as his next block counts one more ---
 
-        static Color[] hotInk;
-        static Color[] Hot => hotInk ??= MaskClimbScreen.Sheets(new long[] { 0xa8260e, 0xea4c1e, 0xff8a42, 0xffc487, 0xfff1d6 }, 1);
+        static readonly Color[] Hot = Inks(0x8a1520, 0xe23a2a, 0xff8a42, 0xffe6b0);
         sealed class Rage
         {
             public RoadHero Of;
@@ -279,7 +274,7 @@ namespace Drakepg
                 return;
             }
             int many = rage.Size == 1 ? 2 : 3;
-            while (rage.Flames.Count < many) rage.Flames.Add(Hold(Raise(PaperShape.Flame, h.At.x, h.At.y, 10, Hot, 1, h.Order - 2, thick: 2.6f, up: .1f, glow: .8f)));
+            while (rage.Flames.Count < many) rage.Flames.Add(Hold(Raise(PaperShape.Tongue, h.At.x, h.At.y, 10, Hot, 1, h.Order - 2, 3, up: .1f)));
             for (int i = 0; i < rage.Flames.Count; i++)
             {
                 var f = rage.Flames[i];
@@ -289,7 +284,7 @@ namespace Drakepg
             }
             rage.Lamp ??= PaperLight.Hold(h.At, Light(Ram), 1, 260, 150);
             rage.Lamp.At = new Vector2(h.At.x, h.Floor);
-            rage.Lamp.Power = (rage.Size == 1 ? .7f : 1.2f) * (.3f + .7f * left);
+            rage.Lamp.Power = (rage.Size == 1 ? .35f : .55f) * (.3f + .7f * left);
         }
 
         // --- Ram, "Throw": the small ones he fells fly into the big one (RoadFoe.FlyInto) ---
@@ -312,8 +307,7 @@ namespace Drakepg
         {
             struck = big.Of.Id;
             var at = big.Heart + new Vector2(Random.Range(-.42f, -.20f), Random.Range(-.30f, .14f)) * big.Tall;
-            Raise(PaperShape.Star, at.x, at.y, 92, Horn, .20f, Over + 3, turn: Random.Range(0, 45f), thick: 2.6f, glow: .3f);
-            Shed(at.x, at.y, 4, -220, 420, null);
+            Mark(Ram, at.x, at.y, 66, .20f, Over + 3);
             Sfx.Once("thud", Random.Range(1.2f, 1.5f), .02f);
         }
 
@@ -325,24 +319,21 @@ namespace Drakepg
             var at = new Vector2(x, RoadStage.Floor - 46);
             Sfx.Once("shatter", Random.Range(1.5f, 1.8f), .03f);
             // Those that burst on one spot in one moment are one bigger burst.
-            if (splinters != null && splinters.Alive && splinters.Age < .08f && Mathf.Abs(splinters.At.x - x) < 62) { splinters.Size = Mathf.Min(168, splinters.Size + 9); return; }
-            splinters = Raise(Splintered, at.x, at.y, 128, Shard, .46f, Over + 5, 8, Random.Range(0, 60f), thick: 2.6f, up: 0, down: .01f);
-            Shed(at.x, at.y, 4, 0, 520, Splinters, false);
+            if (splinters != null && splinters.Alive && splinters.Age < .08f && Mathf.Abs(splinters.At.x - x) < 62) { splinters.Size = Mathf.Min(160, splinters.Size + 8); return; }
+            splinters = Raise(PaperShape.Shards, at.x, at.y, 124, Ices, .46f, Over + 5, 8, Random.Range(0, 60f), up: 0, down: .01f, line: 3.2f);
+            Shed(at.x, at.y, 2, 0, 520, Splinters, Form.Shard);
             // Many of them at once are one flash.
             if (time - lit < .1f) return;
             lit = time;
-            PaperLight.Flash(new Vector2(x, RoadStage.Floor), Light(Frost), .6f, 240, .3f, 70);
+            Glow(new Vector2(x, RoadStage.Floor), Light(Frost), .6f, 240, .3f, 70);
             PaperLight.Ripple(new Vector2(x, RoadStage.Floor), .9f, 150, 34, .4f, 14);
         }
         float lit = -9;
         CutPiece splinters;
-        static Color[] shard;
-        static Color[] Shard => shard ??= MaskClimbScreen.Sheets(new long[] { 0xf7fcff, 0x4793d4, 0xb4e2fa, 0xffffff }, .8f);
 
         // --- Frost, "Ice road" ---
 
-        static Color[] glaze;
-        static Color[] Glaze => glaze ??= MaskClimbScreen.Sheets(new long[] { 0x3f83c2, 0xffffff, 0xaedcf5, 0xf4fcff, 0x2f6aa8 }, 1);
+        static readonly Color[] Glaze = Inks(0x1f4f8c, 0x4f9ad4, 0xaedcf5, 0xf4fcff);
         readonly Dictionary<int, CutPiece> ice = new Dictionary<int, CutPiece>();
         readonly HashSet<int> lies = new HashSet<int>();
 
@@ -356,7 +347,7 @@ namespace Drakepg
                 if (!ice.TryGetValue(s.Id, out var p))
                 {
                     // Under the shadows of those who stand on it.
-                    p = Raise(Sheet, mid, RoadStage.Floor - 4, half, Glaze, 1, MaskClimbScreen.CutOrder - 200, 47, thick: 1.6f, up: 0, flat: 146 / (half * 2.3f + 24));
+                    p = Raise(PaperShape.Sheet, mid, RoadStage.Floor - 4, half, Glaze, 1, MaskClimbScreen.CutOrder - 200, 47, up: 0, flat: 146 / (half * 2.3f + 24), line: 3);
                     ice[s.Id] = Hold(p);
                     Sfx.Play("glint", .8f);
                 }
@@ -370,7 +361,7 @@ namespace Drakepg
             foreach (int id in gone)
             {
                 var p = ice[id];
-                for (float x = p.At.x - p.Size + 40; x < p.At.x + p.Size; x += 80) Shed(x, RoadStage.Floor, 2, 0, 150, Splinters, false);
+                for (float x = p.At.x - p.Size + 40; x < p.At.x + p.Size; x += 80) Shed(x, RoadStage.Floor, 1, 0, 150, Splinters, Form.Shard);
                 Sfx.Once("shatter", 1.2f, .1f);
                 p.Kill();
                 ice.Remove(id);
@@ -385,7 +376,7 @@ namespace Drakepg
         }
 
         /// <summary>Scraps of ice where it goes over it.</summary>
-        public void Slipped(float x, float y) => Shed(x, y - 6, 3, -150, 300, Splinters, false);
+        public void Slipped(float x, float y) => Shed(x, y - 6, 2, -150, 300, Splinters, Form.Shard, .8f);
 
         // --- Thorn, "Brambles": the roots stay for a while ---
 
@@ -409,7 +400,7 @@ namespace Drakepg
                         bool back = i % 2 == 0;
                         float y = RoadStage.Y(back ? -1.05f : 1.0f) + 8, size = (back ? 96 : 66) * (.88f + .24f * Mathf.Abs(Mathf.Sin(i * 12.9f)));
                         vines[i] = v = new Vine { Size = size };
-                        v.P = Hold(Raise(PaperShape.Briar, i * VineApart, y, size, Prickle, 1, Design.Depth(y) + 3, 4, thick: 2.4f, up: .16f));
+                        v.P = Hold(Raise(PaperShape.Bramble, i * VineApart, y, size, Thorns, 1, Design.Depth(y) + 3, 4, up: .16f, line: 3.2f));
                     }
                     v.Left = Mathf.Max(v.Left, (float)b.Left);
                 }
@@ -431,7 +422,7 @@ namespace Drakepg
         void Pricked(RoadFoe f)
         {
             float y = f.Feet.y + 10, size = Mathf.Clamp(f.Tall * .78f, 78, 150);
-            Raise(PaperShape.Thorns, f.Feet.x + Random.Range(-8f, 8f), y, size, Prickle, .38f, f.Fig.Order + 6, 3, thick: 2.4f, up: .05f, down: .2f);
+            Raise(PaperShape.Horns, f.Feet.x + Random.Range(-8f, 8f), y, size, Thorns, .38f, f.Fig.Order + 6, 3, up: .05f, down: .2f, line: 3.2f);
             int at = Mathf.RoundToInt(f.Feet.x / VineApart);
             for (int i = at - 1; i <= at + 1; i++) if (vines.TryGetValue(i, out var v)) v.Sway = 1;
         }
@@ -458,26 +449,28 @@ namespace Drakepg
         /// <summary>An arrow whose head is in something: only what sticks out of it, its end there.</summary>
         SpriteRenderer Shaft()
         {
-            if (shaft == null)
+            shaft ??= Snip(156, 52, 78, new Vector2(1, .5f), p =>
             {
-                var whole = MaskClimbScreen.DartOf(world, Bow, 0);
-                if (whole == null) return null;
-                var s = whole.sprite;
-                var r = s.rect;
-                shaft = Sprite.Create(s.texture, new Rect(r.x, r.y, r.width * .64f, r.height), new Vector2(1, .5f), s.pixelsPerUnit, 0, SpriteMeshType.FullRect);
-                shaft.hideFlags = HideFlags.DontSave;
-                Object.Destroy(whole.gameObject);
-            }
+                var c = Color.clear;
+                // The stick, and two blue vanes that lean back at its end.
+                float stick = Mathf.Max(Mathf.Abs(p.y) - 3.5f, -66 - p.x), vane = Outside(new Vector2(p.x, Mathf.Abs(p.y)), -70, 17, -36, 17, -24, 3, -56, 3);
+                Lay(ref c, Line, Mathf.Min(stick, vane) - 6);
+                Lay(ref c, 0xd9a45c, stick);
+                Lay(ref c, p.y > 0 ? 0x7cc4ff : 0x2b78d8, vane);
+                return c;
+            });
             while (spare.Count > 0)
             {
                 var had = spare.Pop();
                 if (had == null) continue;
                 had.enabled = true;
+                had.sharedMaterial = Fx.AlphaMaterial;
                 had.color = Color.white;
                 return had;
             }
             var a = new GameObject("quill").AddComponent<SpriteRenderer>();
             a.sprite = shaft;
+            a.sharedMaterial = Fx.AlphaMaterial;
             Fx.BindTexture(a);
             var hole = new GameObject("hole").AddComponent<SpriteRenderer>();
             hole.transform.SetParent(a.transform, false);
@@ -576,17 +569,15 @@ namespace Drakepg
                 q.In.Clear();
             }
             float wide = Mathf.Clamp(f.Tall * 1.7f, 210, 430);
-            Raise(PaperShape.Burst, at.x, at.y, wide, Ream(Bow), .40f, Over + 3, 14, Random.Range(0, 60f), thick: 4, more: new Vector4(0, .66f), up: .04f, glow: 1);
-            Raise(PaperShape.Star, at.x, at.y, wide * 1.25f, Ream(Bow), .34f, Over + 4, turn: Random.Range(-16f, 16f), thick: 4, glow: .8f);
+            Raise(PaperShape.Pow, at.x, at.y, wide * .62f, SkyInk, .36f, Over + 3, 11, Random.Range(0, 60f), more: new Vector4(.3f, .62f), down: 0);
             var floor = new Vector2(at.x, RoadStage.Floor);
-            PaperLight.Flash(floor, Light(Bow), 1.5f, 480, .42f, 120);
-            PaperLight.RunOut(floor, Light(Bow), .9f, 800, 220, .6f, 30);
-            Shed(at.x, at.y, 12, 260, 620, Feathers);
+            Glow(floor, Light(Bow), 1.5f, 480, .42f, 120);
+            Shed(at.x, at.y, 9, 260, 620, Feathers, Form.Feather, 1.2f);
             Sfx.Play("crit", .95f);
             Sfx.Play("explode", 1.3f);
             GameRoot.I.Kick(7, 5);
         }
-        static readonly long[] Feathers = { 0x2f86c8, 0x4fd6ff, 0xb9f4ff, 0xf4ecd8 };
+        static readonly long[] Feathers = { 0x3f9bf0, 0x6cb8ff, 0xaee6ff };
 
         // Arrows nobody holds any longer: they fly off, or stand in the road for a moment.
         sealed class Lost { public SpriteRenderer A; public Vector2 P, V; public float Turn, Spin, T, Life, Size; public bool Stands; }
@@ -595,6 +586,9 @@ namespace Drakepg
         void Loosen(SpriteRenderer a, Vector2 p, Vector2 v, float spin, float life, bool stands = false)
         {
             if (lost.Count > 40) { Spare(lost[0].A); lost.RemoveAt(0); }
+            // Whoever it stuck in was struck white a moment ago, and it with him.
+            a.sharedMaterial = Fx.AlphaMaterial;
+            a.color = Color.white;
             a.sortingOrder = stands ? Design.Depth(p.y) + 2 : Over + 6;
             lost.Add(new Lost { A = a, P = p, V = v, Turn = a.transform.eulerAngles.z, Spin = spin, Life = life, Size = Mathf.Abs(a.transform.lossyScale.y), Stands = stands });
         }
@@ -620,7 +614,6 @@ namespace Drakepg
                 t.position = Design.World(l.P.x, l.P.y);
                 t.localRotation = Quaternion.Euler(0, 0, l.Turn + shake);
                 t.localScale = new Vector3(size, size, 1);
-                MaskClimbScreen.CardOn(l.A, l.P.x, RoadStage.Floor, 2.5f, 4);
             }
         }
 
@@ -654,49 +647,31 @@ namespace Drakepg
                 foreach (var h in heroes) if (from == null || Mathf.Abs((float)(h.Of.X + h.Of.Wide - s.X0)) < Mathf.Abs((float)(from.Of.X + from.Of.Wide - s.X0))) from = h;
                 if (from != null)
                 {
-                    v.Off = from.At - at;
-                    Raise(PaperShape.Crease, from.At.x, from.At.y + 8, 110 + 14 * s.Size, Ream(Thorn), .34f, Behind, 20, Random.Range(0, 30f), thick: 2.6f, more: new Vector4(.22f, 0), up: .05f, glow: .5f);
-                    Shed(from.At.x, from.At.y, 4, 160, 360, Leaves);
+                    // Out of his hand, not across his face.
+                    v.Off = from.At + new Vector2(78, 12) - at;
+                    Raise(PaperShape.Wreath, from.At.x, from.At.y + 8, 84 + 8 * s.Size, Thorns, .34f, Behind, 7, Random.Range(0, 30f), up: .05f, down: 0, line: 3);
                 }
                 v.Last = at = at + v.Off;
-                v.Dart = MaskClimbScreen.DartOf(world, Thorn, Over - 4);
-                if (v.Dart != null) v.Dart.transform.localScale = Vector3.one * (1.2f + .2f * s.Size);
-                v.Body = Hold(Raise(PaperShape.Comet, at.x, at.y, 25 + 4 * s.Size, Ream(Thorn), 1, Over - 6, 9, thick: 2.6f, glow: .7f));
-                v.Lamp = PaperLight.Hold(at, Light(Thorn), .9f, 240, 80);
+                v.Dart = Hold(Raise(PaperShape.Dart, at.x, at.y, 116 + 18 * s.Size, Thorns, 1, Over - 4, more: new Vector4(Prick, 0), up: 0));
+                v.Body = Hold(Raise(PaperShape.Streak, at.x, at.y, 10 + 2 * s.Size, LeafInk, 1, Over - 6, more: new Vector4(150, 0)));
+                v.Lamp = PaperLight.Hold(at, Light(Thorn), .4f, 220, 80);
                 Sfx.Once("whoosh", 1.35f, .04f);
                 return;
             }
             v.From = v.Last;
             // They fan out on the way up and come down beside one another.
             v.Beside = Mathf.Repeat(s.Id * .618f, 1);
-            v.Dart = MaskClimbScreen.DartOf(world, Bow, Over - 4);
-            if (v.Dart == null) return;
-            v.Dart.transform.localScale = Vector3.one * 1.3f;
-            var tail = new GameObject("streak").AddComponent<SpriteRenderer>();
-            tail.transform.SetParent(v.Dart.transform, false);
-            tail.transform.localPosition = new Vector3(-.3f, 0, 0);
-            tail.sprite = Streak();
-            tail.sharedMaterial = Fx.AlphaMaterial;
-            tail.color = new Color(.70f, .95f, 1, .9f);
-            tail.sortingOrder = Over - 7;
-            Fx.BindTexture(tail);
+            v.Dart = Hold(Raise(PaperShape.Dart, v.Last.x, v.Last.y, 128, Feathered, 1, Over - 4, more: new Vector4(Arrow, 0), up: 0));
+            v.Body = Hold(Raise(PaperShape.Streak, v.Last.x, v.Last.y, 7, SkyInk, 1, Over - 6, more: new Vector4(150, 0)));
         }
-
-        static Sprite streak;
-        /// <summary>The air an arrow cuts on its way: a long sliver that runs out to nothing, its thick end on the right.</summary>
-        static Sprite Streak() => streak ??= Art.Make(256, 16, (x, y) =>
-        {
-            float u = (x + .5f) / 256, off = Mathf.Abs(y + .5f - 8) / 8;
-            return Mathf.Clamp01((u * .9f - off) * 5) * u;
-        }, 210, new Vector2(1, .5f));
 
         /// <summary>A shot of one of the cards is there.</summary>
         void LandPick(RoadLook of, Vector2 at, int size)
         {
             if (of == RoadLook.Spike)
             {
-                Raise(PaperShape.Burst, at.x, at.y - 76, 120 + 26 * Mathf.Min(3, size), Ream(Thorn), .30f, Over + 2, 10, Random.Range(0, 60f), thick: 3, more: new Vector4(0, .72f), up: .04f, glow: .7f);
-                Shed(at.x, at.y - 76, 5, 200, 420, Leaves);
+                Mark(Thorn, at.x, at.y - 76, 80 + 18 * Mathf.Min(3, size), .30f, Over + 2);
+                Shed(at.x, at.y - 76, 4, 200, 420, Leaves, Form.Leaf);
                 Sfx.Once("splat", 1.3f, .04f);
                 return;
             }
@@ -745,8 +720,8 @@ namespace Drakepg
                 }
                 float u = Mathf.Clamp01((time - e.From) / (e.Due - e.From));
                 var at = e.Of.Weapon + new Vector2(0, -8);
-                e.Ball ??= Hold(Raise(PaperShape.Burst, at.x, at.y, 20, Ream(Fire), 1, Before + 6, 9, thick: 2.6f, more: new Vector4(0, .62f), glow: 1));
-                e.Lamp ??= PaperLight.Hold(at, Light(Fire), .8f, 220, 110);
+                e.Ball ??= Hold(Raise(PaperShape.Blast, at.x, at.y, 20, FireInk, 1, Before + 6, 9, more: new Vector4(0, .42f)));
+                e.Lamp ??= PaperLight.Hold(at, Light(Fire), .4f, 200, 110);
                 e.Ball.At = at;
                 e.Ball.Turn = time * 220;
                 e.Ball.Size = Mathf.Lerp(.5f, 1, Soft(0, 1, u)) * (e.Size == 1 ? 50 : 84) * (1 + .10f * Mathf.Sin(time * 30));
@@ -784,7 +759,7 @@ namespace Drakepg
             var body = Fig.Body;
             if (body == null || small && fx.Flung > MostFlung) { Drop(); return; }
             fx.Flung++;
-            float floor = Feet.y, unit = Mathf.Abs(body.transform.lossyScale.y) * Design.PixelsPerUnit, tall = Tall, seed = Random.Range(0, 6f);
+            float floor = Feet.y, tall = Tall, seed = Random.Range(0, 6f);
             var from = Heart;
             var pivot = new GameObject("slips").transform;
             pivot.SetParent(world, false);
@@ -802,14 +777,15 @@ namespace Drakepg
                 pivot.position = Design.World(at.x, at.y);
                 pivot.localRotation = Quaternion.Euler(0, 0, -104 * (1 - (1 - hop) * (1 - hop)) + 9 * Mathf.Sin(u * 40 + seed) * hop * (1 - lie));
                 pivot.localScale = size * (1 - go);
-                MaskClimbScreen.CardOn(body, at.x, floor);
-                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - tall * .42f - at.y), unit, unit * .6f, tall, .5f * (1 - go), RoadStage.Hard, RoadStage.Fall);
+                MaskClimbScreen.CardOn(body, at.x, floor, 0, 0);
+                RoadHero.Oval(shade, at.x, floor, tall * .8f, Mathf.Max(0, floor - tall * .42f - at.y), 1 - go);
                 if (hit || u < Down) return;
                 hit = true;
                 fx.Slipped(at.x, floor);
                 Sfx.Once("thud", 1.35f, .05f);
             }, Ease.Linear).OnComplete(() =>
             {
+                fx.Flung--;
                 if (pivot != null)
                 {
                     fx.Slipped(Design.FromWorld(pivot.position).x, floor);
@@ -827,7 +803,7 @@ namespace Drakepg
             Tint(Color.white);
             var body = Fig.Body;
             if (body == null) { Drop(); return; }
-            float floor = Feet.y, unit = Mathf.Abs(body.transform.lossyScale.y) * Design.PixelsPerUnit, tall = Tall;
+            float floor = Feet.y, tall = Tall;
             var from = Heart;
             var pivot = new GameObject("thrown").transform;
             pivot.SetParent(world, false);
@@ -853,8 +829,8 @@ namespace Drakepg
                 pivot.localRotation = Quaternion.Euler(0, 0, spin * s);
                 // Flat against it for a blink.
                 pivot.localScale = new Vector3(start.x * over * (1 + .15f * Mathf.Sin(s * Mathf.PI)) * (1 + .3f * after), start.y * (1 + .15f * Mathf.Sin(s * Mathf.PI)) * (1 - .45f * after), 1);
-                MaskClimbScreen.CardOn(body, at.x, floor);
-                MaskClimbScreen.LayShade(shade, body.sprite, new Vector2(at.x, floor), Mathf.Max(0, floor - at.y), unit, unit * .6f, tall, .5f * (1 - .6f * Mathf.Sin(s * Mathf.PI)), RoadStage.Hard, RoadStage.Fall);
+                MaskClimbScreen.CardOn(body, at.x, floor, 0, 0);
+                RoadHero.Oval(shade, at.x, floor, tall * .8f, Mathf.Max(0, floor - at.y), 1);
             }, Ease.Linear).OnComplete(() =>
             {
                 if (pivot != null) Object.Destroy(pivot.gameObject);

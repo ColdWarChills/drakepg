@@ -63,7 +63,7 @@ namespace Drakepg
             if (!PaperPiece.Painted(k)) { Rect(cx - w * .5f, cy - h * .5f, w, h, 5, c, new Color(0, 0, 0, .55f * a), 1.5f); return; }
             // The mask's own painting on every block of it, one frame round the whole piece.
             float l = cx - w * .5f, t = cy - h * .5f, one = w / n;
-            for (int i = 0; i < n; i++) Picture(PaperPiece.Key(k, i == 0, i == n - 1), new UnityEngine.Rect(l + i * one, t, one, h), a);
+            for (int i = 0; i < n; i++) Picture(PaperPiece.Key(k, i == 0, i == n - 1, false, n), new UnityEngine.Rect(l + i * one, t, one, h), a);
             if (glow > 0) Rect(l, t, w, h, 3, new Color(1, 1, 1, .55f * glow * a));
             var edge = Color.Lerp(ClimbSkin.Of(k), Color.white, .25f + .6f * glow);
             Rect(l, t, w, h, 3, default, new Color(edge.r, edge.g, edge.b, a), 2);

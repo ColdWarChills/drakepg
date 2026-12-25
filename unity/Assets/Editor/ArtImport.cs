@@ -39,7 +39,8 @@ namespace Drakepg.EditorTools
             return index.TryGetValue(key, out var e) ? e : null;
         }
 
-        static readonly string[] Smooth = { "ui_block_", "bg_climb_town", "bg_road_village", "ui_town_", "cut_", "mon_cut_", "mini_cut_", "ui_tree_", "ui_work_" };
+        static readonly string[] Smooth = { "ui_block_", "bg_climb_town", "bg_road_", "ui_town_", "cut_", "mon_cut_", "mini_cut_", "ui_tree_", "ui_work_",
+            "ui_ic_", "ui_face_", "hero_", "weapon_", "ui_shape_", "ui_foe_", "ui_talent_", "ui_deed_" };
 
         void OnPreprocessTexture()
         {
@@ -67,8 +68,9 @@ namespace Drakepg.EditorTools
             var settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);
             settings.spriteMeshType = SpriteMeshType.FullRect;
-            // doll_: the paper hero drawn in rooms (doll_hero) is a character too.
-            var feet = key.StartsWith("mon_") || key.StartsWith("npc_") || key.StartsWith("char_") || key.StartsWith("doll_");
+            // doll_: the paper hero drawn in rooms (doll_hero) is a character too, and so are the road's small ones: from their middle they hung half
+            // their height under the road, away from their own shade and the blows on them.
+            var feet = key.StartsWith("mon_") || key.StartsWith("mini_cut_") || key.StartsWith("npc_") || key.StartsWith("char_") || key.StartsWith("doll_");
             var alignment = (int)(feet ? SpriteAlignment.BottomCenter : SpriteAlignment.Center);
             settings.spriteAlignment = alignment;
             importer.SetTextureSettings(settings);

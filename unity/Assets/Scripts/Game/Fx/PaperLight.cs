@@ -43,16 +43,18 @@ namespace Drakepg
         static readonly int MidId = Shader.PropertyToID("_PaperMid"), SunId = Shader.PropertyToID("_PaperSun"), DuskId = Shader.PropertyToID("_PaperDusk"),
             LampAtId = Shader.PropertyToID("_PaperLampAt"), LampColId = Shader.PropertyToID("_PaperLampCol"), WaveAtId = Shader.PropertyToID("_PaperWaveAt"),
             WaveOfId = Shader.PropertyToID("_PaperWaveOf"), RunAtId = Shader.PropertyToID("_PaperRunAt"), RunColId = Shader.PropertyToID("_PaperRunCol"),
-            CountId = Shader.PropertyToID("_PaperCount"), OutId = Shader.PropertyToID("_PaperOut"), WaysId = Shader.PropertyToID("_PaperWays"), ShadedId = Shader.PropertyToID("_PaperShaded");
+            CountId = Shader.PropertyToID("_PaperCount"), OutId = Shader.PropertyToID("_PaperOut"), WaysId = Shader.PropertyToID("_PaperWays"), ShadedId = Shader.PropertyToID("_PaperShaded"), OwnId = Shader.PropertyToID("_PaperOwn");
 
         /// <summary>The middle of the light on the floor, how far it reaches and how flat the floor lies.</summary>
         public static Vector2 Mid { get; private set; } = new Vector2(800, 330);
         public static float Reach { get; private set; } = 520;
         public static float Squash { get; private set; } = .55f;
 
-        /// <summary>The place's own light; everything spells left in the last place is gone.</summary>
-        public static void Place(Vector2 mid, float reach, float squash, Color sun, float strength, Color dusk)
+        /// <summary>The place's own light; everything spells left in the last place is gone. `own`: the figures show the very colours of their
+        /// pictures there, and only spells light them.</summary>
+        public static void Place(Vector2 mid, float reach, float squash, Color sun, float strength, Color dusk, bool own = false)
         {
+            Shader.SetGlobalFloat(OwnId, own ? 1 : 0);
             Mid = mid;
             Reach = reach;
             Squash = squash;

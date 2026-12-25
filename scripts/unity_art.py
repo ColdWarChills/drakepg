@@ -73,7 +73,7 @@ def main() -> None:
     written = 0
     for key, f in sorted(best.items()):
         # Flat sheets with hard edges, and the second one is data, not a picture: no JPG for those.
-        flat = key.startswith("bg_road_village")
+        flat = key.startswith("bg_road_")
         ext = ".jpg" if key.startswith("bg_") and not flat else ".png"
         out = OUT / f"{key}{ext}"
         if force or not out.exists() or out.stat().st_mtime < f.stat().st_mtime:

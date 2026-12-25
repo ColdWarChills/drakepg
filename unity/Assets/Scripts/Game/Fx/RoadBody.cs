@@ -6,9 +6,9 @@ namespace Drakepg
 {
     /// <summary>
     /// A hero's body on the road (2026-12-23, his "since you already have made mask bodies, you can probably add them"): his
-    /// pieces (RoadDoll) as they stand right now (RoadPose), painted every frame into one picture with one pale border round the
-    /// whole figure, the way the monsters are (PaperMonster and its shader). A mask made stronger has a gold edge round that border
-    /// (Edge). A mask without a body goes on floating (RoadHero).
+    /// pieces (RoadDoll) as they stand right now (RoadPose), painted every frame into one picture with one dark line round the
+    /// whole figure (2026-12-25), the way the monsters are (PaperMonster and its shader). For a moment after he is made stronger, and
+    /// where a menu points at him, he has a gold edge round that line (Edge). A mask without a body goes on floating (RoadHero).
     /// </summary>
     internal sealed class RoadBody
     {
@@ -18,9 +18,13 @@ namespace Drakepg
         /// the window's: that may still grow.</summary>
         static float Fine => Mathf.Clamp(1.5f * Mathf.Min(Screen.currentResolution.width / Design.Width, Screen.currentResolution.height / Design.Height), 1.8f, 2.7f);
         readonly float fine = Fine;
-        /// <summary>The border, px (as wide as the monsters'); sheet px of air taken along round a piece, so that its edge stays soft.</summary>
-        const float Border = 4.5f, Air = 4;
-        static readonly Color Cream = Design.Hex(0xf6ead3);
+        /// <summary>The dark line round every figure of the road, px: from near three on the screen, two from as far as a fight is seen; the sheet has a
+        /// little more of it along its own edge. And its colour.</summary>
+        public const float Border = 2.8f;
+        public static readonly Color Ink = Design.Hex(0x1a1322);
+        /// <summary>Sheet px of air taken along round a piece, so that its edge stays soft; where the shadow of head and arm falls on him, px.</summary>
+        const float Air = 4;
+        static readonly Vector2 Falls = new Vector2(-3.4f, 4.6f);
 
         static Dictionary<string, RoadDoll> dolls;
         static Material material, golden;
@@ -85,7 +89,7 @@ namespace Drakepg
             if (!Drawn(kind, arm, out string name, out var doll, out var sheet)) return null;
             string key = $"{name} {Mathf.RoundToInt(tall)}{(dark ? " dark" : "")}";
             if (stills.TryGetValue(key, out var had) && had.Picture != null) return had;
-            var pose = new RoadPose(doll, kind, 0);
+            var pose = new RoadPose(doll, kind, 0) { Resting = 1 };
             pose.Step(0, new Drakepg.Rules.RoadUnit { Kind = kind, Arm = arm }, 0, 0, true, 0, 0, 0, 0, 0, 0);
             Vector2 low = new Vector2(1e9f, 1e9f), up = -low;
             for (int i = 0; i < RoadDoll.Parts; i++)
@@ -102,7 +106,7 @@ namespace Drakepg
             Paint(w, h, still.Picture, () =>
             {
                 material.mainTexture = sheet.texture;
-                material.SetPass(0);
+                material.SetPass(dark ? Shadowed : 0);
                 GL.Begin(GL.QUADS);
                 GL.Color(dark ? RoadShape.Dark : Color.white);
                 for (int i = 0; i < RoadDoll.Parts; i++)
@@ -118,9 +122,12 @@ namespace Drakepg
                     }
                 }
                 GL.End();
-            }, (dark ? RoadShape.Edge : 3.2f) * fine, dark ? RoadShape.Rim : Cream);
+            }, (dark ? RoadShape.Edge : 2.6f) * fine, dark ? RoadShape.Rim : Ink);
             return stills[key] = still;
         }
+
+        // The pass that paints all of a figure in one dark colour (RoadShape).
+        const int Shadowed = 5;
 
         static bool Ready()
         {
@@ -128,7 +135,7 @@ namespace Drakepg
             var shader = Resources.Load<Shader>("Fx/MonsterPaper");
             if (shader == null || !shader.isSupported) return false;
             material = new Material(shader) { name = "road body", hideFlags = HideFlags.DontSave };
-            material.SetColor(BorderId, Cream);
+            material.SetColor(BorderId, Ink);
             return true;
         }
 
@@ -136,8 +143,8 @@ namespace Drakepg
         /// <summary>px of air round a cut-out.</summary>
         public const float CutAir = 7;
 
-        /// <summary>A picture of the art, `tall` px high and CutAir px round it, with the pale border of everything on the road. `turned`: it
-        /// looks the other way; `rimmed`: the art has that border already; `dark`: only its shape (RoadShape). Null where this machine cannot
+        /// <summary>A picture of the art, `tall` px high and CutAir px round it, with the dark line of everything on the road. `turned`: it
+        /// looks the other way; `rimmed`: the art has that line already; `dark`: only its shape (RoadShape). Null where this machine cannot
         /// make it.</summary>
         public static Texture2D Cut(string key, float tall, bool turned = false, bool rimmed = false, bool dark = false)
         {
@@ -153,7 +160,7 @@ namespace Drakepg
             Paint(w, h, made, () =>
             {
                 material.mainTexture = art.texture;
-                material.SetPass(0);
+                material.SetPass(dark ? Shadowed : 0);
                 GL.Begin(GL.QUADS);
                 GL.Color(dark ? RoadShape.Dark : Color.white);
                 var r = art.rect;
@@ -164,7 +171,7 @@ namespace Drakepg
                     GL.Vertex3(air + x * (w - 2 * air), air + y * high, 0);
                 }
                 GL.End();
-            }, (dark ? RoadShape.Edge : rimmed ? .5f : 3.4f) * fine, dark ? RoadShape.Rim : Cream);
+            }, (dark ? RoadShape.Edge : rimmed ? .5f : 2.6f) * fine, dark ? RoadShape.Rim : Ink);
             return cuts[name] = made;
         }
 
@@ -202,7 +209,7 @@ namespace Drakepg
             Paint(w, h, made, () =>
             {
                 material.mainTexture = cutter.mainTexture = art.texture;
-                material.SetPass(0);
+                material.SetPass(Shadowed);
                 GL.Begin(GL.QUADS);
                 GL.Color(RoadShape.Dark);
                 Lay();
@@ -253,14 +260,14 @@ namespace Drakepg
             if (still && Pose.Lies) return;
             still = Pose.Lies;
             draw ??= Pieces;
-            Paint(w, h, live, draw, (Dark ? RoadShape.Edge / Mathf.Max(.4f, Seen) : Border) * fine, Dark ? RoadShape.Rim : Cream);
+            Paint(w, h, live, draw, (Dark ? RoadShape.Edge / Mathf.Max(.4f, Seen) : Border) * fine, Dark ? RoadShape.Rim : Ink);
         }
 
         /// <summary>He is only a shape of dark paper (RoadShape): not his yet. How big he is seen: the rim stays as thin as everywhere.</summary>
         public bool Dark;
         public float Seen = 1;
 
-        /// <summary>What draws the gold edge of a mask that was made stronger: his own picture once more, right behind him, pushed out
+        /// <summary>What draws the gold edge (Shine): his own picture once more, right behind him, pushed out
         /// and filled with a flat gold no light changes (Resources/Fx/PaperGold.shader). Null where this machine cannot draw it.</summary>
         public SpriteRenderer Edge(Transform on)
         {
@@ -281,7 +288,7 @@ namespace Drakepg
             return r;
         }
 
-        /// <summary>`wide` px of it past his pale border, `much` of it there (0 to 1).</summary>
+        /// <summary>`wide` px of it past his dark line, `much` of it there (0 to 1).</summary>
         public void Shine(SpriteRenderer edge, float wide, float much)
         {
             if (edge == null) return;
@@ -298,13 +305,30 @@ namespace Drakepg
         public bool Thrown;
 
         System.Action draw;
+        // Where the piece is laid, px beside its own place: its shadow.
+        Vector2 off;
         void Pieces()
         {
             material.mainTexture = sheet.texture;
-            material.SetPass(0);
+            for (int i = 0; i < RoadDoll.Parts; i++)
+            {
+                if (doll.Of[i] == null) continue;
+                if (!Dark && (i == RoadDoll.Head || i == RoadDoll.Arm))
+                {
+                    off = Falls;
+                    Lay(i, 4);
+                    off = Vector2.zero;
+                }
+                Lay(i, Dark ? Shadowed : 0);
+            }
+        }
+
+        void Lay(int part, int pass)
+        {
+            material.SetPass(pass);
             GL.Begin(GL.QUADS);
             GL.Color(Dark ? RoadShape.Dark : Color.white);
-            for (int i = 0; i < RoadDoll.Parts; i++) if (doll.Of[i] != null) Piece(i);
+            Piece(part);
             GL.End();
         }
 
@@ -368,7 +392,7 @@ namespace Drakepg
         {
             var r = sheet.rect;
             var t = sheet.texture;
-            var p = Pose.Put(part, new Vector2(x, y)) - Pose.Pan;
+            var p = Pose.Put(part, new Vector2(x, y)) - Pose.Pan + off;
             GL.TexCoord2((r.x + x) / t.width, (r.yMax - y) / t.height);
             GL.Vertex3((p.x + Left) * fine, (Below - p.y) * fine, 0);
         }

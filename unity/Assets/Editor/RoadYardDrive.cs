@@ -30,7 +30,7 @@ namespace Drakepg.EditorTools
                 priorLook = MaskClimbScreen.PaperLook;
                 MaskClimbScreen.PaperLook = false;
                 Root.AddToClassList(FeltPass.Keep);
-                PaperMonster.CardBorder = 4.5f;
+                PaperMonster.Inked(true);
                 Sfx.WarmUpNow();
                 Scene = new RoadScene(World, Fight, (float)Fight.Stands.X + Aside, 0);
                 var bars = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
@@ -52,7 +52,7 @@ namespace Drakepg.EditorTools
             public override void Exit()
             {
                 Scene.Drop();
-                PaperMonster.CardBorder = 0;
+                PaperMonster.Inked(false);
                 MaskClimbScreen.PaperLook = priorLook;
             }
         }

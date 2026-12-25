@@ -9,13 +9,13 @@ namespace Drakepg
     /// <summary>The road's paper: a small torn sheet with a folded corner. What the monsters leave, and the sign beside every word that counts it.</summary>
     internal sealed class PaperScrap : VisualElement
     {
-        // Its outline, the lit upper part and the fold, 44 px high, from its middle.
-        static readonly float[] Sheet = { -17, -21, 7, -21, 18, -10, 18, 18, 12, 21, 6, 17, 0, 22, -6, 18, -12, 22, -17, 18 },
-            Upper = { -17, -21, 7, -21, 7, -10, 18, -10, 18, -4, -17, 6 }, Fold = { 7, -21, 18, -10, 7, -10 };
-        // Lower and lit part, the fold, its pale border as round everybody who counts, and its shade.
-        static readonly Color[] Bright = { Design.Hex(0xf0b84a), Design.Hex(0xffd67c), Design.Hex(0xc98f2e), Design.Hex(0xfff4d6) },
-            Faint = { Design.Hex(0x8d8371), Design.Hex(0xa89d88), Design.Hex(0x756b5c), Design.Hex(0xcfc6b2) };
-        static readonly Color Shade = new Color(.055f, .035f, .13f, .5f);
+        // Its outline, its side in the shade, the fold and what is written on it, 44 px high, from its middle.
+        static readonly float[] Sheet = { -17, -20, 7, -20, 17, -10, 17, 17, 12, 13, 7, 19, 1, 14, -5, 20, -11, 15, -17, 18 },
+            Side = { -17, -20, -10, -20, -10, 15.8f, -11, 15, -17, 18 }, Fold = { 7, -20, 17, -10, 7, -10 };
+        static readonly float[][] Lines = { new float[] { -5, -5, 11, -5, 11, -2, -5, -2 }, new float[] { -5, 1.5f, 11, 1.5f, 11, 4.5f, -5, 4.5f } };
+        // The sheet, its shade, the fold, the lines, and the ink round it.
+        static readonly Color[] Bright = { Design.Hex(0xf9dc8c), Design.Hex(0xd9a441), Design.Hex(0xfff3cb), Design.Hex(0xb07a2a), Design.Hex(0x1a1322) },
+            Faint = { Design.Hex(0xb5ab98), Design.Hex(0x8d8371), Design.Hex(0xcfc6b2), Design.Hex(0x7d725f), Design.Hex(0x1a1322) };
         const float Turned = -9 * Mathf.Deg2Rad;
         bool dim;
 
@@ -44,14 +44,13 @@ namespace Drakepg
                 return pts;
             }
             var sheet = At(Sheet);
-            var fold = At(Fold);
-            float rim = Mathf.Max(1.2f, 3 * s);
-            var under = RoadCut.Moved(sheet, -2.4f * s, 3.6f * s);
-            RoadCut.Fill(ctx, under, Shade);
-            RoadCut.Rim(ctx, under, Shade, rim);
-            RoadCut.Rim(ctx, sheet, ink[3], rim);
+            RoadCut.Rim(ctx, sheet, ink[4], Mathf.Max(3, 7.5f * s));
             RoadCut.Fill(ctx, sheet, ink[0]);
-            RoadCut.Fill(ctx, At(Upper), ink[1]);
+            RoadCut.Fill(ctx, At(Side), ink[1]);
+            // Too small to be read as writing under this size.
+            if (s > .42f) foreach (var line in Lines) RoadCut.Fill(ctx, At(line), ink[3]);
+            var fold = At(Fold);
+            RoadCut.Rim(ctx, fold, ink[4], Mathf.Max(1, 2.4f * s));
             RoadCut.Fill(ctx, fold, ink[2]);
         }
     }
@@ -76,8 +75,9 @@ namespace Drakepg
             public Action Landed;
         }
 
-        const float Side = 22, HomeX = 42.5f, HomeY = 36;
-        public static readonly Vector2 Home = new Vector2(HomeX, HomeY);
+        const float Side = 22, BoxW = 122, BoxH = 46;
+        /// <summary>The sign beside the number: what flies to the count flies there.</summary>
+        public readonly Vector2 Home;
         readonly VisualElement layer, count;
         readonly Label words;
         readonly RoadStage stage;
@@ -91,7 +91,7 @@ namespace Drakepg
         /// <summary>It counts what this fight brings, "+84 paper", and is there as soon as the first scrap is: in the town that flies to what he has.</summary>
         readonly bool brings;
 
-        /// <summary>`have`: how much he has already; under 0: only what comes now is counted.</summary>
+        /// <summary>`have`: how much he has already, in a box beside the menu's; under 0: only what comes now is counted, in a box at the upper left.</summary>
         public RoadPaper(VisualElement root, RoadStage stage, int have)
         {
             this.stage = stage;
@@ -99,18 +99,19 @@ namespace Drakepg
             shown = Mathf.Max(0, have);
             layer = Ui.Rect(root, 0, 0, 1280, 720, Color.clear);
             layer.pickingMode = PickingMode.Ignore;
-            count = Ui.Rect(root, 0, 0, 220, 72, Color.clear);
-            count.pickingMode = PickingMode.Ignore;
+            float x = brings ? 16 : 1022, y = 14;
+            Home = new Vector2(x + 26, y + BoxH * .5f);
+            count = RoadKit.Frame(root, x, y, BoxW, BoxH, plates: false, rim: 4);
             count.usageHints = UsageHints.DynamicTransform;
-            count.style.transformOrigin = new TransformOrigin(HomeX, HomeY);
-            new PaperScrap(count, HomeX, HomeY, 36);
-            words = RoadCut.Lamp(count, HomeX + 27, HomeY, "", 30, RoadCut.Cream, 0, true);
+            count.style.transformOrigin = new TransformOrigin(26, BoxH * .5f);
+            RoadKit.Icon(count, "paper", 10, 7, 31);
+            words = RoadKit.Say(count, 46, 8, "", 25, RoadKit.Text, true);
             Say();
         }
 
         void Say()
         {
-            words.text = (brings ? "+" : "") + $"{Mathf.Max(0, shown)} paper";
+            words.text = (brings ? "+" : "") + Mathf.Max(0, shown);
             if (brings) On = shown > 0;
         }
 
@@ -166,7 +167,7 @@ namespace Drakepg
             Say();
         }
 
-        /// <summary>The last words say it themselves: the count makes room for them.</summary>
+        /// <summary>The board after a fight says it itself: the count and what is still on its way make room for it.</summary>
         public void Away() => off = true;
 
         Scrap Take()
@@ -248,8 +249,8 @@ namespace Drakepg
             }
             s.Fly += dt / .46f;
             float u = Mathf.Clamp01(s.Fly), go = u * u * (2.2f - 1.2f * u);
-            // Along under the line at the top, and down on him.
-            Vector2 to = s.Goal() + s.To, over = new Vector2(Mathf.Lerp(s.From.x, to.x, .64f), 122 + s.Bend);
+            // First down from the count, then over to him.
+            Vector2 to = s.Goal() + s.To, over = new Vector2(Mathf.Lerp(s.From.x, to.x, .36f), Mathf.Lerp(s.From.y, to.y, .5f) + 60 + s.Bend);
             at = Vector2.LerpUnclamped(Vector2.LerpUnclamped(s.From, over, go), Vector2.LerpUnclamped(over, to, go), go);
             s.Turn += 560 * dt;
             if (u < 1) return true;
@@ -317,8 +318,8 @@ namespace Drakepg
                 s.E.style.rotate = new Rotate(new Angle(s.Turn));
                 s.E.style.scale = new Scale(Vector3.one * size);
             }
-            if (off && on > 0) { on = Mathf.Max(0, on - dt * 4); count.style.opacity = on; }
-            if (sore > 0) { sore = Mathf.Max(0, sore - dt * 2.2f); words.style.color = Color.Lerp(RoadCut.Cream, RoadCut.Red, Mathf.Clamp01(sore * 2)); }
+            if (off && on > 0) { on = Mathf.Max(0, on - dt * 4); count.style.opacity = layer.style.opacity = on; }
+            if (sore > 0) { sore = Mathf.Max(0, sore - dt * 2.2f); words.style.color = Color.Lerp(RoadKit.Text, RoadKit.Red, Mathf.Clamp01(sore * 2)); }
             if (pop <= 0) return;
             pop = Mathf.Max(0, pop - dt * 6);
             count.style.scale = new Scale(Vector3.one * (1 + .14f * Mathf.Sin(Mathf.PI * pop)));

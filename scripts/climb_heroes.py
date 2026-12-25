@@ -692,7 +692,10 @@ def bring(kind):
     pink = ((np.minimum(a[..., 0], a[..., 2]) - a[..., 1] > 70) & (a[..., 3] > 40)).sum()
     print(f"{kind}: sheet {w} x {h}, soles at {soles[0]} and {soles[1]}, tall {max(soles) - top}, magenta pixels {pink}")
     ART.mkdir(parents=True, exist_ok=True)
-    sheet.save(ART / f"hero_{kind}@2x.webp", quality=92, method=6, exact=True)
+    # Flat paper and ink come last, as on every figure (climb_flat.py).
+    from climb_flat import finished, pressed
+    sheet = bled(finished(pressed(np.asarray(sheet, np.float32) / 255, f"hero_{kind}"), f"hero_{kind}", {**entry, "arm": {"middle": entry["arm"]["tip"], **entry["arm"]}}), 6)
+    sheet.save(ART / f"hero_{kind}@2x.webp", lossless=True, quality=80, method=6, exact=True)
     JSON.parent.mkdir(parents=True, exist_ok=True)
     every = json.loads(JSON.read_text(encoding="utf-8")) if JSON.exists() else {}
     every[kind] = entry

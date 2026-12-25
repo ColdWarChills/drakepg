@@ -12,6 +12,7 @@ float4 _PaperMid;                    // the lit middle x, y; how far its light r
 float4 _PaperSun;                    // its colour, its strength
 float4 _PaperDusk;                   // what a figure's own colours are multiplied by far out
 float4 _PaperFigure;                 // and in full light
+float _PaperOwn;                     // 1: a figure shows the very colours of its picture, only spells light it (the heroes' road); 0: as above
 float4 _PaperLampAt[PAPER_LAMPS];    // spells: x, y, reach, strength
 float4 _PaperLampCol[PAPER_LAMPS];   // colour, how high over the floor it burns
 float4 _PaperWaveAt[PAPER_WAVES];    // the floor moving: x, y, radius, width
@@ -66,6 +67,7 @@ float3 PaperLit(float3 ink, float2 at, float2 feet, float2 n, float low, float o
     float turn = dot(n, l);
     // The edge toward the light catches it, the edge away from it goes into its own shade.
     light *= 1 + (turn > 0 ? .34 : .52) * turn * lerp(.55, 1, fall);
+    light = lerp(light, 1, _PaperOwn);
     light *= lerp(1, _PaperShaded.rgb, smoothstep(-22, 22, PaperBehind(feet)) * (1 - own));
     float3 col = ink * light;
     [loop] for (int i = 0; i < (int)_PaperCount.x; i++)
@@ -78,11 +80,11 @@ float3 PaperLit(float3 ink, float2 at, float2 feet, float2 n, float low, float o
     return col;
 }
 
-// Bright colours lean to white softly instead of being cut off flat.
+// Bright colours lean to white softly instead of being cut off flat. On the road only what is brighter than a picture can be.
 float3 PaperShoulder(float3 c)
 {
     float top = max(c.r, max(c.g, c.b));
-    float eased = top < .8 ? top : .8 + .2 * (1 - exp(-(top - .8) / .2));
+    float eased = _PaperOwn > .5 ? min(top, 1) : top < .8 ? top : .8 + .2 * (1 - exp(-(top - .8) / .2));
     return lerp(c * (eased / max(top, 1e-4)), eased.xxx, .3 * saturate((top - 1) * .8));
 }
 #endif

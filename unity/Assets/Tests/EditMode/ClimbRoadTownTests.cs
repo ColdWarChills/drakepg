@@ -889,23 +889,41 @@ namespace Drakepg.Tests
         [Test]
         public void EverybodyAtHomeHasAPlaceOfHisOwnAndKeepsIt([Values(1, 2, 3, 4)] int seed)
         {
-            // His or not, all three stand round the tree. Whoever comes home takes the place of the one who goes along for him, or Ram's at the trunk: nobody else moves.
+            // They stand by the tree in the order the rules keep them in. Whoever comes home takes the place of the one who goes along for him: nobody else moves.
+            Assert.GreaterOrEqual(RoadTownWork.Places.Distinct().Count(), 3, "nobody stands in anybody");
             var g = new RoadGains { Home = 5000 };
             var dice = new System.Random(seed);
-            int[] Places() => g.Rest.Select((kind, i) => RoadTownWork.PlaceOf(kind, i)).ToArray();
             for (int turn = 0; turn < 60; turn++)
             {
                 var were = g.Rest.ToArray();
-                var at = Places();
-                Assert.AreEqual(3, at.Distinct().Count(), "nobody stands in anybody");
-                CollectionAssert.IsSubsetOf(at, new[] { 0, 1, 2, 3 });
-                if (turn % 5 == 0 && g.Away.Count > 0) { g.Take(g.Away[dice.Next(g.Away.Count)]); CollectionAssert.AreEqual(at, Places(), "who becomes his stands where his shape was"); }
+                if (turn % 5 == 0 && g.Away.Count > 0) { g.Take(g.Away[dice.Next(g.Away.Count)]); CollectionAssert.AreEqual(were, g.Rest, "who becomes his stands where he will stay"); }
                 int comes = g.Rest[dice.Next(3)], stays = g.Team[dice.Next(3)];
                 if (!g.Swap(comes, stays)) continue;
-                var now = Places();
-                for (int i = 0; i < 3; i++) if (g.Rest[i] == were[i]) Assert.AreEqual(at[i], now[i], "he has not moved");
+                Assert.AreEqual(stays, g.Rest[System.Array.IndexOf(were, comes)], "he takes the place of the one who goes");
+                for (int i = 0; i < 3; i++) if (were[i] != comes) Assert.AreEqual(were[i], g.Rest[i], "he has not moved");
             }
             Assert.AreEqual(0, g.Away.Count);
+        }
+
+        /// <summary>The heroes' page says how much he has; the town does not count the same paper up once more, but its tree still grows by it.</summary>
+        [Test]
+        public void WhatHeHasReadOnTheHeroesPageIsNotCountedUpAgain()
+        {
+            var g = new RoadGains();
+            g.Mend();
+            g.Caught[Stone] = 3;
+            var (brought, grows) = (RoadTown.Brought, RoadTown.Grows);
+            try
+            {
+                (RoadTown.Brought, RoadTown.Grows) = (10, 0);
+                RoadTown.Read(g);
+                RoadTown.Read(g);
+                Assert.AreEqual((0, 13, 0), (RoadTown.Brought, RoadTown.Grows, g.Caught.Sum()));
+                // Another fight from there: only what that one brought is new to him.
+                RoadTown.Brought += 7;
+                Assert.AreEqual((7, 13), (RoadTown.Brought, RoadTown.Grows));
+            }
+            finally { (RoadTown.Brought, RoadTown.Grows) = (brought, grows); }
         }
 
         [Test]

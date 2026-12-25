@@ -12,7 +12,7 @@ namespace Drakepg
     internal static class RoadShape
     {
         /// <summary>The dark paper, and the thin rim that keeps the shape apart from the night behind it.</summary>
-        public static readonly Color Dark = Design.Hex(0x1b1f3d), Rim = Design.Hex(0x6b7394);
+        public static readonly Color Dark = Design.Hex(0x1d1730), Rim = Design.Hex(0x6d5c99);
         /// <summary>Seconds it takes to turn over; how wide its rim is, px.</summary>
         public const float Time = .35f, Edge = 2.2f;
         /// <summary>So far round it is thinnest: from there on it is the thing itself.</summary>
@@ -88,7 +88,7 @@ namespace Drakepg
             {
                 var box = RoadCut.Box(0, 0, w, h, 6);
                 RoadCut.Cast(ctx, box, 6);
-                RoadCut.Fill(ctx, RoadCut.Moved(box, 0, 3), new Color(.05f, .05f, .12f));
+                RoadCut.Fill(ctx, RoadCut.Moved(box, 0, 3), RoadBody.Ink);
                 RoadCut.Fill(ctx, box, Dark);
                 RoadCut.Rim(ctx, RoadCut.Box(1, 1, w - 2, h - 2, 5.4f), Rim, 2);
             });

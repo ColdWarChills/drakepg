@@ -9,25 +9,30 @@ namespace Drakepg
         public static readonly Color Foe = Design.Hex(0xe8593c);
         public readonly VisualElement Box;
         readonly VisualElement fill, lost;
-        readonly float wide;
+        readonly float wide, frame;
         public float Trail = 1;
         public RoadBar(VisualElement parent, float wide, float high)
         {
             this.wide = wide;
-            Box = Ui.Rect(parent, 0, 0, wide, high, new Color(.05f, .035f, .07f, .82f), 2);
+            // Ink all round, and in it one solid colour with a lighter step along its top.
+            frame = high < 7 ? 1.6f : 2;
+            Box = Ui.Rect(parent, 0, 0, wide, high, RoadBody.Ink, high * .3f);
             Box.usageHints = UsageHints.DynamicTransform;
             Box.pickingMode = PickingMode.Ignore;
-            lost = Ui.Rect(Box, 1.5f, 1.5f, wide - 3, high - 3, new Color(1, .93f, .8f, .9f), 1);
-            fill = Ui.Rect(Box, 1.5f, 1.5f, wide - 3, high - 3, Color.white, 1);
-            lost.pickingMode = fill.pickingMode = PickingMode.Ignore;
+            float inner = high - 2 * frame;
+            lost = Ui.Rect(Box, frame, frame, wide - 2 * frame, inner, new Color(1, .93f, .8f), 1);
+            fill = Ui.Rect(Box, frame, frame, wide - 2 * frame, inner, Color.white, 1);
+            var top = Ui.Rect(fill, 0, 0, 0, Mathf.Max(1, inner * .36f), new Color(1, 1, 1, .38f), 1);
+            top.style.width = Length.Percent(100);
+            lost.pickingMode = fill.pickingMode = top.pickingMode = PickingMode.Ignore;
         }
 
         public void Set(float part, Color c, float dt)
         {
             part = Mathf.Clamp01(part);
             Trail = Trail < part ? part : Mathf.MoveTowards(Trail, part, dt * Mathf.Max(.35f, (Trail - part) * 3));
-            fill.style.width = (wide - 3) * part;
-            lost.style.width = (wide - 3) * Trail;
+            fill.style.width = (wide - 2 * frame) * part;
+            lost.style.width = (wide - 2 * frame) * Trail;
             fill.style.backgroundColor = c;
         }
 
@@ -44,7 +49,7 @@ namespace Drakepg
                 shone = value;
                 if (shine == null)
                 {
-                    shine = Ui.Rect(Box, 1.5f, 1.5f, wide - 3, Box.style.height.value.value - 3, Color.white, 1);
+                    shine = Ui.Rect(Box, frame, frame, wide - 2 * frame, Box.style.height.value.value - 2 * frame, Color.white, 1);
                     shine.pickingMode = PickingMode.Ignore;
                 }
                 shine.style.opacity = value;

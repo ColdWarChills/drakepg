@@ -22,6 +22,10 @@ namespace Drakepg.Rules
         /// <summary>So much paper brought home, and it blossoms: the first time behind the second fight, the last time about the eighth.</summary>
         static readonly int[] Ripe = { 100, 310, 700 };
 
+        /// <summary>So many times it blossoms, and with how much paper brought home (from 0; the last one stays as it is).</summary>
+        public static int Blossoms => Ripe.Length;
+        public static int Blossom(int which) => Ripe[Math.Max(0, Math.Min(which, Ripe.Length - 1))];
+
         /// <summary>How far the tree has grown with so much brought home, 0 to 1: fast at first, whole with the last blossom.</summary>
         public static double Grown(int home) => Math.Pow(Math.Max(0, Math.Min(1, home / (double)Ripe[Ripe.Length - 1])), .7);
 
@@ -39,7 +43,15 @@ namespace Drakepg.Rules
         }
 
         /// <summary>So many have joined him.</summary>
-        int Joined => RoadKits.Guests.Length - Away.Count;
+        public int Joined
+        {
+            get
+            {
+                int n = 0;
+                foreach (var k in RoadKits.Guests) if (Owns(k.Kind)) n++;
+                return n;
+            }
+        }
 
         /// <summary>It is in blossom: one of them joins him now, whom he likes.</summary>
         public bool Open => Joined < Ripe.Length && Home >= Ripe[Joined];

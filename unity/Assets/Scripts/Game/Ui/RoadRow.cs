@@ -70,7 +70,7 @@ namespace Drakepg
             Ui.Size(this, 1280, 180);
             parent.Add(this);
             pickingMode = PickingMode.Position;
-            generateVisualContent += Rack;
+            Tray();
             RegisterCallback<PointerDownEvent>(e =>
             {
                 if (e.button != 0) return;
@@ -124,11 +124,18 @@ namespace Drakepg
             }
         }
 
-        static void Rack(MeshGenerationContext ctx)
+        /// <summary>The wooden bar along the foot of the picture, the same as in the menus (RoadDock), and let into it the board with the nine places.</summary>
+        void Tray()
         {
-            ClimbRack.Fall(ctx, -34, 84, 184);
-            ClimbRack.Sheet(ctx, new Rect(Left - 9, Top - 8, RoadFight.Places * Pitch + 12, H + 17), 7);
-            for (int i = 0; i < RoadFight.Places; i++) ClimbRack.Hole(ctx, new Rect(Left + Pitch * i, Top, W, H), 4);
+            const float top = 2, edge = 13.5f;
+            RoadCut.Part(this, 0, top, 1280, 180 - top, ctx =>
+            {
+                RoadKit.Planks(ctx, 1280, 180 - top, new[] { 9f, 44, 79, 114, 149, 180 }, 5);
+                foreach (var (y, h, c) in new[] { (0f, 3f, RoadKit.Ink), (3f, 6f, Design.Hex(0xc99355)), (9f, 2.5f, RoadKit.Ink) })
+                    RoadCut.Fill(ctx, new[] { new Vector2(0, y), new Vector2(1280, y), new Vector2(1280, y + h), new Vector2(0, y + h) }, c);
+            });
+            var board = RoadKit.Frame(this, Left - edge, Top - edge, (RoadFight.Places - 1) * Pitch + W + 2 * edge, H + 2 * edge);
+            for (int i = 0; i < RoadFight.Places; i++) RoadKit.MakeSlot(board, edge + Pitch * i, edge, W, H);
         }
 
         void Shining(MeshGenerationContext ctx)
@@ -139,7 +146,7 @@ namespace Drakepg
                 float u = Mathf.Clamp01(s.T / s.Last), out_ = 1 - (1 - u) * (1 - u) * (1 - u), left = 1 - u;
                 if (s.Wide > 0)
                 {
-                    // White over the whole piece while it swells, and a soft edge of light round it.
+                    // White over the whole piece while it swells.
                     if (!s.Of.Cast) Flash(ctx, s.At + new Vector2(0, s.Of.Lift - 12 * s.Of.Grow), new Vector2(s.Wide, H) * (.5f * (1 + s.Of.Grow)), left * left * (s.Size == 3 ? 1 : .5f));
                     continue;
                 }
@@ -161,7 +168,7 @@ namespace Drakepg
             }
         }
 
-        static readonly float[] FlashOut = { 0, 0, 20 }, FlashLit = { .74f, .5f, 0 };
+        static readonly float[] FlashOut = { 0, 0, 2 }, FlashLit = { .74f, .5f, 0 };
         static void Flash(MeshGenerationContext ctx, Vector2 mid, Vector2 half, float a)
         {
             var mesh = ctx.Allocate(12, 6 + 24);
@@ -361,7 +368,8 @@ namespace Drakepg
                     // A seam closes only once the two have met.
                     bool l = j == i || tiles[j].X - tiles[j - 1].X > Pitch + 1.5f, r = j == i + n - 1 || tiles[j + 1].X - tiles[j].X > Pitch + 1.5f;
                     if (j > i && l) met = false;
-                    tiles[j].Piece?.Set(tiles[j].Kind, l, r, false, over == i ? 3 : 2);
+                    if (tiles[j].Piece != null) tiles[j].Piece.Of = tiles[i + n - 1].X - tiles[i].X > (n - 1) * Pitch + 1.5f ? 2 : n;
+                    tiles[j].Piece?.Set(tiles[j].Kind, l, r, false, over == i ? 3.5f : 2);
                     if (tiles[j].Disc != null) tiles[j].Disc.Lit = over == i;
                 }
                 if (met && tiles[i].Grew > 0 && n > 1)

@@ -131,6 +131,7 @@ namespace Drakepg
             // State is the rim: its own dark hue at rest, near-black ink under the pointer, thick ink when it would smash or the lesson points at it.
             // A group that turns a charge on its way: a band in the charge's colour round the piece, under an ink edge.
             bool banded = band.a > 0;
+            pieces[i].Of = n;
             pieces[i].Set(kind, first == i, i == first + n - 1, Golden(first, n),
                 accent ? 5.5f : banded ? 2.5f : hot ? 3.5f : 2, accent || hot || banded, band);
             faces[i].Kind = kind;
@@ -336,6 +337,12 @@ namespace Drakepg
             set { if (kind != value) { kind = value; MarkDirtyRepaint(); } }
         }
 
+        int of = 3;
+        /// <summary>How many are joined to one block here: two and three have pictures of their own.</summary>
+        public int Of { set { if (of != value) { of = value; MarkDirtyRepaint(); } } }
+        /// <summary>They lie side by side without the row's gap between them.</summary>
+        public bool Close;
+
         public void Set(int type, bool leftCap, bool rightCap, bool atBest, float rimWidth, bool inked = false, Color bandColor = default)
         {
             if (type == kind && leftCap == capL && rightCap == capR && atBest == best && rimWidth == rim && inked == ink &&
@@ -438,24 +445,25 @@ namespace Drakepg
             }
         }
 
-        // --- The lit block (2026-12-22): a small paper light box, its mask standing in the light; two or three are one box ---
+        // --- The painted block (2026-12-25): a dark frame, in it hard rays and the mask's inked face; two or three are one long block ---
 
         /// <summary>Each mask's block picture (scripts/climb_paperblocks.py).</summary>
         public static string Key(int k) => "ui_" + MaskClimbScreen.MaskArtKeys[Mathf.Clamp(k, 0, Fills.Length - 1)].Replace("climb_mask_", "block_");
         public static bool Painted(int k) => !ClimbSkin.Paper && Art.Has(Key(k));
         /// <summary>The picture of a block that is closed on these sides; that of two masks in one is the box of the one whose
         /// blocks they are, bare, and their face is laid into it (Two).</summary>
-        public static string Key(int k, bool left, bool right, bool bare = false)
+        public static string Key(int k, bool left, bool right, bool bare = false, int of = 3)
         {
             string key = Key(k) + (bare ? "_bare" : ""), end = left ? right ? "" : "_l" : right ? "_r" : "_m";
+            if (of == 2 && Art.Has(key + end + "2")) return key + end + "2";
             return Art.Has(key + end) ? key + end : key;
         }
         // The mask that rides along on this one: the fight's own pair, or the one it was told (the city's square).
         int guest = -1;
         public int Guest { set { guest = value; MarkDirtyRepaint(); } }
         Sprite Pair => FusedFace.Of(kind, guest >= 0 ? guest : FusedFace.Is(kind) ? FusedFace.Guest : -1);
-        // One closed, and the three it takes to run on into the next one: open to the right, to both sides, to the left.
-        static readonly string[] Ends = { "", "_l", "_m", "_r" };
+        // One closed, the three of three joined (open to the right, to both sides, to the left), the halves of two, and the round one.
+        static readonly string[] Ends = { "", "_l", "_m", "_r", "_l2", "_r2", "_round" };
         public static IEnumerable<string> Keys(int k)
         {
             foreach (var e in Ends) if (Art.Has(Key(k) + e)) yield return Key(k) + e;
@@ -485,7 +493,7 @@ namespace Drakepg
 
         void Lit(MeshGenerationContext ctx)
         {
-            float w = contentRect.width, h = contentRect.height, u = w / 87f, c = 5 * u, b = 3.2f * u;
+            float w = contentRect.width, h = contentRect.height, u = w / 87f, c = 5 * u, b = 4 * u;
             int n = 0;
             if (capL) { cut[n++] = new Vector2(0, c); cut[n++] = new Vector2(c, 0); } else cut[n++] = new Vector2(-b, 0);
             if (capR) { cut[n++] = new Vector2(w - c, 0); cut[n++] = new Vector2(w, c); } else cut[n++] = new Vector2(w + b, 0);
@@ -521,14 +529,13 @@ namespace Drakepg
                 else { p.MoveTo(new Vector2(l, t)); p.LineTo(new Vector2(r, t)); p.MoveTo(new Vector2(l, f)); p.LineTo(new Vector2(r, f)); }
                 p.Stroke();
             }
-            var own = Color.Lerp(Fill(kind), Color.white, kind == 9 || kind == 8 || kind == 7 ? .55f : .42f);
             bool lit = ink || rim > 3, smash = ink && rim > 5;
-            var line = band.a > 0 ? band : best || smash ? BestGold : lit ? Color.white : own;
+            var line = band.a > 0 ? band : best || smash ? BestGold : new Color(1, .97f, .86f);
             // Light round a piece that is ready: soft steps outward, no hard ring.
             if (band.a > 0 || best || smash)
                 for (int i = 0; i < 4; i++) Edge(new Color(line.r, line.g, line.b, .13f), 5 + 4 * i, -1);
             // The thickness of the pile under it.
-            p.fillColor = Color.Lerp(Fill(kind), Design.Hex(0x0c0812), .72f);
+            p.fillColor = RoadBody.Ink;
             p.BeginPath();
             // At an open side it keeps back behind its own picture and comes out only under it: its soft edge drew a dark line on the next block's.
             float own_ = b - 1.5f, low = h + .3f;
@@ -541,18 +548,20 @@ namespace Drakepg
             p.Fill();
             var two = Pair;
             if (two != null && !Art.Has(Key(kind) + "_bare")) two = null;
-            var art = Art.Get(Key(kind, capL, capR, two != null));
+            var art = Art.Get(Key(kind, capL, capR, two != null, of));
+            // Without a gap between them each takes half of the row's gap into its picture where it runs on, so that rays and frame go on there.
+            float half = Close ? 3 / 87f : 0, from0 = capL ? 0 : -half, to1 = capR ? 1 : 1 + half;
             if (art != null)
             {
                 var tex = art.texture;
                 var from = art.textureRect;
-                float shade = lit || best || band.a > 0 ? 1 : .93f;
+                float shade = lit || best || band.a > 0 ? 1 : .95f;
                 var mesh = ctx.Allocate(n + 1, n * 3, tex);
                 var region = mesh.uvRegion;
                 void Put(Vector2 v)
                 {
                     // Drawn a little inside its edges, so an open side runs on without a line.
-                    float x = .5f + (v.x / w - .5f) * .91f, y = .5f + (.5f - v.y / h) * .95f;
+                    float x = .5f + (Mathf.LerpUnclamped(from0, to1, v.x / w) - .5f) * .91f, y = .5f + (.5f - v.y / h) * .95f;
                     var uv = new Vector2((from.x + x * from.width) / tex.width, (from.y + y * from.height) / tex.height);
                     mesh.SetNextVertex(new Vertex { position = new Vector3(v.x, v.y, Vertex.nearZ), uv = region.min + Vector2.Scale(uv, region.size),
                         tint = new Color(shade, shade, shade, 1) });
@@ -563,8 +572,40 @@ namespace Drakepg
                 if (two != null) Two(ctx, two, w, h, u, shade);
             }
             else ClimbSkin.Shade(ctx, cut, n, Color.Lerp(Fill(kind), Color.white, lit ? .25f : .12f), Color.Lerp(Fill(kind), Color.black, .55f), 0, h);
-            // The cut edge of its top sheet: the mask's own pale one, white under the pointer, gold when it is worth most.
-            Edge(line, band.a > 0 ? 4 : best || smash ? 3 : lit ? 2.6f : 1.4f, .8f);
+            // Its frame is in its picture. Pointed at, all of the bright edge in it lights up; gold when it is worth most.
+            if (lit || best || band.a > 0) Bright(ctx, line, w, h, u);
+        }
+
+        // A broad band on the coloured edge of its picture, with that one's round corners, between the ink outside and the ink inside.
+        void Bright(MeshGenerationContext ctx, Color c, float w, float h, float u)
+        {
+            var p = ctx.painter2D;
+            float i = 4.4f * u, r = 6.6f * u, l = capL ? i : -3.2f * u, e = capR ? w - i : w + 3.2f * u, f = h - i;
+            p.strokeColor = c;
+            p.lineWidth = 3.4f * u;
+            p.lineCap = LineCap.Butt;
+            p.lineJoin = LineJoin.Round;
+            p.BeginPath();
+            if (capL)
+            {
+                p.MoveTo(new Vector2(e - (capR ? r : 0), f));
+                p.LineTo(new Vector2(l + r, f));
+                p.ArcTo(new Vector2(l, f), new Vector2(l, f - r), r);
+                p.LineTo(new Vector2(l, i + r));
+                p.ArcTo(new Vector2(l, i), new Vector2(l + r, i), r);
+            }
+            else p.MoveTo(new Vector2(l, i));
+            p.LineTo(new Vector2(e - (capR ? r : 0), i));
+            if (capR)
+            {
+                p.ArcTo(new Vector2(e, i), new Vector2(e, i + r), r);
+                p.LineTo(new Vector2(e, f - r));
+                p.ArcTo(new Vector2(e, f), new Vector2(e - r, f), r);
+                if (!capL) p.LineTo(new Vector2(l, f));
+            }
+            else if (!capL) { p.MoveTo(new Vector2(l, f)); p.LineTo(new Vector2(e, f)); }
+            if (capL && capR) p.ClosePath();
+            p.Stroke();
         }
 
         void Draw(MeshGenerationContext ctx)

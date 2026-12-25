@@ -1,6 +1,7 @@
 // How a paper figure goes (Game/Fx/MaskClimbFalls.cs): burnt away from the feet up, cut in two, torn in two, punched to
 // confetti, crumpled into a ball or broken in four. Everything is measured in the card's own px from its middle (y up), so
-// the pattern turns and flies with the piece.
+// the pattern turns and flies with the piece. A quarter more on the kind (1.25, 2.25: the heroes' road, RoadFoeEnds.cs): no light and no
+// pale lip, hard edges and a line of ink.
 #ifndef PAPER_GONE_INCLUDED
 #define PAPER_GONE_INCLUDED
 
@@ -30,12 +31,21 @@ float PaperLeft(float2 q, float px, inout float3 ink, inout float3 glow)
 {
     float kind = abs(_CardGone.x), side = _CardGone.x < 0 ? -1 : 1, u = _CardGone.y, seed = _CardGone.z, tall = _CardMid.w;
     float3 lip = float3(.98, .93, .84);
+    bool inked = frac(kind) > .1 && frac(kind) < .4;
+    if (inked) lip = float3(.102, .075, .133);
     float d;
     [branch] if (kind < 1.5)
     {
         float n = gone_noise(q / 32 + seed) * .62 + gone_noise(q / 12 + seed * 2.3) * .28 + gone_noise(q / 5 + seed) * .10;
         d = ((q.y / tall + .5) * .60 + n * .62 - u * 1.30 + .05) * tall * .6;
         float near = max(0, d);
+        if (inked)
+        {
+            // Charred, with a rim of fire.
+            ink = lerp(ink, lip, saturate(.5 + (11 - near) / px));
+            ink = lerp(ink, float3(.95, .44, .11), saturate(.5 + (4.5 - near) / px));
+            return saturate(.5 + d / px);
+        }
         ink *= lerp(.07, 1, saturate((near - 1.5) / 17));
         glow += float3(1, .50, .12) * exp(-near / 2.2) * 1.5 + float3(1, .20, .02) * exp(-near / 10) * .40;
         return saturate(.5 + d / px);
@@ -43,7 +53,7 @@ float PaperLeft(float2 q, float px, inout float3 ink, inout float3 glow)
     [branch] if (kind < 3.5)
     {
         float2 along = float2(cos(_CardGone.w), sin(_CardGone.w));
-        float t = dot(q, along), wide = 1.8;
+        float t = dot(q, along), wide = inked ? 3.4 : 1.8;
         d = dot(q, float2(-along.y, along.x));
         if (kind > 2.5) { d += gone_zig(t, 19, seed) * 26 + gone_zig(t, 6, seed + 3) * 5; wide = 4 + 4 * gone_noise(q / 6 + seed); }
         d *= side;

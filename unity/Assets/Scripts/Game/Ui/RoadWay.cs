@@ -1,4 +1,3 @@
-using System;
 using Drakepg.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -6,17 +5,18 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The top of the picture in a fight: which one it is, and how much of it is done, a line that fills with every monster that
-    /// falls. In a giant's fight he stands dark at its end until he comes; then his own bar takes its place (RoadScreen).
+    /// The top of the picture in a fight: which one it is, how much of it is done, a bar that fills with every monster that falls, and at its end the head
+    /// of who waits there. Once a giant is there his own board takes its place (RoadFoeBoard).
     /// </summary>
     internal sealed class RoadWay : VisualElement
     {
-        const float Y = 38, Wide = 300, High = 12, From = 640 - Wide * .5f;
+        const float X = 452, Y = 14, W = 376, H = 46, BarX = 108, BarY = 14, BarW = 206, BarH = 18;
         readonly RoadFight fight;
-        readonly VisualElement line;
-        readonly float[] marks;
-        readonly bool giant;
-        float at, drawn = -1, all;
+        readonly VisualElement way;
+        readonly RoadKit.Meter bar;
+        readonly RoadFoeBoard foe;
+        readonly int whole;
+        float at, all = 1, comes;
 
         public RoadWay(VisualElement parent, RoadFight fight, int number)
         {
@@ -24,62 +24,86 @@ namespace Drakepg
             name = "road-way";
             pickingMode = PickingMode.Ignore;
             Ui.Place(this, 0, 0);
-            Ui.Size(this, 1280, 100);
+            Ui.Size(this, 1280, 110);
             parent.Add(this);
-            giant = RoadKits.Foes[fight.Stop.Face].Boss;
+            bool giant = RoadKits.Foes[fight.Stop.Face].Boss;
             // Where each wave ends, a big one counted for ten small ones; a giant's fight fills up to him.
             var waves = fight.Stop.Waves;
             int n = waves.Length - (giant ? 1 : 0), sum = 0;
-            marks = new float[Mathf.Max(0, n - 1)];
+            var marks = new float[Mathf.Max(0, n - 1)];
             for (int i = 0; i < n; i++)
             {
                 foreach (var (kind, many) in waves[i]) sum += many * RoadKits.Foes[kind].Share;
                 if (i < n - 1) marks[i] = sum;
             }
-            for (int i = 0; i < marks.Length; i++) marks[i] /= sum;
             whole = sum;
-            RoadCut.Lamp(this, From - 16, Y, $"Fight {number + 1}", 24, RoadCut.Cream, 1, true);
-            line = new VisualElement { pickingMode = PickingMode.Ignore };
-            Ui.Place(line, 0, 0);
-            Ui.Size(line, 1280, 100);
-            line.generateVisualContent += Draw;
-            Add(line);
-            if (giant)
+            way = RoadKit.Frame(this, X, Y, W, H, plates: false, rim: 4);
+            way.usageHints = UsageHints.DynamicTransform;
+            RoadKit.Mid(way, 8, 10, BarX - 12, $"Fight {number + 1}", 21, RoadKit.Text, true);
+            bar = new RoadKit.Meter(way, BarX, BarY, BarW, BarH, 0, Design.Hex(0xf0b33c), Design.Hex(0xffdc85));
+            RoadCut.Part(way, BarX, BarY, BarW, BarH, ctx =>
             {
-                var kind = RoadKits.Foes[fight.Stop.Face];
-                var e = Ui.Image(this, From + Wide + 30, Y + 22, 62, 56, kind.Art, .5f, 1);
-                e.style.unityBackgroundImageTintColor = new Color(.32f, .34f, .46f, 1);
-            }
-            all = 1;
-            line.MarkDirtyRepaint();
+                foreach (float u in marks)
+                {
+                    float x = 3 + (BarW - 6) * u / sum;
+                    RoadCut.Line(ctx, RoadKit.Ink, 2, new Vector2(x, 3), new Vector2(x, BarH - 3));
+                }
+            });
+            float s = giant ? 74 : 56;
+            RoadKit.Pic(way, RoadDock.FoeArt(number), W - 32 - s * .5f, H * .5f - s * .5f, s, s);
+            if (giant) foe = new RoadFoeBoard(this, 640 - RoadFoeBoard.W * .5f, 10, number, true) { Shown = 0 };
         }
 
-        readonly int whole;
-
-        void Draw(MeshGenerationContext ctx)
+        /// <summary>`boss`: the giant is there. `over`: the last words stand there now.</summary>
+        public void Step(float dt, RoadUnit boss, bool over)
         {
-            var box = RoadCut.Box(From, Y - High * .5f, Wide, High, High * .5f);
-            RoadCut.Fill(ctx, box, new Color(.05f, .035f, .07f, .86f));
-            float w = (Wide - 4) * at;
-            if (w > 2) RoadCut.Fill(ctx, RoadCut.Box(From + 2, Y - High * .5f + 2, Mathf.Max(High - 4, w), High - 4, (High - 4) * .5f), RoadCut.Gold);
-            RoadCut.Rim(ctx, box, new Color(.96f, .92f, .83f, .5f), 1.1f);
-            foreach (float u in marks)
+            all = Mathf.MoveTowards(all, boss != null || over ? 0 : 1, dt * 4);
+            way.style.opacity = all;
+            if (foe != null)
             {
-                float x = From + 2 + (Wide - 4) * u;
-                RoadCut.Line(ctx, u <= at ? new Color(.36f, .22f, .08f, .8f) : new Color(.96f, .92f, .83f, .55f), 1.6f, new Vector2(x, Y - 3.4f), new Vector2(x, Y + 3.4f));
+                comes = Mathf.MoveTowards(comes, boss != null && !over ? 1 : 0, dt * 2.5f);
+                foe.Shown = comes;
+                if (boss != null && comes > 0) foe.Set((float)(boss.Hp / boss.MaxHp), dt);
             }
-        }
-
-        /// <summary>`hidden`: something else stands at the top now.</summary>
-        public void Step(float dt, bool hidden)
-        {
-            all = Mathf.MoveTowards(all, hidden ? 0 : 1, dt * 3);
-            style.opacity = all;
             float to = Mathf.Clamp01(fight.Felled / (float)whole);
             at = Mathf.MoveTowards(at, to, dt * Mathf.Max(.25f, (to - at) * 6));
-            if (Mathf.Abs(at - drawn) * Wide < .3f) return;
-            drawn = at;
-            line.MarkDirtyRepaint();
+            // Drawn anew only when one sees it.
+            if (Mathf.Abs(at - bar.Part) * BarW >= .3f || at >= 1) bar.Part = at;
         }
+    }
+
+    /// <summary>One of them on a small board: his head, his name, and his health or how many are left. Over a giant's fight, and beside the board after a lost one.</summary>
+    internal sealed class RoadFoeBoard
+    {
+        public const float W = 356, H = 82;
+        /// <summary>Without a bar of health it is shorter.</summary>
+        public static float Wide(bool health) => health ? W : 262;
+        static readonly Color Light = Design.Hex(0x5b3a68), Dark = Design.Hex(0x432850), Blood = Design.Hex(0xd8353f);
+        readonly VisualElement box;
+        readonly RoadBar bar;
+        readonly Label left;
+
+        public RoadFoeBoard(VisualElement on, float x, float y, int fight, bool health)
+        {
+            float w = Wide(health);
+            box = RoadKit.Frame(on, x, y, w, H);
+            box.usageHints = UsageHints.DynamicTransform;
+            RoadCut.Part(box, 16, 15, 52, 52, ctx => RoadKit.PaintTile(ctx, 52, 52, Light, Dark));
+            RoadKit.Pic(box, RoadDock.FoeArt(fight), 16, 15, 52, 52);
+            RoadKit.Say(box, 80, 12, RoadDock.Foes[fight], 21, RoadKit.Text, true);
+            left = RoadKit.Right(box, 80, health ? 15 : 42, w - 80 - 20, "", 17, RoadKit.Text, true);
+            if (!health) { left.style.unityTextAlign = TextAnchor.UpperLeft; return; }
+            RoadKit.Icon(box, "heart", 79, 42, 24);
+            bar = new RoadBar(box, W - 108 - 20, 18);
+            bar.At(new Vector2(108 + (W - 128) * .5f, 45));
+        }
+
+        /// <summary>What is left, in words.</summary>
+        public string Left { set => left.text = value; }
+
+        /// <summary>His health, 0 to 1.</summary>
+        public void Set(float part, float dt) => bar.Set(part, Blood, dt);
+
+        public float Shown { set { box.style.opacity = value; box.style.display = value > 0 ? DisplayStyle.Flex : DisplayStyle.None; } }
     }
 }

@@ -108,7 +108,7 @@ namespace Drakepg
         readonly Vector2[] at = new Vector2[RoadDoll.Parts];
         readonly float[] turn = new float[RoadDoll.Parts], size = new float[RoadDoll.Parts];
         double walked = -1;
-        float time, still = 1, pace, go, run, step, swing, rise, shove;
+        float time, still = 1, pace, go, run, step, swing, rise, shove, chin;
         // Which foot is in the air (-1: none), and whether it only comes home because he has stopped.
         int air = -1;
         bool home, anew;
@@ -147,6 +147,15 @@ namespace Drakepg
 
         /// <summary>He stands (0) or walks (1).</summary>
         Move Rest(float walks) => kind == Stone ? new Move(-7 + 4 * walks, 0, 0) : new Move(0, 0, 0);
+
+        /// <summary>In the town and on a card he stands in a way of his own (2026-12-25; all six with one arm straight ahead looked like stickers in a row):
+        /// Ranger's bow and Ram's axe low, Stone's hammer down on the ground, Frost's sword, Fire's torch and Thorn's staff up. Chest out and chin up, for with
+        /// both hanging they looked beaten. 0 to 1; it goes while he walks.</summary>
+        public float Resting;
+        /// <summary>So far down he holds it then, with this weapon (less than 0: up); his body leans back a little, his head more.</summary>
+        static float Holds(int kind, int arm) => kind == Stone ? arm == 1 ? 60 : 62 : kind == Ram ? arm == 1 ? 22 : 46 : kind == Frost ? arm == 1 ? -18 : -22 : kind == Fire ? arm == 1 ? -8 : -18 : kind == Thorn ? arm == 1 ? 22 : -16 : arm == 1 ? 42 : 46;
+        static float Proud(int kind) => kind == Ram || kind == Fire ? -5 : kind == Stone ? -1 : -3;
+        static float Chin(int kind) => kind == Stone ? 0 : kind == Fire ? -6 : -5;
 
         /// <summary>The weapon raised for a blow of this size (0: his own, 1 to 3 the skill).</summary>
         Move High(int n)
@@ -223,6 +232,10 @@ namespace Drakepg
         {
             hooked = kind == Ram && of.Arm == 1;
             var m = Rest(walks);
+            float rests = Resting * (1 - walks);
+            chin = Chin(kind) * rests;
+            m.Arm = Mathf.Lerp(m.Arm, Holds(kind, of.Arm), rests);
+            m.Lean += Proud(kind) * rests;
             m.Arm -= (kind == Stone ? 6 : kind == Fire ? 9 : 5) * lit;
             if (cheer > 0)
             {
@@ -282,7 +295,7 @@ namespace Drakepg
             Set(RoadDoll.Body, hips, lean, k);
             Vector2 Joint(int part) => hips + Turned(doll.Of[part].Joint, lean) * k;
             // Ram goes in with his horns.
-            Set(RoadDoll.Head, Joint(RoadDoll.Head), .45f * lean + (kind == Ram ? 1.1f * Mathf.Max(0, m.Lean - 12) : 0) + .5f * breath - .8f * swing, k);
+            Set(RoadDoll.Head, Joint(RoadDoll.Head), .45f * lean + chin + (kind == Ram ? 1.1f * Mathf.Max(0, m.Lean - 12) : 0) + .5f * breath - .8f * swing, k);
             Set(RoadDoll.Arm, Joint(RoadDoll.Arm), m.Arm + 3 * swing - .6f * tilt + Mathf.Sin(time * (2.1f + .12f * phase) + phase - .7f) * (1 - walks), k * m.Big);
             if (doll.Of[RoadDoll.Back] != null)
                 Set(RoadDoll.Back, Joint(RoadDoll.Back), .5f * lean + tail.Step(dt, -.5f * lean - 4 * walks * (1 + run) + Mathf.Sin(time * 2.7f + phase) * (2 + walks), 10, .45f), k);

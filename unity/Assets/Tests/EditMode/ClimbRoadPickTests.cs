@@ -718,12 +718,12 @@ namespace Drakepg.Tests
                 Run(f, 2);
                 Assert.AreEqual(all, f.Waiting.Count, $"card {pick}, {size} joined");
                 Assert.AreEqual(all, f.Waiting.Select(w => Math.Round(w.X)).Distinct().Count(), "none stands in another");
-                StringAssert.StartsWith(all + " flames", RoadTold.Does(Fire, 1, size, 10, pick), "and his line says as many");
+                Assert.AreEqual(all.ToString(), RoadTold.Number(Fire, 1, size, 10, pick), "and the number under his block says as many");
             }
         }
 
         [Test]
-        public void TheSecondFireIsAsBigAsItsLineSays()
+        public void TheSecondFireIsAsBigAsWithOneBlockLess()
         {
             for (int size = 2; size <= 3; size++)
             {
@@ -734,7 +734,8 @@ namespace Drakepg.Tests
                 Run(f, 3);
                 var hits = f.Events.Where(e => e.Cue == RoadCue.Hurt && e.By >= 0 && f.Heroes[e.By].Kind == Fire && e.Size > 0).Select(e => (int)Math.Round(e.Amount)).ToList();
                 Assert.AreEqual(2, hits.Count);
-                Assert.IsTrue(RoadTold.Does(Fire, 0, size, might, 2).EndsWith($"for {hits[0]}, then for {hits[1]} more"), $"{RoadTold.Does(Fire, 0, size, might, 2)}: {hits[0]}, {hits[1]}");
+                Assert.AreEqual(RoadTold.Number(Fire, 0, size, might), hits[0].ToString(), "as his block says");
+                Assert.AreEqual(RoadTold.Number(Fire, 0, size - 1, might), hits[1].ToString());
             }
         }
 

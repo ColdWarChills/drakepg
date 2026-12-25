@@ -423,6 +423,29 @@ namespace Drakepg.Tests
             }
         }
 
+        /// <summary>The attack beside his face is the number over whoever he strikes by himself, with either weapon, at every level.</summary>
+        [Test]
+        public void TheAttackOnHisBoardIsWhatHisOwnBlowTakes()
+        {
+            foreach (var kit in RoadKits.All)
+                foreach (int arm in new[] { 0, 1 })
+                    foreach (int steps in new[] { 0, 1, 9 })
+                    {
+                        var three = new[] { kit.Kind, Stone, Fire, Bow }.Distinct().Take(3).Select(RoadKits.Of).ToArray();
+                        var f = new RoadFight(three, new RoadStop { Waves = new[] { new[] { (1, 2) } } }, 3, Of((kit.Kind, steps)), Of((kit.Kind, arm))) { Safe = true };
+                        int seat = Who(f, kit.Kind).Seat;
+                        double took = 0;
+                        for (int i = 0; i < 900 && took <= 0; i++)
+                        {
+                            f.Step(Tick);
+                            foreach (var e in f.Events) if (e.Cue == RoadCue.Hurt && e.By == seat && e.Size == 0) took = e.Amount;
+                            f.Events.Clear();
+                        }
+                        Assert.AreEqual((int)Math.Round(took), RoadTold.Attack(kit.Kind, steps), $"mask {kit.Kind}, weapon {arm}, level {steps + 1}");
+                        Assert.AreEqual((int)Math.Round(Who(f, kit.Kind).MaxHp), RoadTold.Health(kit.Kind, steps));
+                    }
+        }
+
         [Test]
         public void TheirWordsAreShortAndEachItsOwn()
         {
@@ -433,19 +456,28 @@ namespace Drakepg.Tests
                 Assert.AreEqual(70, kit.ArmPrice);
                 Assert.AreNotEqual(RoadTold.Weapon(kind, 0), RoadTold.Weapon(kind, 1));
                 Assert.AreNotEqual(RoadTold.WeaponArt(kind, 0), RoadTold.WeaponArt(kind, 1));
-                Assert.AreEqual(kind == Thorn ? "Heal" : "Attack", RoadTold.Blow(kind, 0), "one word everybody knows beside his number");
-                Assert.AreEqual("Attack", RoadTold.Blow(kind, 1));
                 foreach (double might in new[] { kit.Might, kit.Might * RoadGains.Power(10) })
                 {
-                    var said = new List<string>();
-                    for (int size = 1; size <= 4; size++) said.Add(RoadTold.Does(kind, 1, size, might));
-                    for (int size = 1; size <= 3; size++) Assert.AreNotEqual(RoadTold.Does(kind, 0, size, might), said[size - 1]);
-                    Assert.AreEqual(4, said.Distinct().Count());
-                    for (int size = 1; size <= 3; size++) Assert.LessOrEqual(said[size - 1].Length, 56, said[size - 1]);
-                    Assert.AreEqual((int)Math.Round(RoadFight.Does(kind, 1, might, 1)), RoadTold.Much(kind, 1, might));
+                    // One number under every block, each more than the one before.
+                    foreach (int arm in new[] { 0, 1 }) Assert.AreEqual(3, new[] { 1, 2, 3 }.Select(size => RoadTold.Number(kind, arm, size, might)).Distinct().Count());
+                    Words(RoadTold.SpecialDoes(kind, might), 8);
                 }
-                for (int pick = 1; pick <= 2; pick++) Assert.LessOrEqual(RoadTold.CardDoes(kind, 1, pick).Length, 46);
             }
+            foreach (var kit in RoadKits.All)
+                for (int arm = 0; arm < 2; arm++)
+                {
+                    Words(RoadTold.SkillDoes(kit.Kind, arm), 8);
+                    for (int pick = 1; pick <= 2; pick++)
+                    {
+                        string does = RoadTold.CardDoes(kit.Kind, arm, pick);
+                        Words(does.Replace('\n', ' '), 8);
+                        Assert.AreEqual(2, does.Split('\n').Length, "two short lines on his tile");
+                        foreach (string line in does.Split('\n')) Assert.LessOrEqual(line.Length, 17, line);
+                    }
+                    Assert.AreNotEqual(RoadTold.CardSign(kit.Kind, 1), RoadTold.CardSign(kit.Kind, 2));
+                }
         }
+
+        static void Words(string said, int most) => Assert.LessOrEqual(said.Split(' ').Length, most, said);
     }
 }

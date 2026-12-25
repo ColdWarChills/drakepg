@@ -27,7 +27,7 @@ namespace Drakepg
         readonly RoadBody body;
         readonly float lane, phase, breath;
         MaskClimbScreen.Spring push, tilt, pop;
-        float time, walk, lift, flash, sore, fallen, cheer, gold = -1;
+        float time, walk, lift, flash, sore, fallen, cheer, gold, made = 9;
         Vector2 fallAt, fallSpeed;
         float fallTurn, fallSpin;
         bool bounced;
@@ -47,15 +47,19 @@ namespace Drakepg
             Side = body != null ? body.Pose.Tall : of.Kind == Stone ? 172 : 146;
         }
 
-        /// <summary>The paper that makes him stronger is still on its way: no gold edge yet.</summary>
+        /// <summary>The paper that makes him stronger is still on its way.</summary>
         public bool Waits;
-        /// <summary>No gold edge, however strong he is: in the town gold means one thing, what comes next.</summary>
+        /// <summary>No gold edge at all: in the town gold means one thing, what comes next.</summary>
         public bool Plain;
+        /// <summary>A menu's pointer is on him: the gold edge. In a fight nobody has one.</summary>
+        public bool Pointed;
         /// <summary>He stands in the town, on this line (null: on the road, in his lane); this deep in the picture.</summary>
         public float? Stands;
         public int? Layer;
         /// <summary>In the town: how big he is (who works by the tree stands farther back).</summary>
         public float Big = 1;
+        /// <summary>He stands at ease: his weapon hangs beside him.</summary>
+        public bool Rests { set { if (body != null) body.Pose.Resting = value ? 1 : 0; } }
         /// <summary>On his way to another place in the town (RoadTownFlight): px beside his own place and under its line, px up in the air.</summary>
         public Vector2 Off;
         public float Air;
@@ -152,7 +156,7 @@ namespace Drakepg
             t.localRotation = root.localRotation;
             t.localScale = root.localScale * size;
             r.sortingOrder = order;
-            MaskClimbScreen.CardOn(r, at.x, Floor + off.y, dark ? 0 : 3, dark ? 2 : 5, .12f);
+            MaskClimbScreen.CardOn(r, at.x, Floor + off.y, 0, dark ? 2 : 0, .12f);
         }
 
         /// <summary>Out along the road and back again: how far this frame. True: he was put somewhere else, his feet begin anew.</summary>
@@ -183,6 +187,7 @@ namespace Drakepg
         public void Paid()
         {
             pop.Speed += 2.4f;
+            made = 0;
             PaperLight.Flash(new Vector2(At.x, Floor), MaskClimbScreen.Light(Of.Kind), 1, 380, .7f, 110);
         }
 
@@ -290,7 +295,7 @@ namespace Drakepg
             else
             {
                 face.color = dark ? RoadShape.Dark : Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
-                MaskClimbScreen.CardOn(face, At.x, Floor, dark ? 0 : 3.5f, dark ? 2 : 6, 0, 1, .25f);
+                MaskClimbScreen.CardOn(face, At.x, Floor, 0, dark ? 2 : 0, 0, 1, .25f);
             }
             Shade(up, k * Design.PixelsPerUnit, 1 - .8f * Mathf.Clamp01(Air / 150));
         }
@@ -304,10 +309,11 @@ namespace Drakepg
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             if (cheer > 0) cheer += dt;
-            // A mask made stronger wears a gold edge, wider with every step; it grows on him when the paper comes, and goes when he falls.
-            float made = Plain || dark ? 0 : Waits ? Of.Steps - 1 : Of.Steps;
-            gold = gold < 0 ? made : Mathf.MoveTowards(gold, made, dt * 1.8f);
-            body.Shine(edge, 2.5f + .5f * Mathf.Clamp(gold, 1, 8) + (4 + 1.2f * Mathf.Sin(time * 16)) * Heat, Mathf.Max(Heat, Smooth(0, 1, gold)) * (1 - Mathf.Clamp01(fallen * 3)));
+            // A gold edge for whom a menu points at, and for a moment when he is made stronger; red-hot in Ram's rage.
+            made += dt;
+            gold = Mathf.MoveTowards(gold, Pointed && !Plain && !dark ? 1 : 0, dt * 9);
+            float shine = Plain || dark ? 0 : Mathf.Max(gold, 1 - Smooth(.35f, .8f, made));
+            body.Shine(edge, 3.2f + (2 + 1.2f * Mathf.Sin(time * 16)) * Heat, Mathf.Max(Heat, shine) * (1 - Mathf.Clamp01(fallen * 3)));
             Heats();
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
@@ -338,25 +344,34 @@ namespace Drakepg
             else
             {
                 face.color = tint;
-                // A dark shape has no pale cut side, and only a thin edge of light.
-                MaskClimbScreen.CardOn(face, x, Floor, dark ? 0 : 3, dark ? 2 : 5);
+                // Ink and flat colours have no lit edge of their own; a dark shape has a thin one.
+                MaskClimbScreen.CardOn(face, x, Floor, 0, dark ? 2 : 0);
             }
-            // Flat, with a hard edge, all of them the same way. It begins a little behind his soles, or a gap shows under them and he seems to hover.
-            float unit = Design.PixelsPerUnit * Big;
-            MaskClimbScreen.LayShade(shade, body.Picture, new Vector2(x + pose.Pan.x * Big, Floor - 13 * Big), -pose.Pan.y * Big, unit * wide, unit, Side * Big, .62f * (1 - .8f * Mathf.Clamp01(Air / 150)), RoadStage.Hard, RoadStage.Fall);
+            // Where he lies there is more of him to throw it.
+            float lies = Smooth(.25f, .7f, fallen);
+            Oval(shade, x + (shoved - 26 * lies) * Big, Floor, Side * (.62f + .34f * lies) * Big * wide, leap * Big + Air, 1);
+        }
+
+        /// <summary>What everybody has under him on the road: one flat dark oval, `across` px wide. The higher he is off the road (`up` px), the smaller
+        /// and the thinner.</summary>
+        internal static void Oval(SpriteRenderer shade, float x, float floor, float across, float up, float much)
+        {
+            float high = Mathf.Clamp01(up / 260);
+            across *= 1 - .5f * high;
+            MaskClimbScreen.LayShade(shade, Spot(), new Vector2(x, floor - 1), 0, across, across * .20f, 60, .74f * much * (1 - .55f * high), 1, new Vector2(0, 1));
         }
 
         static Sprite spot;
-        /// <summary>A flat round spot one unit across.</summary>
+        /// <summary>A flat round spot one unit across, with a little air round it, or its ends are cut off straight.</summary>
         internal static Sprite Spot()
         {
             if (spot != null) return spot;
-            const int n = 64;
+            const int n = 256;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, true, true) { name = "flat spot", wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             var ink = new Color32[n * n];
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
-                    ink[y * n + x] = new Color(1, 1, 1, Smooth(1, .94f, new Vector2(x + .5f - n * .5f, y + .5f - n * .5f).magnitude / (n * .5f)));
+                    ink[y * n + x] = new Color(1, 1, 1, Smooth(1, .985f, new Vector2(x + .5f - n * .5f, y + .5f - n * .5f).magnitude / (n * .5f - 6)));
             tex.SetPixels32(ink);
             tex.Apply(true, true);
             spot = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(.5f, .5f), n, 0, SpriteMeshType.FullRect);
@@ -366,8 +381,7 @@ namespace Drakepg
 
         // --- A floating mask ---
 
-        void Shade(float up, float side, float strength) =>
-            MaskClimbScreen.LayShade(shade, face.sprite, new Vector2(At.x, Floor), Mathf.Max(20, up), side, side, up + side * .5f, .5f * strength, RoadStage.Hard, RoadStage.Fall);
+        void Shade(float up, float side, float strength) => Oval(shade, At.x, Floor, side * .7f, Mathf.Max(0, up - High), strength);
 
         // It drops, bounces once and stays lying on the road, grey.
         void Lie(float dt)
@@ -391,7 +405,7 @@ namespace Drakepg
             face.sortingOrder = Design.Depth(Floor) - 400;
             var grey = Color.Lerp(Color.white, new Color(.46f, .43f, .50f), down);
             face.color = grey;
-            MaskClimbScreen.CardOn(face, At.x, Floor, 3, 5);
+            MaskClimbScreen.CardOn(face, At.x, Floor, 0, 0);
             Shade(Floor - At.y, k * Design.PixelsPerUnit, 1);
         }
     }

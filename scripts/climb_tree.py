@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""The great tree in the middle of the town (2026-12-24, his "rebuild the world tree"), cut from flat card since that night (his "art direction
-needs a little help looks a bit AI ish"): it was painted before, thousands of glossy leaves. Now the trunk is a few ribbons that run from a root
-up into a bough, four sheets deep, and its leaves are clumps cut in one piece: far ones one flat sheet, near ones two and a few folded leaves,
-the last with blossoms. Drawn by hand here (the card itself: scripts/climb_cut.py), no picture is generated.
+"""The leaves and the blossom of the great tree in the middle of the town (2026-12-24, his "rebuild the world tree"): clumps of leafy bunches, dark
+below and light at the upper right, the last with blossoms, drawn with the pen of the town (2026-12-25, his "it looks like it's a 5 year old
+kindergarden project"). Its wood, and the town round it, is scripts/climb_day.py. No picture is generated.
 
   python scripts/climb_tree.py           all of it into src/assets/art and Resources/Data/tree.json (then run unity_art.py)
-  python scripts/climb_tree.py look <folder>     the tree at four stages of growth, on plain ground
+  python scripts/climb_tree.py look <folder>     the town with the tree at four stages of growth (climb_day.py has been run before)
 
 What it makes:
-  ui_tree_bare             the tree without a leaf
   ui_tree_leaf_1 to _10    the clumps, each hangs on a pin
+  ui_tree_shade    the crown's shadow on the square
   ui_tree_bud, ui_tree_bud_open    the blossom in its fork, shut (standing) and open
   Resources/Data/tree.json     sizes, pins and the table of clumps, in design px (1280 x 720), made from SITS, never by hand
 """
 import json
 import math
+import random
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -23,103 +24,111 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from climb_cut import Table, bough, curve, flower, ink, leaf, leafy, mix, oval, strip, turned  # noqa: E402
+from climb_cut import Table, leaf, oval, turned  # noqa: E402
+from climb_day import INK, SHOP, TREE, Pen, mix  # noqa: E402
+from climb_ink import inked  # noqa: E402
+from climb_svg import shoot  # noqa: E402
 
 ROOT = HERE.parent
 ART, DATA = ROOT / "src" / "assets" / "art", ROOT / "unity" / "Assets" / "Resources" / "Data" / "tree.json"
-BARK = ["2f2145", "4a2f52", "6d4256", "93584f", "b97c55"]
-W, H, FX, FY = 760, 404, 380, 376          # the bare tree's picture and its foot in it, design px
-SCREEN = (740, 402)                         # where that foot stands on the screen
+FOOT = (699.1, 440.5)       # where the tree's foot stands on the screen (climb_day.py says it when it is run)
+SMALL, BASE = .8, 402        # SITS is laid out for a tree this much bigger, whose foot stood at this height
 
 
-def arch(w, h, n=24):
-    a = np.linspace(0, math.pi, n)
-    return np.concatenate([[(-w / 2, 0)], np.stack([-w / 2 * np.cos(a), -(h - w / 2) - w / 2 * np.sin(a)], 1), [(w / 2, 0)]])
+def drawn(im, line, side):
+    """The ink pass, as the wood has it."""
+    return inked(im, wide=line, edge=4, lo=7, hi=20, side=side, shade=.24, light=.1, lit=4)
 
 
-def bare():
-    t = Table(W, H, 2)
+# --- The clumps of leaves, drawn with the pen the town is drawn with ---
 
-    def lay(polys, tone, shade=.42, drop=3.0):
-        t.lay([p + (FX, FY) for p in polys], BARK[tone], shade=shade, drop=drop, lip=.20)
-    # The farthest sheet: the whole tree's shape, dark, with the thin boughs that close the crown.
-    far = []
-    for pts, w, twigs in (
-        ([(-352, 16), (-170, 2), (-60, -36), (-34, -110), (-96, -176), (-206, -212), (-346, -196)], [3, 20, 46, 46, 30, 16, 3],
-         ((.70, 1, 96, 9, .22), (.80, 1, 84, 8, .24), (.88, -1, 44, 6, .1), (.90, 1, 56, 6, .2))),
-        ([(356, 14), (174, 2), (64, -36), (40, -110), (100, -172), (212, -206), (350, -186)], [3, 20, 46, 46, 30, 16, 3],
-         ((.70, -1, 98, 9, .22), (.80, -1, 86, 8, .24), (.88, 1, 44, 6, .1), (.90, -1, 56, 6, .2))),
-        ([(-20, -60), (-30, -140), (-66, -226), (-92, -300), (-96, -352)], [60, 40, 20, 11, 2],
-         ((.55, 1, 92, 10, .2), (.66, -1, 70, 8, .12), (.80, 1, 46, 6, .2))),
-        ([(20, -60), (34, -140), (70, -222), (98, -296), (108, -350)], [60, 40, 20, 11, 2],
-         ((.55, -1, 92, 10, .2), (.66, 1, 70, 8, .12), (.80, -1, 46, 6, .2))),
-    ):
-        far += bough(pts, w, twigs)
-    lay(far, 0, shade=0, drop=1)
-    # The foot of the trunk is whole: between the roots, where the door is, one looks at wood and not through the tree.
-    lay([curve([(-86, 24, 1), (-60, 4), (-40, -34), (-26, -84), (0, -104), (28, -84), (44, -34), (66, 4), (92, 24, 1)], 10)], 1, shade=.3, drop=1.4)
-    near = []
-    for pts, w, twigs in (
-        ([(-292, 22), (-150, 10), (-58, -30), (-22, -100), (-60, -178), (-150, -246), (-262, -292)], [3, 22, 50, 46, 32, 17, 3],
-         ((.66, -1, 74, 9, .12), (.76, 1, 84, 9, .2), (.86, -1, 52, 6, .12), (.88, 1, 48, 6, .2))),
-        ([(300, 22), (156, 10), (62, -30), (28, -100), (64, -172), (156, -238), (270, -282)], [3, 22, 50, 46, 32, 17, 3],
-         ((.66, 1, 74, 9, .12), (.76, -1, 84, 9, .2), (.86, 1, 52, 6, .12), (.88, -1, 48, 6, .2))),
-    ):
-        near += bough(pts, w, twigs)
-    lay(near, 1)
-    # Ribbons that cross over the trunk.
-    lay(bough([(218, 24), (110, 12), (36, -34), (-4, -92), (-46, -160), (-104, -214), (-206, -246)], [3, 20, 44, 44, 30, 17, 3],
-              ((.72, 1, 96, 10, .2), (.84, -1, 50, 6, .12), (.88, 1, 44, 6, .2))), 2, drop=3.6)
-    lay(bough([(-226, 26), (-118, 14), (-44, -32), (0, -88), (52, -154), (112, -208), (214, -236)], [3, 20, 42, 40, 28, 17, 3],
-              ((.72, -1, 96, 10, .2), (.84, 1, 50, 6, .12), (.88, -1, 44, 6, .2))), 2, drop=3.6)
-    # What the lamp catches.
-    lay(bough([(-128, 26), (-66, 10), (-30, -30), (-20, -84), (-50, -146), (-88, -190), (-120, -236)], [3, 16, 26, 25, 17, 9, 2]), 3, drop=2.6)
-    lay(bough([(140, 26), (74, 12), (38, -26), (24, -76), (46, -134), (84, -178), (120, -226)], [3, 16, 26, 24, 16, 9, 2]), 3, drop=2.6)
-    lay(bough([(78, 26), (40, 14), (16, -14), (4, -56), (-14, -104), (-34, -138)], [3, 13, 18, 17, 11, 2]), 4, drop=2.2)
-    # Somebody lives in it: a door, two small windows.
-    plain = dict(shade=0, lip=0, under=0)
-    foot = np.array([FX - 4, FY + 20])
-    t.lay(arch(36, 46) + foot, BARK[0], shade=.4, drop=2)
-    t.lay(arch(26, 38) + foot, "ffcf74", **plain)
-    t.lay(np.array([(0, 0), (13, 0), (13, -25), (9.2, -34), (0, -38)]) + foot, "e79a4a", **plain)
-    for x, y in ((-38, -50), (33, -55)):
-        t.lay(arch(13, 18) + (FX + x, FY + y), BARK[0], shade=.36, drop=1.6)
-        t.lay(arch(8.4, 13) + (FX + x, FY + y - 2), "ffcf74", **plain)
-        t.lay(np.array([(-.7, -2), (.7, -2), (.7, -15), (-.7, -15)]) + (FX + x, FY + y), BARK[0], **plain)
-    return t
-
-
-# --- The clumps of leaves ---
-
-LEAF = [["17474c"], ["1f5f54", "2f8058"], ["2c7a56", "4b9f59", "86c763", "a5d977"]]
-# How near it lies (0 far, one sheet; 1 two sheets; 2 with folded leaves; 3 with blossoms), its seed, how big.
+FAR, NEAR = ("#1a5349", "#22675a"), ("#1f5f48", "#2f824e", "#5bab53", "#96cf67")
+# How near it lies (0 far, in the shade; 1 the body; 2 in the light; 3 with blossoms), its seed, how big.
 CLUMPS = [(0, 1, 236, 134), (0, 5, 210, 122), (1, 2, 196, 112), (1, 7, 186, 110), (1, 9, 160, 98), (2, 3, 152, 92), (2, 11, 138, 88), (2, 17, 120, 80), (3, 4, 146, 90), (3, 8, 128, 84)]
+# The bunches a clump is made of: where, how big, in parts of the clump. The last lies on top.
+BUNCH = {0: [(0, 0, .92, .90)], 1: [(-.24, -.02, .52, .70), (.24, -.04, .52, .72), (0, -.10, .56, .72), (0, .10, .60, .66)],
+         2: [(-.23, 0, .54, .74), (.22, -.06, .56, .76), (0, .08, .56, .70)], 3: [(-.22, -.03, .56, .76), (.22, 0, .56, .76), (0, .09, .54, .66)]}
 
 
-def clump(kind, seed, w, h):
-    rnd = np.random.default_rng(seed)
-    t = Table(w + 30, h + 30, 2)
-    cx, cy = (w + 30) / 2, (h + 30) / 2
-    big, wide = ((38, 21), (34, 18), (30, 17), (30, 17))[kind]
-    n = int((w + h) * math.pi / 2 / (wide * 1.42))
-    tones = LEAF[min(kind, 2)]
-    t.lay(leafy(w * .5 - big * .42, h * .5 - big * .42, cx, cy, n, big, wide, rnd), tones[0], shade=0, lip=.14)
-    if kind >= 1:
-        t.lay(leafy(w * .35 - big * .30, h * .35 - big * .24, cx + w * .03, cy - h * .05, max(7, int(n * .62)), big * .92, wide * .95, rnd), tones[1], shade=.40, drop=2.6)
-    if kind == 2:
-        for i in range(5):
-            a = -90 + (i / 4 - .5) * 150 + rnd.uniform(-8, 8)
-            r = math.radians(a)
-            whole, half = leaf(big * rnd.uniform(.9, 1.05), wide, rnd.uniform(-.1, .1))
-            at = (cx + w * .05 + math.cos(r) * w * .05, cy - h * .02 + math.sin(r) * h * .06)
-            t.lay(turned(whole, a + 90, to=at), tones[2], shade=.34, drop=1.8)
-            t.lay(turned(half, a + 90, to=at), tones[3], shade=0, lip=.08, under=0)
+def edge(r, cx, cy, w, h, wide, long):
+    """The outline of a bunch: a lumpy round, its edge made of leaves of uneven size that hang a little."""
+    f = [r.uniform(0, 6.28) for _ in range(3)]
+
+    def at(a, k=1):
+        k *= 1 + .075 * math.sin(2 * a + f[0]) + .06 * math.sin(3 * a + f[1]) + .045 * math.sin(5 * a + f[2])
+        return cx + w / 2 * k * math.cos(a), cy + h / 2 * k * math.sin(a)
+    a = r.uniform(0, 6.28)
+    end, cuts = a + 2 * math.pi, [a]
+    while True:
+        q = max(6, math.hypot(w / 2 * math.sin(a), h / 2 * math.cos(a)))
+        a += wide * r.choice((.62, .8, 1, 1.15, 1.35)) / q
+        if a > end - wide * .45 / q:
+            break
+        cuts.append(a)
+    cuts.append(end)
+    d = ""
+    for a0, a1 in zip(cuts[:-1], cuts[1:]):
+        A, B, m = at(a0, .96), at(a1, .96), (a0 + a1) / 2
+        M, seg = at(m), math.dist(A, B)
+        ox, oy = math.cos(m) / w, math.sin(m) / h
+        l = math.hypot(ox, oy)
+        ox, oy = ox / l, oy / l
+        out = long * min(1.25, seg / wide) * r.uniform(.75, 1.15)
+        lean = .18 * seg * (1 if math.cos(m) >= 0 else -1) * (oy < .55)
+        tx, ty, b = M[0] + ox * out + lean, M[1] + oy * out * .85 + out * .28, out * .34
+        c = [(p[0] * .62 + tx * .38 + ox * b, p[1] * .62 + ty * .38 + oy * b) for p in (A, B)]
+        d += ("" if d else f"M{A[0]:.1f} {A[1]:.1f}") + f"Q{c[0][0]:.1f} {c[0][1]:.1f} {tx:.1f} {ty:.1f}Q{c[1][0]:.1f} {c[1][1]:.1f} {B[0]:.1f} {B[1]:.1f}"
+    return d + "z"
+
+
+def clump(p, cx, cy, w, h, kind, seed):
+    r = random.Random(seed * 7 + 1)
+    tones = FAR if kind == 0 else NEAR
+    line = mix(tones[0], INK, .55)
+    some = [(cx + x * w, cy + y * h, ww * w, hh * h, r.random() * 1e6) for x, y, ww, hh in BUNCH[kind]]
+
+    def one(b, k=1, dx=0, dy=0, wide=17, long=10):
+        return edge(random.Random(int(b[4] * k * 13)), b[0] + dx * b[2], b[1] + dy * b[3], b[2] * k, b[3] * k, wide, long)
+    outs = [one(b) for b in some]
+    # One ink line round all of it, then bunch over bunch, the light at the upper right of each.
+    for d in outs:
+        p.curve(d, INK, INK, 5.2)
+    for b, d in zip(some, outs):
+        p.curve(d, tones[0], line, 1.6)
+        p.curve(one(b, .80, .05, -.09, 20 if kind == 0 else 16, 10 if kind == 0 else 8.5), tones[1], None)
+        if kind == 0:
+            continue
+        p.curve(one(b, .50, .13, -.17, 13, 7), tones[2], None)
+        if kind >= 2:
+            p.curve(one(b, .25, .18, -.25, 9, 5), tones[3], None)
+        for _ in range(5 if kind > 1 else 6):
+            a, k, s, q = r.uniform(0, 6.28), r.uniform(.45, .86), r.uniform(3.4, 5), r.choice((-1, 1))
+            x, y = b[0] + b[2] / 2 * k * math.cos(a), b[1] + b[3] / 2 * k * math.sin(a)
+            p.line([(x - s * q, y - s * .35), (x, y + s * .4), (x + s * .9 * q, y - s * .5)], 1.25, line, .8, rough=0)
     if kind == 3:
-        for x, y, r, c in ((-.20, .06, 15, "f28fa6"), (.16, -.16, 17, "ffd9dc"), (.22, .20, 12, "f28fa6"), (-.06, -.24, 12, "ffe9c8")):
-            fx, fy = cx + x * w, cy + y * h
-            t.lay(flower(fx, fy, r, 5, rnd.uniform(0, 72), .60), c, shade=.40, drop=2.2)
-            t.lay(oval(fx, fy, r * .26, r * .26), "ffc24d", shade=.2, drop=.8)
-    return t
+        for dx, dy, n, c in ((-.24, .03, 9, "#f49ab0"), (.12, -.12, 10, "#ffe1e4"), (.25, .16, 7.5, "#f49ab0"), (-.06, -.22, 7.5, "#fff0d2")):
+            fx, fy, t = cx + dx * w, cy + dy * h, r.uniform(0, 1.2)
+            for ink, wide in ((INK, 2.4), (None, 0)):
+                for i in range(5):
+                    a = t + i * 2 * math.pi / 5
+                    p.circle(fx + math.cos(a) * n * .62, fy + math.sin(a) * n * .62, n * .52, c, ink, wide)
+            p.circle(fx, fy, n * .36, "#ffc24d", INK, 1)
+
+
+def shot(draws, w, h):
+    """What `draws` puts on a sheet of w x h, as a picture at twice the size."""
+    p = Pen(3)
+    draws(p)
+    with tempfile.TemporaryDirectory() as folder:
+        out = Path(folder) / "sheet.png"
+        if not shoot(p.svg(w, h), out, w, h, clear=True):
+            raise SystemExit("no picture of the leaves")
+        return Image.open(out).convert("RGBA").copy()
+
+
+def shade():
+    """The shadow the crown throws on the square, a leafy round, laid under the tree by RoadTownTree.cs."""
+    return shot(lambda p: p.curve(edge(random.Random(5), 280, 64, 520, 104, 26, 11), "#3d2c5c", None), 560, 130)
 
 
 # --- Where every clump sits: which (from 0), its middle across from the trunk and its height on the screen, how big, its layer (0 behind the
@@ -128,11 +137,14 @@ SITS = [
     # Behind the boughs: the crown's whole shape.
     (0, -262, 196, 1.0, 0, .22), (1, 266, 190, 1.0, 0, .26), (1, -196, 118, 1.0, 0, .36), (0, 202, 114, 1.0, 0, .33), (0, -92, 72, 1.0, 0, .50),
     (1, 96, 70, 1.0, 0, .54), (1, -326, 186, .8, 0, .45), (0, 324, 180, .76, 0, .48), (1, 0, 58, .92, 0, .62),
-    # The first green.
+    # Its heart, seen between the boughs.
+    (1, -84, 146, 1.0, 0, .40), (0, 78, 140, 1.0, 0, .43), (1, -4, 178, .95, 0, .53), (0, -170, 206, .72, 0, .57), (1, 164, 200, .72, 0, .61),
+    # The first green (before it there are only the young leaves on the wood itself, climb_day.py).
     (7, -222, 168, .72, 1, .02), (6, 214, 178, .66, 1, .05), (7, -300, 204, .70, 1, .08), (7, 128, 112, .66, 1, .11), (6, -120, 104, .62, 1, .14), (7, 300, 172, .70, 1, .17),
     # The crown's body.
     (2, -216, 206, .95, 1, .20), (3, 222, 198, .95, 1, .24), (4, -284, 168, .95, 1, .29), (4, 290, 160, .95, 1, .31), (3, -150, 140, .95, 1, .38),
     (2, 160, 130, .95, 1, .41), (4, -226, 120, .95, 1, .44), (4, 236, 112, .95, 1, .47), (4, -92, 92, .92, 1, .52), (4, 92, 88, .92, 1, .56), (3, -14, 62, .80, 1, .64),
+    (4, -52, 124, .80, 1, .59), (4, 48, 118, .80, 1, .63),
     # On top, light; then the blossoms.
     (5, -176, 182, .90, 2, .58), (6, 186, 172, .90, 2, .60), (6, -250, 150, .90, 2, .66), (5, 262, 142, .90, 2, .68), (7, -120, 120, .95, 2, .70),
     (7, 128, 112, .95, 2, .72), (6, -180, 98, .85, 2, .74), (6, 196, 92, .85, 2, .76), (7, -48, 72, .90, 2, .78), (7, 52, 68, .90, 2, .80),
@@ -150,7 +162,7 @@ def placed(sprites):
         turn = float(np.clip(dx / 300 * 20, -22, 22) + rnd.uniform(-6, 6))
         # The pin's place, when the picture's middle is to be at dx, y.
         a, u, v = math.radians(turn), (sp["pinX"] - sp["w"] / 2) * (-1 if flip else 1) * size, (sp["pinY"] - sp["h"] / 2) * size
-        px, py = dx + u * math.cos(a) - v * math.sin(a), y - SCREEN[1] + u * math.sin(a) + v * math.cos(a)
+        px, py = dx + u * math.cos(a) - v * math.sin(a), y - BASE + u * math.sin(a) + v * math.cos(a)
         out.append({"s": i, "x": round(px, 1), "y": round(py, 1), "size": size, "turn": round(turn, 1), "flip": flip, "layer": layer, "at": at})
     return out
 
@@ -223,31 +235,43 @@ def cut_out(im, pin):
 
 def leaves():
     """Every clump, and where the pin is it hangs on: under its middle."""
-    out = []
+    W, H, out = 280, 190, []
+
+    def all_of_them(p):
+        for i, (kind, seed, w, h) in enumerate(CLUMPS):
+            clump(p, W * (i % 5) + W / 2, H * (i // 5) + H / 2, w, h, kind, seed)
+    sheet = shot(all_of_them, W * 5, H * 2)
     for i, (kind, seed, w, h) in enumerate(CLUMPS):
-        im, pin = cut_out(clump(kind, seed, w, h).picture(), ((w + 30) / 2, (h + 30) / 2 + h * .24))
+        x, y = 2 * W * (i % 5), 2 * H * (i // 5)
+        im, pin = cut_out(sheet.crop((x, y, x + 2 * W, y + 2 * H)), (W / 2, H / 2 + h * .24))
         out.append((im, {"key": f"ui_tree_leaf_{i + 1}", "w": im.width / 2, "h": im.height / 2, "pinX": round(pin[0], 1), "pinY": round(pin[1], 1)}))
     return out
 
 
 def bring():
-    wood = bare().picture()
-    save(wood, "ui_tree_bare")
     lines = []
     for im, line in leaves():
         save(im, line["key"])
         lines.append(line)
-    save(bud().picture(), "ui_tree_bud")
-    save(blossom().picture(), "ui_tree_bud_open")
-    tree = {"w": wood.width / 2, "h": wood.height / 2, "footX": FX, "footY": FY}
+    save(shade(), "ui_tree_shade")
+    save(drawn(bud().picture(), 3.2, 14), "ui_tree_bud")
+    save(drawn(blossom().picture(), 3.2, 14), "ui_tree_bud_open")
+    tree = {"w": TREE[2], "h": TREE[3], "footX": round(FOOT[0] - TREE[0], 1), "footY": round(FOOT[1] - TREE[1], 1), "k": SMALL}
     DATA.write_text('{"tree": ' + json.dumps(tree) + ',\n "sprites": [\n  ' + ",\n  ".join(json.dumps(x) for x in lines) + '],\n "clumps": [\n  '
                     + ",\n  ".join(json.dumps(c) for c in placed(lines)) + "]}\n")
 
 
-def stand(grown, back, k=1.5):
-    """The tree so far grown on this picture (1280 x 720 at `k`), as Game/Fx/RoadTownTree.cs puts it together."""
-    im = back.convert("RGBA")
-    pics = [q for q in leaves()]
+def stand(grown, pics, k=1.5):
+    """The town with its tree so far grown, as Game/Fx/RoadTownTree.cs puts it together."""
+    def lay(key, box):
+        p = Image.open(ART / f"{key}@2x.webp").convert("RGBA")
+        im.alpha_composite(p.resize((round(box[2] * k), round(box[3] * k)), Image.LANCZOS), (round(box[0] * k), round(box[1] * k)))
+    im = Image.open(ART / "bg_road_town@2x.webp").convert("RGBA").resize((round(1280 * k), round(720 * k)), Image.LANCZOS)
+    dark, wide = shade(), .35 + .65 * grown
+    dark = dark.resize((round(560 * k * wide), round(130 * k * wide)), Image.LANCZOS)
+    dark.putalpha(dark.getchannel("A").point(lambda v: v * .30))
+    im.alpha_composite(dark, (round((FOOT[0] - 46) * k - dark.width / 2), round((FOOT[1] + 40) * k - dark.height / 2)))
+    lay("ui_town_shop", SHOP)
     table = placed([line for _, line in pics])
 
     def layer(n):
@@ -257,21 +281,19 @@ def stand(grown, back, k=1.5):
             p, line = pics[c["s"]]
             if c["flip"]:
                 p = p.transpose(Image.FLIP_LEFT_RIGHT)
-            s = k / 2 * c["size"]
+            s = k / 2 * c["size"] * SMALL
             p = p.resize((max(1, round(p.width * s)), max(1, round(p.height * s))), Image.LANCZOS)
             u = ((line["w"] / 2 - line["pinX"]) * (-1 if c["flip"] else 1) * c["size"], (line["h"] / 2 - line["pinY"]) * c["size"])
             a = math.radians(c["turn"])
-            x = SCREEN[0] + c["x"] + u[0] * math.cos(a) - u[1] * math.sin(a)
-            y = SCREEN[1] + c["y"] + u[0] * math.sin(a) + u[1] * math.cos(a)
+            x = FOOT[0] + SMALL * (c["x"] + u[0] * math.cos(a) - u[1] * math.sin(a))
+            y = FOOT[1] + SMALL * (c["y"] + u[0] * math.sin(a) + u[1] * math.cos(a))
             p = p.rotate(-c["turn"], Image.BICUBIC, expand=True)
             at = [round(x * k - p.width / 2), round(y * k - p.height / 2)]
             if at[1] < 0:
                 p, at[1] = p.crop((0, -at[1], p.width, p.height)), 0
             im.alpha_composite(p, tuple(at))
     layer(0)
-    wood = bare().picture()
-    wood = wood.resize((round(wood.width * k / 2), round(wood.height * k / 2)), Image.LANCZOS)
-    im.alpha_composite(wood, (round((SCREEN[0] - FX) * k), round((SCREEN[1] - FY) * k)))
+    lay("ui_tree_bare", TREE)
     layer(1)
     layer(2)
     return im
@@ -279,10 +301,10 @@ def stand(grown, back, k=1.5):
 
 def main():
     if sys.argv[1:2] == ["look"]:
-        back = Image.new("RGB", (1920, 1080), (46, 38, 98))
+        pics = leaves()
         s = Image.new("RGB", (1920, 1080))
-        for i, g in enumerate((.1, .45, .75, 1)):
-            s.paste(stand(g, back).convert("RGB").resize((960, 540), Image.LANCZOS), (i % 2 * 960, i // 2 * 540))
+        for i, g in enumerate((0, .3, .65, 1)):
+            s.paste(stand(g, pics).convert("RGB").resize((960, 540), Image.LANCZOS), (i % 2 * 960, i // 2 * 540))
         s.save(Path(sys.argv[2]) / "tree.jpg", quality=93)
         return
     bring()

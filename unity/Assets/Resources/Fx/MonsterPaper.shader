@@ -102,5 +102,58 @@ Shader "Hidden/Drakepg/MonsterPaper"
             }
             ENDCG
         }
+        // The road's ink (2026-12-25): one flat dark copy of a piece, laid only on what is painted already: the shadow an arm throws on the body
+        // under it. Its edge is as hard as the piece's own.
+        Pass
+        {
+            Blend DstAlpha OneMinusSrcAlpha, Zero One
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            struct V { float4 pos : POSITION; float2 uv : TEXCOORD0; };
+            struct F { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
+            F vert(V a)
+            {
+                F o;
+                o.pos = UnityObjectToClipPos(a.pos);
+                o.uv = a.uv;
+                return o;
+            }
+            float4 frag(F i) : SV_Target
+            {
+                float a = tex2D(_MainTex, i.uv).a * .40;
+                return float4(float3(.10, .06, .16) * a, a);
+            }
+            ENDCG
+        }
+        // What is not his yet (RoadShape): all of it in one dark colour, whatever its own colours are; what is painted on it is only guessed.
+        Pass
+        {
+            Blend One OneMinusSrcAlpha
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            sampler2D _MainTex;
+            struct V { float4 pos : POSITION; float4 tint : COLOR; float2 uv : TEXCOORD0; };
+            struct F { float4 pos : SV_POSITION; float4 tint : COLOR; float2 uv : TEXCOORD0; };
+            F vert(V a)
+            {
+                F o;
+                o.pos = UnityObjectToClipPos(a.pos);
+                o.uv = a.uv;
+                o.tint = a.tint;
+                return o;
+            }
+            float4 frag(F i) : SV_Target
+            {
+                float4 art = tex2D(_MainTex, i.uv);
+                float a = art.a * i.tint.a;
+                return float4(i.tint.rgb * (.82 + .45 * dot(art.rgb, float3(.30, .59, .11))) * a, a);
+            }
+            ENDCG
+        }
     }
 }

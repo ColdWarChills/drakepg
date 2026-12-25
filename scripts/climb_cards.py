@@ -1,0 +1,1312 @@
+#!/usr/bin/env python3
+"""The small illustrations for the road's cards and pages (2026-12-25): twelve talents, nine deeds of a weapon or a hero, ten heads of
+monsters, the shop's table and the map. Drawn here as SVG round our own inked pictures (scripts/climb_cards_ink), shot by Edge.
+
+  python scripts/climb_cards.py                     all of them, six at a time
+  python scripts/climb_cards.py ui_talent_ram_1 ... only these (the start of a name is enough)
+  python scripts/climb_cards.py take <folder>       fetch the inked pictures again from a folder of hero_*.png, foe_*.png, block_*.png
+
+A picture is a ground of hard rays in the hero's colours, a dark floor, big figures and one thing that happens. Light: upper right."""
+import math
+import os
+import random
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from climb_ink import rim  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+FROM = Path(__file__).resolve().parent / 'climb_cards_ink'
+OUT = ROOT / 'src' / 'assets' / 'art'
+TMP = Path(tempfile.gettempdir()) / 'climb_cards'
+EDGE = next((p for p in (r'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', r'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+                         r'C:/Program Files/Google/Chrome/Application/chrome.exe') if os.path.exists(p)), None)
+INK = '#1a1322'
+CREAM = '#fff0cf'
+Z = 4       # drawn at four times, kept at two
+# the two rays and the floor of every hero
+RAYS = {'stone': ('#8f8ba3', '#77728d', '#4c4862'), 'ram': ('#cf9f60', '#ae7b46', '#6f472c'), 'frost': ('#5fb2e2', '#4396cf', '#2a5f97'),
+        'fire': ('#b8442f', '#962f30', '#571d2c'), 'thorn': ('#46914c', '#337444', '#1f4a38'), 'ranger': ('#4a86d8', '#336bbd', '#214579')}
+WOOD, WOODD, WOODL = '#9a6238', '#6b3f27', '#c68a52'
+STEEL, STEELD, STEELL = '#a9adc0', '#6d6f88', '#e2e6f0'
+
+
+# ---------------------------------------------------------------- the pen
+class Pen:
+    """SVG pieces in the order they are drawn."""
+
+    def __init__(self, w, h, seed=1):
+        self.w, self.h, self.o, self.n, self.r = w, h, [], 0, random.Random(seed)
+
+    def raw(self, s): self.o.append(s)
+
+    def path(self, d, fill='none', sw=0.0, line=INK, op=1, tr='', cap='round'):
+        self.raw(f'<path d="{d}" fill="{fill}"' + (f' stroke="{line}" stroke-width="{sw:.2f}" stroke-linecap="{cap}"' if sw else '')
+                 + (f' opacity="{op}"' if op != 1 else '') + (f' transform="{tr}"' if tr else '') + '/>')
+
+    def oval(self, x, y, rx, ry, fill, sw=0.0, line=INK, op=1, tr=''):
+        self.raw(f'<ellipse cx="{x:.2f}" cy="{y:.2f}" rx="{rx:.2f}" ry="{ry:.2f}" fill="{fill}"' + (f' stroke="{line}" stroke-width="{sw}"' if sw else '')
+                 + (f' opacity="{op}"' if op != 1 else '') + (f' transform="{tr}"' if tr else '') + '/>')
+
+    def key(self):
+        self.n += 1
+        return f'k{self.n}'
+
+    def clip(self, d, tr=''):
+        k = self.key()
+        self.raw(f'<clipPath id="{k}"><path d="{d}"' + (f' transform="{tr}"' if tr else '') + '/></clipPath>')
+        return k
+
+    def solid(self, d, mid, dark, light=None, sw=2.8, s=3.0, t=1.8, tr='', line=INK):
+        """One shape as a solid thing: its lower left in the shade, a lit edge at the upper right, ink round it."""
+        if tr: self.raw(f'<g transform="{tr}">')
+        a = self.clip(d)
+        self.path(d, dark)
+        self.raw(f'<g clip-path="url(#{a})">')
+        up = f'translate({s} {-s})'
+        self.path(d, light or mid, tr=up)
+        if light:
+            b = self.clip(d, up)
+            self.raw(f'<g clip-path="url(#{b})">')
+            self.path(d, mid, tr=f'translate({-t} {t})')
+            self.raw('</g>')
+        self.raw('</g>')
+        if sw: self.path(d, 'none', sw, line)
+        if tr: self.raw('</g>')
+
+    def svg(self):
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.w}" height="{self.h}" viewBox="0 0 {self.w} {self.h}" '
+                f'stroke-linejoin="round" stroke-linecap="round">' + '\n'.join(self.o) + '</svg>')
+
+
+def poly(pts, close=True): return 'M' + 'L'.join(f'{x:.2f} {y:.2f}' for x, y in pts) + ('Z' if close else '')
+
+
+def turn(x, y, a):
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+    return x * c - y * s, x * s + y * c
+
+
+def curve(pts, k=14):
+    """A soft line through the points."""
+    p = [pts[0], *pts, pts[-1]]
+    out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]
+        for j in range(k):
+            t = j / k
+            out.append(tuple(.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t
+                                   + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3) for q in (0, 1)))
+    return out + [pts[-1]]
+
+
+def band(line, wide):
+    """The line as a shape: wide(t) its half width from 0 to 1."""
+    n = len(line)
+    up, lo = [], []
+    for i, (x, y) in enumerate(line):
+        a, b = line[max(0, i - 1)], line[min(n - 1, i + 1)]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        q = math.hypot(dx, dy) or 1
+        w = wide(i / (n - 1))
+        up.append((x + dy / q * w, y - dx / q * w))
+        lo.append((x - dy / q * w, y + dx / q * w))
+    return up + lo[::-1]
+
+
+# ---------------------------------------------------------------- the ground
+def ground(p, k, cx=.5, cy=.55, n=18, floor=None):
+    a, b, f = RAYS[k]
+    p.raw(f'<rect width="{p.w}" height="{p.h}" fill="{b}"/>')
+    x, y, r = p.w * cx, p.h * cy, p.w * 1.2
+    for i in range(n):
+        g = 2 * math.pi * i / n + .05
+        e = g + math.pi / n
+        p.path(poly([(x, y), (x + r * math.cos(g), y + r * math.sin(g)), (x + r * math.cos(e), y + r * math.sin(e))]), a)
+    if floor is None: floor = p.h * .76
+    w, h = p.w, p.h
+    p.path(f'M-5 {floor + 5}Q{w * .5} {floor - 7} {w + 5} {floor + 3}V{h + 5}H-5Z', f, 2.2)
+    # a few flat stones in it
+    r = random.Random(p.w + ord(k[1]))
+    for i in range(6):
+        X = w * (i + r.uniform(.2, .8)) / 6
+        Y = r.uniform(floor + 15, h - 7)
+        p.oval(X, Y, r.uniform(6, 12), r.uniform(1.6, 2.6), 'none', 1.3, INK, .5)
+
+
+def foot(p, x, y, w): p.oval(x, y, w / 2, w * .075 + 1, '#170d20', op=.62)
+
+
+# ---------------------------------------------------------------- figures
+def picture(name, h, wide=2.7, flip=False):
+    """An inked picture at its size, its edge as thick as every other line here. Gives the file and its width."""
+    TMP.mkdir(exist_ok=True)
+    f = TMP / f'{name}_{h:.0f}_{wide}_{int(flip)}.png'
+    im = Image.open(FROM / f'{name}.webp').convert('RGBA')
+    q = h * Z / im.height
+    has = .0145 * im.height * h / im.height      # the edge it brings along
+    s = im.resize((max(1, round(im.width * q)), max(1, round(im.height * q))), Image.LANCZOS)
+    more = (wide - has) * Z
+    pad = 0
+    if more > 1:
+        s = rim(s, more)
+    if flip: s = s.transpose(Image.FLIP_LEFT_RIGHT)
+    if not f.exists() or f.stat().st_mtime < (FROM / f'{name}.webp').stat().st_mtime:
+        g = f.with_suffix(f'.{os.getpid()}.png')
+        s.save(g)
+        try: os.replace(g, f)
+        except OSError: pass
+    return f, s.width / Z, s.height / Z
+
+
+def fig(p, name, x, y, h, rot=0, flip=False, oval=True, wide=2.7, clip=None, sx=1, sy=1):
+    """A figure with its feet's middle at x, y."""
+    f, w, H = picture(name, h, wide, flip)
+    if oval: foot(p, x, y - 1, w * .8 if oval is True else oval)
+    tr = f'translate({x} {y}) rotate({rot}) scale({sx} {sy})'
+    p.raw((f'<g clip-path="url(#{clip})">' if clip else '') + f'<image href="{f.as_uri()}" x="{-w / 2:.2f}" y="{-H:.2f}" width="{w:.2f}" height="{H:.2f}" transform="{tr}"/>'
+          + ('</g>' if clip else ''))
+    return w
+
+
+def sprout(p, x, y, h=56, rot=0, mood='angry', oval=True, flip=False, sx=1, sy=1, wide=2.7):
+    """The small green one, drawn here: in our pictures it still has a pale paper rim. It looks left."""
+    if oval: foot(p, x, y - 1, h * .72)
+    q = h / 900
+    s, t = wide / q, 1.35 / q
+    p.raw(f'<g transform="translate({x} {y}) rotate({rot}) scale({-q * sx if flip else q * sx} {q * sy}) translate(-390 -935)">')
+    p.solid('M618 800Q640 770 672 775Q700 800 690 846Q670 866 640 846Q612 850 618 800Z', '#5b5068', '#3a3148', None, s, 14)
+    for a in (205, 365): p.solid(f'M{a} 850H{a + 145}V925Q{a + 60} 945 {a + 5} 930Q{a - 14} 890 {a} 850Z', '#5b5068', '#3a3148', None, s, 18)
+    p.solid('M238 330Q196 270 207 195Q222 105 335 58Q308 100 310 190Q304 260 262 322Z', '#9fd136', '#6ea324', '#d2f06a', s, 26, 14)
+    p.solid('M92 400C180 310 300 282 400 294C600 315 722 450 722 610C722 790 560 884 390 884C180 884 58 740 58 575C58 510 70 450 92 400Z',
+            '#9fd136', '#6ea324', '#d2f06a', s, 58, 26)
+    if mood == 'angry':
+        p.path('M108 415L172 470C176 520 130 548 100 535C78 524 72 500 76 470Z', '#fffaf0', t)
+        p.oval(122, 480, 22, 30, INK)
+        p.path('M205 472L396 414C400 500 350 566 288 562C240 558 208 520 205 472Z', '#fffaf0', t)
+        p.oval(270, 480, 34, 40, INK)
+        p.path('M100 402L172 470M196 476L412 408', 'none', s * .8)
+        p.path('M132 604Q140 548 182 550Q226 560 232 606Q180 580 132 604Z', '#7c2430', t)
+    else:
+        for a, b, r in ((122, 480, 40), (290, 480, 58)): p.path(f'M{a - r} {b - r}L{a + r} {b + r}M{a + r} {b - r}L{a - r} {b + r}', 'none', s * .9)
+        p.oval(190, 610, 40, 34, '#7c2430', t)
+    p.raw('</g>')
+
+
+def tadpole(p, x, y, h=56, rot=0, mood='angry', oval=True, flip=False, sx=1, sy=1, wide=2.7, short=False):
+    """The small violet one, drawn here for the same reason."""
+    if oval: foot(p, x, y - 1, h * 1.05)
+    q = h / 880
+    s, t = wide / q, 1.35 / q
+    a, b, c = '#8f55ea', '#6536b4', '#bd90ff'
+    p.raw(f'<g transform="translate({x} {y}) rotate({rot}) scale({-q * sx if flip else q * sx} {q * sy}) translate(-640 -935)">')
+    p.solid('M900 330Q1060 250 1090 90Q1220 260 1160 430Q1110 560 960 600Z' if short else 'M960 380Q1220 330 1465 500Q1240 580 985 605Z', a, b, c, s, 50, 20)
+    for d in ('M190 730L75 755Q60 780 110 800Q80 830 130 835Q140 870 195 868Q220 800 275 785Z', 'M455 820L500 880Q520 905 550 890Q590 900 582 870L560 820Z'): p.solid(d, a, b, None, s, 24)
+    p.solid('M135 245C230 110 350 60 480 62C760 70 1000 260 1010 500C1016 720 840 830 600 830C420 832 250 790 150 670C60 560 50 400 135 245Z', a, b, c, s, 62, 28)
+    p.solid('M705 800Q700 700 775 702Q830 710 822 800L880 805Q930 860 925 890Q880 905 890 930Q840 940 826 890Q730 890 705 800Z', a, b, c, s, 26, 14)
+    if mood == 'angry':
+        p.path('M140 262L262 390C250 460 200 484 160 478C100 460 75 400 90 340Z', '#ffefa6', t)
+        p.oval(182, 382, 52, 62, INK)
+        p.oval(160, 356, 15, 15, '#fffaf0')
+        p.path('M384 392L590 312C650 360 625 520 508 526C430 526 384 470 384 392Z', '#ffefa6', t)
+        p.oval(478, 418, 66, 70, INK)
+        p.oval(450, 390, 17, 17, '#fffaf0')
+        p.path('M130 240L268 384M360 386L612 302', 'none', s * .9)
+    else:
+        for A, B, r in ((175, 370, 66), (500, 400, 86)): p.path(f'M{A - r} {B - r}L{A + r} {B + r}M{A + r} {B - r}L{A - r} {B + r}', 'none', s * .95)
+    p.path('M152 606Q160 510 262 506Q420 512 448 655Q300 590 152 606Z', '#3a1450', t)
+    p.path('M236 510L350 518L346 578H290L236 562Z', '#fff0cf', t * .8)
+    p.raw('</g>')
+
+
+def mossling(p, x, y, h, rot=0, oval=True, turn_about=False):
+    """The round green one with crosses for eyes: he has been hit."""
+    f, w, H = picture('foe_mossling', h)
+    if oval: foot(p, x, y - 1, w * .8)
+    p.raw(f'<g transform="translate({x} {y})' + (f' rotate({rot} 0 {-H / 2})' if turn_about else f' rotate({rot})') + '">')
+    p.raw(f'<image href="{f.as_uri()}" x="{-w / 2}" y="{-H}" width="{w}" height="{H}"/>')
+    q = H / 480
+    for a in (201, 370):
+        X, Y, R = (a - 235) * q, (222 - 480) * q, 27 * q
+        p.oval(X, Y, 45 * q, 47 * q, '#fffaf0', 1.6)
+        p.path(f'M{X - R} {Y - R}L{X + R} {Y + R}M{X + R} {Y - R}L{X - R} {Y + R}', 'none', 3)
+    p.raw('</g>')
+
+
+# ---------------------------------------------------------------- what happens
+def spikes(cx, cy, n, r1, r2, r, a0=0, sq=1, wob=.16):
+    out = []
+    for i in range(n * 2):
+        g = a0 + math.pi * i / n
+        q = (r2 if i % 2 == 0 else r1) * (1 + r.uniform(-wob, wob))
+        out.append((cx + q * math.cos(g), cy + q * math.sin(g) * sq))
+    return out
+
+
+def burst(p, x, y, r, n=11, cols=('#e8542c', '#ffb52e', '#fff0a8'), sq=1, sw=2.8, seed=0):
+    """A hit or a bang: a hard star in three steps."""
+    R = random.Random(int(x * 7 + y * 3 + r) + seed)
+    for k, (c, q) in enumerate(zip(cols, (1, .72, .42))):
+        p.path(poly(spikes(x, y, n, r * q * .62, r * q, R, .2 * k, sq)), c, sw if k == 0 else 0)
+
+
+def hit(p, x, y, r, seed=0): burst(p, x, y, r, 7, ('#ffb52e', '#fff6d8'), sw=2.4, seed=seed)
+
+
+def dashes(p, x, y, a, n=3, l=16, gap=8, c=CREAM, sw=3.2):
+    """Short lines of speed behind something that flies towards angle a; x, y where the middle one begins."""
+    for i in range(n):
+        o = (i - (n - 1) / 2) * gap
+        L = l * (1 if abs(i - (n - 1) / 2) < .6 else .62)
+        x0, y0 = turn(0, o, a)
+        x1, y1 = turn(-L, o, a)
+        d = f'M{x + x0:.1f} {y + y0:.1f}L{x + x1:.1f} {y + y1:.1f}'
+        p.path(d, 'none', sw + 3.2)
+        p.path(d, 'none', sw, c)
+
+
+def arrow(p, pts, w0=2, w1=6, head=17, c=CREAM, sw=2.6):
+    """The way something goes: a line that grows into a head."""
+    ln = curve(pts, 16)
+    # the body ends where the head begins
+    ex, ey = ln[-1]
+    k = len(ln) - 1
+    while k > 1 and math.hypot(ln[k][0] - ex, ln[k][1] - ey) < head * .8: k -= 1
+    a = math.degrees(math.atan2(ey - ln[k][1], ex - ln[k][0]))
+    body = band(ln[:k + 1], lambda t: w0 + (w1 - w0) * t)
+    m = k + 1
+    tip = [turn(q, v, a) for q, v in ((0, head * .82), (head, 0), (0, -head * .82))]
+    bx, by = ln[k]
+    p.path(poly(body[:m] + [(bx + tip[2][0], by + tip[2][1]), (bx + tip[1][0], by + tip[1][1]), (bx + tip[0][0], by + tip[0][1])] + body[m:]), c, sw)
+
+
+def rock(cx, cy, w, h, r, j=.1):
+    pts = [(-.5, -.3), (-.32, -.5), (.34, -.5), (.5, -.28), (.5, .3), (.33, .5), (-.36, .5), (-.5, .26)]
+    return [(cx + (a + r.uniform(-j, j) * .5) * w, cy + (b + r.uniform(-j, j) * .5) * h) for a, b in pts]
+
+
+GREYS = (('#aaa3b4', '#77708a', '#d2ccd8'), ('#9a92a8', '#6a637e', '#c3bccd'), ('#b5aebb', '#827a92', '#dcd6de'))
+
+
+def wall(p, x, y, cols, rows, bw=24, bh=20, seed=3, moss=True, sw=2.4):
+    """A wall of field stones, its lower left corner at x, y."""
+    r = random.Random(seed)
+    p.path(poly([(x + 2, y), (x + cols * bw - 2, y), (x + cols * bw - 2, y - rows * bh + 4), (x + 2, y - rows * bh + 4)]), INK)
+    for j in range(rows):
+        cut = [0, *[(i + (.5 if j % 2 else 0)) for i in range(1 if j % 2 == 0 else 0, cols + (0 if j % 2 == 0 else 0))], cols]
+        cut = sorted(set(cut))
+        for a, b in zip(cut, cut[1:]):
+            m, d, l = r.choice(GREYS)
+            hh = bh * (1 if j < rows - 1 else r.uniform(.92, 1.18))
+            p.solid(poly(rock(x + (a + b) / 2 * bw, y - j * bh - hh / 2, (b - a) * bw, hh, r)), m, d, l, sw, 3.2, 1.8)
+    if moss:
+        for a, b, q in ((.12, rows - .15, 9), (.72, rows * .45, 7)):
+            X, Y = x + cols * bw * a, y - b * bh
+            p.path(f'M{X} {Y}q{q * .4} {-q * .7} {q} {-q * .3}q{q * .7} {-q * .2} {q} {q * .4}q{-q * .2} {q * .9} {-q * .7} {q * .3}q{-q * .5} {q * .9} {-q * .8} 0Z', '#8a9a2e', 1.4)
+
+
+def chips(p, x, y, n, r0, r1, seed=1, size=7, cols=GREYS[0], a=(200, 340)):
+    r = random.Random(seed)
+    for i in range(n):
+        g = math.radians(r.uniform(*a))
+        q = r.uniform(r0, r1)
+        s = r.uniform(.6, 1.2) * size
+        p.solid(poly(rock(x + q * math.cos(g), y + q * math.sin(g), s, s * .85, r, .2)), cols[0], cols[1], cols[2], 1.8, 1.4, .8)
+
+
+def puff(p, x, y, s, c=('#e8d9bd', '#b79f86')):
+    """Dust: three round lobes."""
+    d = f'M{x - s} {y}a{s * .5} {s * .5} 0 0 1 {s * .35} {-s * .75}a{s * .55} {s * .55} 0 0 1 {s * .95} {-s * .1}a{s * .45} {s * .45} 0 0 1 {s * .5} {s * .85}Z'
+    p.solid(d, c[0], c[1], None, 2.2, s * .2)
+
+
+def shard(p, x, y, l, w, a=-90, sw=2.4, c=('#a9def6', '#5fb0df', '#effaff')):
+    """A splinter of ice, its foot at x, y, pointing towards a."""
+    up = [turn(q, v, a) for q, v in ((0, -w / 2), (l * .5, -w * .46), (l, 0), (l * .4, w * .5), (0, w / 2))]
+    q = [(x + X, y + Y) for X, Y in up]
+    r = [turn(q_, v, a) for q_, v in ((0, w * .1), (l, 0))]
+    p.path(poly(q), c[0])
+    lo = [q[4], q[3], q[2], (x + r[0][0], y + r[0][1])]
+    hi = [q[0], q[1], q[2], (x + r[0][0], y + r[0][1])]
+    # the side to the light is the pale one
+    mx = lambda s: sum(a_ - b_ for a_, b_ in s) / len(s)
+    if mx(lo) > mx(hi): lo, hi = hi, lo
+    p.path(poly(lo), c[1])
+    p.path(poly(hi), c[2])
+    p.path(poly(q), 'none', sw)
+
+
+def spike(p, x, y, l, w, a, c=('#7ed13c', '#3f8f2e', '#d6f78a')):
+    """A green thorn that flies, its point at x, y."""
+    q = [turn(X, Y, a) for X, Y in ((0, 0), (-l * .45, -w * .5), (-l, -w * .28), (-l * .84, 0), (-l, w * .28), (-l * .45, w * .5))]
+    p.solid(poly([(x + X, y + Y) for X, Y in q]), c[0], c[1], c[2], 2.4, w * .22, w * .14)
+
+
+def flame(p, x, y, h, lean=0, sw=2.6):
+    """A fire that stands on the road: red, orange, yellow."""
+    def d(q, u):
+        H, W = h * q, h * .36 * q
+        L = lean * q
+        return (f'M{x - W} {y - u}C{x - W * 1.5} {y - H * .38 - u} {x - W * .5 + L * .4} {y - H * .5 - u} {x - W * .7 + L * .6} {y - H * .78 - u}'
+                f'C{x - W * .2 + L * .5} {y - H * .7 - u} {x - W * .1 + L * .4} {y - H * .55 - u} {x - W * .05 + L * .5} {y - H * .52 - u}'
+                f'C{x + W * .1 + L * .5} {y - H * .7 - u} {x - W * .1 + L} {y - H * .85 - u} {x + W * .22 + L} {y - H - u}'
+                f'C{x + W * .3 + L * .7} {y - H * .7 - u} {x + W * 1.0 + L * .4} {y - H * .6 - u} {x + W * .85 + L * .3} {y - H * .4 - u}'
+                f'C{x + W * 1.0} {y - H * .45 - u} {x + W * 1.05 + L * .3} {y - H * .55 - u} {x + W * 1.1 + L * .3} {y - H * .6 - u}'
+                f'C{x + W * 1.5} {y - H * .3 - u} {x + W * 1.3} {y - u} {x + W * .7} {y - u}Z')
+    p.path(d(1, 0), '#e23d22', sw)
+    p.path(d(.72, h * .02), '#ff8a24')
+    p.path(d(.44, h * .03), '#ffd84a')
+
+
+def ball(p, x, y, r, a, sw=2.8):
+    """A ball of fire that flies towards a."""
+    p.raw(f'<g transform="translate({x} {y}) rotate({a}) scale({r / 20})">')
+    s = sw * 20 / r
+    p.path('M20 0C20 12 10 21 -2 21C-14 21 -22 17 -34 22C-31 15 -40 14 -52 16C-42 9 -52 5 -70 4C-54 0 -48 -4 -58 -10C-44 -8 -38 -12 -40 -20C-28 -14 -14 -21 -2 -21C10 -21 20 -12 20 0Z', '#e23d22', s)
+    p.path('M16 0C16 9 8 16 -2 16C-14 16 -18 11 -28 13C-27 8 -36 6 -46 5C-34 1 -34 -4 -36 -7C-26 -7 -14 -16 -2 -16C8 -16 16 -9 16 0Z', '#ff8a24')
+    p.path('M12 -2C12 6 6 11 -2 11C-12 11 -14 5 -26 3C-16 0 -12 -12 -2 -12C6 -12 12 -8 12 -2Z', '#ffd84a')
+    p.oval(1, -3, 6.5, 6, '#fff8d8')
+    p.raw('</g>')
+
+
+def bolt(p, pts, w=6, sw=2.6):
+    """Lightning along the points: long strokes that jump back between them."""
+    ln = [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        L = math.dist(a, b)
+        n = max(2, round(L / 27))
+        nx, ny = (b[1] - a[1]) / L, -(b[0] - a[0]) / L
+        for i in range(1, n):
+            for e, o in ((i + .2, 7.5), (i - .2, -7.5)): ln.append((a[0] + (b[0] - a[0]) * e / n + nx * o, a[1] + (b[1] - a[1]) * e / n + ny * o))
+        ln.append(b)
+    d = poly(ln, False)
+    p.raw('<g stroke-linejoin="miter" stroke-miterlimit="5">')
+    for q, c in ((w + sw * 2, INK), (w, '#ffc21f'), (w * .3, '#fffbe0')): p.path(d, 'none', q, c)
+    p.raw('</g>')
+
+
+def shaft(p, x, y, a, l=52, stuck=False, sw=2.4, feather=('#3f8df0', '#1f56b0', '#8fc4ff'), z=1.0):
+    """An arrow, its point at x, y, flying towards a. A stuck one shows no head."""
+    l, sw = l / z, sw / z
+    p.raw(f'<g transform="translate({x} {y}) rotate({a}) scale({z})">')
+    h = 0 if stuck else 11
+    p.solid(f'M{-l + 3} -2.100H{-h}V2.100H{-l + 3}Z', '#d39a5e', '#8a5732', None, sw, 1.4)
+    for v in (-1, 1): p.solid(f'M{-l + 17} 0L{-l + 10} {7 * v}H{-l - 5}L{-l + 2} 0Z', feather[0] if v > 0 else feather[2], feather[1], None, sw, 1.4)
+    if not stuck: p.solid('M2 0L-14 -7.500L-10.500 0L-14 7.500Z', STEEL, STEELD, STEELL, sw, 2, 1)
+    p.raw('</g>')
+
+
+def root(p, pts, w0, w1, seed=1, sw=2.6, c=('#8a5a3c', '#583326', '#b88256'), thorns=9, tl=9):
+    """A root with thorns, thick at its first point."""
+    r = random.Random(seed)
+    ln = curve(pts, 16)
+    n = len(ln)
+    w = lambda t: w0 + (w1 - w0) * t
+    for i in range(thorns):
+        k = int((i + .6) / thorns * (n - 2)) + 1
+        (ax, ay), (bx, by) = ln[k - 1], ln[k + 1 if k + 1 < n else k]
+        g = math.degrees(math.atan2(by - ay, bx - ax))
+        v = -1 if i % 2 else 1
+        q = w(k / n)
+        T = [turn(X, Y * v, g) for X, Y in ((-4.2, q * .5), (2.5 + r.uniform(0, 3), q + tl * r.uniform(.8, 1.15)), (4.2, q * .5))]
+        p.solid(poly([(ln[k][0] + X, ln[k][1] + Y) for X, Y in T]), '#d9b77e', '#94683f', None, sw * .85, 1.5)
+    p.solid(poly(band(ln, w)), c[0], c[1], c[2], sw, w0 * .42, w0 * .24)
+    for i in range(3):
+        k = int((i + 1) / 4 * n)
+        m = min(n - 1, k + 5)
+        p.path(poly(ln[k:m], False), 'none', 1.2, c[1])
+
+
+def heart(p, x, y, s, c=('#e0424a', '#9d2236', '#ff9d92'), sw=2.8, rot=0):
+    d = f'M0 {s}C{-s * .95} {s * .3} {-s * 1.15} {-s * .1} {-s * 1.05} {-s * .45}C{-s * .95} {-s * .95} {-s * .25} {-s * 1.0} 0 {-s * .42}C{s * .25} {-s * 1.0} {s * .95} {-s * .95} {s * 1.05} {-s * .45}C{s * 1.15} {-s * .1} {s * .95} {s * .3} 0 {s}Z'
+    p.solid(d, c[0], c[1], c[2], sw, s * .2, s * .13, f'translate({x} {y}) rotate({rot})')
+
+
+def plus(p, x, y, s, c=('#8fe04a', '#4c9c2c', '#dcfaa0'), sw=2.6):
+    a = s * .34
+    p.solid(poly([(x - a, y - s), (x + a, y - s), (x + a, y - a), (x + s, y - a), (x + s, y + a), (x + a, y + a), (x + a, y + s), (x - a, y + s), (x - a, y + a), (x - s, y + a), (x - s, y - a), (x - a, y - a)]),
+            c[0], c[1], c[2], sw, s * .22, s * .12)
+
+
+def chain(p, pts, size=9, sw=2.2):
+    """Links along a line: one flat, one on edge."""
+    ln = curve(pts, 30)
+    d, k, last = 0, 0, ln[0]
+    for a, b in zip(ln, ln[1:]):
+        d += math.dist(a, b)
+        if d >= size * .86:
+            d = 0
+            g = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+            tr = f'translate({b[0]:.1f} {b[1]:.1f}) rotate({g:.1f})'
+            if k % 2 == 0:
+                p.raw(f'<g transform="{tr}"><rect x="{-size * .7}" y="{-size * .42}" width="{size * 1.4}" height="{size * .84}" rx="{size * .42}" fill="none" stroke="{INK}" stroke-width="{size * .3 + sw * 1.7}"/>'
+                      f'<rect x="{-size * .7}" y="{-size * .42}" width="{size * 1.4}" height="{size * .84}" rx="{size * .42}" fill="none" stroke="{STEEL}" stroke-width="{size * .3}"/></g>')
+            else:
+                p.raw(f'<g transform="{tr}"><path d="M{-size * .55} 0H{size * .55}" stroke="{INK}" stroke-width="{size * .36 + sw * 1.7}"/><path d="M{-size * .55} 0H{size * .55}" stroke="{STEELL}" stroke-width="{size * .36}"/></g>')
+            k += 1
+
+
+def flower(p, x, y, h, col=('#f0669a', '#b03a72', '#ffb0cc'), lean=6):
+    """A flower on the road, its mouth to the right."""
+    X, Y = x + lean, y - h
+    st = curve([(x, y), (x - 3, y - h * .5), (X - 4, Y)], 10)
+    p.path(poly(st, False), 'none', 8.6)
+    p.path(poly(st, False), 'none', 4, '#5fae3a')
+    for v, q in ((-1, .3), (1, .42)):
+        a, b = x - 2, y - h * q * .6
+        p.solid(f'M{a} {b}Q{a + v * 9} {b - 13} {a + v * 21} {b - 6}Q{a + v * 12} {b + 4} {a} {b}Z', '#7cc944', '#478f30', None, 2.2, 2.4)
+    R = h * .3
+    for i in range(7):
+        g = 2 * math.pi * i / 7 + .2
+        cx, cy = X + R * .82 * math.cos(g), Y + R * .92 * math.sin(g)
+        p.solid(f'M{cx - R * .5} {cy}a{R * .5} {R * .5} 0 1 0 {R} 0a{R * .5} {R * .5} 0 1 0 {-R} 0Z', col[0], col[1], col[2], 2.4, 2.2, 1.2)
+    p.oval(X + 1, Y, R * .7, R * .74, '#5e3522', 2.4)
+    p.oval(X + 2, Y - 1, R * .52, R * .56, '#8a5530')
+    for a, b in ((0, 0), (.3, -.22), (.3, .22), (-.28, -.2), (-.28, .22), (.02, .38), (.02, -.38)): p.oval(X + 2 + a * R, Y + b * R, 1.7, 1.5, '#ffcf4a')
+
+
+def seed(p, x, y, a=0, s=6):
+    dashes(p, x - math.cos(math.radians(a)) * s * 1.9, y - math.sin(math.radians(a)) * s * 1.9, a, 1, 17, 6, '#ffe27a', 3)
+    p.solid(f'M{s * 1.5} 0Q{s * .3} {-s} {-s} {-s * .5}Q{-s * 1.4} 0 {-s} {s * .5}Q{s * .3} {s} {s * 1.5} 0Z', '#ffcf4a', '#c5822a', '#fff0a8', 2.3, 2, 1, f'translate({x} {y}) rotate({a})')
+
+
+def stars(p, x, y, w, n=3):
+    """Little stars round the head of one who is stunned."""
+    for i in range(n):
+        g = math.pi * (.15 + .7 * i / max(1, n - 1)) + math.pi
+        X, Y = x + w * math.cos(g), y + w * .42 * math.sin(g)
+        q = [(X + (5.2 if k % 2 == 0 else 2.3) * math.sin(k * math.pi / 5), Y - (5.2 if k % 2 == 0 else 2.3) * math.cos(k * math.pi / 5)) for k in range(10)]
+        p.path(poly(q), '#ffd84a', 1.9)
+
+
+def ice(p, d, op=.55, sw=3, glints=(), light=None):
+    """A block of ice laid over whoever is in it."""
+    p.path(d, '#9fdcf8', op=op)
+    if light: p.path(light, '#e9f9ff', op=.55)
+    for a in glints: p.path(a, 'none', 3.4, '#ffffff')
+    p.path(d, 'none', sw)
+
+
+def block(p, name, x, y, h, rot=0): return fig(p, 'block_' + name, x, y + h / 2, h, 0, oval=False, wide=2.2) if not rot else turned(p, name, x, y, h, rot)
+
+
+def turned(p, name, x, y, h, rot):
+    f, w, H = picture('block_' + name, h, 2.2)
+    p.raw(f'<image href="{f.as_uri()}" x="{x - w / 2:.2f}" y="{y - H / 2:.2f}" width="{w:.2f}" height="{H:.2f}" transform="rotate({rot} {x} {y})"/>')
+
+
+# ---------------------------------------------------------------- the twelve talents, 310 x 196
+def stone_1(p):
+    ground(p, 'stone', .62, .5)
+    fig(p, 'foe_thornheart', 252, 206, 206, -7, oval=150)
+    wall(p, 146, 182, 2, 5, 25, 19, 5)
+    burst(p, 199, 78, 27, 9, ('#ffb52e', '#fff6d8'))
+    chips(p, 190, 84, 6, 26, 44, 4, 8, a=(150, 285))
+    fig(p, 'hero_stone', 48, 186, 118)
+    arrow(p, [(172, 72), (150, 30), (104, 14), (62, 26), (54, 52)], 2, 6, 20)
+    block(p, 'stone_1', 112, 62, 70, -12)
+
+
+def stone_2(p):
+    ground(p, 'stone', .5, .5)
+    x, y, R = 160, 109, 69
+    for b, l in ((50, 22), (74, 18), (166, 26)): dashes(p, x - math.sqrt(R * R - (b - y) ** 2) - 14, b, 0, 1, l, 1)
+    fig(p, 'hero_stone', 46, 186, 116)
+    foot(p, x, y + R + 3, 160)
+    # a round wall, thick as three of his blocks
+    p.path(f'M{x - 14} {y - R}H{x + 12}A{R} {R} 0 0 1 {x + 12} {y + R}H{x - 14}Z', '#5b546d', 2.8)
+    for k in (0, 1): p.path(f'M{x - 2 + k * 9} {y - R}A{R} {R} 0 0 1 {x - 2 + k * 9} {y + R}', 'none', 1.6)
+    x -= 8
+    r = random.Random(4)
+    p.oval(x - 6, y, R, R, INK, 2.8)
+    for ring, (r0, r1, n) in enumerate(((R * .66, R - 1.5, 13), (R * .33, R * .64, 8))):
+        for i in range(n):
+            a, b = 2 * math.pi * (i + ring * .4) / n + .025 / (r1 / R), 2 * math.pi * (i + 1 + ring * .4) / n - .025 / (r1 / R)
+            q = [(x - 6 + r1 * math.cos(a + (b - a) * k / 4), y + r1 * math.sin(a + (b - a) * k / 4)) for k in range(5)]
+            q += [(x - 6 + r0 * math.cos(b - (b - a) * k / 3), y + r0 * math.sin(b - (b - a) * k / 3)) for k in range(4)]
+            m, d, l = r.choice(GREYS)
+            p.solid(poly(q), m, d, l, 1.6, 2.8, 1.8)
+    m, d, l = GREYS[2]
+    p.solid(f'M{x - 6 - R * .3} {y}a{R * .3} {R * .3} 0 1 0 {R * .6} 0a{R * .3} {R * .3} 0 1 0 {-R * .6} 0Z', m, d, l, 2, 3.4, 2)
+    arrow(p, [(x - 48, y - 18), (x - 22, y - 47), (x + 16, y - 46), (x + 36, y - 8)], 2.6, 7, 22)
+    # who is under it, who flies
+    sprout(p, x + 30, y + R + 7, 46, 0, 'hurt', False, sx=1.6, sy=.4)
+    hit(p, x + 82, y + 42, 22)
+    chips(p, x + 74, y + 60, 4, 14, 34, 3, 7, a=(260, 350))
+    sprout(p, 262, 78, 58, 38, 'hurt', False)
+    tadpole(p, 270, 184, 54, -6, 'hurt')
+
+
+def ram_1(p):
+    ground(p, 'ram', .78, .5)
+    foot(p, 224, 184, 128)
+    # three blocks, three ways, each longer
+    for i, (e, c) in enumerate(((62, ('#ffd84a', '#d69a22', '#fff3b0')), (100, ('#ff9a2e', '#c85e1c', '#ffd08a')), (148, ('#f04a26', '#a5261f', '#ff9a78')))):
+        y = 37 + i * 58
+        x0 = 44
+        d = f'M{x0} {y - 10}H{e}V{y - 23}L{e + 29} {y}L{e} {y + 23}V{y + 10}H{x0}L{x0 + 9} {y}Z'
+        p.solid(d, c[0], c[1], c[2], 2.8, 3.4, 2.2)
+        block(p, 'ram_1', 33, y, 52)
+    for X, s in ((166, 15), (148, 9)): puff(p, X, 189, s)
+    fig(p, 'hero_ram', 214, 190, 162, 12, oval=False)
+
+
+def ram_2(p):
+    ground(p, 'ram', .66, .45)
+    fig(p, 'foe_thornback_boar', 224, 186, 114, 0, True, wide=2.9)
+    arrow(p, [(94, 92), (112, 40), (150, 18), (188, 30), (206, 62)], 2, 6.5, 22)
+    burst(p, 192, 90, 27, 9, ('#e8542c', '#ffb52e', '#fff0a8'))
+    fig(p, 'hero_ram', 60, 188, 146, 6)
+    sprout(p, 108, 78, 48, -28, 'hurt', False)
+    sprout(p, 160, 52, 48, 34, 'hurt', False)
+    sprout(p, 206, 118, 46, 100, 'hurt', False)
+
+
+def frost_1(p):
+    ground(p, 'frost', .5, .52)
+    foot(p, 155, 183, 150)
+    k = p.clip('M-20 -20H330V178H-20Z')
+    p.raw(f'<g clip-path="url(#{k})">')
+    burst(p, 155, 92, 112, 12, ('#23689f', '#d9f4ff'), sq=.88)
+    p.raw('</g>')
+    # him in his ice, sprung
+    mossling(p, 155, 178, 100, 0, False)
+    d = [(103, 120), (110, 78), (128, 52), (158, 42), (188, 54), (204, 82), (208, 124), (202, 180), (106, 180)]
+    p.path(poly(d), '#8fd6f6', op=.42)
+    p.path(poly([(188, 54), (204, 82), (208, 124), (202, 180), (184, 180), (190, 120), (176, 66)]), '#e9f9ff', op=.6)
+    p.path(poly(d), 'none', 3)
+    for c in ('M158 42L150 66L163 84L148 104L160 122L146 146L154 180', 'M163 84L186 92L208 88', 'M148 104L126 98L104 112', 'M160 122L182 134L190 158L205 162', 'M146 146L124 142L106 158'):
+        p.path(c, 'none', 5.4, '#ffffff')
+        p.path(c, 'none', 2.4)
+    # and what flies off it
+    for x, y, a, l, w in ((112, 58, -142, 46, 24), (134, 36, -112, 38, 20), (178, 34, -66, 38, 20), (202, 56, -36, 48, 24), (98, 104, 172, 40, 22), (212, 106, 8, 40, 22)): shard(p, x, y, l, w, a, 2.8)
+    sprout(p, 40, 186, 68, -12, 'hurt', flip=True)
+    tadpole(p, 264, 186, 64, 8, 'hurt')
+    for x, y, a in ((62, 128, 140), (240, 130, 40)):
+        hit(p, x, y, 19)
+        shard(p, x - 20 * math.cos(math.radians(a)), y - 20 * math.sin(math.radians(a)), 32, 15, a, 2.4)
+
+
+def slab(p, x0, x1, y0, y1, seed=2):
+    """Ice on the road, lying."""
+    pts = [(x0 + 16, y0 + 2), (x0 + (x1 - x0) * .3, y0 - 3), (x0 + (x1 - x0) * .7, y0 + 1), (x1 - 12, y0 - 2), (x1, (y0 + y1) / 2), (x1 - 18, y1 - 2), (x0 + (x1 - x0) * .6, y1 + 3), (x0 + (x1 - x0) * .25, y1), (x0, (y0 + y1) / 2 + 3)]
+    low = [(x, y + 7) for x, y in pts]
+    p.path(poly(low), '#2f7fb8', 2.8)
+    p.path(poly(pts), '#a5def8', 2.8)
+    w = x1 - x0
+    k = p.clip(poly(pts))
+    p.raw(f'<g clip-path="url(#{k})">')
+    for a, b in ((.16, .07), (.27, .03), (.62, .10), (.78, .03)):
+        X = x0 + w * a
+        p.path(poly([(X, y1 + 6), (X + w * b, y1 + 6), (X + w * b + 26, y0 - 6), (X + 26, y0 - 6)]), '#eafaff')
+    p.path(poly([(x0, y1 - 4), (x0 + w, y1 - 6), (x0 + w, y1 + 8), (x0, y1 + 8)]), '#6cc0ea')
+    p.raw('</g>')
+    p.path(f'M{x0 + w * .44} {y0 + 8}l9 6l-5 6l11 5M{x0 + w * .44 + 9} {y0 + 14}l10 -3', 'none', 1.6, '#3d8fc4')
+
+
+def frost_2(p):
+    ground(p, 'frost', .6, .4, floor=132)
+    slab(p, 92, 306, 142, 180)
+    fig(p, 'hero_frost', 56, 186, 146)
+    # one lies on his back, one just goes over
+    p.oval(262, 160, 34, 5, '#3f94c8')
+    p.oval(166, 164, 30, 5, '#3f94c8')
+    sprout(p, 178, 126, 66, 118, 'hurt', False)
+    tadpole(p, 246, 108, 60, 38, 'hurt', False)
+    for d in ('M136 90Q144 72 162 70', 'M128 104Q130 80 146 62', 'M286 66Q300 84 296 104', 'M276 54Q306 72 306 100'):
+        p.path(d, 'none', 6.2)
+        p.path(d, 'none', 3, CREAM)
+    for x, y, a in ((206, 166, -60), (222, 170, -30), (120, 166, -120)): shard(p, x, y, 13, 7, a, 2)
+
+
+def fire_1(p):
+    ground(p, 'fire', .2, .5)
+    foot(p, 258, 186, 90)
+    block(p, 'fire_1', 58, 98, 124, -4)
+    tadpole(p, 272, 88, 60, 14, 'hurt', False)
+    sprout(p, 270, 186, 66, 14, 'hurt')
+    hit(p, 236, 56, 24)
+    hit(p, 238, 146, 24)
+    ball(p, 196, 58, 25, -10)
+    ball(p, 196, 142, 25, 10)
+
+
+def fire_2(p):
+    ground(p, 'fire', .36, .5)
+    foot(p, 104, 186, 170)
+    burst(p, 104, 104, 92, 14)
+    sprout(p, 42, 74, 54, -40, 'hurt', False, flip=True)
+    tadpole(p, 116, 52, 50, 24, 'hurt', False)
+    sprout(p, 168, 176, 50, 60, 'hurt', False)
+    arrow(p, [(150, 40), (186, 18), (224, 26), (240, 58)], 2, 6, 20)
+    burst(p, 244, 128, 54, 11)
+    tadpole(p, 276, 108, 46, 40, 'hurt', False)
+    p.oval(104, 120, 13, 12, '#fffbe4')
+    p.oval(244, 132, 8, 7.5, '#fffbe4')
+
+
+def thorn_1(p):
+    ground(p, 'thorn', .6, .4, floor=128)
+    fig(p, 'hero_thorn', 54, 184, 142)
+    root(p, [(118, 176), (140, 116), (182, 100), (206, 124), (226, 150)], 8, 3, 6, thorns=8, tl=11)
+    root(p, [(310, 176), (300, 116), (276, 78), (246, 70), (232, 86)], 8, 2, 4, thorns=8, tl=11)
+    fig(p, 'foe_bramble_bandit', 262, 176, 112, 4, True)
+    tadpole(p, 172, 176, 74, -4, 'hurt')
+    root(p, [(102, 210), (130, 162), (168, 152), (200, 166), (216, 184)], 9, 4, 3, thorns=8, tl=12)
+    root(p, [(186, 212), (212, 162), (250, 144), (284, 148), (304, 128), (296, 108)], 10, 3, 9, thorns=11, tl=12)
+    root(p, [(330, 200), (288, 178), (250, 182), (226, 170)], 8, 2.5, 8, thorns=6, tl=10)
+
+
+def thorn_2(p):
+    ground(p, 'thorn', .4, .45)
+    fig(p, 'hero_thorn', 52, 186, 146)
+    fig(p, 'foe_bramble_bandit', 266, 188, 112, 9, True)
+    tadpole(p, 232, 66, 54, 16, 'hurt', False)
+    heart(p, 142, 88, 35, ('#74cf3c', '#3b8a30', '#d2f58a'), 3)
+    plus(p, 142, 84, 14, ('#fffbe4', '#cfe8a8', None), 2.2)
+    for x, y, a, l in ((206, 72, -14, 36), (222, 158, 30, 46), (176, 34, -48, 34), (172, 170, 62, 40)): spike(p, x, y, l, 17, a)
+    hit(p, 232, 114, 20)
+    hit(p, 208, 48, 14)
+    spike(p, 228, 113, 50, 17, 8)
+
+
+def ranger_1(p):
+    ground(p, 'ranger', .5, .5)
+    foot(p, 160, 184, 190)
+    k = p.clip('M-20 -20H330V150H-20Z')
+    p.raw(f'<g clip-path="url(#{k})">')
+    burst(p, 164, 88, 106, 15, ('#f2622e', '#ffb52e', '#ffe67a'), sq=.84)
+    p.raw('</g>')
+    fig(p, 'foe_mire_toad', 158, 188, 126, 0, True, False, wide=3)
+    for x, y, a in ((164, 82, 106), (190, 86, 128), (212, 100, 150), (226, 122, 172), (222, 148, 194)):
+        hit(p, x, y, 16)
+        shaft(p, x, y, a, 66, True, z=1.35)
+
+
+def ranger_2(p):
+    ground(p, 'ranger', .72, 0)
+    fig(p, 'foe_bramble_bandit', 258, 180, 108, 6, True)
+    mossling(p, 160, 180, 88, -4)
+    sprout(p, 46, 184, 64, -8, 'hurt')
+    tadpole(p, 104, 192, 54, 0, 'hurt')
+    sprout(p, 212, 194, 54, 8, 'hurt')
+    for x, y in ((56, 132), (178, 106), (276, 112)):
+        hit(p, x, y, 14)
+        shaft(p, x, y, 116, 58, True, z=1.3)
+    for x, y in ((22, 92), (102, 128), (134, 70), (226, 74), (76, 52), (184, 26), (286, 40)):
+        shaft(p, x, y, 116, 62, z=1.35)
+        X, Y = turn(-74, 0, 116)
+        dashes(p, x + X, y + Y, 116, 1, 16, 1, '#cfe6ff', 2.6)
+
+
+# ---------------------------------------------------------------- the nine deeds, 352 x 214
+def thunder(p):
+    ground(p, 'stone', .5, .4)
+    fig(p, 'hero_stone_thunder', 60, 204, 158)
+    fig(p, 'foe_bramble_bandit', 236, 172, 92, 6, True)
+    tadpole(p, 310, 124, 50, 10, 'hurt', False)
+    sprout(p, 306, 200, 62, 10, 'hurt')
+    wall(p, 118, 202, 2, 5, 27, 21, 7)
+    bolt(p, [(158, 94), (220, 118)], 6)
+    bolt(p, [(158, 94), (196, 48), (246, 44), (290, 96)], 7)
+    bolt(p, [(166, 146), (216, 180), (282, 172)], 6)
+    for x, y, r in ((218, 118, 15), (288, 98, 16), (282, 172, 16)): burst(p, x, y, r, 8, ('#ffc928', '#fffbe0'), sw=2.4)
+    burst(p, 158, 94, 15, 8, ('#ffc928', '#fffbe0'), sw=2.4)
+
+
+def lantern(p):
+    ground(p, 'fire', .55, .4, floor=152)
+    fig(p, 'hero_fire_lantern', 70, 206, 170)
+    for x, y, h in ((168, 170, 50), (214, 164, 58), (262, 170, 50)): flame(p, x, y, h, -4)
+    sprout(p, 228, 172, 74, -12, 'hurt', False)
+    tadpole(p, 306, 194, 66, -8)
+    for x, y, h in ((154, 204, 56), (194, 208, 66), (236, 206, 58), (270, 210, 46)): flame(p, x, y, h, 3)
+    for x, y, s in ((206, 96, 3), (252, 88, 2.4), (272, 112, 2.6), (186, 124, 2.4)): p.path(f'M{x} {y - s * 2}L{x + s} {y}L{x} {y + s * 2}L{x - s} {y}Z', '#ffd84a', 1.8)
+
+
+def crossbow(p):
+    ground(p, 'ranger', .3, .52)
+    y = 122
+    fig(p, 'hero_ranger_crossbow', 70, 206, 160)
+    p.path(poly([(150, y - 1.5), (326, y - 6), (326, y + 6), (150, y + 1.5)]), CREAM, 2.6)
+    sprout(p, 178, 188, 96, 4, 'hurt')
+    tadpole(p, 236, 178, 78, 6, 'hurt')
+    sprout(p, 290, 188, 92, 6, 'hurt')
+    for x, r in ((150, 17), (204, 17), (260, 17)): hit(p, x, y, r)
+    burst(p, 316, y, 15, 7, ('#ffb52e', '#fff6d8'), sw=2.4)
+    shaft(p, 350, y, 0, 40)
+
+
+def hook(p):
+    ground(p, 'ram', .68, .5)
+    foot(p, 256, 204, 160)
+    fig(p, 'hero_ram_bare', 66, 206, 166, -5)
+    fig(p, 'foe_bramble_bandit', 292, 196, 104, 14, True, False)
+    sprout(p, 206, 204, 66, -14, 'hurt', False)
+    tadpole(p, 262, 206, 64, 6, 'hurt', False)
+    sprout(p, 238, 144, 60, 16, 'hurt', False)
+    chain(p, [(107, 103), (152, 74), (210, 62), (270, 74), (318, 96)], 10)
+    # the hook goes round the last of them
+    d = 'M312 84C334 88 344 112 338 140C332 166 306 172 292 156L286 166L280 140L304 142L298 149C308 158 322 150 325 134C328 116 322 104 306 100Z'
+    p.solid(d, STEEL, STEELD, STEELL, 2.8, 3.4, 2)
+    arrow(p, [(196, 32), (160, 26), (118, 36)], 5, 5, 20)
+
+
+def rod(p):
+    ground(p, 'frost', .72, .72)
+    fig(p, 'hero_frost_rod', 66, 206, 164)
+    burst(p, 250, 172, 78, 13, ('#ffb52e', '#ffe67a', '#fffbe0'), sq=.5)
+    sprout(p, 180, 188, 62, -34, 'hurt', False)
+    sprout(p, 318, 188, 62, 34, 'hurt', False, flip=True)
+    tadpole(p, 246, 206, 50, 0, 'hurt', False, sx=1.2, sy=.55)
+    for x in (206, 246, 286): dashes(p, x, 52 if x != 246 else 40, 90, 1, 22 if x != 246 else 30, 1)
+    d = 'M139 57Q176 6 226 22Q248 30 250 60'
+    mossling(p, 246, 174, 112, 172, False, True)
+    p.path(d, 'none', 5)
+    p.path(d, 'none', 2.2, '#ffffff')
+
+
+def seeds(p):
+    ground(p, 'thorn', .5, .45, floor=156)
+    fig(p, 'hero_thorn_seeds', 58, 206, 166)
+    tadpole(p, 304, 104, 64, 10, 'hurt', False)
+    fig(p, 'foe_bramble_bandit', 304, 208, 108, 8, True)
+    flower(p, 184, 176, 90, ('#ffa53a', '#c9672a', '#ffd98f'))
+    flower(p, 138, 198, 84)
+    flower(p, 198, 208, 56, ('#b98cff', '#7a4cc4', '#e2cbff'))
+    for x, y, a in ((226, 82, -4), (254, 79, -2), (206, 112, 4), (244, 118, 6), (242, 160, 0)): seed(p, x, y, a, 8.5)
+    hit(p, 284, 78, 15)
+    hit(p, 282, 128, 15)
+    hit(p, 280, 164, 13)
+
+
+def ram_storm(p):
+    ground(p, 'ram', .62, .55)
+    # the wind behind him
+    for y, x0, x1, h, c in ((74, 40, 150, 11, ('#ffd84a', '#d69a22', '#fff3b0')), (118, 8, 158, 16, ('#ff9a2e', '#c85e1c', '#ffd08a')), (162, 30, 140, 11, ('#f04a26', '#a5261f', '#ff9a78'))):
+        p.solid(f'M{x0} {y}L{x1} {y - h}V{y + h}Z', c[0], c[1], c[2], 2.8, 3, 2)
+    foot(p, 166, 203, 130)
+    for X, s in ((100, 19), (74, 12)): puff(p, X, 206, s)
+    fig(p, 'foe_bramble_bandit', 312, 204, 104, 12, True)
+    sprout(p, 236, 66, 60, 46, 'hurt', False)
+    tadpole(p, 298, 86, 60, 30, 'hurt', False)
+    burst(p, 246, 118, 42, 11)
+    sprout(p, 262, 204, 64, 24, 'hurt')
+    fig(p, 'hero_ram', 164, 210, 184, 15, oval=False)
+
+
+def frost_all(p):
+    ground(p, 'frost', .66, .5)
+    fig(p, 'hero_frost', 70, 206, 168)
+    foot(p, 250, 203, 190)
+    fig(p, 'foe_bramble_bandit', 288, 186, 104, 0, True, False)
+    fig(p, 'foe_mossling', 226, 184, 94, 0, False, False)
+    sprout(p, 178, 196, 62, 0, 'angry', False)
+    tadpole(p, 270, 200, 54, 0, 'angry', False)
+    d = poly([(144, 196), (146, 136), (172, 108), (188, 68), (232, 54), (262, 62), (290, 48), (326, 76), (338, 130), (340, 198)])
+    ice(p, d, .5, 3.2, ('M196 84L184 112', 'M208 82L194 118', 'M316 92L328 118', 'M306 88L322 126'), poly([(290, 48), (326, 76), (338, 130), (340, 198), (318, 198), (304, 110)]))
+    for x, l, w, a in ((136, 46, 22, -120), (152, 66, 24, -100), (178, 30, 16, -80), (252, 36, 18, -98), (272, 24, 14, -72), (320, 34, 18, -104), (340, 62, 24, -80)): shard(p, x, 208, l, w, a, 2.6)
+
+
+def bandage(p, x, y, w, rot):
+    """Two strips of cloth over a wound."""
+    p.raw(f'<g transform="translate({x} {y}) rotate({rot})">')
+    for a in (28, -28): p.solid(f'M{-w} -4H{w}V4H{-w}Z', '#fff3dc', '#cdb89a', None, 2, 2, tr=f'rotate({a})')
+    p.raw('</g>')
+
+
+def thorn_heal(p):
+    keep = RAYS['thorn']
+    RAYS['thorn'] = ('#8fd84c', '#4f9f45', '#2c6240')
+    ground(p, 'thorn', .61, .33, 16, floor=166)
+    RAYS['thorn'] = keep
+    fig(p, 'hero_ranger', 64, 204, 132)
+    fig(p, 'hero_stone', 296, 204, 132)
+    burst(p, 214, 76, 42, 12, ('#5fbf38', '#c4f064', '#fbffe4'))
+    fig(p, 'hero_thorn', 170, 210, 168)
+    bandage(p, 56, 98, 13, 20)
+    bandage(p, 276, 92, 13, -12)
+    for x, y, s in ((28, 44, 13), (112, 44, 10), (262, 30, 11), (326, 46, 14), (120, 150, 9), (246, 146, 10)): plus(p, x, y, s, ('#f4ffd0', '#a9d874', '#ffffff'))
+
+
+# ---------------------------------------------------------------- the two pages, 1280 x 720
+def boards(p, seed=2):
+    """The table from above: dark boards, their grain, nails and knots."""
+    r = random.Random(seed)
+    hs = [0, 88, 186, 270, 372, 462, 560, 642, 720]
+    for i, (a, b) in enumerate(zip(hs, hs[1:])):
+        c = ('#54362a', '#5c3c2c', '#4d3127', '#583a2b')[i % 4]
+        p.raw(f'<rect x="0" y="{a}" width="1280" height="{b - a}" fill="{c}"/>')
+        p.path(f'M0 {a + 3}H1280', 'none', 2.4, '#7a5239')
+        p.path(f'M0 {b - 4}H1280', 'none', 5, '#3a241f')
+        knots = [(r.uniform(60, 1220), r.uniform(a + 28, b - 26)) for _ in range(2)]
+        for _ in range(16):
+            l, x, y = r.uniform(60, 260), r.uniform(-40, 1240), r.uniform(a + 12, b - 12)
+            # the grain runs round a knot, never through it
+            if any(abs(y - ky) < 15 and x - 20 < kx < x + l + 20 for kx, ky in knots): continue
+            p.path(f'M{x:.1f} {y:.1f}q{l * .3:.1f} {r.uniform(-3, 3):.1f} {l * .55:.1f} 0t{l * .45:.1f} 0', 'none', r.choice((1.3, 1.3, 2)), '#38231f')
+        for x, y in knots:
+            p.oval(x, y, 17, 8, 'none', 1.4, '#38231f')
+            p.oval(x, y, 9, 4.4, '#38231f')
+        X = r.uniform(200, 1100)
+        p.path(f'M{X} {a + 1}V{b}', 'none', 3)
+        for x in (X - 15, X + 15):
+            for y in (a + 20, b - 20):
+                p.oval(x, y, 4.2, 4.2, INK)
+                p.oval(x + .8, y - .8, 2.5, 2.5, '#9a8da0')
+        p.path(f'M0 {b}H1280', 'none', 3)
+
+
+def edge(x0, y0, x1, y1, r, step, amp, corner=8):
+    """A sheet's outline that swims a little."""
+    pts = []
+    def run(ax, ay, bx, by):
+        L = math.hypot(bx - ax, by - ay)
+        n = max(2, int(L / step))
+        for i in range(n):
+            t = (i + (r.uniform(-.25, .25) if i else 0)) / n
+            o = r.uniform(-amp, amp) if i else 0
+            pts.append((ax + (bx - ax) * t + (o if ax == bx else 0), ay + (by - ay) * t + (o if ay == by else 0)))
+    run(x0, y0, x1, y0); run(x1, y0, x1, y1); run(x1, y1, x0, y1); run(x0, y1, x0, y0)
+    return pts
+
+
+def under(p, pts, d=9):
+    """The hard shade a sheet throws to the lower left."""
+    p.path(poly([(x - d, y + d) for x, y in pts]), '#1d1220', op=.62)
+
+
+def scissors(p, x, y, a, s=1.0):
+    p.raw(f'<g transform="translate({x} {y}) rotate({a}) scale({s})">')
+    p.path('M-88 12L0 4L62 28L60 42L-10 20Z', '#1d1220', op=.5)
+    for v in (1, -1):
+        p.solid(f'M-96 {-1 * v}L-8 {-9 * v}L16 {3 * v}L10 {12 * v}L-20 {7 * v}Z' if v < 0 else 'M-94 9L-10 -7L18 -1L12 10L-10 8Z', STEEL, STEELD, STEELL, 2.8, 2.6, 1.6)
+        d = f'M10 {2 * v}C24 {4 * v} 26 {12 * v} 34 {12 * v}'
+        p.path(d, 'none', 13)
+        p.path(d, 'none', 7.5, '#c0392f')
+        p.raw(f'<ellipse cx="56" cy="{21 * v}" rx="24" ry="14" fill="none" stroke="{INK}" stroke-width="13" transform="rotate({14 * v} 56 {21 * v})"/>'
+              f'<ellipse cx="56" cy="{21 * v}" rx="24" ry="14" fill="none" stroke="#c0392f" stroke-width="7.5" transform="rotate({14 * v} 56 {21 * v})"/>'
+              f'<ellipse cx="57" cy="{21 * v - 1.6}" rx="24" ry="14" fill="none" stroke="#f0806a" stroke-width="2" stroke-dasharray="26 200" stroke-dashoffset="-86" transform="rotate({14 * v} 56 {21 * v})"/>')
+    p.oval(4, 2, 5.5, 5.5, '#d8a445', 2.6)
+    p.raw('</g>')
+
+
+def thread(p, x, y, s=1.0, c=('#c0392f', '#7c2430', '#ea7a62')):
+    """A reel of thread, lying."""
+    p.raw(f'<g transform="translate({x} {y}) rotate(-24) scale({s})">')
+    p.path('M-34 -4H22V38H-34Z', '#1d1220', op=.55)
+    p.solid('M-26 -19H26V19H-26Z', c[0], c[1], c[2], 2.8, 6, 4)
+    for X in range(-18, 24, 7): p.path(f'M{X} -18Q{X + 4} 0 {X} 18', 'none', 1.4, c[1])
+    for X in (-31, 25): p.solid(f'M{X} -26H{X + 8}V26H{X}Z', WOODL, WOODD, None, 2.8, 2.6)
+    p.path('M20 19C30 40 60 24 66 46', 'none', 5)
+    p.path('M20 19C30 40 60 24 66 46', 'none', 2, c[0])
+    p.raw('</g>')
+
+
+def shop_table(p):
+    boards(p, 2)
+    r = random.Random(11)
+    # small things: only where neither the title, the money, the menu nor the board hides half of them
+    scissors(p, 640, 30, 4, .72)
+    thread(p, 850, 34, .86)
+    # the cloth
+    x0, y0, x1, y1 = 14, 66, 852, 604
+    e = edge(x0, y0, x1, y1, r, 74, 3.2)
+    turned_ = [(x0, y1 - 74), (x0 + 78, y1)]
+    e = [q for q in e if not (q[0] < x0 + 80 and q[1] > y1 - 76)]
+    k = next(i for i, q in enumerate(e) if q[0] < x0 + 60 and q[1] > y1 - 200 and q[1] < y1 - 70)
+    e[k:k] = [turned_[1], turned_[0]]
+    under(p, e, 10)
+    p.path(poly(e), '#2f4a68')
+    c = p.clip(poly(e))
+    p.raw(f'<g clip-path="url(#{c})">')
+    # it was folded: some fields lie a tone lighter
+    fx, fy = (14, 226, 434, 642, 860), (66, 246, 424, 612)
+    for j in range(3):
+        for i in range(4):
+            if (i + j) % 2 == 0: p.path(poly([(fx[i], fy[j]), (fx[i + 1], fy[j]), (fx[i + 1], fy[j + 1]), (fx[i], fy[j + 1])]), '#34516f')
+    for x in fx[1:4]:
+        p.path(f'M{x} 60V612', 'none', 2.4, '#27405c')
+        p.path(f'M{x + 2.4} 60V612', 'none', 1.5, '#46688a')
+    for y in fy[1:3]:
+        p.path(f'M8 {y}H860', 'none', 2.4, '#27405c')
+        p.path(f'M8 {y - 2.4}H860', 'none', 1.5, '#46688a')
+    # woven sprigs
+    for j in range(9):
+        for i in range(14):
+            x, y = 86 + i * 61 + (j % 2) * 30, 141 + j * 48.5
+            if x > 790 or y > 540: continue
+            p.path(f'M{x} {y - 8}L{x + 6} {y}L{x} {y + 8}L{x - 6} {y}Z', '#40607f')
+    # the border: a dark band with gold in it
+    a, b = 16, 20
+    X0, Y0, X1, Y1 = x0 + a, y0 + a, x1 - a, y1 - a
+    p.path(f'M{X0} {Y0}H{X1}V{Y1}H{X0}ZM{X0 + b} {Y0 + b}V{Y1 - b}H{X1 - b}V{Y0 + b}Z', '#23344d')
+    for q, w in ((0, 3), (b, 3), (b + 5, 1.4)): p.path(f'M{X0 + q} {Y0 + q}H{X1 - q}V{Y1 - q}H{X0 + q}Z', 'none', w, '#cfa14c')
+    m = b / 2
+    def gem(x, y, s=5.8):
+        p.path(f'M{x} {y - s}L{x + s} {y}L{x} {y + s}L{x - s} {y}Z', '#e3b95e')
+        p.path(f'M{x} {y - s * .4}L{x + s * .4} {y}L{x} {y + s * .4}L{x - s * .4} {y}Z', '#a83f38')
+    nx, ny = 30, 18
+    for i in range(nx + 1):
+        x = X0 + m + (X1 - X0 - b) * i / nx
+        for y in (Y0 + m, Y1 - m):
+            if i % 2 == 0: gem(x, y)
+            else: p.oval(x, y, 2.4, 2.4, '#cfa14c')
+    for i in range(1, ny):
+        y = Y0 + m + (Y1 - Y0 - b) * i / ny
+        for x in (X0 + m, X1 - m):
+            if i % 2 == 0: gem(x, y)
+            else: p.oval(x, y, 2.4, 2.4, '#cfa14c')
+    # shade side and lit side of the hem, its stitches
+    p.path(poly([(x0 - 6, y0), (x0 + 8, y0), (x0 + 8, y1 - 8), (x1, y1 - 8), (x1, y1 + 8), (x0 - 6, y1 + 8)]), '#243a55')
+    p.path(f'M{x0} {y0 + 5}H{x1 - 5}V{y1}', 'none', 5, '#58799a')
+    p.path(f'M{x0 + 10} {y0 + 10}H{x1 - 10}V{y1 - 10}H{x0 + 10}Z', 'none', 1.8, '#7d9dbb')
+    p.raw('</g>')
+    p.path(poly(e), 'none', 3.4)
+    # the corner turned over
+    t0, t1, tip = turned_[0], turned_[1], (x0 + 82, y1 - 82)
+    p.path(poly([(t0[0], t0[1]), (tip[0] - 5, tip[1] + 12), (t1[0], t1[1])]), '#1a2a40')
+    d = f'M{t0[0]} {t0[1]}Q{x0 + 34} {y1 - 88} {tip[0]} {tip[1]}Q{x0 + 88} {y1 - 34} {t1[0]} {t1[1]}Q{x0 + 44} {y1 - 30} {t0[0]} {t0[1]}Z'
+    p.solid(d, '#7f9fbe', '#56769a', '#a9c4dc', 3.4, 6, 3)
+    p.path(f'M{t0[0] + 12} {t0[1] - 1}Q{x0 + 40} {y1 - 80} {tip[0] - 8} {tip[1] + 8}Q{x0 + 80} {y1 - 40} {t1[0] - 2} {t1[1] - 14}', 'none', 1.5, '#dbe8f2')
+
+
+SEP, SEPL, SEPT = '#5a3826', '#8b6242', '#73543a'      # the map's two inks
+
+
+def map_table(p):
+    boards(p, 7)
+    r = random.Random(23)
+    x0, y0, x1, y1 = 14, 66, 852, 604
+    at = [(92 + 77 * i, 262 if i % 2 else 420) for i in range(10)]
+    big = lambda i: i in (4, 9)
+    # what lies beside it
+    p.raw('<g transform="translate(560 28) rotate(4)">')
+    p.path('M-6 12L170 14L236 8L170 26L-6 28Z', '#1d1220', op=.5)
+    p.solid('M0 2Q80 -34 190 -8Q208 -2 236 2Q206 12 190 14Q80 36 0 10Z', '#f1e2c2', '#bfa07c', '#fffaf0', 2.8, 4, 2.4)
+    for i in range(6): p.path(f'M{40 + i * 24} {-14 - (i % 3)}L{52 + i * 24} 3M{44 + i * 24} {22 - i}L{54 + i * 24} 6', 'none', 1.5)
+    p.path('M-34 8L236 2', 'none', 3)
+    p.raw('</g>')
+    # the sheet, torn here and there
+    e = edge(x0, y0, x1, y1, r, 38, 3.4)
+    tears = [((300, y0), 15, 9), ((655, y0), 20, 8), ((x1, 214), 17, 10), ((x1, 452), 24, 9), ((520, y1), 17, 10), ((210, y1), 11, 7), ((x0, 168), 11, 8), ((x0, 540), 15, 8)]
+    out = []
+    for q, nx in zip(e, e[1:] + e[:1]):
+        out.append(q)
+        for (tx, ty), dp, wd in tears:
+            top, bot, lef, rig = ty == y0, ty == y1, tx == x0, tx == x1
+            if (top or bot) and abs(q[1] - ty) < 6 and abs(nx[1] - ty) < 6 and min(q[0], nx[0]) < tx <= max(q[0], nx[0]):
+                v = 1 if nx[0] > q[0] else -1
+                z = dp if top else -dp
+                out += [(tx - wd * v * .7, ty), (tx - 1, ty + z), (tx + 2 * v, ty + z * .8), (tx + wd * v * .6, ty)]
+            if (lef or rig) and abs(q[0] - tx) < 6 and abs(nx[0] - tx) < 6 and min(q[1], nx[1]) < ty <= max(q[1], nx[1]):
+                v = 1 if nx[1] > q[1] else -1
+                z = dp if lef else -dp
+                out += [(tx, ty - wd * v * .7), (tx + z, ty - 1), (tx + z * .8, ty + 2 * v), (tx, ty + wd * v * .6)]
+    # the upper right corner is folded down
+    F = 46
+    out = [q for q in out if not (q[0] > x1 - F - 4 and q[1] < y0 + F + 4)]
+    k = max(i for i, q in enumerate(out) if q[1] < y0 + 24 and q[0] < x1 - F and i < len(out) // 2) + 1
+    out[k:k] = [(x1 - F, y0 + 1), (x1 - 1, y0 + F)]
+    under(p, out, 10)
+    p.path(poly(out), '#dfc48c')
+    c = p.clip(poly(out))
+    p.raw(f'<g clip-path="url(#{c})">')
+    # folded once into twelve: every second field a tone off
+    fx, fy = (x0, 224, 433, 643, x1), (y0, 246, 425, y1)
+    for j in range(3):
+        for i in range(4):
+            if (i + j) % 2: p.path(poly([(fx[i], fy[j]), (fx[i + 1], fy[j]), (fx[i + 1], fy[j + 1]), (fx[i], fy[j + 1])]), '#e6cd98')
+    # its rim is darker, with old stains
+    p.path(f'M0 50H870V620H0Z' + 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in reversed(edge(x0 + 15, y0 + 15, x1 - 15, y1 - 15, r, 26, 5))) + 'Z', '#c9a368')
+    p.path(f'M0 50H870V620H0Z' + 'M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in reversed(edge(x0 + 6, y0 + 6, x1 - 6, y1 - 6, r, 20, 3))) + 'Z', '#a97c48')
+    # ---- the land: the wood's ground at the left, the fen's at the right, the water between
+    wood = curve([(20, 140), (110, 118), (230, 104), (360, 112), (424, 150), (430, 230), (418, 330), (438, 440), (430, 540), (330, 574), (180, 572), (60, 566), (24, 500), (20, 380)], 10)
+    p.path(poly(wood), '#c9bd80')
+    fen = curve([(476, 176), (560, 150), (680, 156), (790, 190), (838, 270), (836, 420), (820, 530), (700, 572), (560, 574), (474, 548), (466, 420), (456, 330), (462, 240)], 10)
+    p.path(poly(fen), '#c4bd92')
+    river = curve([(452, 60), (446, 110), (458, 150), (440, 200), (436, 262), (446, 330), (440, 400), (462, 460), (448, 530), (460, 612)], 12)
+    wide = lambda t: 8 + 6 * t
+    p.path(poly(band(river, lambda t: wide(t) + 2)), SEP)
+    p.path(poly(band(river, wide)), '#93b3a4')
+    for i in range(6, len(river) - 6, 9):
+        x, y = river[i]
+        p.path(f'M{x - 4} {y - 5}q3 5 0 10M{x + 4} {y + 2}q3 5 0 9', 'none', 1.3, '#5f8a80')
+    # ---- the road: out of the town, through the ten places
+    way = [(64, 336), (70, 372), at[0]]
+    road = curve(way, 12)
+    for (ax, ay), (bx, by) in zip(at, at[1:]):
+        for i in range(1, 31):
+            t = i / 30
+            q = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3
+            road.append((q[0] * ax + q[1] * (ax + 58) + q[2] * (bx - 58) + q[3] * bx, q[0] * ay + q[1] * (ay - 2) + q[2] * (by + 2) + q[3] * by))
+    # ---- where nothing may stand
+    def free(x, y, m=0, words=True):
+        for i, (a, b) in enumerate(at):
+            if math.hypot(x - a, y - b) < (63 if big(i) else 50) + m: return False
+            if words and abs(x - a) < 46 + m and b + 40 < y < b + 82 + m: return False
+        if any(math.hypot(x - a, y - b) < 13 + m for a, b in road[::3]): return False
+        if any(math.hypot(x - a, y - b) < 19 + m for a, b in river[::3]): return False
+        if 14 < x < 128 and 190 < y < 352 + m: return False
+        if math.hypot(x - 782, y - 134) < 50 + m: return False
+        return True
+    p.path(poly(road, False), 'none', 12, SEP)
+    p.path(poly(road, False), 'none', 8.6, '#f0dcae')
+    p.raw(f'<path d="{poly(road, False)}" fill="none" stroke="#b58f5c" stroke-width="1.6" stroke-dasharray="7 6"/>')
+    # ---- the things on it, from the back to the front
+    todo = []
+    def hill(x, y, w, h, snow=False):
+        def f():
+            d = f'M{x - w} {y}Q{x - w * .5} {y - h * .45} {x - w * .12} {y - h}Q{x + w * .1} {y - h * 1.04} {x + w * .3} {y - h * .66}Q{x + w * .6} {y - h * .3} {x + w} {y}Z'
+            p.solid(d, '#cdab74', '#a58353', '#e7cf98', 1.7, w * .3, 2, line=SEP)
+            if snow: p.path(f'M{x - w * .12} {y - h}L{x - w * .3} {y - h * .68}L{x - w * .12} {y - h * .76}L{x} {y - h * .62}L{x + w * .12} {y - h * .74}L{x + w * .26} {y - h * .7}Q{x + w * .08} {y - h * 1.04} {x - w * .12} {y - h}Z', '#f6ead0', 1.4, SEP)
+            for q in (.2, .42, .62): p.path(f'M{x - w * q} {y - 3}L{x - w * q * .75} {y - h * (.6 - q * .5)}', 'none', 1.1, SEP)
+        todo.append((y, f))
+    def pine(x, y, s):
+        dark = r.random() < .45
+        def f():
+            p.oval(x - 2, y, s * .42, s * .11, '#9a8a55')
+            p.path(f'M{x} {y}V{y - s * .3}', 'none', 3, SEPT)
+            m, d = ('#90a068', '#748557') if dark else ('#a2ae70', '#83935c')
+            t = ''.join(('M' if i == 0 else 'L') + f'{x + a * s:.1f} {y - b * s:.1f}' for i, (a, b) in enumerate(((0, 1.05), (.2, .7), (.12, .7), (.3, .42), (.18, .42), (.38, .14), (-.38, .14), (-.18, .42), (-.3, .42), (-.12, .7), (-.2, .7)))) + 'Z'
+            p.solid(t, m, d, None, 1.35, s * .13, line=SEPT)
+        todo.append((y, f))
+    def oak(x, y, s):
+        def f():
+            p.oval(x - 2, y, s * .4, s * .11, '#9a8a55')
+            p.path(f'M{x} {y}V{y - s * .4}', 'none', 3.4, SEPT)
+            t = f'M{x - s * .34} {y - s * .3}a{s * .2} {s * .2} 0 0 1 0 {-s * .34}a{s * .24} {s * .24} 0 0 1 {s * .34} {-s * .26}a{s * .24} {s * .24} 0 0 1 {s * .34} {s * .26}a{s * .2} {s * .2} 0 0 1 0 {s * .34}Z'
+            p.solid(t, '#acb371', '#8a975e', None, 1.35, s * .14, line=SEPT)
+            p.path(f'M{x - s * .1} {y - s * .52}q{s * .1} {s * .1} {s * .2} 0', 'none', 1.1, SEPT)
+        todo.append((y, f))
+    def reed(x, y, s):
+        n = r.randint(3, 5)
+        k = [(r.uniform(-.34, .34), r.uniform(.65, 1.1), r.random() < .5) for _ in range(n)]
+        def f():
+            for a, b, head_ in k:
+                X, Y = x + a * s * 1.3, y - b * s
+                p.path(f'M{x + a * s * .5} {y}Q{x + a * s * .6} {y - b * s * .6} {X} {Y}', 'none', 1.6, '#7c8654')
+                if head_: p.path(f'M{X} {Y}l{a * 2} -6', 'none', 3.8, '#84603f')
+            p.path(f'M{x - s * .4} {y + 1}h{s * .8}', 'none', 1.3, SEPL)
+        todo.append((y, f))
+    def pool(x, y, w, eyes=False):
+        def f():
+            h = w * .3
+            p.path(f'M{x - w} {y}Q{x - w * .8} {y - h * 1.2} {x - w * .1} {y - h}Q{x + w * .7} {y - h * 1.2} {x + w} {y - h * .1}Q{x + w * .8} {y + h * 1.1} {x + w * .1} {y + h * .9}Q{x - w * .7} {y + h * 1.2} {x - w} {y}Z', '#8fae9e', 1.7, SEP)
+            p.path(f'M{x - w * .5} {y + h * .4}h{w * .5}M{x + w * .1} {y - h * .3}h{w * .5}', 'none', 1.3, '#5f8a80')
+            if eyes:
+                p.solid(f'M{x - 15} {y + 3}Q{x - 16} {y - 13} {x - 7} {y - 13}Q{x} {y - 13} {x} {y - 6}Q{x} {y - 13} {x + 7} {y - 13}Q{x + 16} {y - 13} {x + 15} {y + 3}Z', '#7d6f96', '#574a70', None, 1.6, 2.4, line=SEP)
+                for q in (-7, 7):
+                    p.oval(x + q, y - 6, 4.4, 4.4, '#f6e9a8', 1.3, SEP)
+                    p.oval(x + q - 1, y - 5.4, 1.8, 2, SEP)
+        todo.append((y - 30, f))
+    def dead(x, y, s):
+        def f():
+            p.path(f'M{x} {y}Q{x - 2} {y - s * .5} {x + 2} {y - s}M{x} {y - s * .45}Q{x + s * .2} {y - s * .6} {x + s * .34} {y - s * .9}M{x - 1} {y - s * .6}Q{x - s * .2} {y - s * .7} {x - s * .3} {y - s * .95}M{x + s * .22} {y - s * .68}l{s * .2} {-s * .04}', 'none', 2.8, SEPT)
+            p.path(f'M{x - s * .16} {y}h{s * .34}', 'none', 1.5, SEP)
+        todo.append((y, f))
+    for x, y, w, h, z in ((96, 142, 50, 36, 0), (162, 126, 52, 42, 1), (236, 136, 58, 48, 1), (312, 128, 50, 40, 1), (380, 142, 46, 34, 0), (520, 130, 44, 28, 0), (584, 142, 50, 32, 0), (662, 128, 40, 24, 0)): hill(x, y, w, h, z)
+    POOLS = ((512, 186, 25, 0), (557, 176, 0, 0), (522, 560, 38, 0), (636, 552, 48, 1), (750, 558, 38, 0), (704, 178, 26, 0), (800, 396, 28, 0), (631, 470, 25, 0), (708, 252, 0, 0))
+    for x, y, w, e_ in POOLS:
+        if w: pool(x, y, w, e_)
+    # trees where there is room
+    spots = []
+    for _ in range(5200):
+        x, y = r.uniform(34, 424), r.uniform(150, 582)
+        if not free(x, y - 6, 3) or not free(x, y - 18, 0): continue
+        if y < 162 and r.random() < .5: continue
+        if any(math.hypot((x - a) * 1.0, (y - b) * 1.7) < 17.5 for a, b in spots): continue
+        spots.append((x, y))
+        (pine if r.random() < .78 else oak)(x, y, r.uniform(24, 33))
+    n = 0
+    for _ in range(3000):
+        x, y = r.uniform(476, 834), r.uniform(168, 584)
+        if not free(x, y - 6, 2) or not free(x, y - 18, 0): continue
+        if any(w and abs(x - a) < w + 7 and -w * .4 - 3 < y - b < w * .4 + 38 for a, b, w, _ in POOLS): continue
+        if any(math.hypot((x - a), (y - b) * 1.4) < 26 for a, b in spots): continue
+        spots.append((x, y))
+        n += 1
+        if n % 9 == 0: dead(x, y, r.uniform(26, 36))
+        else: reed(x, y, r.uniform(15, 22))
+    # the town: four roofs and a tower behind a wall
+    def town():
+        def house(x, y, w, h, c, d):
+            p.solid(f'M{x} {y}V{y - h}H{x + w}V{y}Z', '#f0dcae', '#c7a672', None, 1.6, w * .2, line=SEP)
+            p.solid(f'M{x - 3} {y - h}L{x + w * .5} {y - h - w * .62}L{x + w + 3} {y - h}Z', c, d, None, 1.6, w * .16, line=SEP)
+            p.path(f'M{x + w * .36} {y}v{-h * .5}h{w * .28}v{h * .5}Z', SEP)
+        p.oval(66, 326, 50, 12, '#b9ab6c')
+        p.solid('M60 300V232H80V300Z', '#e4cb96', '#b18f61', None, 1.6, 5, line=SEP)
+        p.solid('M55 232L70 200L85 232Z', '#6b7fa0', '#48597c', None, 1.6, 4, line=SEP)
+        p.path('M70 200V190', 'none', 1.8, SEP)
+        p.path('M70 190L84 194L70 199Z', '#b5483a', 1.4, SEP)
+        p.path('M67 252h6v9h-6Z', SEP)
+        house(34, 306, 24, 22, '#c0604a', '#8c3f3a')
+        house(84, 306, 24, 20, '#c0604a', '#8c3f3a')
+        house(52, 318, 26, 20, '#c98a4c', '#94603a')
+        p.solid('M22 330V312H30V317H38V312H46V317H54V330ZM78 330V317H86V312H94V317H102V312H110V330Z', '#d9c294', '#a68a60', None, 1.6, 3, line=SEP)
+    todo.append((331, town))
+    # the bridge: some of its planks are gone
+    def bridge():
+        q = min(range(len(road)), key=lambda i: min(math.hypot(road[i][0] - a, road[i][1] - b) for a, b in river))
+        (ax, ay), (bx, by) = road[q - 5], road[min(len(road) - 1, q + 5)]
+        g = math.degrees(math.atan2(by - ay, bx - ax))
+        x, y = road[q]
+        p.raw(f'<g transform="translate({x:.1f} {y:.1f}) rotate({g:.1f})">')
+        p.path('M-27 -9H27V9H-27Z', '#93b3a4')
+        for i, X in enumerate(range(-26, 24, 7)):
+            if i in (3, 5): continue
+            a = {2: 9, 4: -14}.get(i, 0)
+            p.solid(f'M{X} -9H{X + 5.5}V9H{X}Z', '#b98552', '#7f5535', None, 1.4, 1.6, tr=f'rotate({a} {X} 0)', line=SEP)
+        for v in (-10, 10):
+            p.path(f'M-28 {v}H{-4 if v < 0 else 28}' + (f'M8 {v}H28' if v < 0 else ''), 'none', 3.4, SEP)
+            for X in (-28, 28): p.oval(X, v, 3, 3, '#d9b77e', 1.5, SEP)
+        p.raw('</g>')
+    todo.append((9000, bridge))
+    for _, f in sorted(todo, key=lambda q: q[0]): f()
+    # ---- the ten places, empty
+    for i, (x, y) in enumerate(at):
+        R = 44 if big(i) else 33
+        if big(i):
+            p.path(poly([(x + (R + (8 if k % 2 == 0 else 1)) * math.cos(math.pi * (k + .5) / 22), y + (R + (8 if k % 2 == 0 else 1)) * math.sin(math.pi * (k + .5) / 22)) for k in range(44)]), '#b5593f', 1.8, SEP)
+        p.oval(x, y, R, R, '#e9d3a0', 2.4, SEP)
+        p.oval(x, y, R - 5, R - 5, '#f3e2b8', 1.3, SEPL)
+    # ---- a compass rose
+    x, y = 782, 134
+    p.oval(x, y, 33, 33, 'none', 1.8, SEP)
+    p.oval(x, y, 28, 28, '#ead5a2', 1.2, SEP)
+    for k in range(16): p.path(f'M{x + 28 * math.cos(math.pi * k / 8):.1f} {y + 28 * math.sin(math.pi * k / 8):.1f}L{x + 33 * math.cos(math.pi * k / 8):.1f} {y + 33 * math.sin(math.pi * k / 8):.1f}', 'none', 1.3, SEP)
+    for a, L, w in [(45 + 90 * k, 24, 6) for k in range(4)] + [(90 * k, 41, 8) for k in range(4)]:
+        T, A, B = turn(L, 0, a), turn(w, 0, a - 45), turn(w, 0, a + 45)
+        p.path(f'M{x} {y}L{x + A[0]:.1f} {y + A[1]:.1f}L{x + T[0]:.1f} {y + T[1]:.1f}Z', '#b5593f' if a == 270 else '#f3e2b8', 1.4, SEP)
+        p.path(f'M{x} {y}L{x + B[0]:.1f} {y + B[1]:.1f}L{x + T[0]:.1f} {y + T[1]:.1f}Z', '#7e3a30' if a == 270 else SEPL, 1.4, SEP)
+    # ---- the folds, over all of it
+    for X in fx[1:4]:
+        p.path(f'M{X} 60V612', 'none', 1.8, '#b08d5a', .8)
+        p.path(f'M{X + 2} 60V612', 'none', 1.4, '#f3e2b8', .8)
+    for Y in fy[1:3]:
+        p.path(f'M8 {Y}H860', 'none', 1.8, '#b08d5a', .8)
+        p.path(f'M8 {Y - 2}H860', 'none', 1.4, '#f3e2b8', .8)
+    p.raw('</g>')
+    p.path(poly(out), 'none', 3.2)
+    p.path(poly([(x1 - F, y0 + 1), (x1 - F - 7, y0 + F + 7), (x1 - 1, y0 + F)]), '#8a6238', op=.75)
+    p.solid(f'M{x1 - F} {y0 + 1}L{x1 - F + 3} {y0 + F - 3}L{x1 - 1} {y0 + F}Z', '#ecd7a6', '#b8925a', None, 3, 5)
+
+
+# ---------------------------------------------------------------- the ten heads
+# where the head ends, on the picture 800 high; round ones are taken whole, all look left
+CUT = {
+    'mossling': None,
+    'bramble_bandit': [(90, 0), (540, 0), (596, 200), (596, 262), (560, 306), (480, 350), (450, 352), (432, 396), (408, 384), (365, 412), (338, 384), (300, 408), (284, 376), (240, 376), (232, 392), (203, 388), (208, 344), (130, 345), (90, 250)],
+    'thornback_boar': [(676, 236), (700, 118), (748, 178), (784, 92), (812, 164), (842, 96), (872, 190), (960, 180), (1190, 180), (1190, 700), (870, 700), (860, 668), (802, 664), (820, 612), (742, 582), (786, 545), (718, 492), (766, 465), (724, 398), (742, 340), (690, 322), (716, 270)],
+    'mire_toad': [(525, 0), (1010, 0), (1010, 370), (1140, 370), (1140, 620), (960, 620), (880, 598), (800, 596), (716, 580), (640, 548), (584, 500), (560, 440), (520, 350), (508, 250), (530, 190)],
+    'bog_lurker': [(1398, 0), (2373, 0), (2373, 700), (1560, 700), (1530, 610), (1484, 560), (1440, 500), (1385, 470), (1350, 420), (1332, 330), (1348, 250), (1400, 190)],
+    'sunken_revenant': [(0, 0), (950, 0), (950, 250), (908, 284), (830, 296), (752, 290), (704, 332), (640, 374), (590, 350), (540, 420), (490, 352), (440, 376), (384, 326), (330, 296), (290, 310), (200, 330), (80, 326), (20, 292), (0, 240)],
+    'bogmother': [(0, 0), (720, 0), (720, 540), (640, 612), (560, 668), (470, 702), (360, 716), (240, 702), (130, 652), (50, 560), (0, 460)],
+    'thornheart': [(170, 0), (580, 0), (560, 150), (554, 190), (548, 214), (526, 232), (534, 253), (492, 261), (502, 296), (474, 302), (470, 338), (430, 322), (404, 370), (378, 340), (352, 372), (334, 334), (322, 342), (306, 320), (274, 334), (273, 294), (250, 304), (257, 272), (212, 271), (206, 240), (199, 214), (186, 200), (170, 150)],
+}
+
+
+def head(name):
+    """400 x 400 with a line round it."""
+    if name in ('sprout', 'tadpole'):
+        p = Pen(200, 200)
+        if name == 'sprout': sprout(p, 99, 188, 176, 0, oval=False, wide=5.6)
+        else: tadpole(p, 108, 172, 138, 0, oval=False, wide=5.6, short=True)
+        im = shoot(p.svg(), 200, 200, Z, True)
+        im = im.crop(im.getbbox())
+        k = min(796 / im.width, 796 / im.height)
+        im = im.resize((round(im.width * k / 2), round(im.height * k / 2)), Image.LANCZOS)
+    else:
+        im = Image.open(FROM / f'foe_{name}.webp').convert('RGBA')
+        if CUT[name]:
+            m = Image.new('L', (im.width * 2, im.height * 2))
+            ImageDraw.Draw(m).polygon([(x * 2, y * 2) for x, y in CUT[name]], fill=255)
+            im.putalpha(ImageChops.multiply(im.getchannel('A'), m.resize(im.size, Image.LANCZOS)))
+        # a long snout and two wide shoulders are drawn in, or nothing of the face is left at 32 px
+        for a, b, q in {'bog_lurker': [(1760, 2230, .5)], 'sunken_revenant': [(690, 950, .5), (0, 350, .4)]}.get(name, []):
+            mid = im.crop((a, 0, b, 800)).resize((round((b - a) * q), 800), Image.LANCZOS)
+            on = Image.new('RGBA', (im.width - (b - a) + mid.width, 800))
+            for part, x in ((im.crop((0, 0, a, 800)), 0), (mid, a), (im.crop((b, 0, im.width, 800)), a + mid.width)):
+                if part.width: on.paste(part, (x, 0))
+            im = on
+        im = im.crop(im.getbbox())
+        k = 2 * 376 / max(im.size)
+        im = rim(im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS), 16)
+        im = im.crop(im.getbbox())
+        im = im.resize((round(im.width / 2), round(im.height / 2)), Image.LANCZOS)
+        if name not in ('mossling', 'thornheart'): im = im.transpose(Image.FLIP_LEFT_RIGHT)
+    on = Image.new('RGBA', (400, 400))
+    on.paste(im, ((400 - im.width) // 2, (400 - im.height) // 2))
+    return on
+
+
+# ---------------------------------------------------------------- made into files
+CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger') for n in (1, 2)}
+CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
+                                                        ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'))})
+FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother')
+PAGES = {'bg_road_shop': shop_table, 'bg_road_map': map_table}
+
+
+def shoot(svg, w, h, scale, clear=False):
+    """The drawing as a picture, `scale` pixels to one of the screen's."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as t:
+        page, out = Path(t) / 'p.html', Path(t) / 'p.png'
+        page.write_text('<!doctype html><meta charset="utf-8"><style>*{margin:0}body{overflow:hidden}svg{display:block}</style>' + svg, encoding='utf-8')
+        # a window has a least width, so the small ones are cut out of a bigger one
+        subprocess.run([EDGE, '--headless=new', '--disable-gpu', '--no-first-run', '--hide-scrollbars', '--allow-file-access-from-files', f'--user-data-dir={t}/u',
+                        f'--force-device-scale-factor={scale}', f'--window-size={max(w, 600)},{max(h, 400)}']
+                       + (['--default-background-color=00000000'] if clear else []) + [f'--screenshot={out}', page.as_uri()],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
+        return Image.open(out).convert('RGBA').crop((0, 0, w * scale, h * scale))
+
+
+def make(key):
+    if key in CARDS:
+        f, w, h = CARDS[key]
+        p = Pen(w, h)
+        globals()[f](p)
+        im = shoot(p.svg(), w, h, Z).resize((w * 2, h * 2), Image.LANCZOS).convert('RGB')
+    elif key.startswith('ui_foe_'): im = head(FOES[int(key.rsplit('_', 1)[1]) - 1])
+    else:
+        p = Pen(1280, 720)
+        PAGES[key](p)
+        im = shoot(p.svg(), 1280, 720, 2).convert('RGB')
+    im.save(OUT / f'{key}@2x.webp', quality=92, method=5)
+    return key
+
+
+def take(folder):
+    """The inked pictures small enough to be kept with the script."""
+    FROM.mkdir(exist_ok=True)
+    f = Path(folder)
+    for n in sorted([*f.glob('hero_*.png'), *f.glob('foe_*.png'), *f.glob('block_*_1.png')]):
+        im = Image.open(n).convert('RGBA')
+        im = im.resize((round(im.width * 800 / im.height), 800), Image.LANCZOS) if im.height > 800 else im
+        im.save(FROM / (n.stem + '.webp'), quality=94, method=5)
+        if n.stem == 'hero_ram_hook':
+            # and once with the handle alone: his long chain is drawn here
+            m = Image.new('L', im.size, 255)
+            ImageDraw.Draw(m).polygon([(x / 2 + 380, y / 2 + 280) for x, y in ((240, 215), (262, 150), (300, 145), (672, 0), (672, 880), (300, 880), (275, 500), (275, 330))], fill=0)
+            im.putalpha(ImageChops.multiply(im.getchannel('A'), m))
+            im.save(FROM / 'hero_ram_bare.webp', quality=94, method=5)
+
+
+def main():
+    a = sys.argv[1:]
+    if a[:1] == ['take']: return take(a[1])
+    keys = [*CARDS, *[f'ui_foe_{i + 1}' for i in range(10)], *PAGES]
+    if a: keys = [k for k in keys if any(k == q or (q not in keys and k.startswith(q)) for q in a)]
+    with ProcessPoolExecutor(6) as pool:
+        for k in pool.map(make, keys): print(k)
+
+
+if __name__ == '__main__':
+    main()
