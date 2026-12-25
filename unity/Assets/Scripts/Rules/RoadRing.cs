@@ -133,6 +133,8 @@ namespace Drakepg.Rules
             if (!Around) return 0;
             if (breaks && Closing != null && !Closing.Down && !Closing.Struck && Breaks(Closing, size) && Closing.X - Closing.Wide - Line <= reach) return Closing.Turn;
             var all = Within(reach);
+            // (What goes straight out strikes nobody who rolls past; arrows follow him.)
+            if (wide > 0) all.RemoveAll(f => f.Rolls > 0);
             // Nobody so near: to the first one who comes.
             if (all.Count == 0) return Nearest(Line, Sight)?.Turn ?? h.Turn;
             double Most(double turn, out double mid)
@@ -141,8 +143,7 @@ namespace Drakepg.Rules
                 mid = 0;
                 foreach (var f in all)
                 {
-                    // (Whoever rolls is out of a lane before anything that runs down it is there.)
-                    if (f.doomed || wide > 0 && f.Rolls > 0 || !(wide < 0 ? OnSide(f, turn, -wide) : Along(f, turn, wide))) continue;
+                    if (f.doomed || !(wide < 0 ? OnSide(f, turn, -wide) : Along(f, turn, wide))) continue;
                     // The big ones first, and the nearer the better.
                     double much = (f.Of.HeavyEvery > 0 ? 5 : f.Of.Small ? 1 : 2) * (1.2 - .4 * (f.X - Line) / RingSight);
                     sum += much;

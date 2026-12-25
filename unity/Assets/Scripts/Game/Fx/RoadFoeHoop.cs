@@ -108,7 +108,9 @@ namespace Drakepg
             if ((dusty += go) > 58)
             {
                 dusty = 0;
-                if (Of.InRing && RoadStage.Water(Of.Gx, Of.Gz) > .3f) Puff(0, 4); else fx.Dust(Feet.x - 46 * broad * mirrored, Feet.y, 4);
+                float behind = Feet.x - 46 * broad * mirrored;
+                if (Of.InRing && RoadStage.Water(Of.Gx, Of.Gz) > .3f) fx.Splash(behind, RoadStage.Surface(Of.Gx, Of.Gz), 5);
+                else fx.Dust(behind, Feet.y, 4);
             }
         }
 

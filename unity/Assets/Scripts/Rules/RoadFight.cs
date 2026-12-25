@@ -1121,7 +1121,7 @@ namespace Drakepg.Rules
                 double x = up?.X ?? 0, turn = up?.Turn ?? 0;
                 if (up != null) { var to = Down(up, size); if (Around) Place(up, to.x, to.z); else up.X = to.x; }
                 // (An arrow flies and Ram runs; ice, rod and hook strike at once.)
-                Bangs(hit, size, h.Kind == Bow || h.Kind == Ram || h.Kind == Frost, h.Kind == Frost || h.Kind == Ram && h.Arm == 1 ? 0 : .2);
+                Bangs(hit, size, h.Kind == Bow || h.Kind == Ram || h.Kind == Frost, h.Kind == Bow ? .2 : h.Kind == Ram && !Other(h, size) ? .1 : 0);
                 if (up != null) { up.X = x; up.Turn = turn; }
             }
             foreach (var f in hit) ids.Add(f.Id);
