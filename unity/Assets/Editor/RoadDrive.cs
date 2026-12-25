@@ -19,7 +19,7 @@ namespace Drakepg.EditorTools
         static bool active;
 
         /// <summary>
-        /// `hand`: 0 nobody, 1 the first piece at once, 2 waits for threes, 3 spends pairs. `every`: seconds between presses.
+        /// `hand`: 0 nobody, 1 the first piece at once, 2 waits for threes, 3 spends pairs, 4 keeps whoever breaks a ring for the moment it is gold. `every`: seconds between presses.
         /// `at`: the seconds at which a picture is taken; `moments`: also one of every hero's one, two and three, the
         /// giant. The end is always kept: "over" right after the last blow, "end" the board. `until`: stop there. `point`: rest the pointer on this place of the row. `real`: no
         /// pictures, real time, and Status says how long the frames took. `start`: what he has won before (null: the first day); it
@@ -39,7 +39,7 @@ namespace Drakepg.EditorTools
         /// <summary>
         /// The movement of one thing, picture by picture: `what` are names like "h6_0" (hero of mask 6 strikes by himself),
         /// "h1_3" (mask 1's three), "f4_Blow" (monster 4 strikes), "ring1" (its ring closes), "fall0_1" (monster 0 falls by mask 1, -1
-        /// nobody's), "sent", "pop", and a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt". Each comes once as a sheet of 5 by 4 small pictures,
+        /// nobody's), "sent", "pop", a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt", a Boar's "spiked", "bowl" and "shed", a Revenant's "wrong". Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
         public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null, int wide = 480)
@@ -280,7 +280,7 @@ namespace Drakepg.EditorTools
                 while (GameRoot.I.Screen != s) yield return wait;
                 var f = s.Fight;
                 float next = 1.2f;
-                int sent = 0, bursts = 0;
+                int sent = 0, bursts = 0, bowled = 0;
                 var last = new Dictionary<int, RoadAct>();
                 var fed = new Dictionary<int, int>();
                 while (f.Time < until && what.Count + (now != null ? 1 : 0) > 0)
@@ -307,9 +307,17 @@ namespace Drakepg.EditorTools
                             if (u.Doing != RoadAct.None && was != u.Doing) Start((u.Big ? "ring" : "f") + u.Kind + (u.Big ? "" : "_" + u.Doing));
                             if (u.Down && was != (RoadAct)99) { Start("fall" + u.Kind + "_" + (s.LastBy.TryGetValue(u.Id, out int by) ? by : -1)); }
                             last[u.Id] = u.Down ? (RoadAct)99 : u.Doing;
+                            if (f.Bowled > bowled) { bowled = f.Bowled; Start("bowl"); }
                             if (f.Sent > sent) { sent = f.Sent; Start("sent"); }
-                            if (u.Of.Gulps <= 0) continue;
                             fed.TryGetValue(u.Id, out int had);
+                            if (u.Of.Spikes > 0)
+                            {
+                                if (had == 0 && u.Spiked > 0) Start("spiked");
+                                else if (had > 0 && u.Spiked == 0) Start("shed");
+                                fed[u.Id] = u.Spiked;
+                            }
+                            if (u.Wrong > 0) Start("wrong");
+                            if (u.Of.Gulps <= 0) continue;
                             if (f.Bursts > bursts) { bursts = f.Bursts; Start("burst"); }
                             else if (had > 0 && u.Belly == 0) Start(u.Down ? "spilt" : "spat");
                             if (u.Crammed && had < u.Belly) Start("full");
@@ -404,6 +412,21 @@ namespace Drakepg.EditorTools
             double left = c == null ? 9 : c.Wind * (1 - c.Gather);
             int crowd = 0;
             foreach (var e in f.Foes) if (!e.Down && e.X - f.Heroes[0].X < 620) crowd++;
+            // The hand that turns their tricks against them: whoever breaks a ring is kept for the moment it is gold.
+            if (hand == 4)
+            {
+                int breaks = -1, other = -1, had = 0;
+                for (int i = 0; i < f.Row.Count; i++)
+                {
+                    int kind = f.Heroes[f.Row[i].Seat].Kind;
+                    if (f.Row[i].Round) continue;
+                    if (kind != 0 && kind != 5 && kind != 8) { if (other < 0) other = i; continue; }
+                    had++;
+                    if (breaks < 0 && (c == null || !c.Of.Boss || f.PieceAt(i).size == 3)) breaks = i;
+                }
+                if (c != null) return left < .42 ? breaks : -1;
+                return other >= 0 ? other : had > 3 || f.Row.Count >= 9 ? breaks >= 0 ? breaks : 0 : -1;
+            }
             for (int i = 0; i < f.Row.Count; i++)
             {
                 int kind = f.Heroes[f.Row[i].Seat].Kind, size = f.PieceAt(i).size;

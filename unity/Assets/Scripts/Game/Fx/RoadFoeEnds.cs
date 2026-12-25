@@ -23,7 +23,10 @@ namespace Drakepg
             if (Of.Of.Boss) GoOver();
             else if (bursting) Pop();
             else if (slid && by == Frost) SlipOut();
-            else if (frost > .2f || by == Frost && size > 0) Shatter();
+            else if (frost > .2f) Shatter();
+            // By one of its own (RoadFoeHelmet.cs, RoadFoeSpikes.cs).
+            else if (Swept) Fling(1.1f, new Vector2(sweptTo * Random.Range(420f, 980f), -Random.Range(420f, 900f)));
+            else if (by == Frost && size > 0) Shatter();
             else if (by == Fire && size > 0 && size < RoadFight.Round && small && bursts) Burst();
             else if (by == Fire && size > 0 && (!small || bursts)) { fx.Blast(this); Burn(); }
             else if (by == Fire) Burn();
@@ -483,6 +486,8 @@ namespace Drakepg
             {
                 // What sticks in it is not its own, and neither is the pivot its picture hangs on while it flies.
                 fx.Unstick(this);
+                Leave();
+                stuck?.Clear();
                 DropFull();
                 var art = Fig.ArtRoot;
                 if (art != null && art.parent != Fig.transform) art.SetParent(Fig.transform, false);

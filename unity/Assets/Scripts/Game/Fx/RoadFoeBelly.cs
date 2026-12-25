@@ -122,6 +122,7 @@ namespace Drakepg
         public void ComeOut(Vector2 from)
         {
             if (!Made) return;
+            Leave();
             Inside = false;
             outs = true;
             outFrom = from;

@@ -162,7 +162,7 @@ namespace Drakepg
             step = walking = time = load = hit = recoil = untilPaint = 0;
             contact = .42f;
             magic = false;
-            Tongue = 1;
+            Tongue = Nod = 1;
         }
 
         public void Dispose()
@@ -266,6 +266,8 @@ namespace Drakepg
 
         /// <summary>How much of its drawn tongue shows (the road's Toad has a long one out: 0).</summary>
         public float Tongue = 1;
+        /// <summary>Which way its head looks: 1 as it was painted, -1 the other way round, in between it turns like a card.</summary>
+        public float Nod = 1;
         enum Joint { Body, Head, Jaw, Wing, Weapon, Elbow, Arm, Claw, Tail, Flame, Lid, Tongue, Plume, Eye }
         sealed class Part
         {
@@ -509,6 +511,7 @@ namespace Drakepg
                 switch (p.Joint)
                 {
                     case Joint.Head:
+                        scale = Nod;
                         angle -= 1.4f*beat + recoil*6;
                         break;
                     case Joint.Wing:

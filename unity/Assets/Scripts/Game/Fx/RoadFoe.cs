@@ -104,6 +104,8 @@ namespace Drakepg
         public void Step(float dt, bool seen)
         {
             if (!Made) return;
+            // (Whoever sticks on a Boar goes with its body: that one steps him, RoadFoeSpikes.cs.)
+            if (on != null) return;
             if (Of.Eaten != null) { StepEaten(dt); return; }
             StepBelly(dt);
             // In ice nothing of it moves, and it is as blue as the ice.
@@ -159,6 +161,7 @@ namespace Drakepg
                 crouch += (boss ? .05f : .07f) * raise + (boss ? .06f * hit : 0);
             }
             else if (!Of.Walking && Of.Air <= 0) angle += Mathf.Sin(time * 2.1f + Of.Id * 1.7f) * 2.4f * (1 - walk);
+            StepWrong(dt, ref x, ref angle, ref up, ref crouch, ref grow, ref raise, ref hit);
 
             Lift = (float)Of.High;
             if (Of.Rolls > 0)
@@ -248,6 +251,8 @@ namespace Drakepg
                 // As deep in the picture as the ground it is over, not as the water it lies in.
                 Fig.Order = Design.Depth(floor - wet * RoadStage.WaterLow);
             }
+            // What it does to its own is to be seen: before everybody else, as long as it lasts.
+            if (Of.Wrong > 0) Fig.Order = Design.Depth(floor + 90);
             Tall = Fig.TopY;
             // A mirrored one's own turn goes the other way round. In the air it turns about its middle, and about the same point until it has landed.
             float own = small ? angle : -angle, pivot = Tall * .48f * (slid ? 1 : Mathf.Clamp01(Mathf.Max(Lift, landing > 0 ? landHigh : 0) / 40)), rad = own * Mathf.Deg2Rad;
@@ -255,7 +260,9 @@ namespace Drakepg
             art.localPosition = new Vector3(pivot * Mathf.Sin(rad), up + Lift + pivot * (1 - Mathf.Cos(rad)), 0) / (Design.PixelsPerUnit * Fig.transform.localScale.y);
             art.localRotation = Quaternion.Euler(0, 0, own);
             grow += .05f * lit;
-            art.localScale = new Vector3(grow * (1 + crouch * .7f), grow * (1 - crouch), 1);
+            art.localScale = new Vector3(About * grow * (1 + crouch * .7f), grow * (1 - crouch), 1);
+            shown = angle;
+            StepStuck(dt);
             if (!seen) return;
             // In ice it does not breathe either, once its last step and the shudder of a blow have run out.
             if (Of.Ice <= 0 || frost < 1 || hurt > 0 || shook) Fig.Monster?.Pose(dt, travel, Tall, raise, hit, hurt, false);

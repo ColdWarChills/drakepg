@@ -132,9 +132,9 @@ namespace Drakepg.Rules
 
         void Horns(RoadUnit h, RoadUnit f)
         {
-            bool closes = f == Closing && !f.Struck && Breaks(f, h.Size);
+            bool closes = Closes(f, h.Size);
             Hurt(f, h.Might * RamHits[h.Size - 1], h.Seat, h.Size);
-            if (closes) Break(f, h.Seat);
+            if (closes) Break(f, h.Seat, h.Size);
             else if (!f.Down && !f.Of.Boss) Throw(f, .5, 80 + 40 * Math.Min(3, h.Size));
             else if (f.Down && f.Of.Small) Fling(h, f);
         }
@@ -199,9 +199,9 @@ namespace Drakepg.Rules
         {
             foreach (var f in Within(Gets(Frost, size)))
             {
-                bool closes = f == Closing && !f.Struck && Breaks(f, size);
+                bool closes = Closes(f, size);
                 Hurt(f, h.Might * IceHits[size - 1], h.Seat, size);
-                if (closes) Break(f, h.Seat);
+                if (closes) Break(f, h.Seat, size);
                 // Whoever still draws back is a giant, and it was not enough for him. One whose blow has fallen already stands still like the others.
                 if (f.Down || f.Big && !f.Struck || f.Rolls > 0) continue;
                 f.Doing = RoadAct.None;
@@ -317,9 +317,9 @@ namespace Drakepg.Rules
                 if (next == null) return false;
                 s.hit.Add(next.Id);
                 s.left--;
-                bool closes = next == Closing && !next.Struck && Breaks(next, s.Size);
+                bool closes = Closes(next, s.Size);
                 Hurt(next, s.Power, s.By, s.Size);
-                if (closes) Break(next, s.By);
+                if (closes) Break(next, s.By, s.Size);
                 Nail(next, s.By, s.Size);
                 Sticks(next, s.By, s.Size);
             }

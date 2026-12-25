@@ -54,7 +54,13 @@ namespace Drakepg.Rules
         Quake, Second, Skin, Sap, Toppled, Nailed,
         /// <summary>The Toad's trick (RoadToad.cs). Its tongue (Who's) has the small one with the id Amount; that one is in its belly now, Size of them; it bursts
         /// with Size in it, Amount px far; one of them (Who) flies out at the three, or comes out alive as it falls (Amount: the Toad's id; Size: which of them).</summary>
-        Licked, Gulped, Burst, Spat, Spilt
+        Licked, Gulped, Burst, Spat, Spilt,
+        /// <summary>The Boar (RoadBoar.cs): the small one with the id Amount sticks on the spikes of Who (Size: so many are on it now); where the ball of Who and Size
+        /// small ones comes to lie at X it flies apart, Amount px round it.</summary>
+        Spiked, Strewn,
+        /// <summary>The Revenant (RoadHelmet.cs): the helmet of Who sits back to front; its blow comes down on its own, Size of them, Amount px behind it. Who is knocked
+        /// away by one of its own, Amount (what fells it comes right after).</summary>
+        Wrong, Blunder, Swept
     }
 
     public readonly struct RoadEvent
@@ -636,6 +642,7 @@ namespace Drakepg.Rules
             foreach (var h in Heroes) StepHero(h, dt);
             StepArms(dt);
             for (int i = 0; i < Foes.Count; i++) StepFoe(Foes[i], dt);
+            StepBoars();
             StepShots(dt);
             StepFlames(dt);
             StepPops();
@@ -1084,7 +1091,7 @@ namespace Drakepg.Rules
                 }
                 for (int i = 0; i < hit.Count; i++) hit[i].meant = were[i];
             }
-            if (size >= 3 && (h.Kind != Stone || h.Arm == 1 && size < Round)) Bangs(hit);
+            if (h.Kind != Stone || h.Arm == 1 && size < Round) Bangs(hit, size);
             foreach (var f in hit) ids.Add(f.Id);
             return ids;
         }
@@ -1094,6 +1101,15 @@ namespace Drakepg.Rules
 
         /// <summary>A block this big, of one who can, breaks its ring. Once: of two arrows that land together the second finds it broken.</summary>
         static bool Breaks(RoadUnit f, int size) => f.Big && (!f.Of.Boss || size >= 3);
+
+        /// <summary>This blow breaks its ring: asked right before it is dealt.</summary>
+        bool Closes(RoadUnit f, int size)
+        {
+            if (f != Closing || f.Struck || !Breaks(f, size)) return false;
+            // Even if it is the end of it: first it does what the knock makes it do.
+            lasts = f.Of.Blunder > 0 && Ripe(f, size) ? f : null;
+            return true;
+        }
 
         /// <summary>An arrow, a bolt or Ram himself is on the way to it and will break its ring. Not when a wall stands that holds the whole blow:
         /// what comes back from there is worth more.</summary>
@@ -1127,6 +1143,7 @@ namespace Drakepg.Rules
             if (f.Air > 0) { f.Air = Math.Max(0, f.Air - dt); return; }
             if (f.Ice > 0) { f.Ice = Math.Max(0, f.Ice - dt); return; }
             if (f.Nailed > 0) { f.Nailed -= dt; return; }
+            if (Wrongs(f, dt)) return;
             if (Won || Lost)
             {
                 // Nobody is left to strike: the blow it was in runs out, and no other begins.
@@ -1253,7 +1270,8 @@ namespace Drakepg.Rules
                 if (held < 1) Take(h, f, f.Heavy * (1 - held), 1);
             }
             Events.Add(new RoadEvent(RoadCue.Smash, f.Id, Line, amount: all * (1 - held)));
-            Spits(f, held >= 1);
+            // (A Boar the wall throws back rolls off with all that stick on it.)
+            if (!(Spiky(f) && now && held >= 1)) Spits(f, held >= 1);
             if (held <= 0) return;
             if (held >= 1) { Walled++; Stops[Heroes[wallSeat].Kind]++; }
             // A giant's goes through one block: nothing comes back.
@@ -1290,11 +1308,14 @@ namespace Drakepg.Rules
             if (f.Of.Boss) { Hurt(f, hits, wallSeat, 3); return; }
             // What it costs him is seen at once, but he only falls where he comes to lie.
             f.doomed = hits * part_ >= f.Hp;
+            backing = true;
             Hurt(f, f.doomed ? (f.Hp - .5) / part_ : hits, wallSeat, 3, shown: hits * part_);
+            backing = false;
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
             f.Shove = f.Air = 0;
-            f.Rolls = BackTime;
+            if (Spiky(f)) Rolls_(f, wallSeat);
+            f.Rolls = f.rollOf > 0 ? f.rollOf : BackTime;
             f.Cool = 1;
             f.HeavyIn = Math.Max(f.HeavyIn, 1.5);
         }
@@ -1302,17 +1323,25 @@ namespace Drakepg.Rules
         void Roll(RoadUnit f, double dt)
         {
             f.Rolls = Math.Max(0, f.Rolls - dt);
+            int by = f.rollBy >= 0 ? f.rollBy : wallSeat;
             // Fast at first, then he comes to lie.
-            double step = BackSpeed * (.35 + .65 * f.Rolls / BackTime) * dt, from = f.X - f.Wide - 10, to = f.X + f.Wide + step;
+            double step = BackSpeed * (.35 + .65 * f.Rolls / (f.rollOf > 0 ? f.rollOf : BackTime)) * dt, from = f.X - f.Wide - 10, to = f.X + f.Wide + step;
             f.X += step;
             if (Lost) return;
+            bool ball = Spiky(f) && (f.fed?.Count ?? 0) < ClumpMost;
             foreach (var o in Foes)
             {
                 if (o == f || o.Down || o.X < from || o.X > to || o.Rolls > 0 || !Along(o, f.Turn, f.Wide * .6)) continue;
-                if (o.Of.Small) Hurt(o, o.Hp, wallSeat, 3);
-                else if (!o.Of.Boss && !o.Big && o.Air <= 0) { Hurt(o, Heroes[wallSeat].Might * 2, wallSeat, 3); if (!o.Down) Throw(o, .5, 160); }
+                // (Those a Boar rolls over stick to it: RoadBoar.cs.)
+                if (ball && Tasty(o)) continue;
+                if (o.Of.Small) Hurt(o, o.Hp, by, 3);
+                else if (!o.Of.Boss && !o.Big && o.Air <= 0) { Hurt(o, Heroes[by].Might * 2, by, 3); if (!o.Down) Throw(o, .5, 160); }
             }
-            if (f.Rolls <= 0 && f.doomed) Fall(f, wallSeat, 3);
+            if (f.Rolls > 0) return;
+            if (Spiky(f) && f.Swollen) Strews(f, by);
+            if (f.doomed && !f.Down) Fall(f, by, 3);
+            f.rollBy = -1;
+            f.rollOf = 0;
         }
 
         // --- Blows ---
@@ -1327,7 +1356,7 @@ namespace Drakepg.Rules
         void Hurt(RoadUnit to, double amount, int by, int size, int link = 0, double shown = 0, bool burns = false, bool shard = false)
         {
             // Whoever flies to his end is out of it: an arrow on the way must not drop him where he is.
-            if (to.Down || amount <= 0 || to.Rolls > 0 && to.doomed) return;
+            if (to.Down || amount <= 0 || (to.Rolls > 0 || to.Wrong > 0) && to.doomed) return;
             if (to.Ice > 0) amount *= 2;
             bool dull = Shrugs(to, by);
             if (dull) amount *= Dulled;
@@ -1335,6 +1364,7 @@ namespace Drakepg.Rules
             to.Hp -= amount;
             Events.Add(new RoadEvent(RoadCue.Hurt, to.Id, to.X, size, shown > 0 ? shown : amount, by, burst: link > 0, dull: dull));
             if (size >= 3 && link == 0 && !shard && !seeds && by >= 0 && to.Swollen) { Burst(to, by); return; }
+            if (to.Hp <= 1e-6 && (to == lasts || to.Wrong > 0 && !to.Blundered)) { to.Hp = .5; to.doomed = true; }
             if (to.Hp > 1e-6) { if (link == 0) Smoulders(to, by, size); return; }
             // A small one that dies in Fire's skill bursts in a moment.
             if (to.Foe && to.Of.Small && by >= 0 && size > 0 && size < Round && Heroes[by].Kind == Fire && (!burns || PopFar(size) > PopWide)) pops.Add((Time + PopIn, to.Gx, to.Gz, link + 1, size, Heroes[by].Might * PopHits));
@@ -1468,11 +1498,11 @@ namespace Drakepg.Rules
                 if (s.aim != null)
                 {
                     if (arrow || seed) s.aim.meant = Math.Max(0, s.aim.meant - Feels(s.aim, s) * Part(s.aim, s.By));
-                    bool breaks = skill && s.aim == Closing && !s.aim.Struck && Breaks(s.aim, s.Size);
+                    bool breaks = skill && Closes(s.aim, s.Size);
                     seeds = seed;
                     Hurt(s.aim, Feels(s.aim, s), s.By, s.Size);
                     seeds = false;
-                    if (breaks) Break(s.aim, s.By);
+                    if (breaks) Break(s.aim, s.By, s.Size);
                     if (skill) Nail(s.aim, s.By, s.Size);
                     if (skill) Sticks(s.aim, s.By, s.Look == RoadLook.GreatArrow ? QuillsIn : 1);
                     continue;
@@ -1490,22 +1520,34 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Struck in the middle of it: the ring breaks and its heavy blow does not come.</summary>
-        void Break(RoadUnit f, int by)
+        void Break(RoadUnit f, int by, int size)
         {
+            bool ripe = Ripe(f, size);
+            lasts = null;
             Broken++;
             Stops[Heroes[by].Kind]++;
             f.Big = f.Rams = false;
             f.Doing = RoadAct.None;
             Events.Add(new RoadEvent(RoadCue.Broken, f.Id, f.X, by: by));
+            // Three joined struck a Boar with its own on its back: it rolls already (RoadBoar.cs).
+            if (f.Rolls > 0) return;
+            if (ripe && !lifting && !f.Down)
+            {
+                if (Spiky(f)) { Bowls(f, by); return; }
+                if (f.Swollen) { Burst(f, by); return; }
+            }
+            Sheds(f, by);
             Topple(f, by);
             if (f.Down) return;
+            bool wrong = ripe && Turns(f, by);
             if (Heroes[by].Kind == Frost && Heroes[by].Fork == 1)
             {
                 f.deep = true;
                 f.Ice = f.IceOf = DeepTime * (f.Of.Boss ? IceGiant : 1);
                 Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, 3, by: by));
             }
-            else Throw(f, .45, f.Of.Boss ? 40 : 110);
+            // (With its helmet back to front it stays on its feet: it has something to do. RoadHelmet.cs.)
+            else if (!wrong) Throw(f, .45, f.Of.Boss ? 40 : 110);
             f.Cool = Math.Max(f.Cool, .9);
             f.HeavyIn = Math.Max(f.HeavyIn, f.Of.HeavyEvery * .7);
         }

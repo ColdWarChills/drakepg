@@ -237,6 +237,7 @@ namespace Drakepg
                     else if (foe != null && foe.Made)
                     {
                         // One that was in a belly when that burst.
+                        if (foe.Stuck) { foe.FlyOff(e.Size >= 3); Fx.Fell(foe, 0); break; }
                         if (foe.Inside) { foe.BlowOut(new Vector2((float)e.X, RoadStage.Floor - 90)); Fx.Fell(foe, 0); break; }
                         Fx.Fell(foe, e.Size);
                         Fx.Unstick(foe);
@@ -267,9 +268,17 @@ namespace Drakepg
                 case RoadCue.Burst: if (foe != null && foe.Made) { if (foe.Of.Down) foe.Bursts(); Fx.Burst(foe, e.Size, (float)e.Amount); } break;
                 case RoadCue.Spat: case RoadCue.Spilt:
                     if (foe == null || !(FoeOf((int)e.Amount) is RoadFoe toad)) break;
+                    if (foe.Stuck) { foe.ComeOut(foe.Heart); break; }
                     if (e.Size == 0 && toad.Made) Fx.Out(toad, e.Cue == RoadCue.Spat);
                     foe.ComeOut(toad.Mouth);
                     break;
+                // The Boar's trick (RoadFxBoar.cs).
+                case RoadCue.Spiked: if (foe != null && FoeOf((int)e.Amount) is RoadFoe more && more.Made) { foe.Takes(more); Fx.Spiked(more, e.Size); } break;
+                case RoadCue.Strewn: if (foe != null && foe.Made) Fx.Strewn(foe, e.Size, (float)e.Amount); break;
+                case RoadCue.Swept: if (foe != null && foe.Made) foe.Sweep(FoeOf((int)e.Amount)); break;
+                // The Revenant's (RoadFxHelmet.cs).
+                case RoadCue.Wrong: if (foe != null && foe.Made) Fx.Wrong(foe); break;
+                case RoadCue.Blunder: if (foe != null && foe.Made) Fx.Blunder(foe, (float)e.Amount); break;
                 // The second weapons of Ram and Frost (RoadFxArms.cs).
                 case RoadCue.Heaped: Fx.Heaped(e.X, e.Z, e.Size, (int)e.Amount); break;
                 case RoadCue.Slammed: Fx.Slammed(e.X, e.Z, e.Size, (float)e.Amount); break;
@@ -350,7 +359,8 @@ namespace Drakepg
                 f.Sign = 52;
                 if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = spareTags.Count > 0 ? spareTags.Pop() : Tag();
                 var at = Stage.Hud(f.Crown.x, f.Crown.y - 14);
-                if (at.x <= -60 || at.x >= 1340 || Beside(at.x)) { Hide(t); continue; }
+                // (Not over its head while something happens to its helmet.)
+                if (at.x <= -60 || at.x >= 1340 || u.Wrong > 0 || Beside(at.x)) { Hide(t); continue; }
                 told.Add(at.x);
                 t.style.opacity = 1;
                 t.style.translate = new Translate(at.x - 180, at.y - 40);

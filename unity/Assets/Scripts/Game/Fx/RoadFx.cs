@@ -642,7 +642,7 @@ namespace Drakepg
         // A plain ring with a line round it.
         static readonly Color[] RingInk = Inks(Line, 0xb8432a, 0xf26a3a, 0xffb37a), RingLit = Inks(Line, 0xb8832a, 0xffd24a, 0xfff0a8);
         /// <summary>The last half second is the moment for Stone's shortest wall: the ring turns gold.</summary>
-        const float Now = .5f;
+        const float Now = (float)RoadFight.Gold;
         /// <summary>So many knocks climb while a ring closes, faster and faster; he hears it while he looks at his blocks.</summary>
         const int Ladder = 9;
 

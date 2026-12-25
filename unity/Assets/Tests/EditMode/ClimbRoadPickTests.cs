@@ -641,7 +641,7 @@ namespace Drakepg.Tests
                 Until(f, () => Many(f, RoadCue.Slips) == 1, "it slips", 2);
                 Assert.AreEqual(1, f.Broken, "kind " + kind);
                 Assert.AreEqual(0, f.Smashes);
-                Assert.Greater(big.Air, 0);
+                Assert.Greater(big.Air + big.Rolls, 0, "it flies up, or it rolls back over its own if its ring was gold already");
                 Assert.AreEqual(1, f.Stops[Frost]);
             }
         }

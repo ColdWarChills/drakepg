@@ -348,9 +348,9 @@ namespace Drakepg.Rules
                 foreach (var f in Foes.FindAll(f => !f.Down && f.Walking && !f.Of.Boss && f.Air <= 0 && f.Ice <= 0 && f.Rolls <= 0 && In(s, f) && s.had.Add(f.Id)))
                 {
                     Events.Add(new RoadEvent(RoadCue.Slips, f.Id, f.X, s.Size, by: s.By));
-                    bool closes = f == Closing && f.Rams && !f.Struck;
+                    bool closes = f.Rams && Closes(f, 1);
                     Hurt(f, Heroes[s.By].Might * SlipHits, s.By, 1);
-                    if (closes) Break(f, s.By);
+                    if (closes) Break(f, s.By, 1);
                     else if (!f.Down) Throw(f, .55, 30);
                 }
             }

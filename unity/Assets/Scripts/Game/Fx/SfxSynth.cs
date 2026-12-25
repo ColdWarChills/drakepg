@@ -553,6 +553,20 @@ namespace Drakepg
                     m.Tone(0.075, Wave.Sine, 84 * v, 230 * v, 0.085, 0.24);
                     m.Hiss(0, 0.05, 0.14, Pass.Lowpass, 1100 * v, 300, 1.2);
                     return true;
+                case "squeak":
+                    // A small one that sticks on a Boar's spikes: up in a start, and down again a little hurt.
+                    m.Tone(0, Wave.Triangle, 560 * v, 1120 * v, 0.055, 0.13);
+                    m.Tone(0.05, Wave.Sine, 1120 * v, 820 * v, 0.06, 0.11);
+                    m.Hiss(0, 0.014, 0.12, Pass.Bandpass, 2400 * v, 1800, 1.4);
+                    return true;
+                case "klonk":
+                    // A knock on an empty iron helmet, and round it goes on its rusty ring.
+                    m.Tone(0, Wave.Triangle, 430 * v, 404 * v, 0.24, 0.24);
+                    m.Tone(0, Wave.Sine, 1130 * v, 1090 * v, 0.30, 0.13);
+                    m.Tone(0, Wave.Sine, 1870 * v, 1840 * v, 0.18, 0.07);
+                    m.Hiss(0, 0.012, 0.3, Pass.Bandpass, 2200, 1400, 1.2);
+                    for (int i = 0; i < 4; i++) m.Tone(0.05 + i * 0.05, Wave.Triangle, (880 + 130 * i) * v, (1240 + 130 * i) * v, 0.036, 0.075);
+                    return true;
                 case "crinkle":
                     // Paper being struck or folded (paper monsters, World/Paper.cs): a few dry crackles.
                     m.Hiss(0, 0.05, 0.22, Pass.Bandpass, 3200 * v, 2600, 2);

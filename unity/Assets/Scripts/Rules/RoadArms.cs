@@ -174,14 +174,14 @@ namespace Drakepg.Rules
             int n = 0;
             foreach (var f in caught)
             {
-                bool closes = f == Closing && !f.Struck && Breaks(f, size);
+                bool closes = Closes(f, size);
                 double hits = h.Might * HookHits[size - 1], twice = f.Ice > 0 ? 2 : 1;
                 // It drags the small ones along, it fells none of them: a heap of the fallen would be none.
                 if (f.Of.Small) hits = Math.Min(hits, (f.Hp - Math.Min(1, f.Hp * .5)) / twice);
                 // Those with next to nothing left are only pulled: there is no hit to tell of.
                 if (!f.Of.Small || hits >= 1) Hurt(f, hits, h.Seat, size);
-                if (closes) Break(f, h.Seat);
-                if (f.Down || f.Of.Boss) continue;
+                if (closes) Break(f, h.Seat, size);
+                if (f.Down || f.Of.Boss || f.Rolls > 0) continue;
                 f.Doing = RoadAct.None;
                 f.Big = f.Rams = false;
                 // Whoever flies just now comes down while it is dragged.
@@ -255,12 +255,12 @@ namespace Drakepg.Rules
             Face(h, f.Gx, f.Gz);
             var c = new RoadCatch { Id = ids++, By = h.Seat, Size = size, Of = f, Lifts = Lifts(f, size), X0 = f.Gx, Z0 = f.Gz, High = SlamHigh[size - 1] };
             Lines.Add(c);
-            bool closes = f == Closing && !f.Struck && Breaks(f, size);
+            bool closes = Closes(f, size);
             if (!c.Lifts)
             {
                 Events.Add(new RoadEvent(RoadCue.Jerked, f.Id, f.X, size, by: h.Seat));
                 Hurt(f, h.Might * SlamHits[size - 1], h.Seat, size);
-                if (closes) Break(f, h.Seat);
+                if (closes) Break(f, h.Seat, size);
                 // It leaves its ice at his feet.
                 if (!f.Down) Ice(f, size);
                 if (h.Pick == 2) Glaze(h, f.X, size);
@@ -268,7 +268,10 @@ namespace Drakepg.Rules
             }
             (c.X1, c.Z1) = Down(f, size);
             c.sure = OtherAim(h, size);
-            if (closes) Break(f, h.Seat);
+            // Three joined swing a Boar up with all that stick on it: it comes down with them (RoadBoar.cs).
+            lifting = true;
+            if (closes) Break(f, h.Seat, size);
+            lifting = false;
             if (Yard && double.IsNaN(f.home)) f.home = f.X;
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
