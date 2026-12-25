@@ -191,8 +191,8 @@ namespace Drakepg
                 case Ram: return one ? "Whoever he fells\ngives him health" : arm == 1 ? "Joined blocks\npull them twice" : "Joined blocks\nrun twice";
                 case Frost: return one ? "Stop a heavy blow:\nit stays frozen long" : "After joined blocks\nwhoever bites freezes";
                 case Fire: return one ? "A single block sets\nthe big ones on fire" : "Joined blocks: the\ndead burst far wider";
-                case Thorn: return one ? arm == 1 ? "Also heals whoever\nis nearly down" : "Triple healing for\nwhoever is nearly down" : "After joined blocks\nall strike twice as fast";
-                default: return one ? "Stop a heavy blow:\nit falls on the others" : "Joined blocks nail\nthem to the ground";
+                case Thorn: return one ? arm == 1 ? "Also heals\none nearly down" : "Triple healing for\none nearly down" : "After joined blocks\nall strike faster";
+                default: return one ? "A stopped one falls on\nothers, not giants" : "Joined blocks nail\nthem, not giants";
             }
         }
 

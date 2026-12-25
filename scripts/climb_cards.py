@@ -896,7 +896,8 @@ def ranger_3(p):
     ground(p, 'ranger', .5, .5)
     fig(p, 'hero_ranger', 40, 186, 114)
     foot(p, 214, 186, 180)
-    fig(p, 'foe_thornheart', 128, 176, 160, 42, True, oval=False)
+    # a big one, never a giant: those do not fall
+    fig(p, 'foe_sunken_revenant', 134, 178, 146, 40, True, oval=False)
     sprout(p, 232, 188, 54, 12, 'hurt', False, sx=1.25, sy=.85)
     tadpole(p, 280, 189, 46, 6, 'hurt', False, sx=1.05, sy=.85, short=True)
     hit(p, 156, 92, 18)
