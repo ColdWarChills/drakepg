@@ -159,6 +159,83 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void NailedDownItStillStrikesAtOnce([Values(2, 3)] int size)
+        {
+            var f = Against(new[] { Stone, Fire, Bow });
+            f.Heroes[2].Fork = 2;
+            var k = Rears(f, .45);
+            Use(f, 2, size);
+            double from = -1, blow = -1;
+            for (int i = 0; i < 400 && blow < 0; i++) { Quiet(f); f.Step(Tick); if (from < 0 && k.Wrong > 0) from = f.Time; if (f.Blunders > 0) blow = f.Time; }
+            Assert.Less(blow - from, .7);
+        }
+
+        [Test]
+        public void TheHookPilesThemUpBehindIt([Values(1, 2, 3)] int size)
+        {
+            var f = Against(new[] { Ram, Fire, Bow }, arms: new[] { 1, 0, 0 });
+            var k = Rears(f, .45, 12);
+            // The drowned are strong: only so are these left for its blow.
+            double at = k.X;
+            int behind = f.Foes.Count(u => u.Of.Small && !u.Down && u.X > k.X && u.X < k.X + 300);
+            Assert.Greater(behind, 2);
+            Use(f, 0, size);
+            int fell = f.Fell;
+            Run(f, .7);
+            Assert.AreEqual(1, f.Blunders, "it strikes at once, not after it was dragged and dazed");
+            Assert.AreEqual(at, k.X, 40, "where it stood");
+            Assert.GreaterOrEqual(f.Fell - fell, size == 3 ? 12 : behind);
+        }
+
+        [Test]
+        public void ThePreviewPromisesNothingForWhoeverBreaksNoRing([Values(Fire, Thorn)] int kind, [Values(1, 3)] int size, [Values(RoadKits.Revenant, RoadKits.Bogmother)] int big)
+        {
+            var f = Against(new[] { Stone, Fire, Thorn }, 10, big: big, small: 24);
+            var k = Rears(f, .4, 0);
+            // Far enough behind it that only its own trick reaches them.
+            int n = 0;
+            foreach (var u in f.Foes.Where(u => u != k && !u.Down)) u.X = k.X + (big == RoadKits.Revenant ? 330 : 460) + 60 * n++;
+            f.Row.Clear();
+            for (int i = 0; i < size; i++) f.Row.Add(new RoadBlock { Id = 9500 + i, Seat = f.Heroes.FindIndex(h => h.Kind == kind) });
+            var shown = f.Aim(9500);
+            f.Events.Clear();
+            f.Play(9500);
+            Run(f, .9);
+            var struck = f.Events.Where(e => e.Cue == RoadCue.Hurt).Select(e => e.Who).Distinct().ToList();
+            Assert.AreEqual(0, f.Broken);
+            // (Fire's ball flies, and the small ones it fells burst one after the other: they walk on meanwhile, and one or two get away.)
+            Assert.LessOrEqual(shown.Count(id => !struck.Contains(id)), kind == Fire ? 2 : 0, $"of {shown.Count} shown");
+        }
+
+        [Test]
+        public void ThePreviewKnowsThatAGoldenToadBursts([Values(Bow, Fire)] int kind)
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, 7, big: RoadKits.Toad, small: 24);
+            var t = f.Foes.First(u => u.Of.Gulps > 0);
+            for (int i = 0; i < 1800 && !(t.Big && t.Wind - t.T <= .4); i++) { Quiet(f); f.Step(Tick); }
+            Assert.IsTrue(t.Big && t.Belly > 0);
+            int n = 0;
+            foreach (var u in f.Foes.Where(u => u.Of.Small && !u.Down)) u.X = t.X + 60 + 4 * n++;
+            f.Row.Clear();
+            f.Row.Add(new RoadBlock { Id = 9500, Seat = f.Heroes.FindIndex(h => h.Kind == kind) });
+            if (kind == Bow) Assert.GreaterOrEqual(f.Aim(9500).Count, n, "all round it");
+            else Assert.IsFalse(f.Aim(9500).Count > n + 2);
+        }
+
+        [Test]
+        public void TwoOfTheRodBurstAGoldenToadWhereItComesDown()
+        {
+            var f = Against(new[] { Stone, Frost, Bow }, 7, arms: new[] { 0, 1, 0 }, big: RoadKits.Toad);
+            var t = f.Foes.First(u => u.Of.Gulps > 0);
+            for (int i = 0; i < 1800 && !(t.Big && t.Wind - t.T <= .4); i++) { Quiet(f); f.Step(Tick); }
+            Assert.IsTrue(t.Big && t.Belly > 0);
+            Use(f, 1, 2);
+            Run(f, 1);
+            Assert.AreEqual(1, f.Bursts);
+            Assert.AreEqual(0, t.Belly);
+        }
+
+        [Test]
         public void ASingleArrowOnGoldBurstsAFullToad()
         {
             var f = Against(new[] { Stone, Fire, Bow }, 7, big: RoadKits.Toad);

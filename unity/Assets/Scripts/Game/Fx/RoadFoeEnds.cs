@@ -450,6 +450,8 @@ namespace Drakepg
             var rest = art.localPosition;
             var grown = art.localScale;
             float lean = Mathf.DeltaAngle(0, art.localEulerAngles.z);
+            // (Off her back she tips on, not all the way round over her feet: RoadFoeMother.cs.)
+            if (lean < -90) lean += 360;
             float thick = body.sprite.bounds.size.x * .17f * Mathf.Abs(body.transform.lossyScale.x) / Mathf.Max(.01f, Mathf.Abs(Fig.transform.localScale.y) * Mathf.Abs(grown.x));
             float life = boss ? 1.9f : .95f, down = boss ? .52f : .36f;
             bool landed = false, dusted = false;

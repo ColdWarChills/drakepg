@@ -110,6 +110,7 @@ namespace Drakepg.Rules
             Events.Add(new RoadEvent(RoadCue.Undressed, coat.Id, coat.X, amount: last.Id));
             if (coat.Hp <= 1e-6) { Fall(last, coat.knockBy, Math.Min(2, coat.knockSize)); return; }
             last.Hp = Math.Min(last.MaxHp, Math.Max(1, coat.Hp));
+            last.Fast = coat.Fast;
             Lands(last, .26, .5);
         }
 

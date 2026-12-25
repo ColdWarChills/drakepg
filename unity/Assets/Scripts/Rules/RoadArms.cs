@@ -34,6 +34,8 @@ namespace Drakepg.Rules
         public double X0, X1, Z0, Z1, High, T;
         /// <summary>Whom he was going to land on as the block was pressed: they are hit also if they have walked on a little since.</summary>
         internal List<RoadUnit> sure;
+        /// <summary>His ring was gold as the hook bit, or it was three joined: what was in his blow turns against his own where he comes down.</summary>
+        internal bool ripe;
         /// <summary>Seconds until the hook is in him, until he comes down; a jerked one is let go after so many.</summary>
         public const double Bites = .05, Time = .38, Jerk = .24;
 
@@ -173,6 +175,7 @@ namespace Drakepg.Rules
             // Ram's second card: the small ones crash into the big one that lies in the heap with them, or into a giant who stands there.
             RoadUnit big = h.Pick != 2 ? null : caught.Find(f => f.Of.HeavyEvery > 0 && !f.Of.Boss) ?? caught.Find(f => f.Of.Boss && f.X - f.Wide - Line <= f.Of.Reach + 60);
             int n = 0;
+            RoadUnit turned = null;
             foreach (var f in caught)
             {
                 bool closes = Closes(f, size);
@@ -182,7 +185,9 @@ namespace Drakepg.Rules
                 // Those with next to nothing left are only pulled: there is no hit to tell of.
                 if (!f.Of.Small || hits >= 1) Hurt(f, hits, h.Seat, size);
                 if (closes) Break(f, h.Seat, size);
-                if (f.Down || f.Of.Boss || f.Rolls > 0) continue;
+                // Whoever has something of his own to do is not dragged along: he rolls, he topples, or his helmet sits back to front.
+                if (f.Wrong > 0) turned = f;
+                if (f.Down || f.Of.Boss || f.Rolls > 0 || f.Topples > 0 || f.Wrong > 0) continue;
                 f.Doing = RoadAct.None;
                 f.Big = f.Rams = false;
                 // Whoever flies just now comes down while it is dragged.
@@ -192,6 +197,8 @@ namespace Drakepg.Rules
                 if (Yard && double.IsNaN(f.home)) f.home = f.X;
                 // They lie on one another right where the first one would stand; whoever stands nearer already stays there.
                 f.heaped = Math.Min(f.X - Line, f.Of.Reach + Hidden(h.Turn) + f.Wide + n++ % 4 * 6);
+                // From behind one who looks the wrong way they come no farther than his back: there his blow comes down on them (RoadHelmet.cs).
+                if (turned != null && f.X > turned.X) f.heaped = Math.Min(f.X - Line, Math.Max(f.heaped, turned.X - Line + 10 + n % 4 * 24));
                 f.Daze = DazeTime[size - 1];
                 if (big == null || !f.Of.Small || flung >= FlingMost) continue;
                 flying.Add((Time + RoadHook.Out + RoadHook.Back + .02 * flung++, big, h.Seat, size, h.Might * FlingHits));
@@ -257,6 +264,7 @@ namespace Drakepg.Rules
             var c = new RoadCatch { Id = ids++, By = h.Seat, Size = size, Of = f, Lifts = Lifts(f, size), X0 = f.Gx, Z0 = f.Gz, High = SlamHigh[size - 1] };
             Lines.Add(c);
             bool closes = Closes(f, size);
+            c.ripe = closes && Ripe(f, size);
             if (!c.Lifts)
             {
                 Events.Add(new RoadEvent(RoadCue.Jerked, f.Id, f.X, size, by: h.Seat));
@@ -269,7 +277,7 @@ namespace Drakepg.Rules
             }
             (c.X1, c.Z1) = Down(f, size);
             c.sure = OtherAim(h, size);
-            // Three joined swing a Boar up with all that stick on it: it comes down with them (RoadBoar.cs).
+            // It goes up with all that stick on it or are in it, and comes down with them (Slam).
             lifting = true;
             if (closes) Break(f, h.Seat, size);
             lifting = false;
@@ -315,8 +323,22 @@ namespace Drakepg.Rules
             // (Raccoons in a coat do not come down on their feet: RoadCoat.cs.)
             if (f.Stack > 1) Topple_(f, c.By);
             var under = Foes.FindAll(o => !o.Down && !o.Swung && o.Rolls <= 0 && (o == f || Between(o, f) - o.Wide <= SlamWide[c.Size - 1] + (c.sure.Contains(o) ? 70 : 0)));
-            foreach (var o in under) { Hurt(o, power, c.By, c.Size); Ice(o, c.Size); }
+            foreach (var o in under)
+            {
+                Hurt(o, power, c.By, c.Size);
+                if (o == f) Lets(f, c);
+                Ice(o, c.Size);
+            }
             if (h.Pick == 2) Glaze(h, f.X, c.Size);
+        }
+
+        /// <summary>Down with him, and with whatever he brought along: ripe as the hook bit, it rolls or bursts here; else those on its back are flung off.</summary>
+        void Lets(RoadUnit f, RoadCatch c)
+        {
+            if (f.Down || f.Rolls > 0) return;
+            if (c.ripe && Spiky(f)) Bowls(f, c.By);
+            else if (c.ripe && f.Swollen) Burst(f, c.By);
+            else Sheds(f, c.By);
         }
 
         // --- Thorn's seed bag ---

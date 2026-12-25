@@ -41,6 +41,9 @@ namespace Drakepg
             three = two = null;
         }
 
+        /// <summary>So high they reach just now, also while the upper ones are still coming down.</summary>
+        public float Stands => Tall + above;
+
         /// <summary>One is out from under them, and so many are left.</summary>
         public void Lower(int left)
         {

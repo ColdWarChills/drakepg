@@ -19,7 +19,9 @@ namespace Drakepg
         bool outs, bursting;
         /// <summary>Its long tongue is out (RoadFxToad.cs): the small one it is drawn with is not to be seen then.</summary>
         public bool TongueOut;
+        // From where it comes out again, how big and how turned it is at first.
         Vector2 outFrom;
+        float outSize = .5f, outTurn = 500;
 
         /// <summary>The key of the full one's picture.</summary>
         static string FullArt(RoadFoeKind of) => of.Art + "_full";
@@ -122,11 +124,17 @@ namespace Drakepg
         public void ComeOut(Vector2 from)
         {
             if (!Made) return;
+            // Off a Boar's back it goes as it hung there, as big and turned like that; out of a mouth small, and over and over.
+            bool stood = Stuck;
+            outSize = stood ? 1 : .5f;
+            outTurn = stood ? 360 + Mathf.DeltaAngle(0, Fig.ArtRoot.localEulerAngles.z) : 500;
             Leave();
             Inside = false;
             outs = true;
             outFrom = from;
             Seen(true);
+            // (Where it is drawn it is already: should this be its end, it flies off from there.)
+            if (stood) return;
             Feet = new Vector2((float)Of.X, RoadStage.Y(Of.Lane));
             Lift = 0;
         }
@@ -136,8 +144,8 @@ namespace Drakepg
         {
             x = Mathf.Lerp(outFrom.x, x, u);
             Lift = Mathf.Max(0, Mathf.Lerp(floor - outFrom.y - Tall * .5f, 0, u) + 170 * u * (1 - u));
-            angle = 500 * (1 - u);
-            grow = .5f + .5f * Smooth(0, .4f, u);
+            angle = outTurn * (1 - u);
+            grow = Mathf.Lerp(outSize, 1, Smooth(0, .4f, u));
         }
 
         /// <summary>It was in the belly that burst: flung out of it to all sides.</summary>

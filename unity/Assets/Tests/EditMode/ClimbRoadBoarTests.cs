@@ -174,6 +174,53 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void TwoOfTheRodRollItOnGoldAndElseFlingThemOff([Values(.4, .9)] double left)
+        {
+            var f = Against(new[] { Stone, Frost, Bow }, 4, new[] { 0, 1, 0 });
+            var b = Load(f);
+            b.Hp = b.MaxHp = 5000;
+            for (int i = 0; i < 300 && b.Wind - b.T > left; i++) { Quiet(f); f.Step(Tick); }
+            int on = b.Spiked;
+            Assert.Greater(on, 0);
+            Use(f, 1, 2);
+            Run(f, .2);
+            Assert.IsTrue(b.Swung && b.Spiked == on, "they hold on to it in the air");
+            Run(f, 1.3);
+            Assert.AreEqual(left < .5 ? 1 : 0, f.Bowled);
+            Assert.AreEqual(0, b.Spiked, "nobody sticks on it any longer");
+            Assert.AreEqual(0, f.Smashes);
+        }
+
+        [Test]
+        public void ThePreviewOfTheRodIsWhereItRolls()
+        {
+            var f = Against(new[] { Stone, Frost, Bow }, 4, new[] { 0, 1, 0 });
+            var b = Load(f);
+            for (int i = 0; i < 300 && b.Wind - b.T > .4; i++) { Quiet(f); f.Step(Tick); }
+            // The thick of them is far behind it: there it comes down, and from there it rolls.
+            int n = 0;
+            foreach (var u in f.Foes.Where(u => u.Of.Small && !u.Down)) u.X = b.X + 700 + 12 * n++;
+            double at = b.X;
+            f.Row.Clear();
+            for (int i = 0; i < 2; i++) f.Row.Add(new RoadBlock { Id = 9500 + i, Seat = 1 });
+            var two = f.Aim(9500);
+            Assert.AreEqual(at, b.X, 1e-9, "it stands where it stood");
+            Assert.Greater(two.Count, 8);
+        }
+
+        [Test]
+        public void NailedDownItStillRolls([Values(2, 3)] int size)
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, 6);
+            f.Heroes[2].Fork = 2;
+            var b = Load(f);
+            for (int i = 0; i < 300 && b.Wind - b.T > .4; i++) { Quiet(f); f.Step(Tick); }
+            Use(f, 2, size);
+            for (int i = 0; i < 240; i++) { Quiet(f); f.Step(Tick); Assert.IsFalse(b.Rolls > 0 && b.Nailed > 0, "not with the arrows through its feet"); }
+            Assert.AreEqual(1, f.Bowled);
+        }
+
+        [Test]
         public void TheHookRollsItBackToo([Values(1, 2, 3)] int size)
         {
             var f = Against(new[] { Ram, Fire, Bow }, 4, new[] { 1, 0, 0 });

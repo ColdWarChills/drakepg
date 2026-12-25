@@ -225,8 +225,8 @@ namespace Drakepg.Rules
         }
 
         /// <summary>For the preview: whom the full ones among these would take with them as a block of three bursts them, and whom a big one would strike or roll over if
-        /// this block turned its own blow against them. `breaks`: it can break a ring (what the pan tosses never does).</summary>
-        void Bangs(List<RoadUnit> hit, int size, bool breaks = true)
+        /// this block turned its own blow against them. `breaks`: it can break a ring (only Ranger's, Ram's and Frost's can).</summary>
+        void Bangs(List<RoadUnit> hit, int size, bool breaks)
         {
             for (int i = 0; i < hit.Count; i++)
             {
@@ -237,7 +237,7 @@ namespace Drakepg.Rules
                 if (Spiky(toad)) { if (ripe || size >= 3 && toad.Swollen) Rolled(toad, hit); continue; }
                 if (ripe && toad.Of.Blunder > 0) foreach (var f in Foes) if (BehindIt(f, toad) && !hit.Contains(f)) hit.Add(f);
                 if (ripe && toad.Of.Tips > 0) foreach (var f in Helpers(toad)) if (!hit.Contains(f)) hit.Add(f);
-                if (size < 3 || !toad.Swollen) continue;
+                if (size < 3 && !ripe || !toad.Swollen) continue;
                 double far = Bang(toad.fed.Count);
                 foreach (var f in Foes) if (!f.Down && !hit.Contains(f) && Between(f, toad) - (f.Of.Small ? 0 : f.Wide * .6) <= far) hit.Add(f);
             }

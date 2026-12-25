@@ -204,11 +204,12 @@ namespace Drakepg.Rules
             }
         }
 
-        /// <summary>Two or three joined struck him: he can neither walk nor strike for a while. A giant tears loose at once.</summary>
+        /// <summary>Two or three joined struck him: he can neither walk nor strike for a while. A giant tears loose at once, and whoever has something of his own
+        /// to do just then (he rolls back over his crowd, or his helmet sits back to front) does it.</summary>
         void Nail(RoadUnit f, int by, int size)
         {
             var h = Heroes[by];
-            if (h.Kind != Bow || h.Fork != 2 || size < 2 || size >= Round || f.Down || f.doomed || f.Of.Boss || f.Big && !f.Struck) return;
+            if (h.Kind != Bow || h.Fork != 2 || size < 2 || size >= Round || f.Down || f.doomed || f.Of.Boss || f.Big && !f.Struck || f.Rolls > 0 || f.Wrong > 0) return;
             if (f.Nailed <= 0) Events.Add(new RoadEvent(RoadCue.Nailed, f.Id, f.X, size, by: by));
             f.Nailed = NailTime;
             f.Doing = RoadAct.None;

@@ -245,12 +245,14 @@ namespace Drakepg
         public void Iced(RoadFoe f)
         {
             if (!f.Made || cold.ContainsKey(f.Of.Id)) return;
-            // A block of ice round all of it, wide enough for its arms; the giant has it up to the chest.
-            float tall = f.Of.Of.Boss ? f.Tall * .8f : f.Tall * 1.14f, wide = Mathf.Max((float)f.Of.Of.Wide * 2, f.Tall * .86f) * 1.18f;
+            var (tall, wide) = Block(f, f.Tall);
             var p = Raise(PaperShape.IceBlock, f.Feet.x, f.Feet.y + 7, tall, Ices, 1, f.Fig.Order + 5, wide, up: .09f, line: 3.2f);
             p.Held = true;
             cold[f.Of.Id] = (f, p);
         }
+
+        /// <summary>A block of ice round all of it, wide enough for its arms; the giant has it up to the chest.</summary>
+        static (float tall, float wide) Block(RoadFoe f, float stands) => (stands * (f.Of.Of.Boss ? .8f : 1.14f), Mathf.Max((float)f.Of.Of.Wide * 2, stands * .86f) * 1.18f);
 
         void StepCold()
         {
@@ -263,6 +265,8 @@ namespace Drakepg
                 p.At = f.Feet + new Vector2(f.Of.Ice < .35 ? Mathf.Sin(time * 80) * 2 : 0, 7 - f.Lift);
                 p.Order = f.Fig.Order + 5;
                 p.Age = Mathf.Min(p.Age, .5f);
+                // Out of three raccoons it may be two meanwhile.
+                if (f.Of.Of.Coat > 0) (p.Size, p.Count) = Block(f, f.Stands);
             }
             foreach (int id in gone)
             {

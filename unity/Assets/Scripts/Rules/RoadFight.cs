@@ -1110,7 +1110,16 @@ namespace Drakepg.Rules
                 }
                 for (int i = 0; i < hit.Count; i++) hit[i].meant = were[i];
             }
-            if (h.Kind != Stone || h.Arm > 0 && size < Round) Bangs(hit, size, h.Kind != Stone || h.Arm != 2);
+            // (A wall is not aimed at anybody, and a flower's seed bursts nobody, however big it is.)
+            if (h.Kind == Stone ? h.Arm > 0 && size < Round : h.Kind != Thorn || !Other(h, size))
+            {
+                // Whom the rod swings up does all of it where he comes down.
+                var up = h.Kind == Frost && Other(h, size) && hit.Count > 0 && Lifts(hit[0], size) ? hit[0] : null;
+                double x = up?.X ?? 0, turn = up?.Turn ?? 0;
+                if (up != null) { var to = Down(up, size); if (Around) Place(up, to.x, to.z); else up.X = to.x; }
+                Bangs(hit, size, h.Kind == Bow || h.Kind == Ram || h.Kind == Frost);
+                if (up != null) { up.X = x; up.Turn = turn; }
+            }
             foreach (var f in hit) ids.Add(f.Id);
             return ids;
         }

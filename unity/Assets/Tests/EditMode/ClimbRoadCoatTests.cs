@@ -167,6 +167,84 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Foes.Where(u => u.Of.Small).All(u => three.Contains(u.Id)));
         }
 
+        static System.Collections.Generic.List<int> Shown(RoadFight f, int kind, int size, out int id)
+        {
+            int seat = f.Heroes.FindIndex(h => h.Kind == kind);
+            f.Row.Clear();
+            for (int i = 0; i < size; i++) f.Row.Add(new RoadBlock { Id = 9500 + i, Seat = seat });
+            id = 9500;
+            return f.Aim(id);
+        }
+
+        [Test]
+        public void ThePreviewOfTheRodIsWhereItComesDown()
+        {
+            var f = Against(new[] { Stone, Frost, Bow }, loose: 1, arms: new[] { 0, 1, 0 });
+            var coat = Coat(f);
+            // Three right behind it, and all the others far away: there it comes down.
+            coat.X = f.Front.X + 200;
+            int n = 0;
+            foreach (var u in f.Foes.Where(u => u != coat)) u.X = coat.X + (n++ < 3 ? 150 + 20 * n : 700 + 10 * n);
+            var near = f.Foes.Where(u => u != coat && u.X < coat.X + 300).Select(u => u.Id).ToList();
+            var three = Shown(f, Frost, 3, out _);
+            Assert.AreEqual(3, near.Count);
+            Assert.IsFalse(near.Any(three.Contains), "not on those who stand behind it now");
+            Assert.Greater(three.Count, 4);
+            Assert.AreEqual(f.Front.X + 200, coat.X, 1e-9, "and it stands where it stood");
+        }
+
+        [Test]
+        public void ASunflowersSeedTopplesNobody()
+        {
+            var f = Against(new[] { Stone, Thorn, Bow }, arms: new[] { 0, 1, 0 });
+            Behind(f, Coat(f));
+            Assert.LessOrEqual(Shown(f, Thorn, 3, out int id).Count, 3);
+            f.Play(id);
+            Run(f, 1);
+            Assert.AreEqual(0, f.Timbers);
+        }
+
+        [Test]
+        public void TheHookLeavesItWhereItFalls()
+        {
+            var f = Against(new[] { Ram, Fire, Bow }, arms: new[] { 1, 0, 0 });
+            var coat = Coat(f);
+            coat.X = f.Front.X + 700;
+            Use(f, Ram, 3);
+            double was = coat.X, most = 0;
+            for (int i = 0; i < 40 && !coat.Down; i++) { Quiet(f); f.Step(Tick); most = Math.Max(most, Math.Abs(coat.X - was)); was = coat.X; }
+            Assert.AreEqual(1, f.Timbers);
+            Assert.Less(most, 30, "it does not leap to their feet as it falls");
+        }
+
+        [Test]
+        public void NoIceRoundOneThatFallsOver()
+        {
+            var f = Against(new[] { Stone, Frost, Bow });
+            var coat = Coat(f);
+            f.Events.Clear();
+            Use(f, Frost, 3);
+            Assert.Greater(coat.Topples, 0);
+            Assert.LessOrEqual(coat.Ice, 0);
+            Assert.IsFalse(f.Events.Any(e => e.Cue == RoadCue.Frozen && e.Who == coat.Id));
+        }
+
+        [Test]
+        public void TheLastOneIsAsFastAsTheOthers()
+        {
+            var steps = Enumerable.Repeat(5, MaskClimb.Kinds).ToArray();
+            var f = new RoadFight(new[] { Stone, Fire, Bow }.Select(RoadKits.Of).ToArray(), new RoadStop { Coat = true, Fast = true, Waves = new[] { new[] { (RoadKits.Bandit, 4) } } }, 3, steps) { Safe = true };
+            Run(f, 5);
+            var coat = Coat(f);
+            foreach (var u in f.Foes) if (u != coat) u.X = coat.X + 500;
+            coat.Hp = coat.MaxHp = 5000;
+            Use(f, Bow, 2);
+            Run(f, 1);
+            var all = f.Foes.Where(u => u.Kind == RoadKits.Bandit && !u.Down).ToList();
+            Assert.AreEqual(2, all.Count);
+            Assert.IsTrue(all.All(u => u.Fast > 1.3), string.Join(" ", all.Select(u => u.Fast.ToString("0.00"))));
+        }
+
         [Test]
         public void TheWholeSixthFightCountsThemAll()
         {

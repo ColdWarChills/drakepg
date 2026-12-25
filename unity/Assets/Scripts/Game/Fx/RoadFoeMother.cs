@@ -70,12 +70,13 @@ namespace Drakepg
                     fx.OnHerBack(this);
                 }
                 // (Frozen she lies as she fell, and whoever pushes does so in vain.)
-                if (Of.Ice > 0) thawed = since + .10f;
+                if (Of.Ice > 0) { thawed = since + .10f; heaves = 0; }
                 float from = Mathf.Max(HeaveFrom, thawed), all = Mathf.Max(.2f, since + left - rolls - from), v = Mathf.Clamp01((since - from) / all);
                 int often = Mathf.Clamp(Mathf.RoundToInt(all / HeaveTakes), 1, 3), now = v <= 0 ? 0 : 1 + Mathf.FloorToInt(v * (often - .5f));
                 // One heave after the other, each farther; after the last she comes back and does not stop any more.
                 float swing = (2 * often - 1) * Mathf.PI, far = 8 + 16 * v;
-                Rocked = far * Mathf.Sin(v * swing);
+                // (Rocked just as the ice came she stays so, and comes down as it goes.)
+                Rocked = v > 0 ? far * Mathf.Sin(v * swing) : Of.Ice > 0 ? Rocked : Mathf.MoveTowards(Rocked, 0, dt * 260);
                 spun = 24 * swing / all;
                 if (now > heaves) { heaves = now; fx.Heave(this, now); }
                 turned = 180 + Rocked + 8 * Mathf.Sin(since * 27) * Mathf.Exp(-since * 9);

@@ -41,7 +41,7 @@ namespace Drakepg.EditorTools
         /// The movement of one thing, picture by picture: `what` are names like "h6_0" (hero of mask 6 strikes by himself),
         /// "h1_3" (mask 1's three), "f4_Blow" (monster 4 strikes), "ring1" (its ring closes), "fall0_1" (monster 0 falls by mask 1, -1
         /// nobody's), "sent", "pop", a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt", a Boar's "spiked", "bowl" and "shed", a Revenant's "wrong", the Bogmother's
-        /// "mother" (she tips over), the raccoons' coat "knock" (the lowest goes), "timber" (all of them go over) and "steps" (the last one comes out by himself),
+        /// "mother" (she tips over), "motherice" (ice on her while she is rocked) and "motherfalls" (felled on her back), the raccoons' coat "knock" (the lowest goes), "coatice", "timber" (all of them go over) and "steps" (the last one comes out by himself),
         /// "toss" (Stone's pan has five or more up in the air; "tossgiant": three or more over a giant). Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
@@ -323,9 +323,16 @@ namespace Drakepg.EditorTools
                                 fed[u.Id] = u.Spiked;
                             }
                             if (u.Wrong > 0) Start("wrong", u);
-                            if (u.OnBack > 0) Start("mother", u);
+                            if (u.Of.Tips > 0)
+                            {
+                                // (Weak from here on: the next that hits her is her end.)
+                                if (u.OnBack > 0 && u.Lain > .9 && now == null && what.Contains("motherfalls")) { u.Hp = Math.Min(u.Hp, 1); Start("motherfalls", u); }
+                                if (u.OnBack > 0 && u.Ice > 0 && u.Lain > .9) Start("motherice", u);
+                                if (u.OnBack > 0) Start("mother", u);
+                            }
                             if (u.Of.Coat > 0)
                             {
+                                if (u.Ice > 0 && !u.Down) Start("coatice", u);
                                 if (had > u.Stack && !u.Down) Start("knock", u);
                                 if (u.Topples > 0) Start("timber", u);
                                 else if (had == 2 && u.Down) Start("steps", u);
