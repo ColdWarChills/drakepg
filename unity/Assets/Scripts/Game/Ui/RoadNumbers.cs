@@ -210,7 +210,7 @@ namespace Drakepg
             n.Box = new Vector2(Room(text, letters), letters * .8f / zoom);
             // At the edge of the picture it steps in, so that none is cut there; over one who stands farther beyond it there is nothing to be read.
             if (at.x - n.Box.x * .5f < Ends || Ends == Most) at.x = Mathf.Min(at.x, Ends - n.Box.x * .5f);
-            at.x = Mathf.Max(at.x, First + n.Box.x * .5f);
+            at.x = Mathf.Max(at.x, Begins + n.Box.x * .5f);
             n.At = n.Now = Free(at, n.Box, n.Foe);
             n.Way = n.Beat = n.Up = 0;
             n.Pop = n.From = .7f;
@@ -291,13 +291,14 @@ namespace Drakepg
             float top = stage == null ? float.MinValue : (Least - stage.Hud(0, 0).y) / stage.Zoom + Rise;
             at.y = Mathf.Max(at.y, top);
             int up = (int)Mathf.Clamp((at.y - top) / box.y, 0, 9);
-            float ends = Ends;
-            int most = at.x + box.x * 1.52f > ends ? 7 : 4;
+            float ends = Ends, begins = Begins;
+            // (Whoever is left of them all, where they stand in the middle, has them on his right: there it is the other way round.)
+            int side = at.x < Middle ? -1 : 1, most = side > 0 && at.x + box.x * 1.52f > ends ? 7 : 4;
             for (int row = 0; row < 8; row++)
                 for (int i = 0; i < most; i++)
                 {
-                    var p = at + new Vector2((i < 4 ? i : 3 - i) * box.x * .34f, (row <= up ? -row : row - up) * box.y);
-                    if (i > 0 && i < 4 && p.x + box.x * .5f > ends) continue;
+                    var p = at + new Vector2((i < 4 ? i : 3 - i) * side * box.x * .34f, (row <= up ? -row : row - up) * box.y);
+                    if (i > 0 && i < 4 && (side > 0 ? p.x + box.x * .5f > ends : p.x - box.x * .5f < begins)) continue;
                     bool free = true;
                     foreach (var o in all)
                     {
@@ -344,6 +345,9 @@ namespace Drakepg
         public float Most = float.MaxValue;
         /// <summary>And none before this one.</summary>
         public float First = float.MinValue;
+        /// <summary>Where the three stand, if they are attacked from all sides, px of the stage.</summary>
+        public float Middle = float.MinValue;
+        float Begins => stage == null || Middle == float.MinValue ? First : Mathf.Max(First, (16 - stage.Hud(0, 0).x) / stage.Zoom);
         /// <summary>Or beyond the edge of the screen.</summary>
         float Ends => stage == null ? Most : Mathf.Min(Most, (1264 - stage.Hud(0, 0).x) / stage.Zoom);
 

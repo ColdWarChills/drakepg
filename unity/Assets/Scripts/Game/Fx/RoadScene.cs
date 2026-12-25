@@ -43,6 +43,7 @@ namespace Drakepg
         {
             hud = bars;
             Numbers = new RoadNumbers(layer);
+            if (Fight.Around) Numbers.Middle = RoadStage.Heart.x;
             Numbers.Ahead(numbers);
             for (int i = 0; i < ready; i++)
             {
