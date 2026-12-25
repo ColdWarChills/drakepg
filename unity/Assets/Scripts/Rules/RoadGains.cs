@@ -22,7 +22,7 @@ namespace Drakepg.Rules
         /// <summary>Heavy blows each mask has stopped so far, by its number: what the first rings teach ends with it.</summary>
         public int[] Stops = new int[MaskClimb.Kinds];
         /// <summary>The town (2026-12-24, his "recruit, upgrade, equip, inspect"), by the masks' numbers: 1 if he was taken in (the first three always
-        /// are), 1 if his other weapon is there, and which one he holds now (0 his first one).</summary>
+        /// are), how many of his other weapons are there, and which one he holds now (0 his first one).</summary>
         public int[] Has = new int[MaskClimb.Kinds], Arms = new int[MaskClimb.Kinds], Holds = new int[MaskClimb.Kinds];
         /// <summary>Which of the two cards of his third level each wears, by the masks' numbers: 0 none yet, 1 or 2 (RoadPicks.cs). It costs nothing and
         /// may be changed on his page at any time.</summary>
@@ -148,10 +148,10 @@ namespace Drakepg.Rules
             return true;
         }
 
-        /// <summary>He takes this weapon in his hand: his first one, or the other if it is his.</summary>
+        /// <summary>He takes this weapon in his hand: his first one, or another that is his.</summary>
         public bool Hold(int kind, int arm)
         {
-            if (arm != 0 && (arm != 1 || Arms[kind] == 0) || Holds[kind] == arm) return false;
+            if (arm < 0 || arm > Arms[kind] || Holds[kind] == arm) return false;
             Holds[kind] = arm;
             return true;
         }
@@ -196,8 +196,8 @@ namespace Drakepg.Rules
                 Stops[i] = Math.Max(0, Stops[i]);
                 var kit = RoadKits.Of(i);
                 Has[i] = kit != null && Has[i] > 0 ? 1 : 0;
-                Arms[i] = kit != null && kit.Arms > 1 && Arms[i] > 0 ? 1 : 0;
-                Holds[i] = Arms[i] > 0 && Holds[i] > 0 ? 1 : 0;
+                Arms[i] = kit != null ? Math.Max(0, Math.Min(kit.Arms - 1, Arms[i])) : 0;
+                Holds[i] = Math.Max(0, Math.Min(Arms[i], Holds[i]));
                 Picks[i] = kit != null && Steps[i] >= PickAt ? Math.Max(0, Math.Min(2, Picks[i])) : 0;
             }
             // Three different ones who are his, or the first three again.

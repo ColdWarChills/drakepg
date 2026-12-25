@@ -7,14 +7,14 @@ namespace Drakepg.Rules
     /// The great tree in the middle of the town (2026-12-24, his "some other meta loop ... rebuild the world tree ... just gotta have the
     /// direction"): all paper ever brought home, won or lost, makes it grow, and spending never takes a leaf away. It blossoms three times, and
     /// each time one of the heroes who are not his yet joins him, for nothing, the one he picks; the others come later. The shop sells only weapons,
-    /// one for every hero he has, each at its own price that never changes ("Choose one chain hook or paper? why is that?", the same evening:
+    /// one after the other for every hero he has, each at a price that never changes ("Choose one chain hook or paper? why is that?", the same evening:
     /// one place, one kind of thing). Who stays at home works by the tree and brings in a little himself ("like what can masks do").
     /// </summary>
     public sealed partial class RoadGains
     {
         /// <summary>All paper ever brought home: how far the tree has grown.</summary>
         public int Home;
-        /// <summary>By the masks' numbers, 1: he has seen this one's other weapon in the shop with the paper for it. What is new there calls him once.</summary>
+        /// <summary>By the masks' numbers, how many of this one's other weapons he has seen in the shop with the paper for it. What is new there calls him once.</summary>
         public int[] Eyed = new int[MaskClimb.Kinds];
         /// <summary>What those at home have brought in since he last came back, by the masks' numbers. Only to be shown.</summary>
         [NonSerialized] public int[] Caught = new int[MaskClimb.Kinds];
@@ -84,8 +84,14 @@ namespace Drakepg.Rules
         public const int ShopFrom = 3;
         public bool Shops => Fights >= ShopFrom;
 
-        /// <summary>His other weapon lies in the shop: he is here, and has not got it.</summary>
-        public bool Sells(int kind) => Owns(kind) && RoadKits.Of(kind).Arms > 1 && Arms[kind] == 0;
+        /// <summary>Another weapon of his lies in the shop: he is here, and has not got them all. They come one after the other (Ware).</summary>
+        public bool Sells(int kind) => Owns(kind) && Arms[kind] < RoadKits.Of(kind).Arms - 1;
+
+        /// <summary>Which one lies there for him (1 his second, 2 his third), or 0: none does.</summary>
+        public int Ware(int kind) => Sells(kind) ? Arms[kind] + 1 : 0;
+
+        /// <summary>He has not looked at it yet since he could pay (Eyed: how many of this one's weapons he has looked at).</summary>
+        public bool Unseen(int kind) => Sells(kind) && Eyed[kind] <= Arms[kind] && Paper >= RoadKits.Of(kind).ArmPrice;
 
         /// <summary>Whose weapons lie there, the three who go first, as they walk.</summary>
         public List<int> Goods
@@ -99,12 +105,12 @@ namespace Drakepg.Rules
             }
         }
 
-        /// <summary>He buys this one's other weapon, who takes it in his hand at once.</summary>
+        /// <summary>He buys this one's next weapon, who takes it in his hand at once.</summary>
         public bool Buy(int kind)
         {
             if (!Sells(kind) || Paper < RoadKits.Of(kind).ArmPrice) return false;
             Paper -= RoadKits.Of(kind).ArmPrice;
-            Arms[kind] = Holds[kind] = 1;
+            Holds[kind] = ++Arms[kind];
             Tells(kind);
             return true;
         }
@@ -114,7 +120,7 @@ namespace Drakepg.Rules
         {
             get
             {
-                foreach (int k in Goods) if (Eyed[k] == 0 && Paper >= RoadKits.Of(k).ArmPrice) return true;
+                foreach (int k in Goods) if (Unseen(k)) return true;
                 return false;
             }
         }
@@ -125,8 +131,8 @@ namespace Drakepg.Rules
             bool some = false;
             foreach (int k in Goods)
             {
-                if (Eyed[k] != 0 || Paper < RoadKits.Of(k).ArmPrice) continue;
-                Eyed[k] = 1;
+                if (!Unseen(k)) continue;
+                Eyed[k] = Ware(k);
                 some = true;
             }
             return some;

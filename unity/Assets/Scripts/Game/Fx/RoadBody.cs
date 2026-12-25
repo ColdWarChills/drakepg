@@ -46,7 +46,7 @@ namespace Drakepg
         public static string Name(int kind, int arm)
         {
             if (kind < 0 || kind >= Names.Length) return null;
-            string other = arm == 1 ? Armed[kind] : null;
+            string other = arm == 1 ? Armed[kind] : arm == 2 && kind == 6 ? "stone_pan" : null;
             return other != null && Art.Has("hero_" + other) ? other : Names[kind];
         }
 

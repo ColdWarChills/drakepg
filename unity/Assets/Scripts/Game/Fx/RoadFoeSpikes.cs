@@ -35,6 +35,8 @@ namespace Drakepg
         {
             if (!Made || !o.Made) return;
             o.hopFrom = o.Heart;
+            // (Off a pile and not up yet: from here on it sticks on this one, RoadFoePan.cs.)
+            if (o.Tossed) o.UpAgain();
             o.on = this;
             o.place = o.Of.Stuck % Places.Length;
             o.hop = 0;

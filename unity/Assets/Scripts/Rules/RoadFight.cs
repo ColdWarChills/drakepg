@@ -66,7 +66,11 @@ namespace Drakepg.Rules
         Knocked, Undressed, Topples, Timber, Flat,
         /// <summary>The Bogmother (RoadMother.cs): she tips over on her back for Amount seconds, and Size small ones come to help her up; back on her feet she came down
         /// on Size of them (each is then told as flat, Amount: under whom).</summary>
-        Tipped, Upright
+        Tipped, Upright,
+        /// <summary>Stone's frying pan (RoadPan.cs): his block (Who: Stone, Size) tosses Amount small ones up before X; Who flies up from X, as the Size-th of them
+        /// (0 the first), onto the head of Amount (-1: it comes down on the road); it comes down at X, in the pile on Amount's head as the Size-th from below (-1:
+        /// in none); it slides off Amount's head, alive, and gets up on the road at X.</summary>
+        Toss, Tossed, Splat, Slides
     }
 
     public readonly struct RoadEvent
@@ -97,7 +101,7 @@ namespace Drakepg.Rules
         /// <summary>A hero: his mask's number. A monster: its number in RoadKits.Foes.</summary>
         public int Kind;
         public RoadKit Kit;
-        /// <summary>A hero: which weapon he holds, 0 his first one, 1 the other (RoadGains.Holds).</summary>
+        /// <summary>A hero: which weapon he holds, 0 his first one, 1 the second, 2 the third (RoadGains.Holds).</summary>
         public int Arm;
         /// <summary>A hero: which of the two cards of his third level he wears, 0 none (RoadGains.Picks).</summary>
         public int Pick;
@@ -268,6 +272,8 @@ namespace Drakepg.Rules
         {
             int n = Math.Min(size, Round) - 1;
             bool other = arm == 1 && size < Round;
+            // (With the pan: what the toss costs each. What they cost the one they come down on: Splats.)
+            if (kind == Stone && arm == 2 && size < Round) return might * TossHits;
             if (other && (kind == Ram || kind == Thorn || kind == Frost)) return might * OtherDoes(kind, size);
             switch (kind)
             {
@@ -372,7 +378,7 @@ namespace Drakepg.Rules
                 double hp = Math.Round(k.Hp * RoadGains.Power(s));
                 Heroes.Add(new RoadUnit
                 {
-                    Id = ids++, Seat = i, Kind = k.Kind, Kit = k, Arm = arms != null && k.Kind < arms.Length && k.Arms > 1 ? arms[k.Kind] : 0, X = Around ? Start : Start - i * apart, Wide = k.Wide, Hp = hp, MaxHp = hp, Might = k.Might * RoadGains.Power(s),
+                    Id = ids++, Seat = i, Kind = k.Kind, Kit = k, Arm = arms != null && k.Kind < arms.Length ? Math.Min(arms[k.Kind], k.Arms - 1) : 0, X = Around ? Start : Start - i * apart, Wide = k.Wide, Hp = hp, MaxHp = hp, Might = k.Might * RoadGains.Power(s),
                     ring = Around, SpotX = Around ? Spots[i % 3].x : 0, SpotZ = Around ? Spots[i % 3].z : 0,
                     // His first round block comes with the first block of his that is used.
                     Steps = s, Used = k.Calls - 1, Cool = .25 * i, Pick = picks != null && k.Kind < picks.Length && s >= RoadGains.PickAt ? picks[k.Kind] : 0,
@@ -655,13 +661,15 @@ namespace Drakepg.Rules
             StepPicks(dt);
             StepForks(dt);
             StepCoats(dt);
+            StepPan(dt);
             StepToads(dt);
             if (Won || Lost || Yard) return;
-            if (Boss != null ? Boss.Down : Waves == Stop.Waves.Length && Foes.TrueForAll(f => f.Down))
+            if (Boss != null ? Boss.Down : Waves == Stop.Waves.Length && aloft.Count == 0 && Foes.TrueForAll(f => f.Down))
             {
                 // Who fell last still bursts.
                 Won = true;
                 foreach (var f in Foes) if (!f.Down) Fall(f, -1, 0);
+                ClearPan();
                 Events.Add(new RoadEvent(RoadCue.Won));
                 return;
             }
@@ -703,6 +711,7 @@ namespace Drakepg.Rules
             {
                 int up = 0;
                 foreach (var f in Foes) if (!f.Down) up += (f.Of.Coat > 0 ? 0 : 1) + (f.fed?.Count ?? 0);
+                foreach (var o in aloft) if (!o.doomed) up++;
                 if (Stop.Fast && up > FastMost || wave > 0 && (up > Math.Max(Few, Stop.Fast ? came * 2 / 3 : came / 2) || Waves == 0 || Time - last < (Stop.Fast ? FastLeast : Least))) return;
                 came = up;
                 foreach (var (_, many) in Stop.Waves[Waves]) came += many;
@@ -920,6 +929,7 @@ namespace Drakepg.Rules
                 Wall = Math.Max(Wall, wall);
                 waits = Closing;
                 wallSeat = h.Seat;
+                if (h.Arm == 2 && size < Round) Toss(h, size);
                 if (h.Arm == 1 && size < Round) Storm(h, size);
                 else foreach (var f in Within(ShoveFar[n])) Throw(f, ShoveUp[n], 60 + 50 * Math.Min(3, size));
             }
@@ -1039,7 +1049,7 @@ namespace Drakepg.Rules
             if (Row[start].Round) size = Round;
             size = Counts(h, size);
             var hit = new List<RoadUnit>();
-            if (h.Kind == Stone) hit = h.Arm == 1 && size < Round ? Struck(size) : Within(ShoveFar[size - 1]);
+            if (h.Kind == Stone) hit = size == Round || h.Arm == 0 ? Within(ShoveFar[size - 1]) : h.Arm == 1 ? Struck(size) : Flips(size);
             else if (Other(h, size)) hit = OtherAim(h, size);
             else if (h.Kind == Ram)
             {
@@ -1100,7 +1110,7 @@ namespace Drakepg.Rules
                 }
                 for (int i = 0; i < hit.Count; i++) hit[i].meant = were[i];
             }
-            if (h.Kind != Stone || h.Arm == 1 && size < Round) Bangs(hit, size);
+            if (h.Kind != Stone || h.Arm > 0 && size < Round) Bangs(hit, size, h.Kind != Stone || h.Arm != 2);
             foreach (var f in hit) ids.Add(f.Id);
             return ids;
         }
@@ -1366,13 +1376,14 @@ namespace Drakepg.Rules
         {
             foreach (var h in Heroes) if (h.Id == id) return h;
             foreach (var f in Foes) if (f.Id == id) return f;
+            foreach (var o in aloft) if (o.Id == id) return o;
             return null;
         }
 
         void Hurt(RoadUnit to, double amount, int by, int size, int link = 0, double shown = 0, bool burns = false, bool shard = false)
         {
             // Whoever flies to his end is out of it: an arrow on the way must not drop him where he is.
-            if (to.Down || amount <= 0 || (to.Rolls > 0 || to.Wrong > 0 || to.Topples > 0) && to.doomed) return;
+            if (to.Down || to.Aloft || amount <= 0 || (to.Rolls > 0 || to.Wrong > 0 || to.Topples > 0) && to.doomed) return;
             if (to.Ice > 0) amount *= 2;
             bool dull = Shrugs(to, by);
             if (dull) amount *= Dulled;
@@ -1487,9 +1498,9 @@ namespace Drakepg.Rules
                     s.aim = toad;
                     if (arrow || seed) toad.meant += Feels(toad, s) * Part(toad, s.By);
                 }
-                if ((skill || seed || s.Look == RoadLook.Spike) && s.aim != null && (s.aim.Down || s.aim.doomed) && (rain || seed ? Rained(null) : Prey(s.Size, 1, s.Turn)) is RoadUnit next && next != s.aim)
+                if ((skill || seed || s.Look == RoadLook.Spike) && s.aim != null && (s.aim.Down || s.aim.doomed || s.aim.Aloft) && (rain || seed ? Rained(null) : Prey(s.Size, 1, s.Turn)) is RoadUnit next && next != s.aim)
                 {
-                    // The one it was meant for fell on the way: on to the next, from where it is.
+                    // The one it was meant for fell on the way, or was tossed up by the pan: on to the next, from where it is.
                     s.aim = next;
                     if (arrow || seed) next.meant += Feels(next, s) * Part(next, s.By);
                     s.X0 = s.X;
@@ -1499,7 +1510,7 @@ namespace Drakepg.Rules
                     s.Time = .03 + Between(next, s.X, s.Z) / 2400;
                     s.High = 0;
                 }
-                if (s.aim != null && !s.aim.Down)
+                if (s.aim != null && !s.aim.Down && !s.aim.Aloft)
                 {
                     s.X1 = s.aim.Gx;
                     s.Z1 = s.aim.Gz;
@@ -1517,6 +1528,7 @@ namespace Drakepg.Rules
                 if (s.aim != null)
                 {
                     if (arrow || seed) s.aim.meant = Math.Max(0, s.aim.meant - Feels(s.aim, s) * Part(s.aim, s.By));
+                    if (s.aim.Aloft) continue;
                     bool breaks = skill && Closes(s.aim, s.Size);
                     seeds = seed;
                     Hurt(s.aim, Feels(s.aim, s), s.By, s.Size);

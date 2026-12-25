@@ -13,12 +13,12 @@ namespace Drakepg
     {
         const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8;
 
-        /// <summary>What he holds, his first weapon or the other one.</summary>
-        public static string Weapon(int kind, int arm) => kind == Stone ? arm == 1 ? "Thunder hammer" : "Hammer" : kind == Fire ? arm == 1 ? "Lantern" : "Torch" :
+        /// <summary>What he holds, his first weapon or another one.</summary>
+        public static string Weapon(int kind, int arm) => kind == Stone ? arm == 2 ? "Frying pan" : arm == 1 ? "Thunder hammer" : "Hammer" : kind == Fire ? arm == 1 ? "Lantern" : "Torch" :
             kind == Ram ? arm == 1 ? "Chain hook" : "Axe" : kind == Frost ? arm == 1 ? "Fishing rod" : "Sword" : kind == Thorn ? arm == 1 ? "Seed bag" : "Staff" : arm == 1 ? "Crossbow" : "Bow";
 
         /// <summary>And its picture (scripts/climb_weapons.py).</summary>
-        public static string WeaponArt(int kind, int arm) => "weapon_" + (kind == Stone ? arm == 1 ? "thunder" : "hammer" : kind == Fire ? arm == 1 ? "lantern" : "torch" :
+        public static string WeaponArt(int kind, int arm) => "weapon_" + (kind == Stone ? arm == 2 ? "pan" : arm == 1 ? "thunder" : "hammer" : kind == Fire ? arm == 1 ? "lantern" : "torch" :
             kind == Ram ? arm == 1 ? "hook" : "axe" : kind == Frost ? arm == 1 ? "rod" : "sword" : kind == Thorn ? arm == 1 ? "seeds" : "staff" : arm == 1 ? "crossbow" : "bow");
 
         static string N(double x) => ((int)Math.Round(x)).ToString();
@@ -32,7 +32,7 @@ namespace Drakepg
             bool one = arm == 0;
             switch (kind)
             {
-                case Stone: return one ? "Wall" : "Thunder wall";
+                case Stone: return one ? "Wall" : arm == 2 ? "Pan toss" : "Thunder wall";
                 case Fire: return one ? "Fireball" : "Trail of fire";
                 case Ram: return one ? "Charge" : "Chain pull";
                 case Frost: return one ? "Freeze" : "Slam";
@@ -47,7 +47,7 @@ namespace Drakepg
             bool one = arm == 0;
             switch (kind)
             {
-                case Stone: return one ? "Holds them back, stops a heavy blow" : "Lightning from his wall strikes this many";
+                case Stone: return one ? "Holds them back, stops a heavy blow" : arm == 2 ? "Tosses this many onto the biggest one's head" : "Lightning from his wall strikes this many";
                 case Fire: return one ? "Burns everybody where it lands" : "Leaves this many flames on the road";
                 case Ram: return one ? "Runs through them, stops a heavy blow" : "Pulls them together, stops a heavy blow";
                 case Frost: return one ? "Freezes them, stops a heavy blow" : "Throws one at the others, stops a blow";
@@ -65,7 +65,7 @@ namespace Drakepg
             bool one = arm == 0;
             switch (kind)
             {
-                case Stone: return one ? "shield" : "bolt";
+                case Stone: return one ? "shield" : arm == 2 ? "throw" : "bolt";
                 case Fire: return "flame";
                 case Frost: return one ? "flake" : "sword";
                 case Thorn: return one ? "heal" : "flower";
@@ -80,7 +80,7 @@ namespace Drakepg
             int many = RoadFight.Count(kind, size, arm);
             switch (kind)
             {
-                case Stone: return arm == 1 ? many.ToString() : S(RoadFight.WallTime[size - 1]) + " s";
+                case Stone: return arm > 0 ? many.ToString() : S(RoadFight.WallTime[size - 1]) + " s";
                 case Fire when arm == 1:
                     // The second time it is as big as with one block less.
                     return (pick == 2 && size > 1 ? many + RoadFight.Count(kind, size - 1, arm) : pick == 1 && size == 1 ? many + RoadFight.Twice : many).ToString();

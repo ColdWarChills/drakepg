@@ -94,8 +94,6 @@ namespace Drakepg
             return at;
         }
         float line, foam, climbs;
-        /// <summary>Over its head, stage px: there its bar and its numbers begin.</summary>
-        public Vector2 Crown => new Vector2(Feet.x, Feet.y + sunk - Lift - Tall);
         /// <summary>How high its hop over the edge takes it right now, px.</summary>
         float Hop => climbs <= 0 ? 0 : 58 * 4 * climbs * (1 - climbs);
 

@@ -114,7 +114,8 @@ namespace Drakepg
             if (Fight.Yard)
             {
                 for (int i = Foes.Count - 1; i >= 0; i--)
-                    if (!Fight.Foes.Contains(Foes[i].Of) && (Foes[i].Of.Down || !Stage.Sees((float)Foes[i].Of.X, 200))) Gone(i);
+                    // (Whoever the pan has tossed is on no list meanwhile, and goes by himself.)
+                    if (!Fight.Foes.Contains(Foes[i].Of) && !Foes[i].Of.Aloft && !Foes[i].Tossed && (Foes[i].Of.Down || !Stage.Sees((float)Foes[i].Of.X, 200))) Gone(i);
                 for (int i = Heroes.Count - 1; i >= 0; i--)
                     if (Heroes[i].Of != Fight.Stands && !Stage.Sees(Heroes[i].At.x, 200)) Send(Heroes[i]);
             }
@@ -211,7 +212,7 @@ namespace Drakepg
                         foe.Struck(e.Amount, e.Size);
                         Fx.Hit(foe, e);
                         // Of the small ones only those that still stand: where a crowd dies one sees it die, not numbers.
-                        if (e.By >= 0 && !(foe.Of.Of.Small && foe.Of.Down)) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
+                        if (e.By >= 0 && !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
                     }
                     break;
                 case RoadCue.Land: Fx.Land(e.Look, e.X, e.Z, e.Size); break;
@@ -240,6 +241,7 @@ namespace Drakepg
                     else if (foe != null && foe.Made)
                     {
                         // One that was in a belly when that burst.
+                        if (foe.Tossed) { foe.Scraps(1); break; }
                         if (foe.Stuck) { foe.FlyOff(e.Size >= 3); Fx.Fell(foe, 0); break; }
                         if (foe.Inside) { foe.BlowOut(new Vector2((float)e.X, RoadStage.Floor - 90)); Fx.Fell(foe, 0); break; }
                         Fx.Fell(foe, e.Size);
@@ -250,6 +252,11 @@ namespace Drakepg
                         else foe.Fall(by, e.Size, e.By < 0 || Fight.Heroes[e.By].Arm == 0);
                     }
                     break;
+                // Stone's frying pan (RoadFxPan.cs, RoadFoePan.cs).
+                case RoadCue.Toss: Fx.Toss(e.Size, (int)e.Amount); break;
+                case RoadCue.Tossed: foe?.Toss(FoeOf((int)e.Amount)); break;
+                case RoadCue.Splat: if (foe != null && foe.Made) { foe.Lands(FoeOf((int)e.Amount), e.Size); Fx.Splat(foe, e.Size); } break;
+                case RoadCue.Slides: foe?.Off(); break;
                 // The cards of the third level (RoadFxPicks.cs).
                 case RoadCue.Back: Comes(e.Who); break;
                 case RoadCue.Rolls: Fx.Rolls(); break;
@@ -338,7 +345,7 @@ namespace Drakepg
             foreach (var f in Foes)
             {
                 float off = Mathf.Abs((float)f.Of.X - x);
-                if (f.Made && !f.Of.Down && !f.Inside && off < near) { best = f; near = off; }
+                if (f.Made && !f.Of.Down && !f.Inside && !f.Tossed && off < near) { best = f; near = off; }
             }
             return best;
         }

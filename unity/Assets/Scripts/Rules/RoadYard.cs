@@ -114,7 +114,7 @@ namespace Drakepg.Rules
         public void Come(int many)
         {
             cast = Time;
-            int small = Foes.FindAll(f => !f.Down && f.Of.Small).Count;
+            int small = Foes.FindAll(f => !f.Down && f.Of.Small).Count + aloft.FindAll(o => !o.doomed).Count;
             Calls(RoadKits.Sprout, Math.Min(many, Math.Max(0, 2 * Crowd - small)), false);
         }
 
@@ -135,6 +135,8 @@ namespace Drakepg.Rules
         public void Full()
         {
             Foes.Clear();
+            aloft.Clear();
+            outs.Clear();
             Closing = null;
             Calls(RoadKits.Sprout, Crowd, true);
             Calls(RoadKits.Mossling, 1, true);
@@ -147,14 +149,15 @@ namespace Drakepg.Rules
         {
             Foes.RemoveAll(f => f.Down && Time > f.fell + 3);
             if (Stands == null || Time < cast + Next) return;
-            int small = 0;
+            int small = aloft.FindAll(o => !o.doomed).Count;
             bool big = false;
             foreach (var f in Foes)
             {
                 if (f.Down) continue;
                 if (f.Of.Small) small++; else big = true;
             }
-            if (small <= Left) Calls(RoadKits.Sprout, Crowd - small, false);
+            // (The pan takes some of them away with every block: before it there are always all of them.)
+            if (small <= (Stands.Kind == Stone && Stands.Arm == 2 ? Crowd - 1 : Left)) Calls(RoadKits.Sprout, Crowd - small, false);
             if (!big) Calls(RoadKits.Mossling, 1, false);
         }
 

@@ -18,7 +18,7 @@ namespace Drakepg.Rules
         public int Calls = 5;
         /// <summary>Weapons there are for him (RoadGains.Holds).</summary>
         public int Arms = 1;
-        /// <summary>What his other weapon costs in the shop (RoadGainsTree.cs).</summary>
+        /// <summary>What each of his other weapons costs in the shop (RoadGainsTree.cs).</summary>
         public int ArmPrice;
     }
 
@@ -85,7 +85,7 @@ namespace Drakepg.Rules
 
     public static class RoadKits
     {
-        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Leads = 1, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Leads = 1, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4, Arms = 3, ArmPrice = 70 };
         public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 3, Leads = 5, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8, Arms = 2, ArmPrice = 70 };
         public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 5, Leads = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4, Arms = 2, ArmPrice = 70 };
         public static readonly RoadKit Ram = new RoadKit { Kind = 8, Place = 1, Leads = 4, Hp = 430, Might = 12, Every = .95, Reach = 60, Wide = 48, Calls = 5, Arms = 2, ArmPrice = 70 };

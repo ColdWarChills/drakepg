@@ -64,12 +64,12 @@ namespace Drakepg
                     PipelineStates();
                 using (LoadLog.Time("warm-up code"))
                     Code();
-                // What the heroes throw, with either weapon: the first throw of a chain or a flower would stop the fight for it.
+                // What the heroes throw, with every weapon: the first throw of a chain or a flower would stop the fight for it.
                 using (LoadLog.Time("warm-up road pictures"))
                 {
                     RoadFx.Paint();
                     foreach (var kit in Rules.RoadKits.All)
-                        for (int arm = 0; arm < 2; arm++) RoadFx.Paint(kit.Kind, arm);
+                        for (int arm = 0; arm < Mathf.Max(2, kit.Arms); arm++) RoadFx.Paint(kit.Kind, arm);
                 }
             }
         }

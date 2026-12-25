@@ -82,6 +82,7 @@ namespace Drakepg
             shade = TakeShade(world);
             MakeFull();
             MakeTwo();
+            if (!small) cakes ??= new List<RoadFoe>(RoadFight.PileMost);
             Step(0, true);
         }
 
@@ -114,6 +115,9 @@ namespace Drakepg
             if (!Made) return;
             // (Whoever sticks on a Boar goes with its body: that one steps him, RoadFoeSpikes.cs.)
             if (on != null) return;
+            // (Whom the pan has tossed: RoadFoePan.cs. Licked up before it was on its feet again, it hangs on the tongue.)
+            if (cake != Cake.None && Of.Eaten != null) UpAgain();
+            if (cake != Cake.None) { StepCake(dt); return; }
             if (Of.Eaten != null) { StepEaten(dt); return; }
             StepBelly(dt);
             // In ice nothing of it moves, and it is as blue as the ice.
@@ -279,6 +283,7 @@ namespace Drakepg
             art.localScale = new Vector3(About * grow * (1 + crouch * .7f), grow * (1 - crouch), 1);
             shown = angle;
             StepStuck(dt);
+            StepCakes(dt);
             if (!seen) return;
             // In ice it does not breathe either, once its last step and the shudder of a blow have run out.
             if (Of.Ice <= 0 || frost < 1 || hurt > 0 || shook) Fig.Monster?.Pose(dt, travel, Tall, raise, hit, hurt, false);

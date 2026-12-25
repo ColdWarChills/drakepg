@@ -1123,7 +1123,10 @@ namespace Drakepg.Tests
                     int seat = Who(f, kind).Seat;
                     if (end == 1) foreach (var h in f.Heroes) { h.Hp = 0; h.Down = true; }
                     if (end == 2) foreach (var e in f.Foes) { e.Hp = 0; e.Down = true; }
+                    if (end == 2) foreach (var e in f.aloft) e.doomed = true;
                     f.Step(Tick);
+                    // (Those Stone's pan has tossed come down first: until then it is not won.)
+                    if (end == 2 && kind == Stone && arm == 2) Run(f, 2);
                     Assert.AreEqual(end == 1, f.Lost, who);
                     Assert.AreEqual(end == 2, f.Won, who);
                     if (end == 0)

@@ -99,6 +99,11 @@ namespace Drakepg
             first.Add(Raise(PaperShape.Rocks, at.x, at.y, 8, Stones, 1, Over));
             first.Add(Raise(PaperShape.Blast, at.x, at.y, 8, FireInk, 1, Over));
             foreach (var p in first) p.Held = true;
+            if (Fries && PanArt() is Sprite art)
+            {
+                firstPan = Put(art, Over);
+                Set(firstPan, at, 0, .03f, .03f);
+            }
             shown = Time.frameCount + 2;
         }
 
@@ -199,10 +204,12 @@ namespace Drakepg
                 {
                     StoneRound(size, false);
                     MaskClimbScreen.BlowSound(Stone, size == 3);
+                    if (h.Of.Arm == 2) Sfx.Play("flip", 1.12f - .08f * size);
                     GameRoot.I.Kick(0, 2 + 2 * size);
                     if (h.Of.Arm == 1) { Glow(Heart, Light(Lightning), 1 + .3f * size, 360 + 120 * size, .35f, 110); Sfx.Play("zap", 1.25f - .12f * size); }
                     return;
                 }
+                if (h.Of.Arm == 2) { Tosses(size); return; }
                 // The wall itself is StepWall's; this is the road that breaks where it comes up.
                 Shock(at + new Vector2(50, 0), Stone, size);
                 Dust(at.x + 96 + 14 * size, at.y + 10, 3 + 2 * size);
@@ -248,6 +255,8 @@ namespace Drakepg
             bool stone = who != null && who.Kind == Stone;
             bool rolled = stone && e.Size == 3 && Rolled(e.By);
             if (stone && who.Arm == 1 && e.Size > 0 && !rolled) { Jump(at, e.Size); Sfx.Once("hit", Random.Range(1.1f, 1.3f), .04f); return; }
+            // What the pan costs is seen by who flies and who lies where: no mark over any of them.
+            if (stone && who.Arm == 2 && e.Size > 0 && !rolled) { Sfx.Once("hit", Random.Range(1, 1.2f), .06f); return; }
             if (bow)
             {
                 Mark(Bow, at.x, at.y, e.Size == 0 ? 34 : who.Pick == 2 && who.Arm == 0 ? 56 : 80, .22f, Over + 1);
@@ -558,6 +567,7 @@ namespace Drakepg
             if (Around) { StepWallRound(dt); return; }
             bool stands = fight.Wall > 0 && fight.Front != null;
             float line = fight.Front != null ? (float)(fight.Front.X + fight.Front.Wide) : wallAt;
+            if (StandPan(stands, line, dt)) return;
             if (stands && wall.Count > 0 && fight.WallSize > wallOf) Sink(.06f);
             if (stands && wall.Count == 0)
             {
@@ -620,6 +630,7 @@ namespace Drakepg
                 Sfx.Play("shatter", .9f);
                 return;
             }
+            if (pan != null) { Bursts(); return; }
             Shed(wallAt + 36, RoadStage.Floor - 90, 6 + 3 * wallOf, 160, 320, Rubble, Form.Chip, 1.2f);
             Dust(wallAt + 40, RoadStage.Floor + 8, 4 + 2 * wallOf);
             Sfx.Play("shatter", .9f);
@@ -634,7 +645,8 @@ namespace Drakepg
                 jolt = heavy ? 1 : Mathf.Max(jolt, .35f);
                 Mark(Stone, wallAt + (heavy ? 86 : 52) + Random.Range(-8f, 8f), RoadStage.Floor - Random.Range(50f, 120f), heavy ? 96 : 46, heavy ? .3f : .2f, Before);
             }
-            Sfx.Once("block", heavy ? .75f : Random.Range(1, 1.15f), .08f);
+            if (pan != null || IsPan(fight.WallSize)) Rings(heavy);
+            else Sfx.Once("block", heavy ? .75f : Random.Range(1, 1.15f), .08f);
         }
 
         // --- The heavy blow of a big one: a ring closes round it, and when it is shut the blow falls ---
@@ -717,7 +729,7 @@ namespace Drakepg
             var floor = Under(f);
             Glow(floor, Light(Stone), 1.6f, 560, .45f, 120);
             Raise(PaperShape.Wave, floor.x, floor.y + 4, 290, RockInk, .42f, MaskClimbScreen.CutOrder + 1, 7, more: new Vector4(.24f, 0), up: 0, down: 0, flat: Low);
-            Shed(at.x, at.y, 12, 420, 520, Rubble, Form.Chip, 1.2f);
+            Shed(at.x, at.y, 12, 420, 520, Crumbles, Form.Chip, 1.2f);
             Sfx.Play("crit", .8f);
             Sfx.Play("explode", 1.05f);
             GameRoot.I.Kick(at.x < Heart.x && Around ? -12 : 12, 5);
@@ -754,7 +766,7 @@ namespace Drakepg
                 GameRoot.I.Kick(stopped ? 5 : -7, 7);
                 if (stopped)
                 {
-                    Shed(wallAt + 40, at.y - 120, 6, 200, 360, Rubble, Form.Chip);
+                    Shed(wallAt + 40, at.y - 120, 6, 200, 360, Crumbles, Form.Chip);
                     return;
                 }
                 Lay(PaperShape.Torn, new Vector2(line - 150, RoadStage.Floor + 4), 620, Riven, .7f, 15, up: .06f, down: .4f);
@@ -771,8 +783,8 @@ namespace Drakepg
             {
                 // It bursts behind the wall: the wall and the one who holds it stay to be seen.
                 Mark(Stone, wallAt + 78, at.y - 104, 160, .38f, Behind + 1);
-                Shed(wallAt + 40, at.y - 150, 12, 240, 420, Rubble, Form.Chip, 1.2f);
-                Sfx.Play("block", .65f);
+                Shed(wallAt + 40, at.y - 150, 12, 240, 420, Crumbles, Form.Chip, 1.2f);
+                Sfx.Play(pan != null ? "gong" : "block", .65f);
                 return;
             }
             // It tears open under all of them, his red light in it.
@@ -802,6 +814,7 @@ namespace Drakepg
             jumps = 0;
             sky = false;
             StepWall(dt);
+            StepPan(dt);
             StepDread();
             StepRings();
             StepPicks(dt);
@@ -810,6 +823,8 @@ namespace Drakepg
             {
                 foreach (var p in first) p.Kill();
                 first.Clear();
+                Stow(firstPan);
+                firstPan = null;
             }
             cuts?.Step(dt);
             StepBits(dt);
