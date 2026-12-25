@@ -13,9 +13,46 @@ namespace Drakepg
     {
         const int Bow = 0, Fire = 1, Stone = 6, Ram = 8;
         const float High = 94;
-        /// <summary>The heroes stand in front of everything on the road, the one in front over the ones behind.</summary>
+        /// <summary>The heroes stand in front of everything on the road, the one in front over the ones behind. Attacked from all sides they are as deep in the
+        /// picture as they stand.</summary>
         public const int Top = 20950;
-        public int Order => Layer ?? Top + Mathf.RoundToInt(lane * 20);
+        public int Order => Layer ?? (Of.InRing ? Design.Depth(Ground) : Top + Mathf.RoundToInt(lane * 20));
+        /// <summary>The line under his feet.</summary>
+        float Ground => (Stands ?? (Of.InRing ? RoadStage.At(Of.Gx, Of.Gz).y + slip.y : RoadStage.Y(lane))) + Off.y;
+
+        int way = 1;
+        /// <summary>1: he looks to the right, as on the road; -1: to the left. Attacked from all sides he turns to whom he strikes; straight ahead and straight behind
+        /// he stays as he was.</summary>
+        public int Way
+        {
+            get
+            {
+                if (!Of.InRing) return 1;
+                double c = System.Math.Cos(Of.Turn);
+                if (!Of.Down && System.Math.Abs(c) > .12) way = c > 0 ? 1 : -1;
+                return way;
+            }
+        }
+        /// <summary>How much of his width one sees while he turns round: a sixteenth of a second, and never only his edge.</summary>
+        float turn = 1;
+        // Attacked from all sides, Ram is called to another side while he is still out on one: what lies between the two ways he makes up in a tenth of a second.
+        Vector2 slip, stood;
+        double faced = double.NaN;
+        /// <summary>True: he goes another way from now on.</summary>
+        bool Slips(float dt)
+        {
+            if (!Of.InRing) return false;
+            var at = RoadStage.At(Of.Gx, Of.Gz);
+            bool other = Of.Turn != faced && !double.IsNaN(faced) && System.Math.Abs(Of.Out) > 30;
+            if (other) slip += stood - at;
+            slip *= Mathf.Exp(-dt * 24);
+            stood = at;
+            faced = Of.Turn;
+            return other;
+        }
+
+        /// <summary>A place measured from his feet, on the side he looks to.</summary>
+        Vector2 By(Vector2 off) => new Vector2(X + Way * off.x * Big, Floor + off.y * Big);
 
         public readonly RoadUnit Of;
         /// <summary>His middle now, stage px, and the floor under him; how high he is drawn.</summary>
@@ -108,25 +145,26 @@ namespace Drakepg
         public bool Bodied => body != null;
 
         /// <summary>Where he stands, or where Ram is out on the road.</summary>
-        float X => (float)(Of.X + Of.Out) + Off.x;
+        float X => (float)Of.Gx + Off.x + slip.x;
         // Ram: where he was a frame ago, px he ran out there, how high he leaps on his way back.
         double wasOut, ran;
+        bool otherWay;
         float leap, arc, falls;
 
         /// <summary>The middle of what he holds now (a mask: its own middle).</summary>
-        public Vector2 Weapon => body != null ? new Vector2(X, Floor) + body.Pose.Middle * Big : At;
+        public Vector2 Weapon => body != null ? By(body.Pose.Middle) : At;
 
         /// <summary>His hook is out on its chain: it does not hang from his hand as well.</summary>
         public bool Thrown { set { if (body != null) body.Thrown = value; } }
 
         /// <summary>The end of what he holds now: his chain and his line begin there.</summary>
-        public Vector2 Tip => body != null ? new Vector2(X, Floor) + body.Pose.Tip * Big : At;
+        public Vector2 Tip => body != null ? By(body.Pose.Tip) : At;
 
         /// <summary>Where his weapon is when a blow of this size lands (0: his own): the hammer on the road, the flame, the bow.</summary>
-        public Vector2 Lands(int size) => body != null ? new Vector2(X, Floor) + body.Pose.Lands(size) * Big : At;
+        public Vector2 Lands(int size) => body != null ? By(body.Pose.Lands(size)) : At;
 
         /// <summary>A spot of his head now (px of the sheet he is drawn on, heroes.json).</summary>
-        public Vector2 Head(Vector2 sheet) => body != null ? new Vector2(X, Floor) + body.Pose.Put(RoadDoll.Head, sheet) * Big : At;
+        public Vector2 Head(Vector2 sheet) => body != null ? By(body.Pose.Put(RoadDoll.Head, sheet)) : At;
         /// <summary>Ram is furious (RoadFx.StepRage), 0 to 1: the edge round him is red-hot.</summary>
         public float Heat;
         bool hot;
@@ -164,7 +202,7 @@ namespace Drakepg
         {
             double way = Of.Out - wasOut;
             wasOut = Of.Out;
-            bool put = System.Math.Abs(way) > 420;
+            bool put = System.Math.Abs(way) > 420 || otherWay;
             if (way > 0 && !put) ran += way;
             double u = Of.Kind == Ram && Of.Arm == 0 && Of.Doing == RoadAct.Skill && Of.Size < RoadFight.Round ? Of.T / System.Math.Max(.001, Of.Tail) : 0;
             // His next block cuts his leap back short: he comes down in a tenth of a second, not at once.
@@ -240,7 +278,8 @@ namespace Drakepg
                 Fx.BindTexture(face);
             }
             time += dt;
-            Floor = (Stands ?? RoadStage.Y(lane)) + Off.y;
+            otherWay = Slips(dt);
+            Floor = Ground;
             if (fallen > 0) { Lie(dt); return; }
             walk = Mathf.MoveTowards(walk, Of.Walking ? 1 : 0, dt * 4.5f);
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
@@ -305,7 +344,11 @@ namespace Drakepg
         void StepBody(float dt, bool lit)
         {
             time += dt;
-            Floor = (Stands ?? RoadStage.Y(lane)) + Off.y;
+            otherWay = Slips(dt);
+            Floor = Ground;
+            turn = Mathf.MoveTowards(turn, Way, dt * 32);
+            float side = turn < 0 ? Mathf.Min(turn, -.35f) : Mathf.Max(turn, .35f);
+            body.Turned = side < 0;
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             if (cheer > 0) cheer += dt;
@@ -318,14 +361,15 @@ namespace Drakepg
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
             bool put = Storm(dt);
-            pose.Step(dt, Of, X / Big, (Of.Walked + ran) / Big, put, (leap + Air) / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
+            // (His feet go by how far he is on his own way, whichever way that goes.)
+            pose.Step(dt, Of, ((float)(Of.X + Of.Out) + Off.x) / Big, (Of.Walked + ran) / Big, put, (leap + Air) / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
             body.Seen = Big;
             body.Paint();
             if (face.sprite != body.Picture) { face.sprite = body.Picture; Fx.BindTexture(face); }
             float x = X;
-            At = new Vector2(x + shoved, Floor - (pose.Up + Side * .5f) * Big);
-            root.position = Design.World(x + pose.Pan.x * Big, Floor + pose.Pan.y * Big);
-            root.localScale = new Vector3(Big * wide, Big, 1);
+            At = new Vector2(x + Way * shoved, Floor - (pose.Up + Side * .5f) * Big);
+            root.position = Design.World(x + side * pose.Pan.x * Big, Floor + pose.Pan.y * Big);
+            root.localScale = new Vector3(Big * wide * side, Big, 1);
             face.sortingOrder = fallen > 0 ? Design.Depth(Floor) - 400 : Order;
             if (edge != null) edge.sortingOrder = face.sortingOrder - 1;
             var tint = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
@@ -349,7 +393,7 @@ namespace Drakepg
             }
             // Where he lies there is more of him to throw it.
             float lies = Smooth(.25f, .7f, fallen);
-            Oval(shade, x + (shoved - 26 * lies) * Big, Floor, Side * (.62f + .34f * lies) * Big * wide, leap * Big + Air, 1);
+            Oval(shade, x + Way * (shoved - 26 * lies) * Big, Floor, Side * (.62f + .34f * lies) * Big * wide, leap * Big + Air, 1);
         }
 
         /// <summary>What everybody has under him on the road: one flat dark oval, `across` px wide. The higher he is off the road (`up` px), the smaller

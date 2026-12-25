@@ -27,6 +27,8 @@ Shader "Drakepg/PaperCard"
         // A figure that is going (PaperGone.cginc); 0: it is whole.
         [PerRendererData] _CardGone ("How it goes", Vector) = (0,0,0,0)
         [PerRendererData] _CardMid ("Its middle, px a unit, height", Vector) = (0,0,100,180)
+        // It is in water (RoadFoeRound.cs): 1, the stage y down to which one sees it, seed; how wide the pale line is there, px. 0: it is not.
+        [PerRendererData] _CardWet ("In water", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -46,7 +48,7 @@ Shader "Drakepg/PaperCard"
             #include "Bend.cginc"
             #include "PaperLight.cginc"
             #include "PaperGone.cginc"
-            float4 _CardAt, _CardIn;
+            float4 _CardAt, _CardIn, _CardWet;
 
             struct card { float4 pos : SV_POSITION; fixed4 color : COLOR; float2 uv : TEXCOORD0; float2 at : TEXCOORD1; float2 own : TEXCOORD2; };
 
@@ -84,6 +86,12 @@ Shader "Drakepg/PaperCard"
                 float2 q = (i.own - _CardMid.xy) * _CardMid.z;
                 float qx = max(.2, length(float2(ddx(q.x), ddy(q.x))));
                 [branch] if (_CardGone.x != 0) a *= PaperLeft(q, qx, ink, glow);
+                [branch] if (_CardWet.x != 0)
+                {
+                    float deep = _CardWet.y + 1.3 * sin(i.at.x * .16 + _CardWet.z) - i.at.y, fine = max(.2, length(float2(ddx(i.at.x), ddy(i.at.x))));
+                    ink = lerp(ink, float3(.80, .90, .76), saturate(.5 + (_CardWet.w - deep) / fine));
+                    a *= saturate(.5 + deep / fine);
+                }
                 float3 col = lerp(ink, PaperLit(ink, i.at, _CardAt.xy, n, _CardIn.z, _CardIn.w), _CardIn.x);
                 col = col * (1 - _CardIn.y) + glow;
                 a *= i.color.a;

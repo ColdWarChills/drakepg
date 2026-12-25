@@ -60,7 +60,7 @@ namespace Drakepg.Rules
             }
             return new RoadStop
             {
-                Place = of.Place, Face = of.Face, Calm = Math.Min(of.Calm, 2), Scraps = Math.Max(of.Scraps, .25), Help = of.Help, HelpEvery = of.HelpEvery, Level = RoadGains.Levels, Waves = waves.ToArray(),
+                Place = of.Place, Face = of.Face, Calm = Math.Min(of.Calm, 2), Scraps = Math.Max(of.Scraps, .25), Help = of.Help, HelpEvery = of.HelpEvery, Level = RoadGains.Levels, Waves = waves.ToArray(), Fast = of.Fast, Around = of.Around,
                 // It begins about where the ninth one was, and goes on past the last level.
                 Strong = (3.7 + .25 * fight) * more, Crowd = (2.4 + .1 * fight) * more,
                 Hard = RoadKits.Foes[of.Face].HeavyEvery > 0 ? of.Face : RoadKits.Mossling, Dull = Pairs[(fight + 3 * (climb - 1)) % Pairs.Length]

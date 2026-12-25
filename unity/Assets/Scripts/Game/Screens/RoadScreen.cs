@@ -67,7 +67,7 @@ namespace Drakepg
         {
             gains = RoadStore.Gains;
             Number = number < 0 ? gains.Next : Mathf.Min(number, gains.Next);
-            Fight = new RoadFight(gains.Three(), gains.Stop(Number), seed != 0 ? seed : Environment.TickCount, gains.Steps, gains.Holds, fresh: gains.Newest, picks: gains.Picks, forks: gains.Forks);
+            Fight = new RoadFight(gains.Three(), gains.Stop(Number), seed != 0 ? seed : Environment.TickCount, RoadTry.Steps(gains, Number), gains.Holds, fresh: gains.Newest, picks: gains.Picks, forks: gains.Forks);
         }
 
         public override void Enter()
@@ -91,6 +91,8 @@ namespace Drakepg
             if (RoadKits.Foes[Fight.Stop.Face].Boss) Art.Preload(RoadStage.GateArt(Fight.Stop.Place));
             lead = (float)Fight.Heroes[0].X;
             scene = new RoadScene(World, Fight, lead, Fight.Stop.Place) { Told = Tell };
+            // They walk faster there, and the view keeps up with them.
+            if (Fight.Stop.Fast) Stage.Quick = 4.5f;
             hud = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             hud.pickingMode = PickingMode.Ignore;
             way = new RoadWay(Root, Fight, Number);
@@ -258,7 +260,7 @@ namespace Drakepg
                 case RoadCue.Fall:
                     if (foe == null) break;
                     LastBy[e.Who] = e.By >= 0 ? Fight.Heroes[e.By].Kind : -1;
-                    paper.Drop(foe.Heart, (int)e.Amount, foe.Of.Of.Boss);
+                    paper.Drop(foe.Heart, (int)e.Amount, foe.Of.Of.Boss, Fight.Around ? foe.Feet.y : (float?)null);
                     break;
                 case RoadCue.Wake:
                     if (e.Amount <= 0) break;
@@ -308,6 +310,8 @@ namespace Drakepg
                 b.Set(part, part > .5f ? Well : part > .25f ? Hurt : Weak, dt);
                 b.On = !h.Of.Down;
                 var top = Stage.Hud(h.At.x, h.At.y - h.Side * .5f - 22);
+                // Where they stand in a ring the bars of the two in front would lie over the face of the one behind them.
+                if (Fight.Around) top.x += 16 * Math.Sign(h.Of.SpotX);
                 b.At(top);
                 var n = nears[i];
                 n.On = !h.Of.Down && h.Of.Steps > 0;
@@ -375,7 +379,8 @@ namespace Drakepg
             if (!kept) { LoadLog.Mark(Fight.Won ? "a fight won" : "a fight lost"); Keep(); return; }
             if (!ended) { ended = true; PlayLog.RoadEnd(Fight, Row.Casts, Fight.Won ? "won" : "lost", Number, gains); return; }
             end = new RoadEnd(Root, Fight, Number, Next, gains, Home, Team, On);
-            Stage.Quick = 6;
+            Stage.Quick = Fight.Around ? 4 : 6;
+            if (Fight.Around) Stage.Closer();
             paper.Away();
             hud.style.display = DisplayStyle.None;
             scene.Signs = false;
@@ -391,6 +396,8 @@ namespace Drakepg
         /// <summary>Where the view looks while the board stands on the left: the giant, the first of those who are left, or the three who have won stand beside it.</summary>
         float Beside()
         {
+            // Attacked from all sides they stand where they stood, in the middle of what the board leaves free; no farther, or the deck's picture would end.
+            if (Fight.Around) return RoadStage.Heart.x - (1058 - 640) / RoadStage.Close;
             float x = lead, at = 1160;
             if (Fight.Won) x = (float)(Fight.Front ?? Fight.Heroes[0]).X;
             else if (Fight.Boss != null && !Fight.Boss.Down) (x, at) = ((float)Fight.Boss.X, 1066);

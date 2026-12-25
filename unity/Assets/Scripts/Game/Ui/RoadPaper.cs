@@ -222,8 +222,8 @@ namespace Drakepg
             }
         }
 
-        /// <summary>`worth` scraps fall out of something at `from` (stage px).</summary>
-        public void Drop(Vector2 from, int worth, bool giant)
+        /// <summary>`worth` scraps fall out of something at `from` (stage px), down on the road; `floor`: there, not on the road's line (attacked from all sides).</summary>
+        public void Drop(Vector2 from, int worth, bool giant, float? floor = null)
         {
             if (worth <= 0) return;
             int n = Mathf.Min(worth, giant ? 16 : 6);
@@ -234,7 +234,7 @@ namespace Drakepg
                 s.To = Home;
                 s.At = from + new Vector2(Random.Range(-16f, 16f), Random.Range(-20f, 20f)) * (giant ? 4 : 1);
                 s.Speed = new Vector2(Random.Range(-170f, 210f), -Random.Range(360f, 640f)) * (giant ? 1.25f : 1);
-                s.Floor = RoadStage.Y(Random.Range(-1f, 1.5f)) - 6;
+                s.Floor = (floor.HasValue ? floor.Value + Random.Range(-14f, 30f) : RoadStage.Y(Random.Range(-1f, 1.5f))) - 6;
                 s.Rest = .32f + .05f * i + Random.Range(0, .12f);
                 s.Turn = Random.Range(0, 360f);
                 s.Spin = Random.Range(-620f, 620f);

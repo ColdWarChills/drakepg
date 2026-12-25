@@ -117,7 +117,7 @@ namespace Drakepg
                 float letters = (dull ? .78f : 1) * (burst ? 36 : Letters[size]) * (size == Drakepg.Rules.RoadFight.Round && kind == 0 ? 1.3f : 1) * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
                 Stand(n, text, letters, dull ? Dulls : Color.white, boss
                     ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
-                    : new Vector2(foe.Feet.x + Random.Range(-8f, 8f), foe.Feet.y - foe.Lift - foe.Tall - (size > 0 ? 30 : 14) - foe.Sign / zoom));
+                    : foe.Crown + new Vector2(Random.Range(-8f, 8f), -(size > 0 ? 30 : 14) - foe.Sign / zoom));
             }
             if (size > 0) Front(n);
         }
@@ -155,7 +155,7 @@ namespace Drakepg
             n.Over = foe;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, 44, Design.Hex(Inks[kind]), foe.Of.Of.Boss ? new Vector2(foe.Heart.x - 60, foe.Heart.y - 110) : new Vector2(foe.Feet.x, foe.Feet.y - foe.Lift - foe.Tall - 62 - foe.Sign * .5f / zoom));
+            Stand(n, text, 44, Design.Hex(Inks[kind]), foe.Of.Of.Boss ? new Vector2(foe.Heart.x - 60, foe.Heart.y - 110) : foe.Crown - new Vector2(0, 62 + foe.Sign * .5f / zoom));
             Front(n);
         }
 
@@ -368,7 +368,7 @@ namespace Drakepg
                 float peak = Jump[n.Size];
                 n.Pop = n.Beat < .05f ? Mathf.Lerp(n.From, peak, n.Beat / .05f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((n.Beat - .05f) / .13f));
                 float rise = 1 - Mathf.Min(1, n.Up / life);
-                if (n.Over != null && n.Over.Of.Rolls > 0) n.At = new Vector2(n.Over.Feet.x, n.Over.Feet.y - n.Over.Lift - n.Over.Tall - 30 - n.Over.Sign / zoom);
+                if (n.Over != null && n.Over.Of.Rolls > 0) n.At = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
                 n.Now.y -= n.Way;

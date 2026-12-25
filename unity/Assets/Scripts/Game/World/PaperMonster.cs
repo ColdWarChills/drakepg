@@ -111,8 +111,8 @@ namespace Drakepg
         // How tall it is drawn, in design px, so the border is as wide on a small monster as on a big one.
         float drawn = 170;
 
-        // The road only: the picture of one that is gone is kept, and the next of its kind paints itself over it (each paint fills all of it). To
-        // make a new one, fill it with nothing and send it to the graphics card took a millisecond or more in the middle of the fight.
+        // The road only: from one fight to the next some pictures of each kind are kept, and the next of that kind paints itself over one (each paint fills all of it).
+        // Within a fight whole bodies are used again (RoadFoeEnds.cs).
         const int MostKept = 8;
         static readonly Dictionary<string, Stack<(Texture2D live, Sprite picture)>> kept = new Dictionary<string, Stack<(Texture2D, Sprite)>>();
         static bool quits, told;
@@ -156,15 +156,13 @@ namespace Drakepg
             kept.Clear();
         }
 
-        /// <summary>Behind the black, on the road: so many pictures of this kind lie ready, painted once.</summary>
-        public static void Ahead(string art, int many)
+        /// <summary>The next of its kind has this body from now on: it stands as if it had just been made, and is painted with its first step.</summary>
+        public void Anew()
         {
-            many = Mathf.Min(many, MostKept);
-            if (!ink || !art.StartsWith("mon_", StringComparison.Ordinal) || kept.TryGetValue(art.Substring(4), out var pile) && pile.Count >= many) return;
-            var sprite = Art.Get(art);
-            var made = new List<PaperMonster>();
-            while (made.Count < many && Make(art, sprite) is PaperMonster one) made.Add(one);
-            foreach (var one in made) one.Dispose();
+            step = walking = time = load = hit = recoil = untilPaint = 0;
+            contact = .42f;
+            magic = false;
+            Tongue = 1;
         }
 
         public void Dispose()

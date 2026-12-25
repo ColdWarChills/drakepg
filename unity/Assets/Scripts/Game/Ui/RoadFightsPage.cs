@@ -9,8 +9,8 @@ namespace Drakepg
     /// <summary>
     /// The ten fights on their map (2026-12-25): in every place the head of who waits there, under it its number and name. Won ones have a small tick, the next one a
     /// gold ring and the word, the later ones lie in the dark with a lock. The chosen one has a thin bright line round it and stands on the board beside the map:
-    /// how strong the team should be for it and how strong it is, what it pays, who resists whom, and for one that is won a button to fight it again. That is
-    /// a plain one since that evening: red is the Fight banner alone.
+    /// how strong the team should be for it and how strong it is, what it pays, who resists whom, who strikes all around where they come from all sides,
+    /// and for one that is won a button to fight it again. That is a plain one since that evening: red is the Fight banner alone.
     /// </summary>
     internal sealed class RoadFightsPage : IRoadPage
     {
@@ -123,14 +123,18 @@ namespace Drakepg
             int i = at;
             var stop = gains.Stop(i);
             bool later = Ahead(i), wood = stop.Place == 0;
-            // Who resists whom takes a line of its own, and the picture makes room for it.
-            float up = stop.Dull.Length > 0 ? 44 : 0, high = 226 - up, s = high - 24;
+            // Who resists whom and who strikes all around take a line each, and the picture makes room for them.
+            bool ring = stop.Around && RoadStrikes.Shown(gains);
+            float up = (stop.Dull.Length > 0 ? 44 : 0) + (ring ? 44 : 0), high = 226 - up, s = high - 24;
             Color light = later ? RoadKit.ShutLight : Design.Hex(wood ? 0x3d5c44 : 0x3a5f66), dark = later ? RoadKit.ShutDark : Design.Hex(wood ? 0x2a4334 : 0x27454d),
                 floor = later ? RoadKit.ShutFloor : Design.Hex(wood ? 0x1d2f28 : 0x1a3038);
             RoadCut.Part(board, 20, 20, 352, high, ctx => RoadKit.Pool(ctx, 352, high, light, dark, new Vector2(176, high * .48f), high * .47f, floor, high - 40));
             var head = RoadKit.Pic(board, RoadDock.FoeArt(i), 196 - s * .5f, 30, s, s);
             if (later) { head.style.unityBackgroundImageTintColor = Shut; RoadKit.Icon(board, "lock", 334, 32, 26); }
             RoadKit.Name(board, 20, 258 - up, $"Fight {i + 1}", 28, RoadKit.Text);
+            // On the same line right behind its number: 82 px at the most, for the tenth has none.
+            string sort = RoadDock.Kind(stop);
+            if (sort != null) RoadKit.Say(board, 114, 268.4f - up, sort, 17, RoadKit.Text);
             var who = RoadKit.Row(board, 140, 257 - up, 232, 36, Justify.FlexEnd);
             who.Add(RoadKit.In(RoadDock.Foes[i], 20, RoadKit.Text, true));
             if (Giant(i)) who.Add(RoadKit.In("Giant", 17, RoadKit.Dim, false, 8));
@@ -138,7 +142,8 @@ namespace Drakepg
 
             // The weakest of the three is the one that counts.
             int need = stop.Level, low = 99, top = 0;
-            foreach (int kind in gains.Team) { int level = gains.Steps[kind] + 1; low = Mathf.Min(low, level); top = Mathf.Max(top, level); }
+            var steps = RoadTry.Steps(gains, i);
+            foreach (int kind in gains.Team) { int level = steps[kind] + 1; low = Mathf.Min(low, level); top = Mathf.Max(top, level); }
             Half(20, 312 - up, "Made for", $"Level {need}", RoadKit.Text);
             Ui.Rect(board, 188, 314 - up, 1.4f, 44, RoadKit.Hair);
             Half(204, 312 - up, "Your team", low == top ? $"Level {low}" : $"Level {low}-{top}", low >= need ? RoadKit.Green : RoadKit.Red);
@@ -147,13 +152,20 @@ namespace Drakepg
             var pays = RoadKit.Row(board, 200, 376 - up, 172, 36, Justify.FlexEnd);
             pays.Add(RoadKit.SignIn("paper", 20));
             pays.Add(RoadKit.In($"about {RoadKits.Pays(stop)}", 20, RoadKit.Text, true, 7));
-            if (up > 0)
+            if (stop.Dull.Length > 0)
             {
                 // Red if one of the three is among them.
                 bool hit = Array.Exists(gains.Team, stop.Shrugs);
+                float y = ring ? 326 : 370;
+                RoadKit.Line(board, 20, y, 352);
+                RoadKit.Say(board, 20, y + 13, RoadResist.Words(stop), 17, hit ? RoadKit.Red : RoadKit.Dim, hit);
+                RoadResist.Faces(RoadKit.Row(board, 232, y + 5, 140, 40, Justify.FlexEnd), new List<int>(stop.Dull), 36, 6);
+            }
+            if (ring)
+            {
                 RoadKit.Line(board, 20, 370, 352);
-                RoadKit.Say(board, 20, 383, RoadResist.Words(stop), 17, hit ? RoadKit.Red : RoadKit.Dim, hit);
-                RoadResist.Faces(RoadKit.Row(board, 232, 375, 140, 40, Justify.FlexEnd), new List<int>(stop.Dull), 36, 6);
+                RoadKit.Say(board, 20, 383, "Strike all around", 17, RoadKit.Dim);
+                RoadResist.Faces(RoadKit.Row(board, 152, 375, 220, 40, Justify.FlexEnd), RoadStrikes.Round(gains), 36, 6);
             }
             RoadKit.Line(board, 20, 420, 352);
 

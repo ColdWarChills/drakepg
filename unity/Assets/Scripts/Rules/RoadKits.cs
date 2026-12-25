@@ -65,6 +65,8 @@ namespace Drakepg.Rules
         public int Face;
         /// <summary>Who comes together. The giant is alone in his last one.</summary>
         public (int kind, int many)[][] Waves;
+        /// <summary>A fast fight: the row, their feet and the waves are quicker (RoadFight.FastEvery).</summary>
+        public bool Fast;
         /// <summary>Who runs to the giant's help as long as he stands, and how often.</summary>
         public (int kind, int many)[] Help;
         public double HelpEvery = 4;
@@ -128,8 +130,8 @@ namespace Drakepg.Rules
 
         static RoadKits() { for (int i = 0; i < Road.Length; i++) Road[i].Level = i + 1; }
 
-        /// <summary>The road, fight by fight: each brings one new monster, the fifth and the tenth a giant. From the eighth on the big one it is about shrugs off
-        /// two of the masks: there who goes along counts (2026-12-25).</summary>
+        /// <summary>The road, fight by fight: each brings one new monster, the fifth and the tenth a giant. The sixth and the ninth are fast, in the eighth they come from
+        /// all sides; in the last two the big one it is about shrugs off two of the masks: from the eighth on who goes along counts (2026-12-25).</summary>
         public static readonly RoadStop[] Road =
         {
             new RoadStop
@@ -175,10 +177,12 @@ namespace Drakepg.Rules
             },
             new RoadStop
             {
-                Place = 1, Face = Tadpole, Strong = 2.4, Crowd = 1.3, Calm = 2.1, Scraps = .25, Waves = new[]
+                Fast = true, Place = 1, Face = Tadpole, Strong = 2.4, Crowd = 1.3, Calm = 1.8, Scraps = .16, Waves = new[]
                 {
-                    new[] { (Tadpole, 21) }, new[] { (Tadpole, 20), (Mossling, 1) }, new[] { (Tadpole, 29) }, new[] { (Tadpole, 18), (Mossling, 2) }, new[] { (Bandit, 5), (Tadpole, 18) },
-                    new[] { (Tadpole, 34) }, new[] { (Tadpole, 21), (Mossling, 2) }, new[] { (Tadpole, 29) }, new[] { (Bandit, 5), (Tadpole, 21) }, new[] { (Tadpole, 24), (Mossling, 3) }
+                    new[] { (Tadpole, 24) }, new[] { (Tadpole, 22) }, new[] { (Tadpole, 20), (Mossling, 1) }, new[] { (Tadpole, 26) }, new[] { (Bandit, 5), (Tadpole, 16) },
+                    new[] { (Tadpole, 28) }, new[] { (Tadpole, 20), (Mossling, 1) }, new[] { (Tadpole, 26) }, new[] { (Bandit, 6), (Tadpole, 16) }, new[] { (Tadpole, 30) },
+                    new[] { (Tadpole, 20), (Mossling, 2) }, new[] { (Tadpole, 28) }, new[] { (Bandit, 6), (Tadpole, 18) }, new[] { (Tadpole, 30) }, new[] { (Tadpole, 22), (Mossling, 2) },
+                    new[] { (Tadpole, 34) }
                 }
             },
             new RoadStop
@@ -192,20 +196,19 @@ namespace Drakepg.Rules
             },
             new RoadStop
             {
-                Hard = Lurker, Dull = new[] { 1, 0 }, Place = 1, Face = Lurker, Strong = 3.2, Crowd = 2, Calm = 1.9, Scraps = .25, Waves = new[]
+                Around = true, Place = 1, Face = Lurker, Strong = 3.2, Crowd = 2, Calm = 1.9, Scraps = .37, Waves = new[]
                 {
-                    new[] { (Tadpole, 20), (Lurker, 1) }, new[] { (Tadpole, 28) }, new[] { (Tadpole, 18), (Toad, 1), (Lurker, 1) }, new[] { (Tadpole, 34) },
-                    new[] { (Tadpole, 18), (Lurker, 2) }, new[] { (Bandit, 5), (Tadpole, 15), (Toad, 1) }, new[] { (Tadpole, 31) }, new[] { (Tadpole, 20), (Lurker, 2) },
-                    new[] { (Tadpole, 34) }, new[] { (Tadpole, 21), (Lurker, 3) }
+                    new[] { (Tadpole, 20) }, new[] { (Tadpole, 20), (Lurker, 1) }, new[] { (Tadpole, 27) }, new[] { (Bandit, 4), (Tadpole, 16) }, new[] { (Tadpole, 20), (Lurker, 1) },
+                    new[] { (Tadpole, 30) }, new[] { (Tadpole, 20), (Lurker, 2) }, new[] { (Bandit, 6), (Tadpole, 18) }, new[] { (Tadpole, 32) }, new[] { (Tadpole, 24), (Lurker, 2) }
                 }
             },
             new RoadStop
             {
-                Hard = Revenant, Dull = new[] { 6, 8 }, Place = 1, Face = Revenant, Strong = 3.7, Crowd = 2.4, Calm = 1.8, Scraps = .25, Waves = new[]
+                Fast = true, Hard = Revenant, Dull = new[] { 6, 8 }, Place = 1, Face = Revenant, Strong = 3.5, Crowd = 2.2, Calm = 1.8, Scraps = .19, Waves = new[]
                 {
-                    new[] { (Tadpole, 20), (Revenant, 1) }, new[] { (Tadpole, 28) }, new[] { (Tadpole, 18), (Lurker, 2) }, new[] { (Tadpole, 34) }, new[] { (Tadpole, 20), (Revenant, 1) },
-                    new[] { (Bandit, 6), (Tadpole, 18), (Toad, 1) }, new[] { (Tadpole, 34) }, new[] { (Tadpole, 20), (Lurker, 1), (Revenant, 1) }, new[] { (Tadpole, 31) },
-                    new[] { (Tadpole, 20), (Revenant, 2) }
+                    new[] { (Tadpole, 22), (Revenant, 1) }, new[] { (Tadpole, 26) }, new[] { (Tadpole, 18), (Lurker, 1) }, new[] { (Tadpole, 28) }, new[] { (Tadpole, 18), (Revenant, 1) },
+                    new[] { (Bandit, 6), (Tadpole, 16) }, new[] { (Tadpole, 30) }, new[] { (Tadpole, 18), (Lurker, 2) }, new[] { (Tadpole, 26) }, new[] { (Tadpole, 18), (Revenant, 1) },
+                    new[] { (Bandit, 6), (Tadpole, 18) }, new[] { (Tadpole, 30) }, new[] { (Tadpole, 18), (Lurker, 1), (Revenant, 1) }, new[] { (Tadpole, 28) }, new[] { (Tadpole, 22), (Revenant, 2) }
                 }
             },
             new RoadStop

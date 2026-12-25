@@ -11,7 +11,6 @@ namespace Drakepg
         /// <summary>How high it stands with six in it, px; from so many on it is the full one's picture.</summary>
         const float FullTall = 250, FullFrom = 2.5f;
         Figure thin, full;
-        SpriteRenderer thinRound, fullRound;
         MaskClimbScreen.Spring belly;
         /// <summary>So many it has in its belly, as one sees it: a little late, and past it for a moment.</summary>
         float swell;
@@ -29,12 +28,7 @@ namespace Drakepg
         {
             if (Of.Of.Gulps <= 0 || !Art.Has(FullArt(Of.Of))) return;
             thin = Fig;
-            thinRound = round;
-            full = Figure.Create(world, Feet.x, Feet.y, new Look { Shape = "blob", Color = 0x6a8a4a, Accent = 0xf2e6c8, Art = new System.Collections.Generic.List<string> { FullArt(Of.Of) } }, -1);
-            full.SetScale(FullTall / Mathf.Max(1, full.TopY));
-            full.SetLight(Color.white);
-            foreach (var r in full.Renderers) if (r != null && r.name == "shadow") { r.enabled = false; fullRound = r; }
-            full.gameObject.SetActive(false);
+            full = TakeBody(world, FullArt(Of.Of), FullTall, -1);
         }
 
         void StepBelly(float dt)
@@ -49,7 +43,7 @@ namespace Drakepg
                 White(false);
                 Fig.gameObject.SetActive(false);
                 Fig = fat ? full : thin;
-                round = fat ? fullRound : thinRound;
+                round = Fig.Shadow;
                 Fig.gameObject.SetActive(true);
             }
             else if (Mathf.Abs(swell - was) < .0005f) return;
@@ -80,7 +74,7 @@ namespace Drakepg
         void DropFull()
         {
             var other = Fig == full ? thin : full;
-            if (other != null) Away(other.gameObject, world);
+            if (other != null) Give(other, world);
             thin = full = null;
         }
 

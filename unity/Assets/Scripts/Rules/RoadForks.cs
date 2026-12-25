@@ -139,7 +139,7 @@ namespace Drakepg.Rules
         {
             var h = Heroes[wallSeat];
             if (h.Kind != Stone || h.Fork != 1 || h.Down) return;
-            Events.Add(new RoadEvent(RoadCue.Quake, h.Id, Line + 40, 3, View, h.Seat));
+            Events.Add(new RoadEvent(RoadCue.Quake, h.Id, Line + 40, 3, Sight, h.Seat));
             foreach (var f in Seen())
             {
                 if (f == from || f.Of.Boss || f.Rolls > 0) continue;
@@ -197,7 +197,7 @@ namespace Drakepg.Rules
             if (h.Kind != Bow || h.Fork != 1 || f.Of.Boss) return;
             double far = f.Wide + ToppleFar;
             Events.Add(new RoadEvent(RoadCue.Toppled, f.Id, f.X, 2, far, by));
-            foreach (var o in Foes.FindAll(o => o != f && !o.Down && o.Rolls <= 0 && !o.Swung && Math.Abs(o.X - f.X) - o.Wide <= far))
+            foreach (var o in Foes.FindAll(o => o != f && !o.Down && o.Rolls <= 0 && !o.Swung && Between(o, f) - o.Wide <= far))
             {
                 Hurt(o, h.Might * ToppleHits, by, 2);
                 if (!o.Down && !o.Of.Boss) Throw(o, .45, 60);

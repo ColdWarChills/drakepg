@@ -420,17 +420,29 @@ void Scorch(float2 q)
     Lay(_Ink[3].rgb, min(d - S * 0.16, vein - 1.0));
 }
 
-// A puddle of ice with straight edges.
+// A puddle of ice with straight edges; with a COUNT over 11 so many of them, and rounder. _More.x 1: so thin that one sees what it lies on.
 void Patch(float2 q)
 {
-    float n = 11.0, a = atan2(q.y, q.x) / TAU * n, c = floor(a), S = SIZE * OPEN;
-    float r0 = S * (0.66 + 0.34 * hash1(float2(wrapped(c, n), SEED))), r1 = S * (0.66 + 0.34 * hash1(float2(wrapped(c + 1.0, n), SEED)));
+    float n = max(11.0, floor(COUNT + 0.5)), k = COUNT > 11.5 ? 0.83 : 0.66, a = atan2(q.y, q.x) / TAU * n, c = floor(a), S = SIZE * OPEN;
+    float r0 = S * (k + (1.0 - k) * hash1(float2(wrapped(c, n), SEED))), r1 = S * (k + (1.0 - k) * hash1(float2(wrapped(c + 1.0, n), SEED)));
     float2 e0 = float2(cos(c / n * TAU), sin(c / n * TAU)), e1 = float2(cos((c + 1.0) / n * TAU), sin((c + 1.0) / n * TAU));
     float d = -Beside(q, e0 * r0, e1 * r1);
+    float s = q.x + q.y * 0.6;
+    if (_More.x > 0.5)
+    {
+        // Thicker at its edge, and light in long strokes on it, no two alike.
+        float W = S * 0.36, i = floor(s / W), h = hash1(float2(i, SEED)), g = hash1(float2(i, SEED + 4.0));
+        float stroke = min(S * (0.008 + 0.026 * h) - abs(s - (i + 0.3 + 0.4 * g) * W), S * (0.10 + 0.26 * g) - abs(q.y - S * (h - 0.5)));
+        Veil(_Ink[1].rgb, 0.50, d);
+        Veil(_Ink[2].rgb, 0.34, min(d, S * (0.05 + 0.05 * hash1(float2(wrapped(c, n), SEED + 7.0))) - d));
+        Veil(_Ink[3].rgb, 0.55, min(d - S * 0.12, stroke));
+        Lay(_Ink[2].rgb, min(d, 5.0 - d));
+        Lay(_Ink[0].rgb, min(d + LINE, -d));
+        return;
+    }
     Lay(_Ink[0].rgb, d + LINE);
     Lay(_Ink[2].rgb, d);
     Lay(_Ink[1].rgb, min(d, 3.0 + S * 0.03 - d));
-    float s = q.x + q.y * 0.6;
     float streak = max(S * 0.055 - abs(s - S * 0.18), S * 0.022 - abs(s - S * 0.32));
     Lay(_Ink[3].rgb, min(min(d - S * 0.10, streak), S * 0.38 - abs(q.y)));
 }

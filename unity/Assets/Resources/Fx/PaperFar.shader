@@ -28,6 +28,7 @@ Shader "Drakepg/PaperFar"
             float4 _Ground[2];      // the ground behind, the farthest first: colour; how fast it goes by
             float4 _GroundInk;      // the line on the nearer one; how wide (0: it is water)
             float4 _Shine;          // the light on the water
+            float _Up;              // all of it is seen so many px higher up (the round deck: its far bank)
 
             struct v2f { float4 pos : SV_POSITION; float2 p : TEXCOORD0; };
 
@@ -36,6 +37,7 @@ Shader "Drakepg/PaperFar"
                 v2f o;
                 o.pos = UnityObjectToClipPos(vertex);
                 o.p = PaperStage(mul(unity_ObjectToWorld, vertex).xyz);
+                o.p.y += _Up;
                 return o;
             }
 

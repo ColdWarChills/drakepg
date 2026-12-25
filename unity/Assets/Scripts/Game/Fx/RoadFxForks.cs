@@ -25,6 +25,7 @@ namespace Drakepg
         /// <summary>The whole road shakes: it tears open from the wall on.</summary>
         public void Quake(float x)
         {
+            if (Around) { QuakeRound(); return; }
             for (int i = 0; i < 6; i++)
             {
                 var at = new Vector2(x + 50 + i * 165, RoadStage.Floor + (i % 2 == 0 ? -6 : 8));
@@ -37,15 +38,51 @@ namespace Drakepg
             GameRoot.I.Kick(6, 16);
         }
 
+        /// <summary>Attacked from all sides the whole deck shakes: it tears open from the three out to its edge, on every side.</summary>
+        void QuakeRound()
+        {
+            const int arms = 6;
+            double first = Random.Range(0, 1f);
+            for (int i = 0; i < 2 * arms; i++)
+            {
+                // The outer cracks run on between the inner ones.
+                int ring = i / arms;
+                double a = (i % arms + first + .5 * ring) * 2 * System.Math.PI / arms;
+                var at = Out(ring == 0 ? 245 : 425, a);
+                Raise(PaperShape.Torn, at.x, at.y, ring == 0 ? 210 : 230, Split, 1.0f, MaskClimbScreen.CutOrder, 8, TurnOf(a) + Random.Range(-14f, 14f), .10f * ring, default, .05f, .35f, PaperLight.Squash, 3);
+                if (i % 2 == 0) Dust(at.x, at.y + 8, 6);
+                Shed(at.x, at.y - 10, 1, 60, 460, Rubble, Form.Chip, 1.2f);
+            }
+            Shock(Heart, Stone, 3);
+            Raise(PaperShape.Wave, Heart.x, Heart.y + 4, (float)RoadFight.Rim, RockInk, .55f, MaskClimbScreen.CutOrder + 1, 11, more: new Vector4(.12f, 0), up: 0, down: 0, flat: Low);
+            Sfx.Play("quake");
+            GameRoot.I.Kick(0, 16);
+        }
+
         /// <summary>The smaller wall behind the first one comes up (StepWall draws it).</summary>
         public void Second()
         {
+            if (Around)
+            {
+                for (int i = 0; i < 6; i++)
+                {
+                    var at = Out(WallOut, (i + .5) * System.Math.PI / 3);
+                    Dust(at.x, at.y + 8, 3);
+                    Shed(at.x, at.y - 20, 1, 120, 300, Rubble, Form.Chip);
+                }
+                Sfx.Play("block", .85f);
+                return;
+            }
             Dust(wallAt + 36, RoadStage.Floor + 8, 5);
             Shed(wallAt + 36, RoadStage.Floor - 20, 5, 120, 300, Rubble, Form.Chip);
             Sfx.Play("block", .85f);
         }
 
         // --- Frost, "Cold skin", and Thorn, "Fresh sap": something stands round all three for a while ---
+
+        /// <summary>So deep in the picture is what stands round them: on the road behind all three as well. There whoever stands in the back must not be hidden by what
+        /// is round the two before him.</summary>
+        static int Rear3 => Design.Depth(Heart.y - 60);
 
         sealed class Round { public CutPiece[] P; public float Shown; }
         readonly Dictionary<RoadHero, Round> skins = new Dictionary<RoadHero, Round>(), saps = new Dictionary<RoadHero, Round>();
@@ -62,10 +99,10 @@ namespace Drakepg
                     r.P = cold
                         ? new[]
                         {
-                            Hold(Raise(PaperShape.Spikes, h.At.x, h.Floor, 10, Ices, 1, Design.Depth(h.Floor) + 4, 4, up: .1f, line: 3)),
-                            Hold(Raise(PaperShape.Spikes, h.At.x, h.Floor, 10, Ices, 1, Design.Depth(h.Floor) + 4, 3, up: .1f, line: 3))
+                            Hold(Raise(PaperShape.Spikes, h.At.x, h.Floor, 10, Ices, 1, Around ? Rear3 : Design.Depth(h.Floor) + 4, 4, up: .1f, line: 3)),
+                            Hold(Raise(PaperShape.Spikes, h.At.x, h.Floor, 10, Ices, 1, Around ? Rear3 : Design.Depth(h.Floor) + 4, 3, up: .1f, line: 3))
                         }
-                        : new[] { Hold(Raise(PaperShape.Wreath, h.At.x, h.At.y, 10, Thorns, 1, Behind, 9, up: .1f, line: 3)) };
+                        : new[] { Hold(Raise(PaperShape.Wreath, h.At.x, h.At.y, 10, Thorns, 1, Around ? Rear3 : Behind, 9, up: .1f, line: 3)) };
                 }
             ended.Clear();
             foreach (var kv in all)
@@ -139,7 +176,8 @@ namespace Drakepg
                 float left = Mathf.Clamp01((float)(f.Of.Embers / RoadFight.EmberTime)), tall = f.Tall;
                 for (int i = 0; i < p.Length; i++)
                 {
-                    p[i].At = f.Feet + new Vector2((i - 1) * tall * .24f, -f.Lift - tall * (i == 1 ? .62f : .34f));
+                    // (Attacked from all sides it may be in the water: from its head down it is right there too.)
+                    p[i].At = Around ? f.Crown + new Vector2((i - 1) * tall * .24f, tall * (i == 1 ? .38f : .66f)) : f.Feet + new Vector2((i - 1) * tall * .24f, -f.Lift - tall * (i == 1 ? .62f : .34f));
                     p[i].Size = tall * (i == 1 ? .50f : .38f) * (.5f + .5f * left) * (1 + .10f * Mathf.Sin(time * 17 + i * 2));
                     p[i].Order = f.Fig.Order + 4;
                 }
@@ -153,13 +191,13 @@ namespace Drakepg
         public void Toppled(RoadFoe f, float far)
         {
             f.Slip();
-            var at = new Vector2(f.Feet.x, RoadStage.Floor);
+            var at = Around ? f.Feet : new Vector2(f.Feet.x, RoadStage.Floor);
             Shock(at, Bow, 3);
-            Dust(at.x - far * .5f, RoadStage.Floor + 6, 7);
-            Dust(at.x + far * .5f, RoadStage.Floor + 6, 7);
+            Dust(at.x - far * .5f, at.y + 6, 7);
+            Dust(at.x + far * .5f, at.y + 6, 7);
             Shed(at.x, at.y - 20, 8, 300, 380, Rubble, Form.Chip);
             Sfx.Play("quake", 1.25f);
-            GameRoot.I.Kick(2, 12);
+            GameRoot.I.Kick(2 * Away(f), 12);
         }
 
         readonly Dictionary<int, (RoadFoe foe, SpriteRenderer[] a)> nails = new Dictionary<int, (RoadFoe, SpriteRenderer[])>();
@@ -178,7 +216,7 @@ namespace Drakepg
                 a[i].transform.localScale = Vector3.one * Mathf.Clamp(f.Tall / 105, .78f, 1.5f);
             }
             nails[f.Of.Id] = (f, a);
-            Dust(f.Feet.x, f.Feet.y, 2);
+            if (Around && RoadStage.Water(f.Of.Gx, f.Of.Gz) > .3f) Splash(f.Feet.x, f.Feet.y, 2); else Dust(f.Feet.x, f.Feet.y, 2);
             Sfx.Once("thud", 1.5f, .05f);
         }
 

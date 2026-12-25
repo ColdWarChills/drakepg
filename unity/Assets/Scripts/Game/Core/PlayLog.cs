@@ -1114,7 +1114,7 @@ namespace Drakepg
                     .Add("result", result).Add("s", Math.Round(fight.Time, 1)).Add("stood", Math.Round(fight.Stood, 1)).Add("left", left).Add("hurt_by", took)
                     .Add("climb", gains.Climb + 1).Add("talents", talents).Add("fight", number + 1).Add("done", Math.Round(fight.Done, 2)).Add("fell", fight.Fell).Add("many", fight.Many).Add("steps", steps).Add("other_weapon", arms).Add("brought", fight.Paper).Add("paper", gains.Paper)
                     .Add("big", fight.Smashes).Add("big_stopped", fight.Walled).Add("big_sent_back", fight.Sent).Add("rings_broken", fight.Broken)
-                    .Add("casts", casts).Add("driven", Driven).ToString());
+                    .Add("casts", casts).Add("driven", Driven).Add("all_open", RoadTry.On).ToString());
                 ClimbFlush();
             }
             catch

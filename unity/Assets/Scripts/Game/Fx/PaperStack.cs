@@ -78,7 +78,9 @@ namespace Drakepg
     /// </summary>
     public sealed class PaperStack
     {
-        const int Most = 160, Sheets = 5;
+        const int Sheets = 5;
+        /// <summary>So many pieces there are at most at once.</summary>
+        public const int Most = 160;
         // One material for each of the shader's three smaller programs: what burns, what is card, what is cut into the floor.
         static readonly string[] Sets = { "BURN_SET", "CARD_SET", "CUT_SET" };
         static readonly Material[] materials = new Material[3];

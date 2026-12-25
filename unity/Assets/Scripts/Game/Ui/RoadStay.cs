@@ -8,7 +8,8 @@ namespace Drakepg
     /// <summary>
     /// A change of the three who fight (2026-12-24, his "uh, I just pressed swap now, don't know what I did even"): only three can fight, so one of the four
     /// goes home, and each of them stands there on a card of the same form with the same words on its button (RoadChoice). The same in the town, for a new
-    /// hero, and on the heroes' screen. What comes of it is shown with their bodies afterwards, and whoever is at home has "At home" on his plate.
+    /// hero, and on the heroes' screen. Once there is a fight from all sides, each card says which way he strikes (RoadStrikes).
+    /// What comes of it is shown with their bodies afterwards, and whoever is at home has "At home" on his plate.
     /// </summary>
     internal static class RoadStay
     {
@@ -17,8 +18,25 @@ namespace Drakepg
         static RoadChoice.Card Of(RoadGains gains, int kind, string button, Action press) => new RoadChoice.Card
         {
             Id = "road-stay-" + kind, Kind = kind, Arm = gains.Holds[kind], Name = ClimbBook.MaskNames[kind], Small = $"{RoadKit.Role(kind)}, level {gains.StepsOf(kind) + 1}", SmallSign = RoadKit.RoleSign(kind),
-            Button = button, Press = press
+            // No sentence of its own: only the room for one, for a sign goes before these words (Strikes).
+            Does = RoadStrikes.Shown(gains) ? "" : null, Button = button, Press = press
         };
+
+        /// <summary>Which way each of them strikes, where a talent's card has its sentence.</summary>
+        static RoadChoice Strikes(RoadChoice choice, RoadGains gains, List<RoadChoice.Card> cards)
+        {
+            if (!RoadStrikes.Shown(gains)) return choice;
+            foreach (var c in cards)
+            {
+                // The sentence's room, counted from the card's lower edge: 14 and the button's 44 under it, 14 more to the button, 50 high (RoadChoice.Make).
+                float w = c.Lifts.style.width.value.value, h = c.Lifts.style.height.value.value;
+                var row = RoadKit.Row(c.Lifts, 0, h - 122, w, 50);
+                bool around = RoadFight.AllAround(c.Kind, gains.Holds[c.Kind], gains.Picks[c.Kind]);
+                RoadStrikes.Sign(row, around, 20, RoadKit.Dark);
+                row.Add(RoadKit.In(RoadTold.Strikes(around), 19, RoadKit.Dark, false, 7));
+            }
+            return choice;
+        }
 
         /// <summary>`comes` joins the three: one of the four goes home. `anew`: he has just come out of the great tree. If it is he himself who goes home,
         /// `back` is done.</summary>
@@ -32,7 +50,7 @@ namespace Drakepg
             // From left to right as they stand on the road: the one in front is the last.
             var three = gains.Three();
             for (int i = three.Length - 1; i >= 0; i--) { int kind = three[i].Kind; cards.Add(Of(gains, kind, go, () => stays(kind))); }
-            return new RoadChoice(on, "Who goes home?", Paper, cards, back, 0, Three, "paper", anew);
+            return Strikes(new RoadChoice(on, "Who goes home?", Paper, cards, back, 0, Three, "paper", anew), gains, cards);
         }
 
         /// <summary>`goes`, one of the three, goes home: one of those who are there fights instead.</summary>
@@ -40,7 +58,7 @@ namespace Drakepg
         {
             var cards = new List<RoadChoice.Card>();
             foreach (int k in gains.Rest) if (gains.Owns(k)) { int kind = k; cards.Add(Of(gains, kind, "Take along", () => comes(kind))); }
-            return new RoadChoice(on, $"Who fights for {ClimbBook.MaskNames[goes]}?", Paper, cards, back, 0, $"{ClimbBook.MaskNames[goes]} goes home", "paper");
+            return Strikes(new RoadChoice(on, $"Who fights for {ClimbBook.MaskNames[goes]}?", Paper, cards, back, 0, $"{ClimbBook.MaskNames[goes]} goes home", "paper"), gains, cards);
         }
     }
 }

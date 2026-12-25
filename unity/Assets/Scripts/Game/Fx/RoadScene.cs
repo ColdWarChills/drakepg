@@ -33,7 +33,7 @@ namespace Drakepg
         {
             this.world = world;
             Fight = fight;
-            Stage = new RoadStage(world, lead, place, fight.Yard);
+            Stage = new RoadStage(world, lead, place, fight.Yard, fight.Around);
             Fx = new RoadFx(world, fight, RoadStage.Look(place)) { Find = FoeOf, Sky = () => Stage.Middle - 360 / Stage.Zoom };
         }
 
@@ -158,12 +158,12 @@ namespace Drakepg
                 if (f.Of.Down) continue;
                 if (!f.Made)
                 {
-                    if (built && !Stage.Sees((float)f.Of.X, 120) || f.Of.X > Stage.Cam + 2400) continue;
+                    if (built && !Seen(f, 120) || f.Of.X > Stage.Cam + 2400) continue;
                     f.Make();
                     built = true;
                 }
                 f.Lit = Aimed.Contains(f.Of.Id);
-                f.Step(dt, Stage.Sees((float)f.Of.X, 260));
+                f.Step(dt, Seen(f, 260));
             }
             Profiler.EndSample();
             Profiler.BeginSample("road effects");
@@ -173,6 +173,13 @@ namespace Drakepg
             Numbers?.Step(dt, Stage);
             if (hud != null) StepBars(dt);
             Profiler.EndSample();
+        }
+
+        /// <summary>It is in the picture, or at most `room` px beside it. On the road that is only how far along it is.</summary>
+        bool Seen(RoadFoe f, float room)
+        {
+            var at = RoadStage.At(f.Of.Gx, f.Of.Gz);
+            return Stage.Sees(at.x, room) && (!Fight.Around || at.y > Stage.Middle - 360 / Stage.Zoom - room && at.y - f.Tall < Stage.Middle + 360 / Stage.Zoom + room && RoadStage.BehindRidge(f.Of.Gz) < 1);
         }
 
         /// <summary>The screen is left.</summary>
@@ -186,7 +193,7 @@ namespace Drakepg
             int by = e.By >= 0 ? Fight.Heroes[e.By].Kind : -1;
             switch (e.Cue)
             {
-                case RoadCue.Blow: if (hero != null) Fx.Blow(hero, Near((float)e.X)); else if (foe != null) Fx.Claw(foe, (float)e.X); break;
+                case RoadCue.Blow: if (hero != null) Fx.Blow(hero, Fight.Around ? Stands(FoeOf((int)e.Amount)) : Near((float)e.X)); else if (foe != null) Fx.Claw(foe, (float)e.X); break;
                 case RoadCue.Act: if (hero != null) { hero.Skill(e.Size); Fx.Act(hero, e.Size, (float)e.Amount); } break;
                 case RoadCue.Hurt:
                     if (hero != null)
@@ -204,13 +211,13 @@ namespace Drakepg
                         if (e.By >= 0 && !(foe.Of.Of.Small && foe.Of.Down)) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
                     }
                     break;
-                case RoadCue.Land: Fx.Land(e.Look, (float)e.X, e.Size); break;
+                case RoadCue.Land: Fx.Land(e.Look, e.X, e.Z, e.Size); break;
                 case RoadCue.Rear: if (foe != null) Fx.Rear(foe); break;
                 case RoadCue.Smash: Fx.Smash(foe, (float)e.X, e.Amount <= 0); break;
                 case RoadCue.Stopped:
-                    Fx.Stopped(e.Size > 0);
+                    Fx.Stopped(foe, e.Size > 0);
                     // To the wall's left: over the one he throws back stands what that did to him.
-                    if (e.Size > 0) Numbers.Held(Fx.WallHeart + new Vector2(-96, -8), e.Amount);
+                    if (e.Size > 0) Numbers.Held(Fx.WallHeart, e.Amount);
                     break;
                 case RoadCue.Crumbled: Fx.Crumbled(); break;
                 case RoadCue.Sent: if (foe != null) Fx.Sent(foe); break;
@@ -223,8 +230,8 @@ namespace Drakepg
                 case RoadCue.Risen: if (hero != null) { hero.Rise(); Fx.Risen(hero); } break;
                 case RoadCue.Frozen: if (foe != null) Fx.Iced(foe); break;
                 case RoadCue.Thunder: Fx.Thunder(); break;
-                case RoadCue.Caught: Fx.Caught((float)e.X, (float)e.Amount); break;
-                case RoadCue.Pop: Fx.Pop((float)e.X, e.Size); break;
+                case RoadCue.Caught: Fx.Caught((float)e.X, (float)e.Z, (float)e.Amount); break;
+                case RoadCue.Pop: Fx.Pop(e.X, e.Z, e.Size); break;
                 case RoadCue.Fall:
                     if (hero != null) { hero.Fall(); Sfx.Play("miss", .7f); }
                     else if (foe != null && foe.Made)
@@ -243,7 +250,7 @@ namespace Drakepg
                 case RoadCue.Back: Comes(e.Who); break;
                 case RoadCue.Rolls: Fx.Rolls(); break;
                 case RoadCue.Struck: if (foe != null) Fx.Struck(foe); break;
-                case RoadCue.Shards: Fx.Shards((float)e.X); break;
+                case RoadCue.Shards: Fx.Shards(e.X, e.Z); break;
                 case RoadCue.Slips: if (foe != null) { foe.Slip(); Fx.Slipped(foe); } break;
                 case RoadCue.Sticks: if (foe != null) Fx.Stick(foe); break;
                 case RoadCue.Quills: if (foe != null) Fx.Quills(foe); break;
@@ -264,8 +271,8 @@ namespace Drakepg
                     foe.ComeOut(toad.Mouth);
                     break;
                 // The second weapons of Ram and Frost (RoadFxArms.cs).
-                case RoadCue.Heaped: Fx.Heaped((float)e.X, e.Size, (int)e.Amount); break;
-                case RoadCue.Slammed: Fx.Slammed((float)e.X, e.Size, (float)e.Amount); break;
+                case RoadCue.Heaped: Fx.Heaped(e.X, e.Z, e.Size, (int)e.Amount); break;
+                case RoadCue.Slammed: Fx.Slammed(e.X, e.Z, e.Size, (float)e.Amount); break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
         }
@@ -286,6 +293,8 @@ namespace Drakepg
             var hud = Fight.Yard ? RoadSkillSheet.Single : RoadRow.Middle(Mathf.Max(0, Fight.IndexOf(block)));
             return new Vector2(Stage.Cam + (hud.x - 640) / Stage.Zoom, Stage.Middle + (hud.y - 360) / Stage.Zoom);
         }
+
+        static RoadFoe Stands(RoadFoe f) => f != null && f.Made && !f.Of.Down ? f : null;
 
         /// <summary>The monster that stands where a blow landed; nobody when that blow felled it (the next one may stand far off).</summary>
         RoadFoe Near(float x)
@@ -340,7 +349,7 @@ namespace Drakepg
                 if (u.Kind != Fight.Stop.Hard || u.Down || u.Of.Boss || !f.Made) continue;
                 f.Sign = 52;
                 if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = spareTags.Count > 0 ? spareTags.Pop() : Tag();
-                var at = Stage.Hud(f.Feet.x, f.Feet.y - f.Lift - f.Tall - 14);
+                var at = Stage.Hud(f.Crown.x, f.Crown.y - 14);
                 if (at.x <= -60 || at.x >= 1340 || Beside(at.x)) { Hide(t); continue; }
                 told.Add(at.x);
                 t.style.opacity = 1;
@@ -368,7 +377,7 @@ namespace Drakepg
                     bars[u.Id] = b;
                 }
                 b.Set((float)(u.Hp / u.MaxHp), RoadBar.Foe, dt);
-                b.At(Stage.Hud(f.Feet.x, f.Feet.y - f.Lift - f.Tall - 14));
+                b.At(Stage.Hud(f.Crown.x, f.Crown.y - 14));
             }
         }
     }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
@@ -65,6 +66,39 @@ namespace Drakepg
                 row.Add(hold);
                 off = 3;
             }
+        }
+    }
+
+    /// <summary>
+    /// Which way his blocks strike, forward or all around (2026-12-25, RoadFight.AllAround): it counts where they come from all sides, so nothing of it is said before
+    /// that fight is the next one. The words are RoadTold.Strikes.
+    /// </summary>
+    internal static class RoadStrikes
+    {
+        static readonly int First = Array.FindIndex(RoadKits.Road, s => s.Around);
+
+        /// <summary>It is said from now on: the fight from all sides is his next one, or he has been there.</summary>
+        public static bool Shown(RoadGains gains) => First >= 0 && (gains.Won >= First || gains.Climb > 0);
+
+        /// <summary>His heroes whose blocks strike all around with the weapon and the talent they have now, those who go first.</summary>
+        public static List<int> Round(RoadGains gains)
+        {
+            var r = new List<int>();
+            void Add(int k) { if (gains.Owns(k) && RoadFight.AllAround(k, gains.Holds[k], gains.Picks[k])) r.Add(k); }
+            foreach (var k in gains.Three()) Add(k.Kind);
+            foreach (int k in gains.Rest) Add(k);
+            return r;
+        }
+
+        /// <summary>The line sign for a row, `s` px, `top` px lower than the row puts it.</summary>
+        public static VisualElement Sign(VisualElement row, bool around, float s, Color c, float off = 0, float top = 0)
+        {
+            var e = RoadKit.Mark(row, around ? "around" : "forward", 0, 0, s, c);
+            e.style.position = Position.Relative;
+            e.style.flexShrink = 0;
+            e.style.marginLeft = off;
+            e.style.marginTop = top;
+            return e;
         }
     }
 }

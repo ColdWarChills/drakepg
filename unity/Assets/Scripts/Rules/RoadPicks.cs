@@ -66,7 +66,7 @@ namespace Drakepg.Rules
 
         // Fire's and the crossbow's second ones; who bursts next; small ones on their way into a big one.
         readonly List<(double at, int seat, int size)> again = new List<(double, int, int)>();
-        readonly List<(double at, double x, int by, int size)> shards = new List<(double, double, int, int)>();
+        readonly List<(double at, double x, double z, int by, int size)> shards = new List<(double, double, double, int, int)>();
         readonly List<(double at, RoadUnit into, int by, int size, double power)> flying = new List<(double, RoadUnit, int, int, double)>();
         // The wall that stands came from one block alone; it rolls when it ends. Small ones thrown in this run of Ram's.
         bool alone, rolls;
@@ -120,12 +120,12 @@ namespace Drakepg.Rules
             }
             for (int i = 0; i < shards.Count; i++)
             {
-                var (at, x, by, size) = shards[i];
+                var (at, x, z, by, size) = shards[i];
                 if (Time < at) continue;
                 shards.RemoveAt(i--);
-                Events.Add(new RoadEvent(RoadCue.Shards, x: x, size: size, by: by));
+                Events.Add(new RoadEvent(RoadCue.Shards, x: x, size: size, by: by, z: z));
                 double power = Heroes[by].Might * ShardHits;
-                foreach (var f in Foes.FindAll(f => !f.Down && Math.Abs(f.X - x) - (f.Of.Small ? 0 : f.Wide * .6) <= ShardFar)) Hurt(f, f.Of.Small ? power : power * .5, by, Math.Max(1, size), shard: true);
+                foreach (var f in Foes.FindAll(f => !f.Down && Beside(f, x, z, ShardFar))) Hurt(f, f.Of.Small ? power : power * .5, by, Math.Max(1, size), shard: true);
             }
             StepRolling(dt);
             StepBeds(dt);
@@ -152,7 +152,7 @@ namespace Drakepg.Rules
         {
             rolls = false;
             if (Won || Lost) return;
-            Rolling.Add(new RoadRoller { Id = ids++, By = wallSeat, X0 = Line + 30, X = Line + 30, X1 = Line + 30 + RollFar, Power = Heroes[wallSeat].Might * RollHits });
+            Rolling.Add(new RoadRoller { Id = ids++, By = wallSeat, X0 = Line + 30, X = Line + 30, X1 = Around ? Math.Min(Start + Rim, Line + 30 + RollFar) : Line + 30 + RollFar, Power = Heroes[wallSeat].Might * RollHits });
             Events.Add(new RoadEvent(RoadCue.Rolls, x: Line + 30, by: wallSeat));
         }
 
@@ -186,7 +186,7 @@ namespace Drakepg.Rules
             if (h.Pick != 2 || flung >= FlingMost) return;
             RoadUnit into = null;
             foreach (var o in Foes)
-                if (!o.Down && !o.doomed && o.Of.HeavyEvery > 0 && o.X - o.Wide < Line + View && Math.Abs(o.X - f.X) - o.Wide <= FlingFar && (into == null || Math.Abs(o.X - f.X) < Math.Abs(into.X - f.X))) into = o;
+                if (!o.Down && !o.doomed && o.Of.HeavyEvery > 0 && o.X - o.Wide < Line + Sight && Between(o, f) - o.Wide <= FlingFar && (into == null || Between(o, f) < Between(into, f))) into = o;
             if (into == null) return;
             double wait = .02 * flung++;
             flying.Add((Time + FlingTime + wait, into, h.Seat, h.Size, h.Might * FlingHits));
@@ -202,7 +202,12 @@ namespace Drakepg.Rules
         {
             int n = size - 1;
             if (h.Arm == 1) Kindle(h, size, Flames[n]);
-            else Lob(h, RoadLook.FireBall, size, Thickest(BallWide[n], BallTime[n]), BallTime[n], BallHigh[n], h.Might * BallHits[n], BallWide[n]);
+            else
+            {
+                var at = Thickest(BallWide[n], BallTime[n], h.Turn);
+                Face(h, at.x, at.z);
+                Lob(h, RoadLook.FireBall, size, at, BallTime[n], BallHigh[n], h.Might * BallHits[n], BallWide[n]);
+            }
         }
 
         // --- Ranger ---
@@ -215,8 +220,9 @@ namespace Drakepg.Rules
             for (int i = 0; i < RainArrows[size - 1]; i++)
             {
                 var t = i == 0 && Closing != null && !Closing.Down && Breaks(Closing, size) ? Closing : Rained(had) ?? Rained(null);
-                double at = t?.X ?? Line + 260 + 40 * i;
-                var s = Lob(h, RoadLook.RainArrow, size, at, .26 + Math.Abs(at - h.X) / 4200, 150 + 14 * (i % 4), power, 0);
+                if (i == 0 && t != null) Face(h, t.Gx, t.Gz);
+                var at = t != null ? (t.Gx, t.Gz) : Ground(Line + 260 + 40 * i, h.Turn);
+                var s = Lob(h, RoadLook.RainArrow, size, at, .26 + To(h, at) / 4200, 150 + 14 * (i % 4), power, 0);
                 s.Wait = i * .022;
                 s.aim = t;
                 if (t == null) continue;
@@ -228,7 +234,7 @@ namespace Drakepg.Rules
         /// <summary>The nearest one in sight whom the arrows in the air leave standing and who is not among these.</summary>
         RoadUnit Rained(List<RoadUnit> but)
         {
-            foreach (var f in Within(View)) if (!f.doomed && f.Hp - f.meant > 0 && (but == null || !but.Contains(f))) return f;
+            foreach (var f in Seen()) if (!f.doomed && f.Hp - f.meant > 0 && (but == null || !but.Contains(f))) return f;
             return null;
         }
 
@@ -239,7 +245,7 @@ namespace Drakepg.Rules
         /// <summary>Whom the rain of a block this big would meet now: those the arrows in the air leave standing.</summary>
         List<RoadUnit> Rained(int size)
         {
-            var hit = Within(View);
+            var hit = Seen();
             hit.RemoveAll(f => f.doomed || f.Hp - f.meant <= 0);
             if (Closing != null && !Closing.Down && Breaks(Closing, size)) { hit.Remove(Closing); hit.Insert(0, Closing); }
             if (hit.Count > RainArrows[size - 1]) hit.RemoveRange(RainArrows[size - 1], hit.Count - RainArrows[size - 1]);
@@ -266,14 +272,15 @@ namespace Drakepg.Rules
         {
             if (h.Pick != 1) return;
             double from = Line + Math.Max(40, Off - 20);
+            if (Around) from = Math.Max(Line + 40, Math.Min(from, Start + Rim - 10 - BedLong[size - 1]));
             Beds.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = from, X1 = Lies(from + BedLong[size - 1]), Left = BedTime, Of = BedTime, Power = h.Might * BedHits });
             if (Other(h, size)) return;
             // The block itself pricks these just now.
             foreach (var f in Within(Gets(Thorn, size))) f.pricked = Math.Max(f.pricked, Time + 1);
         }
 
-        /// <summary>How far on something lies on the road: on the heroes' page not to where the next ones come from.</summary>
-        double Lies(double to) => Yard ? Math.Min(to, Line + YardFrom - 60) : to;
+        /// <summary>How far on something lies on the road: on the heroes' page not to where the next ones come from, on the round deck not over its edge.</summary>
+        double Lies(double to) => Yard ? Math.Min(to, Line + YardFrom - 60) : Around ? Math.Min(to, Start + Rim - 10) : to;
 
         /// <summary>He stands in what lies there.</summary>
         static bool In(RoadPatch p, RoadUnit f) => f.X + f.Wide * .4 >= p.X0 && f.X - f.Wide * .4 <= p.X1;
@@ -304,7 +311,7 @@ namespace Drakepg.Rules
         RoadUnit Biggest()
         {
             RoadUnit best = null;
-            foreach (var f in Within(View)) if (!f.doomed && (best == null || f.Of.Boss && !best.Of.Boss || f.Of.Boss == best.Of.Boss && Rate(f) > Rate(best))) best = f;
+            foreach (var f in Seen()) if (!f.doomed && (best == null || f.Of.Boss && !best.Of.Boss || f.Of.Boss == best.Of.Boss && Rate(f) > Rate(best))) best = f;
             return best;
         }
 
@@ -314,7 +321,7 @@ namespace Drakepg.Rules
             if (h.Pick != 2 || part < .2) return;
             var t = Biggest();
             if (t == null) return;
-            var s = Lob(from, RoadLook.Spike, size, t.X, .14 + Math.Abs(t.X - from.X) / 2000, 46, h.Might * SpikeHits[size - 1] * part, 0);
+            var s = Lob(from, RoadLook.Spike, size, (t.Gx, t.Gz), .14 + To(from, (t.Gx, t.Gz)) / 2000, 46, h.Might * SpikeHits[size - 1] * part, 0);
             s.By = h.Seat;
             s.Wait = .05 * from.Seat;
             s.aim = t;
@@ -327,7 +334,7 @@ namespace Drakepg.Rules
         {
             int seat = Heroes.FindIndex(h => h.Kind == Frost && h.Pick == 1 && !h.Down);
             if (seat < 0 || f.Ice <= 0 && !(by == seat && size > 0)) return;
-            shards.Add((Time + ShardIn, f.X, seat, Math.Min(3, size)));
+            shards.Add((Time + ShardIn, f.Gx, f.Gz, seat, Math.Min(3, size)));
         }
 
         void StepSheets(double dt)

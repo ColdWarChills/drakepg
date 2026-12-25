@@ -15,6 +15,8 @@ namespace Drakepg
         public const float ArtHeight = 240, ArtMaxWidth = 300;
 
         public SpriteRenderer Body;
+        /// <summary>The soft spot under its feet.</summary>
+        public SpriteRenderer Shadow { get; private set; }
         public readonly List<Transform> Weapons = new List<Transform>();
         public readonly List<SpriteRenderer> Renderers = new List<SpriteRenderer>();
         /// <summary>Drawn size in design px (before the look's scale).</summary>
@@ -371,6 +373,7 @@ namespace Drakepg
             sh.color = new Color(0, 0, 0, 0.45f);
             sh.transform.localScale = new Vector3(width / 64f, 26 / 64f, 1);
             sh.name = "shadow";
+            Shadow = sh;
         }
 
         SpriteRenderer AddSprite(Sprite sprite, Transform parent, int order, float scale)

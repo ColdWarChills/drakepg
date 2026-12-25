@@ -271,12 +271,12 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void TheFirstSevenFightsAskForNobody()
+        public void TheFirstEightFightsAskForNobody()
         {
             for (int i = 0; i < 10; i++)
             {
                 Assert.AreEqual(i + 1, RoadKits.Road[i].Level);
-                Assert.AreEqual(i < 7 ? 0 : 2, RoadKits.Road[i].Dull.Length, "fight " + (i + 1));
+                Assert.AreEqual(i < 8 ? 0 : 2, RoadKits.Road[i].Dull.Length, "fight " + (i + 1));
             }
         }
 

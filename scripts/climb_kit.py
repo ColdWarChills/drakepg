@@ -2,11 +2,11 @@
 """The small signs of the road's menus (2026-12-25, after his six pictures of games that "are really clear and understandable"): a heart, a
 sword, a sheet of paper, a lock ... each a thing everybody knows, drawn by hand as a few filled shapes with an ink line round them, light from
 the upper right. Their colours are calm since that evening (his "still very mobiley, maybe slightly too childish"): `calm` takes the shout out of
-every one of them, so the numbers beside them are read first. A second, smaller set is one line of one tone (LN), for the strip along the top; the
+every one of them, so the numbers beside them are read first. A second, smaller set is one line of one tone (LN), for the strip along the top and beside a word; the
 game gives it its colour. Everything else of the menus (boards, buttons, the strip) is painted by the game itself: Game/Ui/RoadKit.cs.
 
   python scripts/climb_kit.py               all of them: src/assets/art/ui_ic_<name>@2x.webp and ui_ln_<name>@2x.webp, 160 x 160 (then run unity_art.py)
-  python scripts/climb_kit.py quake sap     only these
+  python scripts/climb_kit.py quake sap     only these; a line sign by its whole name: ln_forward
   python scripts/climb_kit.py look out.png  the whole set on one sheet, big and as small as they are used
   python scripts/climb_kit.py shapes        whoever is not his yet: ui_shape_<mask>, the outline of ui_face_<mask> (scripts/climb_flat.py) in the dark
 
@@ -186,6 +186,9 @@ LN = {
     "tree": "M10 18V12M10 14L7 11.5M10 13L13 10.5M10 2.5C13 2.500 14.200 4.300 14.100 5.900C16.100 6.300 17.100 7.700 16.800 9.400C16.500 11.200 14.800 12.100 13 12H7C5.200 12.100 3.500 11.200 3.200 9.400C2.900 7.700 3.900 6.300 5.900 5.900C5.800 4.300 7 2.500 10 2.500Z",
     "fights": "M2.500 4.500L7.500 3L12.500 4.500L17.500 3V15.500L12.500 17L7.500 15.500L2.500 17ZM7.500 3V15.500M12.500 4.500V17",
     "lock": "M4.500 9H15.500V17.200H4.500ZM6.800 9V6.200A3.200 3.200 0 0 1 13.200 6.200V9M10 12V14.200",
+    # Which way a hero strikes: out to one side, or to all of them.
+    "forward": "M2.200 10A.8 .8 0 1 0 3.800 10A.8 .8 0 1 0 2.200 10ZM7.800 10H17.800M13.600 5.800L17.800 10L13.600 14.200",
+    "around": "M9.200 10A.8 .8 0 1 0 10.800 10A.8 .8 0 1 0 9.200 10ZM10 5.800V1.200M7.900 3.300L10 1.200L12.100 3.300M14.200 10H18.800M16.700 7.900L18.800 10L16.700 12.100M10 14.200V18.800M12.100 16.700L10 18.800L7.900 16.700M5.800 10H1.200M3.300 12.100L1.200 10L3.300 7.900",
 }
 
 
@@ -224,7 +227,8 @@ def shapes():
 def main():
     if sys.argv[1:2] == ["shapes"]:
         return shapes()
-    names = [n for n in sys.argv[1:] if n in IC] or list(IC)
+    marks = [n for n in LN if "ln_" + n in sys.argv[1:]]
+    names = [n for n in sys.argv[1:] if n in IC] or ([] if marks else list(IC))
     if len(sys.argv) > 2 and sys.argv[1] == "look":
         big, small = sheet(120, 1, names), sheet(40, 1, names)
         look = Image.new("RGBA", (big.width, big.height + small.height + 20), (43, 37, 64, 255))
@@ -233,15 +237,20 @@ def main():
         look.alpha_composite(small, (20, big.height + 15))
         look.convert("RGB").save(sys.argv[2])
         return
-    all_ = sheet(SIDE, 1, names)
+    if names:
+        all_ = sheet(SIDE, 1, names)
     for i, n in enumerate(names):
         x, y = i % 10 * SIDE, i // 10 * SIDE
         all_.crop((x, y, x + SIDE, y + SIDE)).save(ART / f"ui_ic_{n}@2x.webp", lossless=True, exact=False)
     if len(names) == len(IC):
+        marks = list(LN)
+    if marks:
         row = lines()
         for i, n in enumerate(LN):
+            if n not in marks:
+                continue
             row.crop((i * SIDE, 0, (i + 1) * SIDE, SIDE)).save(ART / f"ui_ln_{n}@2x.webp", lossless=True, exact=False)
-    print(len(names), "signs")
+    print(len(names), "signs,", len(marks), "line signs")
 
 
 if __name__ == "__main__":

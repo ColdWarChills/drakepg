@@ -175,7 +175,7 @@ namespace Drakepg
             // The heroes' page lies in the wood; and the next fight, with whoever waits there.
             RoadStage.ReadIn(0);
             var next = gains.Stop(gains.Next);
-            if (next.Place > 0) RoadStage.ReadIn(next.Place);
+            if (next.Place > 0) RoadStage.ReadIn(next.Place, next.Around);
             foreach (var wave in next.Waves) foreach (var (kind, _) in wave) RoadFoe.Preload(kind);
             foreach (int k in RoadFight.YardFoes) RoadFoe.Preload(k);
             Art.Preload("bg_road_shop");
@@ -594,6 +594,7 @@ namespace Drakepg
             Sfx.Play("page");
             menu = new RoadMenu(Root, MaskClimbTitle.GameName, ("Back", "road-back", true, Back), ("Settings", "road-settings", false, Settings), ("Quit", "road-quit", false, Quit));
             if (!ClimbDev.On) return;
+            menu.Small(RoadTry.On ? "Back to your own game" : "All fights open", "road-try", () => { RoadTry.Turn(); Leave(new RoadTown()); return ""; });
             menu.Small("The old climb", "road-old", () => { Leave(new MaskClimbTitle()); return ""; });
             float asked = -1;
             menu.Small("Start over", "road-reset", () =>

@@ -27,6 +27,8 @@ namespace Drakepg
         public static readonly string[] Foes = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother" };
         /// <summary>His head, for a fight counted from 0.</summary>
         public static string FoeArt(int fight) => "ui_foe_" + (RoadKits.Road[Mathf.Clamp(fight, 0, RoadKits.Road.Length - 1)].Face + 1);
+        /// <summary>What kind of fight it is, where it is not one like the others: the one place that says it.</summary>
+        public static string Kind(RoadStop stop) => stop.Around ? "From all sides" : stop.Fast ? "Fast" : null;
         static bool Giant(int fight) => RoadKits.Foes[RoadKits.Road[fight].Face].Boss;
 
         readonly RoadGains gains;
@@ -162,7 +164,7 @@ namespace Drakepg
             here.style.left = RoadX + Step1 * shown - 14;
             here.style.display = shown > 9 ? DisplayStyle.None : DisplayStyle.Flex;
             road.MarkDirtyRepaint();
-            climb.text = gains.Climb > 0 ? $"Climb {gains.Climb + 1}" : "";
+            climb.text = RoadTry.On ? "All fights open" : gains.Climb > 0 ? $"Climb {gains.Climb + 1}" : "";
             if (gains.Top) fight.Say(0, $"Climb {gains.Climb + 2}", "Harder");
             else fight.Say(gains.Next, shrugged: RoadResist.Of(gains.Stop(gains.Next), gains.Team));
         }
@@ -235,8 +237,8 @@ namespace Drakepg
         }
     }
 
-    /// <summary>The banner that goes to a fight, flat and dark red, the only red thing there is: its number, who waits there, and his head. The same one in the same
-    /// place on every page; on the boards after a fight and after a climb it lies at their lower right.</summary>
+    /// <summary>The banner that goes to a fight, flat and dark red, the only red thing there is: its number, what kind of fight it is or who waits there, and his head.
+    /// The same one in the same place on every page; on the boards after a fight and after a climb it lies at their lower right.</summary>
     internal sealed class RoadGo : VisualElement
     {
         public const float X = 996, Y = 640, W = 264, H = 64;
@@ -266,12 +268,13 @@ namespace Drakepg
             RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) return; e.StopPropagation(); down = 1; act?.Invoke(); });
         }
 
-        /// <summary>`fight`: counted from 0. `words`: instead of "Fight 5", as "Climb 2"; `line`: instead of who waits there. `shrugged`: those of the three whom
+        /// <summary>`fight`: counted from 0. `words`: instead of "Fight 5", as "Climb 2"; `line`: instead of what kind of fight it is, or of who waits
+        /// there if it is one like the others (his head says that too). `shrugged`: those of the three whom
         /// the big one there resists; they stand at its right end.</summary>
         public void Say(int fight, string words = null, string line = null, List<int> shrugged = null)
         {
             title.text = words ?? $"Fight {fight + 1}";
-            who.text = line ?? RoadDock.Foes[fight];
+            who.text = line ?? RoadDock.Kind(RoadKits.Road[fight]) ?? RoadDock.Foes[fight];
             dull.Clear();
             if (shrugged != null && shrugged.Count > 0)
             {

@@ -112,16 +112,17 @@ namespace Drakepg
         // `Lie`: how flat it lies, 0 to 1.
         sealed class Half { public Transform Pivot; public SpriteRenderer R; public Vector2 At, Speed; public float Spin, Turn, Kind, Lie; public bool Lies; }
 
-        // --- What is used again, and what is thrown away ---
+        // --- What is used again ---
         // A skill that fells a crowd made some eighty objects in its own frame and threw away twice as many in one frame a second later. The halves and
-        // the pivots of the flung ones lie ready now, and the figures that are done are only hidden at once: they are thrown away a few a frame.
+        // the pivots of the flung ones lie ready, and so do the bodies: whoever is gone leaves his to the next of his kind. In a fast fight four hundred
+        // come and go, and nothing is made or thrown away for them (why that counts in Unity's own window: RoadStage.Quiet).
 
         // The world they all hang in: they go with it, and a new one begins with nothing.
         static Transform home;
         static readonly Stack<Half> halvesReady = new Stack<Half>();
         static readonly Stack<Transform> pivotsReady = new Stack<Transform>();
-        static readonly Queue<GameObject> done = new Queue<GameObject>();
-        static Anim.Handle bin;
+        static readonly Dictionary<string, Stack<Figure>> bodiesReady = new Dictionary<string, Stack<Figure>>();
+        static readonly Stack<SpriteRenderer> shadesReady = new Stack<SpriteRenderer>();
 
         static void Belong(Transform world)
         {
@@ -129,32 +130,117 @@ namespace Drakepg
             home = world;
             halvesReady.Clear();
             pivotsReady.Clear();
-            done.Clear();
+            bodiesReady.Clear();
+            shadesReady.Clear();
         }
 
-        /// <summary>Behind the black: the halves and pivots of a crowd, and for every kind of this fight that has joints as many pictures as come at once.</summary>
+        /// <summary>Behind the black: the halves and pivots of a crowd, and of every kind of this fight as many bodies as are there at once.</summary>
         public static void Ahead(Transform world, RoadStop stop)
         {
             Belong(world);
             while (halvesReady.Count < 2 * (MostFlung + 1)) halvesReady.Push(NewHalf(world));
             while (pivotsReady.Count < MostFlung + 1) pivotsReady.Push(NewPivot(world, "flung"));
+            // The waves run into each other, and the last ones still fall as the next ones come: as many as four in a row bring, or a giant's helpers.
+            const int InRow = 4, MostSmall = 120, MostBig = 12;
             var most = new Dictionary<int, int>();
-            foreach (var wave in stop.Waves)
-                foreach (var (kind, many) in wave) most[kind] = Mathf.Max(many, most.TryGetValue(kind, out int had) ? had : 0);
-            // One more than that: the last wave's may still be falling.
+            void Need(int kind, int many) => most[kind] = Mathf.Max(many, most.TryGetValue(kind, out int had) ? had : 0);
+            for (int i = 0; i < stop.Waves.Length; i++)
+            {
+                var now = new Dictionary<int, int>();
+                for (int k = i; k < Mathf.Min(i + InRow, stop.Waves.Length); k++)
+                    foreach (var (kind, many) in stop.Waves[k]) Need(kind, now[kind] = many + (now.TryGetValue(kind, out int had) ? had : 0));
+            }
+            if (stop.Help != null) foreach (var (kind, many) in stop.Help) Need(kind, InRow * many);
+            int all = 0;
             foreach (var kv in most)
             {
                 var of = RoadKits.Foes[kv.Key];
-                PaperMonster.Ahead(of.Art, kv.Value + 1);
-                if (of.Gulps > 0 && Art.Has(FullArt(of))) PaperMonster.Ahead(FullArt(of), kv.Value + 1);
+                int many = of.Boss ? 1 : Mathf.Min(of.Small ? MostSmall : MostBig, kv.Value);
+                Bodies(world, of.Art, many);
+                if (of.Gulps > 0 && Art.Has(FullArt(of))) Bodies(world, FullArt(of), many);
+                all += many;
             }
+            while (shadesReady.Count < all && MaskClimbScreen.MakeShade(world, "foe") is SpriteRenderer one) Give(one, world);
+        }
+
+        static void Bodies(Transform world, string art, int many)
+        {
+            var made = new List<Figure>();
+            while (made.Count < many) made.Add(NewBody(world, art));
+            foreach (var one in made) Give(one, world);
+        }
+
+        /// <summary>With `art` as its picture, looking to the right and as big as it was painted.</summary>
+        static Figure NewBody(Transform world, string art)
+        {
+            var f = Figure.Create(world, 0, 0, new Look { Shape = "blob", Color = 0x6a8a4a, Accent = 0xf2e6c8, Art = new List<string> { art } });
+            f.gameObject.SetActive(false);
+            // The road's own flat spot lies under it, not the soft round one.
+            f.Shadow.enabled = false;
+            return RoadStage.Quiet(f);
+        }
+
+        /// <summary>A body as good as new, so tall and turned that way, whoever had it before. It is switched off, and its feet are anywhere.</summary>
+        static Figure TakeBody(Transform world, string art, float tall, int facing)
+        {
+            Belong(world);
+            Figure f = null;
+            if (bodiesReady.TryGetValue(art, out var pile)) while (f == null && pile.Count > 0) f = pile.Pop();
+            if (f == null) f = NewBody(world, art);
+            var root = f.ArtRoot;
+            root.localPosition = Vector3.zero;
+            root.localRotation = Quaternion.identity;
+            root.localScale = Vector3.one;
+            var card = MaskClimbScreen.CardMaterial;
+            foreach (var r in f.Renderers)
+            {
+                if (r == f.Shadow) continue;
+                r.enabled = true;
+                r.color = Color.white;
+                // How the last one went, and how deep it stood in the water.
+                r.SetPropertyBlock(null);
+                if (card != null) r.sharedMaterial = card;
+            }
+            // (While it flew it was before or behind everybody.)
+            f.Body.sortingOrder = 10;
+            f.Monster?.Anew();
+            f.SetFacing(facing);
+            f.SetScale(1);
+            f.SetScale(tall / Mathf.Max(1, f.TopY));
+            return f;
+        }
+
+        // Out of sight at once, and the next of its kind has it.
+        static void Give(Figure f, Transform world)
+        {
+            if (home != world) { Object.Destroy(f.gameObject); return; }
+            f.gameObject.SetActive(false);
+            string art = f.Look.Art[0];
+            if (!bodiesReady.TryGetValue(art, out var pile)) bodiesReady[art] = pile = new Stack<Figure>();
+            pile.Push(f);
+        }
+
+        /// <summary>The flat spot under one of them, unseen until it is laid (RoadHero.Oval); null: this machine cannot draw it.</summary>
+        internal static SpriteRenderer TakeShade(Transform world)
+        {
+            Belong(world);
+            SpriteRenderer r = null;
+            while (r == null && shadesReady.Count > 0) r = shadesReady.Pop();
+            return r != null ? r : MaskClimbScreen.MakeShade(world, "foe");
+        }
+
+        internal static void Give(SpriteRenderer shade, Transform world)
+        {
+            if (home != world) { Object.Destroy(shade.gameObject); return; }
+            shade.enabled = false;
+            shadesReady.Push(shade);
         }
 
         static Transform NewPivot(Transform world, string name)
         {
             var t = new GameObject(name).transform;
             t.SetParent(world, false);
-            return t;
+            return RoadStage.Quiet(t);
         }
 
         static Half NewHalf(Transform world)
@@ -212,28 +298,6 @@ namespace Drakepg
             else pivotsReady.Push(pivot);
         }
 
-        /// <summary>Hidden at once, thrown away when its turn comes.</summary>
-        static void Away(GameObject o, Transform world)
-        {
-            Belong(world);
-            o.SetActive(false);
-            done.Enqueue(o);
-            if (bin == null || bin.IsDone) bin = Anim.Float(0, 1, 60, _ => Empty(), Ease.Linear);
-        }
-
-        // Four a frame: two monsters with their shadows.
-        static void Empty()
-        {
-            for (int n = 0; n < 4 && done.Count > 0;)
-            {
-                var o = done.Dequeue();
-                if (o == null) continue;
-                Object.Destroy(o);
-                n++;
-            }
-            if (done.Count == 0) bin?.Stop();
-        }
-
         /// <summary>Cut through the middle: the upper half flies on with the arrow, the lower one is knocked off its feet.</summary>
         void Halve(int size)
         {
@@ -263,7 +327,11 @@ namespace Drakepg
                 h.R.sortingOrder = Design.Depth(floor) + (i == 0 ? 640 : 20);
                 h.Speed = i == 0 ? new Vector2(Random.Range(300f, 520f) * hard, -Random.Range(420f, 640f) * hard) : new Vector2(Random.Range(60f, 170f) * hard, -Random.Range(120f, 240f));
                 h.Spin = i == 0 ? -Random.Range(320f, 620f) : Random.Range(60f, 190f);
+                h.Speed.x *= Aside;
+                h.Spin *= Side;
                 Going(h.R, h.At.x, floor, h.Kind, 0, seed, line, mid);
+                // Cut while it swam: what was under the water stays unseen there.
+                if (cut) Cuts(h.R, new Vector4(1, this.line, 0, 0));
                 h.R.enabled = true;
             }
             // The halves show the figure's own picture, and that goes with the figure: it stays, unseen, until they are gone.
@@ -292,7 +360,13 @@ namespace Drakepg
                         h.Speed.y += 1900 * dt;
                         h.At += h.Speed * dt;
                         h.Turn += h.Spin * dt;
-                        if (h.At.y > floor - tall * .08f && h.Speed.y > 0) { h.At.y = floor - tall * .08f; h.Lies = true; }
+                        if (h.At.y > floor - tall * .08f && h.Speed.y > 0)
+                        {
+                            h.At.y = floor - tall * .08f;
+                            h.Lies = true;
+                            if (Of.InRing && Plunges(h.At.x)) h.R.enabled = false;
+                            else if (cut) Cuts(h.R, Vector4.zero);
+                        }
                     }
                     // On the road it lies flat, and is gone.
                     float gone = 1 - Smooth(.78f, 1, u);
@@ -316,6 +390,7 @@ namespace Drakepg
             if (fx.Flung > MostFlung || body == null) { Drop(); return; }
             fx.Flung++;
             float floor = Feet.y, unit = Mathf.Abs(body.transform.lossyScale.y) * Design.PixelsPerUnit, tall = Tall;
+            Wet(false);
             var at = Heart;
             var pivot = TakePivot(world);
             pivot.position = Design.World(at.x, at.y);
@@ -323,22 +398,28 @@ namespace Drakepg
             var start = pivot.localScale;
             bool near = Random.value < .5f;
             body.sortingOrder = near ? RoadHero.Top + 60 : Design.Depth(floor) - 200;
-            var speed = (way ?? new Vector2(Random.Range(240f, 640f), -Random.Range(560f, 940f))) * hard;
-            float spin = -Random.Range(300f, 760f), flip = Random.Range(8f, 15f), phase = Random.Range(-.5f, .5f), life = Random.Range(.85f, 1.1f), last = 0, angle = 0;
+            var speed = (way ?? new Vector2(Random.Range(240f, 640f) * Aside, -Random.Range(560f, 940f))) * hard;
+            float spin = -Random.Range(300f, 760f) * Side, flip = Random.Range(8f, 15f), phase = Random.Range(-.5f, .5f), life = Random.Range(.85f, 1.1f), last = 0, angle = 0, there = 1;
+            // On the road it falls out of the light over the edge in front. Where they stand in the middle there is deck and water on every side: it comes down on
+            // them and is gone, and only who flies past the eye falls out of the picture.
+            bool ring = Of.InRing, lands = ring && !near;
             Anim.Float(0, 1, life, u =>
             {
-                if (pivot == null || body == null) return;
+                // (Taken off the road before it is over, its body is somebody else's.)
+                if (pivot == null || Fig == null) return;
                 float dt = (u - last) * life;
                 last = u;
                 speed.y += 1750 * dt;
                 at += speed * dt;
                 angle += spin * dt;
                 // Whoever is still in the picture at the end shrinks away.
-                float over = Mathf.Cos(phase + u * life * flip), size = Mathf.Lerp(1, near ? 1.7f : .6f, u) * (1 - Smooth(.86f, 1, u));
+                if (lands && speed.y > 0 && at.y > Lowest(at.x)) { lands = false; Plunges(at.x); there = .99f; }
+                if (there < 1) there = Mathf.Max(0, there - dt * 14);
+                float over = Mathf.Cos(phase + u * life * flip), size = Mathf.Lerp(1, near ? 1.7f : .6f, u) * (1 - Smooth(.86f, 1, u)) * there;
                 pivot.position = Design.World(at.x, at.y);
                 pivot.localRotation = Quaternion.Euler(0, 0, angle);
                 pivot.localScale = new Vector3(start.x * size * (Mathf.Abs(over) < .12f ? .12f : over), start.y * size, 1);
-                MaskClimbScreen.CardOn(body, at.x, floor, 0, 0, dark: Smooth(floor + 20, floor + 190, at.y) * .92f);
+                MaskClimbScreen.CardOn(body, at.x, floor, 0, 0, dark: ring ? Smooth(RoadStage.Floor + 400, RoadStage.Floor + 580, at.y) * .92f : Smooth(floor + 20, floor + 190, at.y) * .92f);
                 RoadHero.Oval(shade, at.x, floor, tall * .8f, floor - at.y, 1 - Smooth(.12f, .5f, u));
             }, Ease.Linear).OnComplete(() =>
             {
@@ -376,7 +457,7 @@ namespace Drakepg
                 if (!landed && t >= 1)
                 {
                     landed = true;
-                    fx.Dust(Feet.x + tall * .45f, Feet.y, boss ? 13 : 4);
+                    fx.Dust(Feet.x + Side * tall * .45f, Feet.y, boss ? 13 : 4);
                     Sfx.Play("thud", boss ? .6f : .95f);
                     if (boss) GameRoot.I?.Kick(0, 14);
                 }
@@ -384,7 +465,7 @@ namespace Drakepg
                 if (!dusted && gone > 0)
                 {
                     dusted = true;
-                    for (int i = 0; i < (boss ? 4 : 2); i++) fx.Dust(Feet.x + tall * (.15f + .28f * i), Feet.y + 6 - 5 * (i % 2), boss ? 12 : 6);
+                    for (int i = 0; i < (boss ? 4 : 2); i++) fx.Dust(Feet.x + Side * tall * (.15f + .28f * i), Feet.y + 6 - 5 * (i % 2), boss ? 12 : 6);
                 }
                 art.localScale *= 1 - gone;
                 foreach (var r in Fig.Renderers)
@@ -400,13 +481,14 @@ namespace Drakepg
         {
             if (Fig != null)
             {
+                // What sticks in it is not its own, and neither is the pivot its picture hangs on while it flies.
+                fx.Unstick(this);
                 DropFull();
-                // While it flies its picture hangs on a pivot: that is not its own, and is used again.
                 var art = Fig.ArtRoot;
                 if (art != null && art.parent != Fig.transform) art.SetParent(Fig.transform, false);
-                Away(Fig.gameObject, world);
+                Give(Fig, world);
             }
-            if (shade != null) Away(shade.gameObject, world);
+            if (shade != null) Give(shade, world);
             Fig = null;
             shade = null;
         }

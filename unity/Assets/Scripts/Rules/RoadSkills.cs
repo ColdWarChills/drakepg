@@ -7,7 +7,7 @@ namespace Drakepg.Rules
     public sealed class RoadFlame
     {
         public int Id, By, Size;
-        public double X, Lane, Left, Wait, Power;
+        public double X, Z, Lane, Left, Wait, Power;
     }
 
     /// <summary>
@@ -61,13 +61,13 @@ namespace Drakepg.Rules
         {
             get
             {
-                var first = Nearest(Line, View);
+                var first = Nearest(Line, Sight);
                 return first == null ? 0 : Math.Max(0, first.X - first.Wide - Line);
             }
         }
 
         /// <summary>px before the one in front that a block of Ram's, Thorn's or Frost's gets to now.</summary>
-        double Gets(int kind, int size) => kind == Ram ? Math.Max(RamFar[size - 1], Off + RamOn) : Math.Min(View, Off + Far(kind, size));
+        double Gets(int kind, int size) => kind == Ram ? Math.Max(RamFar[size - 1], Off + RamOn) : Math.Min(Sight, Off + Far(kind, size));
 
         /// <summary>What Thorn's block gives each of the three.</summary>
         public static double Heals(int size, double might) => might * RootHeals[Math.Min(size, Round) - 1];
@@ -87,9 +87,18 @@ namespace Drakepg.Rules
         /// <summary>How far he walks behind the one in front, px.</summary>
         double Own(RoadUnit h) => Math.Max(0, Line - h.X - h.Wide);
 
-        /// <summary>px before the one in front that a block of his strikes: pressed while he is still out on the road, on from there.</summary>
-        double Storms(RoadUnit h, int size)
+        /// <summary>Which way a block of his goes: attacked from all sides to where he strikes the most of them; his herd always to the right, and in again from the left.</summary>
+        double Runs(RoadUnit h, int size) => size == Round ? 0 : Toward(h, size, RamLane[size - 1], Rim - Hold);
+
+        /// <summary>px before the one in front that a block of his strikes: pressed while he is still out on the road, on from there. Attacked from all sides he stops
+        /// at the edge of the deck.</summary>
+        double Storms(RoadUnit h, int size, double turn)
         {
+            if (Around && size != Round)
+            {
+                var first = Within(Rim - Hold).Find(f => Along(f, turn, RamLane[size - 1]));
+                return Math.Min(Rim - Hold - 10, Math.Max(RamFar[size - 1], first == null ? 0 : first.X - first.Wide - Line + RamOn));
+            }
             double far = Math.Max(Gets(Ram, size), size == Round ? 0 : Math.Min(RamFar[2], h.Out - Own(h) + 160));
             return Yard && size != Round ? Math.Min(YardRuns, far) : far;
         }
@@ -102,10 +111,11 @@ namespace Drakepg.Rules
             h.Tail = RamTime[size - 1];
             // So far before the one in front, wherever he walks himself. Pressed again while he is out: on from there, and never less far than
             // he was going already; this block strikes only as far as its own way goes.
+            if (Around) runs = Swings(h, Runs(h, size)) ? 0 : Math.Min(runs, Own(h) + Rim - Hold);
             h.outFrom = h.Out;
-            h.outHits = Own(h) + Storms(h, size);
+            h.outHits = Own(h) + Storms(h, size, h.Turn);
             h.outTo = Math.Max(h.outHits, runs);
-            h.outMost = h.outFrom - 60;
+            h.outMost = Math.Min(h.outFrom, h.outHits) - 60;
             h.rammed.Clear();
             flung = 0;
         }
@@ -115,13 +125,18 @@ namespace Drakepg.Rules
         {
             foreach (var f in Foes)
             {
-                if (f.Down || f.Rolls > 0 || f.X - f.Wide > edge || !h.rammed.Add(f.Id)) continue;
-                bool closes = f == Closing && !f.Struck && Breaks(f, h.Size);
-                Hurt(f, h.Might * RamHits[h.Size - 1], h.Seat, h.Size);
-                if (closes) Break(f, h.Seat);
-                else if (!f.Down && !f.Of.Boss) Throw(f, .5, 80 + 40 * Math.Min(3, h.Size));
-                else if (f.Down && f.Of.Small) Fling(h, f);
+                if (f.Down || f.Rolls > 0 || f.X - f.Wide > edge || !Along(f, h.Turn, RamLane[h.Size - 1]) || !h.rammed.Add(f.Id)) continue;
+                Horns(h, f);
             }
+        }
+
+        void Horns(RoadUnit h, RoadUnit f)
+        {
+            bool closes = f == Closing && !f.Struck && Breaks(f, h.Size);
+            Hurt(f, h.Might * RamHits[h.Size - 1], h.Seat, h.Size);
+            if (closes) Break(f, h.Seat);
+            else if (!f.Down && !f.Of.Boss) Throw(f, .5, 80 + 40 * Math.Min(3, h.Size));
+            else if (f.Down && f.Of.Small) Fling(h, f);
         }
 
         /// <summary>He is out on the road: whomever he reaches he takes on his horns; then he is back in his place.</summary>
@@ -130,7 +145,9 @@ namespace Drakepg.Rules
             double u = Math.Min(1, h.T / h.Tail);
             bool own = h.Size == Round;
             if (u < .5) h.Out = h.outFrom + (h.outTo - h.outFrom) * (own ? u / .5 : 1 - (1 - u / .5) * (1 - u / .5));
-            else h.Out = own ? -RamBehind * (1 - (u - .5) / .5) : h.outTo * (1 - Soft((u - .5) / .5));
+            else h.Out = own ? -(Around ? RingEdge : RamBehind) * (1 - (u - .5) / .5) : h.outTo * (1 - Soft((u - .5) / .5));
+            // (Called from the left side of a ring he first runs through the middle: there he strikes nobody.)
+            if (Around && own && h.Out < 0) { if (u >= .5) Trample(h, -h.Out); return; }
             if (h.Out <= h.outMost) return;
             h.outMost = h.Out;
             Gore(h, h.X + h.Wide + Math.Min(h.Out, h.outHits));
@@ -164,7 +181,7 @@ namespace Drakepg.Rules
             var front = Front;
             int before = 0;
             foreach (var h in Heroes) { if (h == o) break; if (!h.Down) before++; }
-            o.X = front == null ? o.X : before == 0 ? front.X + Gap * .7 : front.X - Gap * before;
+            o.X = front == null || Around ? o.X : before == 0 ? front.X + Gap * .7 : front.X - Gap * before;
             o.Down = false;
             o.Hp = Math.Round(o.MaxHp * .5);
             o.Doing = RoadAct.None;
@@ -224,6 +241,7 @@ namespace Drakepg.Rules
 
         void Kindle(RoadUnit h, int size, int many)
         {
+            if (Around) { KindleRound(h, size, many); return; }
             // The nearest places first where none waits any more: whoever stands there already gets them. They never stand in each other.
             for (int i = 0, n = 0; n < many; i++)
             {
@@ -256,12 +274,12 @@ namespace Drakepg.Rules
                 RoadUnit on = null;
                 if (w.Left > 0)
                     foreach (var f in Foes)
-                        if (!f.Down && f.Rolls <= 0 && f.Air <= 0 && f.burnt <= 0 && Math.Abs(f.X - w.X) <= f.Wide * .7 + 12 && (on == null || f.X < on.X)) on = f;
+                        if (!f.Down && f.Rolls <= 0 && f.Air <= 0 && f.burnt <= 0 && Between(f, w.X, w.Z) <= f.Wide * .7 + 12 && (on == null || f.X < on.X)) on = f;
                 if (w.Left > 0 && on == null) continue;
                 Waiting.RemoveAt(i--);
                 if (on == null) continue;
                 on.burnt = FlameEvery;
-                Events.Add(new RoadEvent(RoadCue.Caught, on.Id, w.X, w.Size, w.Lane, w.By));
+                Events.Add(new RoadEvent(RoadCue.Caught, on.Id, w.X, w.Size, w.Lane, w.By, z: w.Z));
                 Hurt(on, on.Of.HeavyEvery > 0 ? w.Power * .5 : w.Power, w.By, w.Size, burns: true);
             }
         }
@@ -270,7 +288,8 @@ namespace Drakepg.Rules
 
         void Bolt(RoadUnit h, int size)
         {
-            var s = Lob(h, RoadLook.Bolt, size, Line + View, (Line + View - h.X) / BoltSpeed, 0, h.Might * BoltHits[size - 1], 0);
+            if (Around) h.Turn = Toward(h, size, BoltLane, Sight);
+            var s = Lob(h, RoadLook.Bolt, size, Ground(Line + Sight, h.Turn), (Line + Sight - h.X) / BoltSpeed, 0, h.Might * BoltHits[size - 1], 0);
             s.Y0 = s.Y = 92;
             s.Y1 = 64;
             s.left = BoltThrough[size - 1];
@@ -281,7 +300,7 @@ namespace Drakepg.Rules
         {
             if (size >= Round) return true;
             int before = 0;
-            foreach (var f in Foes) if (!f.Down && !f.doomed && f != Closing && f.X < Closing.X) before++;
+            foreach (var f in Foes) if (!f.Down && !f.doomed && f != Closing && f.X < Closing.X && Along(f, Closing.Turn, BoltLane)) before++;
             return before < BoltThrough[size - 1];
         }
 
@@ -292,9 +311,9 @@ namespace Drakepg.Rules
             {
                 RoadUnit next = null;
                 // Where it ends, at the edge of the picture, it still strikes whoever has come into it.
-                double deep = s.T >= s.Time ? 1 : .5;
+                double deep = s.T >= s.Time ? 1 : .5, at = Around ? Start + (Line + Sight - Start) * Math.Min(1, s.T / s.Time) : s.X, from = Around ? Start : s.X0;
                 foreach (var f in Foes)
-                    if (!f.Down && !f.doomed && f.X - f.Wide * deep <= s.X && f.X > s.X0 && !s.hit.Contains(f.Id) && (next == null || f.X < next.X) && (!Yard || f.X - f.Wide <= Line + YardSees)) next = f;
+                    if (!f.Down && !f.doomed && f.X - f.Wide * deep <= at && f.X > from && Along(f, s.Turn, BoltLane) && !s.hit.Contains(f.Id) && (next == null || f.X < next.X) && (!Yard || f.X - f.Wide <= Line + YardSees)) next = f;
                 if (next == null) return false;
                 s.hit.Add(next.Id);
                 s.left--;

@@ -8,9 +8,10 @@ namespace Drakepg
     /// kindergarden project"): from the back to the front the light behind the wood (Resources/Fx/PaperFar.shader), rows of trees that go by slower the
     /// farther off they stand, leaves that hang in from above, the road (PaperRoad.shader, laid from cut_wood_road and cut_fen_road), and what grows and
     /// stands at its edge; all pictures by scripts/climb_wood.py. Also the one lamp for everything, and the camera. Places on it are stage px: x along
-    /// the road as in the rules (RoadFight), y down. The first five fights are in the wood, the fen lies behind the thorn giant's gate.
+    /// the road as in the rules (RoadFight), y down. The first five fights are in the wood, the fen lies behind the thorn giant's gate. Where they are attacked
+    /// from all sides there is a round deck instead of the road, and the view stands still: RoadStageRound.cs.
     /// </summary>
-    internal sealed class RoadStage
+    internal sealed partial class RoadStage
     {
         /// <summary>Where the road's picture begins, how long one of its rows is (TOP and ROAD / 3 in scripts/climb_wood.py); the highest one ever sees.</summary>
         const float RoadTop = 404, Row = 1016, Top = -400;
@@ -28,11 +29,11 @@ namespace Drakepg
         float floorAt = FloorAt;
         /// <summary>Seen so big from now on, the line under their feet at this height of the screen: the heroes' screen, between its two boards.</summary>
         public void See(float zoom, float floor) => (goal, Zoom, floorAt) = (zoom, zoom, floor);
-        readonly bool page;
+        readonly bool page, around;
         float goal;
         /// <summary>The height the view looks at, how far ahead of the one in front its middle lies, half of the road in sight; stage px.</summary>
         public float Middle => Floor - (floorAt - 360) / Zoom;
-        public float Ahead => page ? 185 : (640 - LastAt) / Zoom - 2 * (float)Rules.RoadFight.Gap;
+        public float Ahead => around ? 0 : page ? 185 : (640 - LastAt) / Zoom - 2 * (float)Rules.RoadFight.Gap;
         float Half => 640 / Zoom;
 
         sealed class Stand
@@ -87,7 +88,7 @@ namespace Drakepg
         readonly Transform root;
         /// <summary>What lies behind the trees, and the road.</summary>
         readonly Material[] materials = new Material[2];
-        readonly Mesh[] sheets = new Mesh[2];
+        readonly Mesh[] sheets = new Mesh[3];
         readonly Transform[] grounds = new Transform[2];
         readonly List<int> gone = new List<int>();
         static readonly int RoadId = Shader.PropertyToID("_Road");
@@ -114,36 +115,43 @@ namespace Drakepg
         public static readonly Vector2 Fall = new Vector2(-.50f, .20f);
         public const float Hard = 2.4f;
         static readonly Vector2 Lamp = new Vector2(2600, -1800);
-        public static void Light(float x)
+        public static void Light(float x, float flat = Flat)
         {
-            PaperLight.Place(new Vector2(x, Floor) + Lamp, 20000, Flat, Design.Hex(0xfff0d2), .92f, new Color(.80f, .72f, .78f), true);
+            PaperLight.Place(new Vector2(x, Floor) + Lamp, 20000, flat, Design.Hex(0xfff0d2), .92f, new Color(.80f, .72f, .78f), true);
             PaperLight.Dark(Vector2.zero, 0, Color.white, 1, Vector4.zero);
         }
         readonly bool fen;
 
+        /// <summary>The fight on the round deck is over: nearer to the three, not as quickly as by the wheel, which does nothing any more.</summary>
+        public void Closer() => (goal, nears) = (Close, true);
+        bool nears;
+
         /// <summary>One notch of the wheel: nearer (1) or farther off (-1).</summary>
         public void Wheel(float notch)
         {
+            if (nears) return;
             goal = Mathf.Clamp(goal * (notch > 0 ? 1.07f : 1 / 1.07f), Least, Close);
             if (!PlayLog.Driven) PlayerPrefs.SetFloat(Kept, goal);
         }
 
-        /// <summary>`lead`: where the one in front sets out; `page`: it is the heroes' page, else a fight.</summary>
-        public RoadStage(Transform world, float lead, int place, bool page)
+        /// <summary>`lead`: where the one in front sets out; `page`: it is the heroes' page, else a fight; `around`: they are attacked from all sides (RoadFight.Around).</summary>
+        public RoadStage(Transform world, float lead, int place, bool page, bool around = false)
         {
             this.page = page;
+            this.around = around;
+            if (around) floorAt = HeartAt;
             goal = Zoom = page ? Close : PlayLog.Driven ? Far : Mathf.Clamp(PlayerPrefs.GetFloat(Kept, Far), Least, Close);
             fen = place > 0;
             // Seen from farther off the wood stands higher: the three go small under its trees, and no empty sky is left over them.
-            lines = System.Array.FindAll(fen ? Fen() : Wood(), l => !page || !l.Wide);
+            lines = around ? new Line[0] : System.Array.FindAll(fen ? Fen() : Wood(), l => !page || !l.Wide);
             if (!page) foreach (var l in lines) if (!l.Own) { l.Low *= 1.45f; l.High *= 1.45f; l.Every *= 1.45f; }
             root = new GameObject("road").transform;
             root.SetParent(world, false);
-            Light(lead);
+            Light(lead, around ? Lean : Flat);
             // Here every figure has its own colours; the town has a warmer light.
             Shader.SetGlobalVector("_PaperFigure", Vector4.one);
             Vector4 Of(long hex, float a = 1) { Vector4 c = Design.Hex(hex); c.w = a; return c; }
-            var far = Lay(0, "Fx/PaperFar", Top, 470, -32000);
+            var far = Lay(0, "Fx/PaperFar", Top, around ? 470 - Raised : 470, -32000);
             if (far != null)
             {
                 far.SetVectorArray("_Sky", fen ? new[] { Of(0xc4b478, .10f), Of(0x688268, .04f), Of(0x355857, .07f), Of(0x1c3240, .11f) }
@@ -152,7 +160,15 @@ namespace Drakepg
                 far.SetVectorArray("_Ground", fen ? new[] { Of(0x4c6a58, .20f), Of(0x365a58, .36f) } : new[] { Of(0x4e6670, .20f), Of(0x2d4250, .36f) });
                 far.SetVector("_GroundInk", Of(0x1b2b31, fen ? 0 : 1.2f));
                 far.SetVector("_Shine", Of(0x86906a));
+                if (around)
+                {
+                    // One sees only a strip of it over the far bank: there the leaves hang down into the light, lower at the sides.
+                    far.SetFloat("_Up", Raised);
+                    far.SetVectorArray("_Arch", new[] { Vector4.zero, new Vector4(255, .00012f, 110, 120), new Vector4(176, .00022f, 170, 170), new Vector4(80, .0004f, 240, 230) });
+                }
             }
+            cam = lead + Ahead;
+            if (around) { Round(); Step(0, lead); return; }
             var face = Art.Get(fen ? "cut_fen_road" : "cut_wood_road");
             var road = face == null ? null : Lay(1, "Fx/PaperRoad", RoadTop - 34, Floor + (720 - FloorAt) / Least + 60, RoadOrder);
             if (road != null)
@@ -161,8 +177,18 @@ namespace Drakepg
                 road.SetVector("_Bank", Of(0x263f3b, fen ? 0 : .60f));
                 road.SetVector("_BankInk", Of(0x15231f, 1.8f));
             }
-            cam = lead + Ahead;
             Step(0, lead);
+            // As they go on, a line may have one more standing in it than now, and a giant has his gate.
+            while (free.Count < lines.Length + 1) free.Push(Bare(new Stand()));
+        }
+
+        /// <summary>It is left out of the list of objects that Unity's own window shows beside the game. Whatever is made, switched off, hung elsewhere or thrown away
+        /// has that list and the scene's window drawn anew, and about once a fight that held one picture for 26 to 52 ms (2026-12-25). What is in no list is switched and
+        /// hung elsewhere for nothing; only making it costs the same, so it is made behind the black. The built game has no such windows.</summary>
+        public static T Quiet<T>(T of) where T : Component
+        {
+            foreach (var t in of.GetComponentsInChildren<Transform>(true)) t.gameObject.hideFlags |= HideFlags.HideInHierarchy;
+            return of;
         }
 
         /// <summary>One wide sheet from `top` down to `low`, stage px: it goes along with the view.</summary>
@@ -174,11 +200,7 @@ namespace Drakepg
             var go = new GameObject(name);
             go.transform.SetParent(root, false);
             grounds[i] = go.transform;
-            var mesh = sheets[i] = new Mesh { name = name, hideFlags = HideFlags.DontSave };
-            float w = (Widest + 40) / Design.PixelsPerUnit, a = (Floor - top) / Design.PixelsPerUnit, b = (Floor - low) / Design.PixelsPerUnit;
-            mesh.vertices = new[] { new Vector3(-w, b), new Vector3(w, b), new Vector3(w, a), new Vector3(-w, a) };
-            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
-            mesh.RecalculateBounds();
+            var mesh = sheets[i] = Quad(-Widest - 40, Widest + 40, top - Floor, low - Floor);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = m;
@@ -186,10 +208,22 @@ namespace Drakepg
             return m;
         }
 
+        /// <summary>A sheet round the spot it stands on, px, y down.</summary>
+        static Mesh Quad(float left, float right, float top, float low)
+        {
+            var mesh = new Mesh { name = "sheet", hideFlags = HideFlags.DontSave };
+            float k = 1 / Design.PixelsPerUnit;
+            mesh.vertices = new[] { new Vector3(left * k, -low * k), new Vector3(right * k, -low * k), new Vector3(right * k, -top * k), new Vector3(left * k, -top * k) };
+            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         /// <summary>The screen is left.</summary>
         public void Drop()
         {
             foreach (var m in materials) if (m != null) Object.Destroy(m);
+            foreach (var m in deck) if (m != null) Object.Destroy(m);
             foreach (var m in sheets) if (m != null) Object.Destroy(m);
         }
 
@@ -205,7 +239,8 @@ namespace Drakepg
         /// <summary>The gate a giant stands before: got ready as he wakes, far beyond the edge of the picture at `x`; Giant says where it grows.</summary>
         public void Gate(float x)
         {
-            var s = new Stand { Home = x, Y = Back + 9, High = 660 };
+            var s = free.Count > 0 ? free.Pop() : new Stand();
+            (s.Home, s.Y, s.High) = (x, Back + 9, 660);
             if (!Make(s, GateArt(fen ? 1 : 0))) return;
             s.R.sortingOrder = GateOrder;
             s.R.enabled = false;
@@ -223,10 +258,11 @@ namespace Drakepg
         }
 
         /// <summary>All pictures of a place (0 the wood, 1 the fen) are read in while he is still in the town: the fight or the heroes' page would stand still
-        /// for them as it opens.</summary>
-        public static void ReadIn(int place)
+        /// for them as it opens. `around`: it is the round deck there.</summary>
+        public static void ReadIn(int place, bool around = false)
         {
             foreach (var l in place > 0 ? Fen() : Wood()) foreach (string key in l.Keys) Art.Preload(key);
+            if (around) { Art.Preload(DeckArt(0)); Art.Preload(DeckArt(1)); return; }
             Art.Preload(place > 0 ? "cut_fen_road" : "cut_wood_road");
             Art.Preload(GateArt(place));
         }
@@ -237,18 +273,23 @@ namespace Drakepg
         bool Make(Stand s, string key)
         {
             if (!Art.Has(key) || MaskClimbScreen.CardMaterial == null) return false;
-            if (s.At == null)
-            {
-                var go = new GameObject("stand");
-                go.transform.SetParent(root, false);
-                s.At = go.transform;
-                s.R = go.AddComponent<SpriteRenderer>();
-            }
+            if (s.At == null) Bare(s);
             s.R.sprite = Art.Get(key);
             s.Scale = s.High / Mathf.Max(1, Art.Size(s.R.sprite).y);
             s.R.sortingOrder = -16000 + Mathf.RoundToInt(s.Y * 4);
             s.R.enabled = true;
             return true;
+        }
+
+        // Nothing stands there yet.
+        Stand Bare(Stand s)
+        {
+            var go = new GameObject("stand");
+            go.transform.SetParent(root, false);
+            s.At = go.transform;
+            s.R = go.AddComponent<SpriteRenderer>();
+            s.R.enabled = false;
+            return s;
         }
 
         static float Chance(int i, int salt)
@@ -265,7 +306,7 @@ namespace Drakepg
         public void Step(float dt, float lead)
         {
             float was = Ahead;
-            Zoom = Mathf.Abs(goal - Zoom) < .001f ? goal : Mathf.Lerp(goal, Zoom, Mathf.Exp(-dt * 9));
+            Zoom = Mathf.Abs(goal - Zoom) < .001f ? goal : Mathf.Lerp(goal, Zoom, Mathf.Exp(-dt * (nears ? 4 : 9)));
             // The three stay where they are on the screen while he turns the wheel.
             cam += Ahead - was;
             cam = Mathf.Lerp(lead + Ahead, cam, Mathf.Exp(-dt * Quick));
@@ -279,6 +320,7 @@ namespace Drakepg
                 grounds[i].position = Design.World(cam, Floor);
                 materials[i].SetVector(RoadId, new Vector4(cam, RoadTop, Row, px));
             }
+            foreach (var m in deck) if (m != null) m.SetVector(RoadId, new Vector4(cam, 0, 0, px));
             foreach (var l in lines)
             {
                 float mid = cam * l.By;
@@ -319,7 +361,7 @@ namespace Drakepg
                     Place(s, l.By, l.Hangs ? top + s.High : 0);
                 }
             }
-            if (gates.Count > 0 && gates[gates.Count - 1].R.enabled) rise = Mathf.Max(0, rise - dt / RiseFor);
+            if (rise > 0 && gates[gates.Count - 1].R.enabled) rise = Mathf.Max(0, rise - dt / RiseFor);
             foreach (var s in gates) Place(s, 1, (s.High + 60) * rise * rise * rise);
         }
 

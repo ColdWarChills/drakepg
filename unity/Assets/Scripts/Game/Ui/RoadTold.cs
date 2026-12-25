@@ -56,6 +56,9 @@ namespace Drakepg
             }
         }
 
+        /// <summary>Which way they go, with this weapon and this talent of his third level (RoadFight.AllAround). Where it is said: RoadStrikes.Shown.</summary>
+        public static string Strikes(bool around) => around ? "Strikes all around" : "Strikes forward";
+
         /// <summary>The sign beside his blocks' numbers.</summary>
         public static string Sign(int kind, int arm)
         {

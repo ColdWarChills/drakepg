@@ -26,7 +26,7 @@ namespace Drakepg
         readonly Action<int> points, press, weapon, talent;
         readonly Action<int, int> over;
         readonly VisualElement root;
-        VisualElement body, special;
+        VisualElement body, special, title, way;
         Label skill, does;
         readonly Label[] numbers = new Label[3];
         readonly VisualElement[] signs = new VisualElement[3], lying = new VisualElement[Round];
@@ -39,6 +39,8 @@ namespace Drakepg
         /// nothing yet.</summary>
         readonly int[] choice = { -1, -1 };
         int round = -1;
+        /// <summary>Which way his blocks strike: forward (0) or all around (1). Under 0: it is not said.</summary>
+        int strikes = -1;
         int kind, arm, steps, pick, fork;
         float turn = 1, side, shake;
 
@@ -66,7 +68,12 @@ namespace Drakepg
             choice[0] = choice[1] = round = -1;
             Array.Clear(pops, 0, pops.Length);
             var board = RoadKit.Frame(body, X, Y, W, H);
-            skill = RoadKit.Name(board, In, 14, "", 26, RoadKit.Text);
+            // In a row: which way it strikes stands right behind its name, however long that is.
+            title = RoadKit.Row(board, In, 14 - .066f * 26, Wide, 34, Justify.FlexStart);
+            title.style.alignItems = Align.FlexStart;
+            title.Add(skill = RoadKit.NameIn("", 26, RoadKit.Text));
+            way = null;
+            strikes = -1;
             RoadKit.Right(board, In, 23, Wide, "Skill", 16, RoadKit.Dim);
             does = RoadKit.Say(board, In, 49, "", 17, RoadKit.Text);
             RoadCut.Fit(does, Wide, 17);
@@ -92,6 +99,7 @@ namespace Drakepg
             double might = RoadKits.Of(kind).Might * RoadGains.Power(steps);
             skill.text = RoadTold.Skill(kind, arm);
             does.text = RoadTold.SkillDoes(kind, arm);
+            Way();
             for (int i = 0; i < 3; i++)
             {
                 numbers[i].text = RoadTold.Number(kind, arm, i + 1, might, pick);
@@ -111,6 +119,24 @@ namespace Drakepg
                 choice[i] = now;
                 Talent(i, now, came);
             }
+        }
+
+        /// <summary>Which way his blocks strike, once that counts for anything: it goes with the weapon and with the talent.</summary>
+        void Way()
+        {
+            int now = !RoadStrikes.Shown(gains) ? -1 : RoadFight.AllAround(kind, arm, pick) ? 1 : 0;
+            if (now == strikes) return;
+            strikes = now;
+            way?.RemoveFromHierarchy();
+            way = null;
+            if (now < 0) return;
+            title.Add(way = new VisualElement { pickingMode = PickingMode.Ignore });
+            way.style.flexDirection = FlexDirection.Row;
+            // On the line the name stands on.
+            var words = RoadKit.In(RoadTold.Strikes(now == 1), 17, RoadKit.Text, false, 5);
+            RoadStrikes.Sign(way, now == 1, 18, RoadKit.Text, 14, 12.2f);
+            words.style.marginTop = 11.1f;
+            way.Add(words);
         }
 
         // --- His blocks ---

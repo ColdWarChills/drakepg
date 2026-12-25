@@ -15,7 +15,7 @@ namespace Drakepg
         public float Tall { get; private set; }
         /// <summary>How high it is off the road.</summary>
         public float Lift { get; private set; }
-        public Vector2 Heart => new Vector2(Feet.x, Feet.y - Lift - Tall * .5f);
+        public Vector2 Heart => new Vector2(Feet.x, Feet.y + sunk * .55f - Lift - Tall * .5f);
         public Figure Fig { get; private set; }
         /// <summary>The block under the pointer will hit it.</summary>
         public bool Lit;
@@ -46,7 +46,7 @@ namespace Drakepg
             Of = of;
             small = of.Of.Tall < 100;
             Tall = (float)of.Of.Tall;
-            Feet = new Vector2((float)of.X, RoadStage.Y(of.Lane));
+            Feet = Ground(0);
             if (of.Of.Boss) return;
             skin = Skins[of.Id * 7 % Skins.Length];
             if (small) grown = .92f + .16f * (of.Id * 13 % 7) / 6f;
@@ -69,12 +69,11 @@ namespace Drakepg
         {
             if (Made) return;
             // The small ones are painted looking left already, the big ones to the right.
-            Fig = Figure.Create(world, Feet.x, Feet.y, new Look { Shape = "blob", Color = 0x6a8a4a, Accent = 0xf2e6c8, Art = new List<string> { Of.Of.Art } }, small ? 1 : -1);
-            Fig.SetScale((float)Of.Of.Tall * grown / Mathf.Max(1, Fig.TopY));
-            Fig.SetLight(Color.white);
-            // The road's own flat spot lies under it, not the soft round one.
-            foreach (var r in Fig.Renderers) if (r != null && r.name == "shadow") { r.enabled = false; round = r; }
-            shade = MaskClimbScreen.MakeShade(world, "foe");
+            Fig = TakeBody(world, Of.Of.Art, (float)Of.Of.Tall * grown, (small ? 1 : -1) * Side);
+            Fig.SetFeet(Feet.x, Feet.y);
+            Fig.gameObject.SetActive(true);
+            round = Fig.Shadow;
+            shade = TakeShade(world);
             MakeFull();
             Step(0, true);
         }
@@ -84,7 +83,8 @@ namespace Drakepg
         {
             float hard = Mathf.Clamp01((float)(amount / Of.MaxHp) * 2.2f);
             // A small one blinks white; a big one only brightens, or ten small hits make a white hole of it.
-            if (Of.Of.Tall < 130 || !Of.Of.Boss && size >= 3 && sinceWhite > .5f) { flash = Mathf.Max(flash, size >= 2 ? .07f : .045f); sinceWhite = 0; }
+            // (In the water it only brightens: the white would show what is under it.)
+            if (!cut && (Of.Of.Tall < 130 || !Of.Of.Boss && size >= 3 && sinceWhite > .5f)) { flash = Mathf.Max(flash, size >= 2 ? .07f : .045f); sinceWhite = 0; }
             bright = 1;
             hurt = 1;
             turn.Speed -= 60 + 260 * hard;
@@ -116,7 +116,7 @@ namespace Drakepg
             walked = Of.Walked;
             walk = Mathf.MoveTowards(walk, Of.Walking ? 1 : 0, dt * 6);
             float w = (float)Of.Walked, bob = small ? Mathf.Abs(Mathf.Sin(w * .038f + Of.Id)) * 22 : Mathf.Abs(Mathf.Sin(w * .026f + Of.Id)) * 9;
-            bob *= Smooth(0, 1, walk);
+            bob *= Smooth(0, 1, walk) * (1 - .6f * wet);
             bool rams = Of.Rams && !Of.Struck;
 
             float g = (float)Of.Gather, s = (float)Of.Strike;
@@ -137,7 +137,7 @@ namespace Drakepg
             if (rams)
             {
                 // Its hooves tear up the road.
-                if ((dusty += travel) > 74) { dusty = 0; fx.Dust(x + (float)Of.Wide, RoadStage.Y(Of.Lane), 3); }
+                if ((dusty += travel) > 74) { dusty = 0; Puff(x - (float)Of.X + (float)Of.Wide, 3); }
             }
             else if (Of.Big || drawn > 0 && Of.Doing == RoadAct.None)
             {
@@ -176,13 +176,13 @@ namespace Drakepg
                 crouch = left * poseLow;
                 landFrom = rolled;
                 landHigh = Lift;
-                if ((dusty += Mathf.Abs((float)Of.X - rolledFrom)) > 90) { dusty = 0; fx.Dust(x - 30, RoadStage.Y(Of.Lane), 5); }
+                if ((dusty += Mathf.Abs((float)Of.X - rolledFrom)) > 90) { dusty = 0; Puff(x - (float)Of.X - 30, 5); }
                 rolledFrom = (float)Of.X;
             }
             else if (rolled != 0)
             {
                 // It comes to lie: the turn it is in goes on until it is upright again, and it comes down with it.
-                if (landing <= 0) fx.Dust(x, RoadStage.Y(Of.Lane), 7);
+                if (landing <= 0) Puff(x - (float)Of.X, 7);
                 landing = Mathf.Min(1, landing + dt / .12f);
                 rolled = Mathf.Lerp(landFrom, Mathf.Floor(landFrom / 360) * 360, landing);
                 angle = (small ? -rolled : rolled) + angle * landing;
@@ -209,7 +209,7 @@ namespace Drakepg
             if (Of.Dragged)
             {
                 // The road's dust behind it.
-                if ((dusty += Mathf.Abs((float)Of.X - dragged)) > (small ? 150 : 80) && (!small || Of.Id % 3 == 0)) { dusty = 0; fx.Dust(x + 14, RoadStage.Y(Of.Lane), small ? 2 : 4); }
+                if ((dusty += Mathf.Abs((float)Of.X - dragged)) > (small ? 150 : 80) && (!small || Of.Id % 3 == 0)) { dusty = 0; Puff(x - (float)Of.X + 14, small ? 2 : 4); }
             }
             dazed = Mathf.MoveTowards(dazed, !Of.Dragged && Of.Air <= 0 && Of.Ice <= 0 ? Mathf.Clamp01((float)Of.Daze * 4) : 0, dt * 20);
             if (dazed > 0)
@@ -232,14 +232,22 @@ namespace Drakepg
             else if (wasAir > 0)
             {
                 squash.Speed += 7;
-                if (!slid) fx.Dust(x, RoadStage.Y(Of.Lane), small ? 2 : Of.Of.Boss ? 7 : 4);
+                if (!slid) Puff(x - (float)Of.X, small ? 2 : Of.Of.Boss ? 7 : 4);
                 slid = outs = false;
             }
             wasAir = (float)Of.Air;
 
-            float floor = RoadStage.Y(Of.Lane);
-            Feet = new Vector2(x, floor);
-            Fig.SetFeet(x, floor);
+            Feet = Swims(x - (float)Of.X, dt);
+            x = Feet.x;
+            float floor = Feet.y;
+            Fig.SetFeet(x, floor + sunk);
+            if (Of.InRing)
+            {
+                up += Hop;
+                Fig.SetFacing((small ? 1 : -1) * Side);
+                // As deep in the picture as the ground it is over, not as the water it lies in.
+                Fig.Order = Design.Depth(floor - wet * RoadStage.WaterLow);
+            }
             Tall = Fig.TopY;
             // A mirrored one's own turn goes the other way round. In the air it turns about its middle, and about the same point until it has landed.
             float own = small ? angle : -angle, pivot = Tall * .48f * (slid ? 1 : Mathf.Clamp01(Mathf.Max(Lift, landing > 0 ? landHigh : 0) / 40)), rad = own * Mathf.Deg2Rad;
@@ -264,7 +272,8 @@ namespace Drakepg
                 Tint(tint);
                 foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, x, floor, 0, 0);
             }
-            Shade(1);
+            if (Of.InRing) Wet(line != 0);
+            Shade(1 - .45f * wet);
         }
 
         void Shade(float strength)
@@ -272,7 +281,7 @@ namespace Drakepg
             var body = Fig.Body;
             if (body == null) return;
             // How far its feet are off the road: thrown, leaping or in its step.
-            RoadHero.Oval(shade, Feet.x, Feet.y, (float)Of.Wide * (small ? 2.8f : Of.Of.Boss ? 1.6f : 2.2f + .16f * swell), Lift, strength);
+            RoadHero.Oval(shade, Feet.x, Feet.y, (float)Of.Wide * (small ? 2.8f : Of.Of.Boss ? 1.6f : 2.2f + .16f * swell), Lift + Hop, line != 0 && wet <= 0 ? 0 : strength);
         }
 
         // The whole figure in the pale of the card's back for a blink.

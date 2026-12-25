@@ -534,3 +534,6 @@ ui_ln_shop
 ui_ln_tree
 ui_ln_fights
 ui_ln_lock
+# which way a hero strikes, 2026-12-25
+ui_ln_forward
+ui_ln_around

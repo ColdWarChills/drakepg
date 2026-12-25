@@ -96,7 +96,7 @@ namespace Drakepg.Rules
                     if (f.Of.Gulps <= 0 || f.Down) continue;
                     f.lick -= dt;
                     if (f.lick > 0 || f.Big || f.Rolls > 0 || f.Air > 0 || f.Ice > 0 || f.Nailed > 0 || f.Daze > 0 || f.hook != null || f.line != null) continue;
-                    if (f.fed != null && f.fed.Count >= f.Of.Gulps || f.X - f.Wide - Line > GulpFrom) continue;
+                    if (f.fed != null && f.fed.Count >= f.Of.Gulps || f.X - f.Wide - Line > (Around ? Rim - Hold : GulpFrom)) continue;
                     var prey = Licks(f);
                     if (prey == null) { f.hungry += dt; continue; }
                     f.hungry = 0;
@@ -123,7 +123,7 @@ namespace Drakepg.Rules
             double near = GulpFar;
             foreach (var f in Foes)
             {
-                if (!Tasty(f) || f.X - Line > View) continue;
+                if (!Tasty(f) || f.X - Line > Sight) continue;
                 double far = Between(f, toad);
                 if (far > near || Tongues.Exists(t => t.Prey == f)) continue;
                 best = f;

@@ -231,7 +231,7 @@ namespace Drakepg
             }
             // A chain of three joined has some forty, a line sixteen.
             while (arms && snips.Count < 60) Stow(NewSnip());
-            while (bow && spare.Count < 20) Spare(NewShaft());
+            while (bow && spare.Count < 60) Spare(NewShaft());
             AheadToads();
         }
 
@@ -273,6 +273,40 @@ namespace Drakepg
             r.transform.localScale = new Vector3(wide, tall, 1);
         }
 
+        // --- Where a thing goes in the picture when they are attacked from all sides ---
+
+        /// <summary>This spot (stage px) is on the boards where the three stand, or behind them: what is drawn over it may cover them.</summary>
+        bool Among(Vector2 foot) => Around && Mathf.Abs(foot.x - Heart.x) < 150 && foot.y < Heart.y + 36;
+
+        /// <summary>The order of something thrown or bursting over this spot. On the road `top`. All around the three too, but among them it is as deep as its spot, and
+        /// what is behind them stays behind the last of them, over the monsters there.</summary>
+        int Level(Vector2 foot, int top, int more)
+        {
+            if (!Among(foot)) return top + more;
+            float last = float.MaxValue;
+            foreach (var h in fight.Heroes) last = Mathf.Min(last, RoadStage.At(h.Gx, h.Gz).y);
+            return Mathf.Max(Design.Depth(foot.y) + 3, Design.Depth(last) - 10) + more;
+        }
+
+        /// <summary>A burst beside or before the three gets only so big that they are still seen: there nothing keeps it behind them, as the road does.</summary>
+        float Clears(Vector2 foot, Vector2 at, float size)
+        {
+            if (!Around || Among(foot)) return size;
+            // The three together: 280 px wide, 252 high.
+            float x = Mathf.Max(0, Mathf.Abs(at.x - Heart.x) - 140), y = Mathf.Max(0, Mathf.Max(at.y - Heart.y - 15, Heart.y - 237 - at.y));
+            return Mathf.Min(size, Mathf.Max(90, Mathf.Sqrt(x * x + y * y) + 60));
+        }
+
+        /// <summary>A spot of the ground, stage px; where there is water round the deck, on the water.</summary>
+        Vector2 Lies(double x, double z) => RoadStage.At(x, z) + new Vector2(0, Around ? RoadStage.Water(x, z) * RoadStage.WaterLow : 0);
+
+        /// <summary>Dust of the ground there; over the water that flies up instead.</summary>
+        void Stir(double x, double z, int much)
+        {
+            var at = RoadStage.At(x, z);
+            if (Around && RoadStage.Water(x, z) > .3f) Splash(at.x, RoadStage.Surface(x, z), Mathf.Min(6, 1 + much)); else Dust(at.x, at.y, much);
+        }
+
         static float Points(Vector2 way) => Mathf.Atan2(-way.y, way.x) * Mathf.Rad2Deg;
         static RoadHero Whose(IEnumerable<RoadHero> heroes, int seat)
         {
@@ -292,14 +326,14 @@ namespace Drakepg
         {
             // He was out on the road with his axe's round block still.
             if (h.Of.Kind == Ram && rush != null) EndRush();
-            var floor = new Vector2(h.At.x, RoadStage.Floor);
+            var floor = new Vector2(h.At.x, Around ? h.Floor : RoadStage.Floor);
             if (h.Of.Kind == Ram)
             {
-                Mark(Ram, h.Weapon.x, h.Weapon.y, 58 + 14 * size, .26f, Behind);
-                Dust(h.At.x - 20, h.Floor, 3 + size);
+                Mark(Ram, h.Weapon.x, h.Weapon.y, 58 + 14 * size, .26f, Under(h));
+                Dust(h.At.x - 20 * h.Way, h.Floor, 3 + size);
                 Sfx.Play("whoosh", 1.15f - .12f * size);
                 Sfx.Play("glint", .75f);
-                GameRoot.I.Kick(2 + size, 1);
+                GameRoot.I.Kick((2 + size) * h.Way, 1);
             }
             else if (h.Of.Kind == Frost)
             {
@@ -309,7 +343,7 @@ namespace Drakepg
             else
             {
                 var at = h.Weapon;
-                Mark(Thorn, at.x, at.y, 46 + 12 * size, .26f, Behind);
+                Mark(Thorn, at.x, at.y, 46 + 12 * size, .26f, Under(h));
                 Shed(at.x, at.y, 2 + size, -60, 420, Leaves, Form.Leaf);
                 Sfx.Play("pluck", 1.1f);
                 Sfx.Play("rip", 1.35f - .1f * size);
@@ -322,21 +356,24 @@ namespace Drakepg
             if (e.Size <= 0 || e.By < 0 || !Other(fight.Heroes[e.By], e.Size)) return false;
             var at = f.Heart;
             bool small = f.Of.Of.Tall < 100;
+            int over = Level(f.Feet, Over, 1);
             if (kind == Ram)
             {
-                Mark(Ram, at.x, at.y, small ? 42 : 78, .22f, Over + 1);
+                Mark(Ram, at.x, at.y, small ? 42 : 78, .22f, over);
                 Sfx.Once("hit", Random.Range(1, 1.2f), .05f);
                 return true;
             }
             if (kind == Frost)
             {
-                Mark(Frost, at.x, at.y, (small ? 44 : 80) + 8 * e.Size, .24f, Over + 1);
+                Mark(Frost, at.x, at.y, (small ? 44 : 80) + 8 * e.Size, .24f, over);
                 Sfx.Once("hit", Random.Range(.9f, 1.05f), .05f);
                 return true;
             }
             if (e.Size < 2) return false;
             bool sun = e.Size == 3;
-            if (sun) Raise(PaperShape.Pow, at.x - 8, at.y, 92, Gleam, .24f, Over + 1, 9, Random.Range(0, 60f), more: new Vector4(.2f, .5f), down: 0); else Mark(Thorn, at.x - 8, at.y, 48, .24f, Over + 1);
+            // On the side the seed came from.
+            float x = at.x + (Around && at.x < Heart.x ? 8 : -8);
+            if (sun) Raise(PaperShape.Pow, x, at.y, 92, Gleam, .24f, over, 9, Random.Range(0, 60f), more: new Vector4(.2f, .5f), down: 0); else Mark(Thorn, x, at.y, 48, .24f, over);
             Sfx.Once("splat", sun ? 1 : Random.Range(1.4f, 1.6f), .05f);
             return true;
         }
@@ -350,7 +387,8 @@ namespace Drakepg
             public SpriteRenderer Hook;
             public CutPiece Wake;
             public readonly List<SpriteRenderer> Links = new List<SpriteRenderer>();
-            public Vector2 Last;
+            /// <summary>Where the hook was drawn last, and the spot of the ground under it.</summary>
+            public Vector2 Last, Foot;
             public float Home = -1, Dusty;
         }
         readonly Dictionary<int, Chain> chains = new Dictionary<int, Chain>();
@@ -362,7 +400,7 @@ namespace Drakepg
             foreach (var k in fight.Hooks)
             {
                 if (chains.ContainsKey(k.Id) || !(Whose(heroes, k.By) is RoadHero h)) continue;
-                chains[k.Id] = new Chain { Of = k, By = h, Hook = Put(HookArt, Before + 6), Last = h.Tip,
+                chains[k.Id] = new Chain { Of = k, By = h, Hook = Put(HookArt, Before + 6), Last = h.Tip, Foot = new Vector2(h.At.x, h.Floor),
                     Wake = Hold(Raise(PaperShape.Streak, h.Tip.x, h.Tip.y, 9 + 3 * k.Size, RamInk, 1, Before + 2, more: new Vector4(110 + 40 * k.Size, 0), up: .03f)) };
             }
             gone.Clear();
@@ -371,13 +409,24 @@ namespace Drakepg
                 var c = kv.Value;
                 // He is painted before his chain is: his own hook is back in his hand for the first picture without it.
                 c.By.Thrown = c.Home + 2 * dt < Reel;
-                var hand = c.By.Tip;
+                // From his hand; attacked from all sides out to the side he threw it to. The spot he stands on, and the one under the hook.
+                Vector2 hand = c.By.Tip, go = Around ? Toward(c.Of.Turn) : Vector2.right, root = new Vector2(c.By.At.x, c.By.Floor), foot;
                 Vector2 tip;
                 float slack = 0;
                 if (c.Home < 0 && fight.Hooks.Contains(c.Of))
                 {
                     float u = Mathf.Clamp01((float)(c.Of.T / RoadHook.Out));
-                    tip = new Vector2(Mathf.Max(hand.x + 10, (float)c.Of.Tip), Mathf.Lerp(hand.y, RoadStage.Floor - 58, Soft(0, .5f, u)));
+                    double far = c.Of.Tip - RoadFight.Start, gx = System.Math.Cos(c.Of.Turn), gz = System.Math.Sin(c.Of.Turn);
+                    if (Around)
+                    {
+                        c.Foot = Lies(RoadFight.Start + gx * far, gz * far);
+                        tip = Vector2.Lerp(hand, c.Foot - new Vector2(0, 58), Soft(0, .5f, u));
+                        // Never behind his hand, as on the road.
+                        float near = 10 - Vector2.Dot(tip - hand, go);
+                        if (near > 0) tip += go * near;
+                    }
+                    else tip = new Vector2(Mathf.Max(hand.x + 10, (float)c.Of.Tip), Mathf.Lerp(hand.y, RoadStage.Floor - 58, Soft(0, .5f, u)));
+                    foot = c.Foot;
                     // It snakes on its way out, and is pulled tight.
                     slack = c.Of.Comes ? 0 : 16 * Mathf.Sin(u * Mathf.PI);
                     if (c.Of.Comes && c.Wake != null)
@@ -385,11 +434,17 @@ namespace Drakepg
                         c.Wake.Drop(.08f);
                         c.Wake = null;
                         // As far as it goes: there it bites.
-                        Mark(Ram, tip.x, tip.y, 60 + 16 * c.Of.Size, .24f, Before + 3);
+                        Mark(Ram, tip.x, tip.y, 60 + 16 * c.Of.Size, .24f, Level(foot, Before, 3));
                         Sfx.Play("block", 1.35f);
-                        GameRoot.I.Kick(-3 - 2 * c.Of.Size, 1);
+                        GameRoot.I.Kick((-3 - 2 * c.Of.Size) * go.x, 1 + (-3 - 2 * c.Of.Size) * go.y);
                     }
-                    if (c.Of.Comes && (c.Dusty += Mathf.Abs(tip.x - c.Last.x)) > 88) { c.Dusty = 0; Dust(tip.x + 30, RoadStage.Y(Random.Range(-.8f, .9f)), 3 + c.Of.Size); }
+                    if (c.Of.Comes && (c.Dusty += Around ? (tip - c.Last).magnitude : Mathf.Abs(tip.x - c.Last.x)) > 88)
+                    {
+                        c.Dusty = 0;
+                        float beside = Random.Range(-.8f, .9f);
+                        if (Around) Stir(RoadFight.Start + gx * (far + 30) - gz * beside * 40, gz * (far + 30) + gx * beside * 40, 3 + c.Of.Size);
+                        else Dust(tip.x + 30, RoadStage.Y(beside), 3 + c.Of.Size);
+                    }
                     c.Last = tip;
                 }
                 else
@@ -397,11 +452,19 @@ namespace Drakepg
                     c.Home = Mathf.Max(0, c.Home) + dt;
                     if (c.Home >= Reel) { gone.Add(kv.Key); continue; }
                     tip = Vector2.Lerp(c.Last, hand, c.Home / Reel);
+                    foot = Vector2.Lerp(c.Foot, root, c.Home / Reel);
                 }
                 var way = tip - hand;
                 float turn = way.sqrMagnitude < 4 ? 0 : Points(way), big = .72f + .16f * c.Of.Size;
-                Set(c.Hook, tip - way.normalized * 26, turn, big, big);
+                // Its lit side stays up when it goes to the left.
+                float lit = Around && way.x < 0 ? -1 : 1;
+                Set(c.Hook, tip - way.normalized * 26, turn, big, big * lit);
                 if (c.Wake != null) { c.Wake.At = tip; c.Wake.Turn = turn; }
+                if (Around)
+                {
+                    c.Hook.sortingOrder = Level(foot, Before, 6);
+                    if (c.Wake != null) c.Wake.Order = Level(foot, Before, 2);
+                }
                 int many = Mathf.Min(64, Mathf.FloorToInt(Mathf.Max(0, way.magnitude - 26) / LinkEvery));
                 while (c.Links.Count < many) c.Links.Add(Put(c.Links.Count % 2 == 0 ? Link : LinkSide, Before + 3 + c.Links.Count % 2));
                 var side = new Vector2(-way.y, way.x).normalized;
@@ -411,7 +474,8 @@ namespace Drakepg
                     if (c.Links[i].enabled != on) c.Links[i].enabled = on;
                     if (!on) continue;
                     float along = (i + .5f) * LinkEvery, off = slack * Mathf.Sin(along * .021f - time * 30) + (slack <= 0 ? 1.6f * Mathf.Sin(time * 70 + i * 1.7f) : 0);
-                    Set(c.Links[i], hand + way.normalized * along + side * off, turn, 1, 1);
+                    Set(c.Links[i], hand + way.normalized * along + side * off, turn, 1, lit);
+                    if (Around) c.Links[i].sortingOrder = Level(Vector2.Lerp(root, foot, along / way.magnitude), Before, 3 + i % 2);
                 }
             }
             foreach (int id in gone)
@@ -426,55 +490,102 @@ namespace Drakepg
         }
 
         /// <summary>They are there, all in one heap.</summary>
-        public void Heaped(float x, int size, int many)
+        public void Heaped(double x, double z, int size, int many)
         {
             if (many <= 0) return;
-            var at = new Vector2(x + 14, RoadStage.Floor);
-            Mark(Ram, at.x, at.y - 64, 90 + 28 * size, .32f, Over + 2);
+            var at = RoadStage.At(x, z) + new Vector2(Around ? 0 : 14, 0);
+            // Away from the three.
+            var way = Around ? (at - Heart).normalized : Vector2.right;
+            Mark(Ram, at.x, at.y - 64, Clears(at, at - new Vector2(0, 64), 90 + 28 * size), .32f, Level(at, Over, 2));
             Shock(at, Ram, Mathf.Min(2, size));
             Dust(at.x, at.y + 6, 4 + 2 * size);
-            Dust(at.x + 60, at.y - 12, 3 + size);
+            Dust(at.x + 60 * way.x, at.y - 12 + 60 * way.y, 3 + size);
             Shed(at.x, at.y - 40, 3 + 2 * size, 40, 460, clods, Form.Chip);
             Sfx.Play("thud", .95f - .08f * size);
             Sfx.Play("paper_crush", .8f);
-            GameRoot.I.Kick(-2 - 2 * size, 2 + 2 * size);
+            GameRoot.I.Kick((-2 - 2 * size) * way.x, 2 + 2 * size);
         }
 
-        // Little stars that go round over whoever lies there dazed: one ring for the whole heap.
-        readonly List<CutPiece> dizzy = new List<CutPiece>();
-        Vector2 dizzyAt;
+        // Little stars that go round over whoever lies there dazed: one ring for the whole heap. On the road there is one; attacked from all sides he may have
+        // pulled the next one together on another side while the last still lies there.
+        sealed class Heap
+        {
+            public readonly List<CutPiece> Stars = new List<CutPiece>();
+            public Vector2 At;
+            /// <summary>The side it lies on; where its stars are (summed up), how high the highest is, how long they still lie there, how many.</summary>
+            public double Turn;
+            public float X, Z, High, Left;
+            public int Many;
+        }
+        readonly Heap[] heaps = { new Heap(), new Heap(), new Heap() };
+
+        /// <summary>The heap one on this side belongs to; null: three others lie there already.</summary>
+        Heap HeapOf(double turn)
+        {
+            if (!Around) return heaps[0];
+            foreach (var h in heaps) if ((h.Many > 0 || h.Stars.Count > 0) && System.Math.Abs(RoadFight.Turned(turn - h.Turn)) < 1) return h;
+            foreach (var h in heaps)
+            {
+                if (h.Many > 0 || h.Stars.Count > 0) continue;
+                h.Turn = turn;
+                return h;
+            }
+            return null;
+        }
+
+        /// <summary>The hook is still on its way out to it: it stands where it stood, all over that side, and there is no heap yet.</summary>
+        bool Awaits(RoadUnit f)
+        {
+            if (Around) foreach (var k in fight.Hooks) if (!k.Comes && System.Math.Abs(RoadFight.Turned(f.Turn - k.Turn)) < System.Math.PI / 2) return true;
+            return false;
+        }
 
         void StepDizzy(float dt)
         {
-            float sum = 0, high = 0, left = 0;
-            int many = 0;
+            foreach (var h in heaps)
+            {
+                h.X = h.Z = h.High = h.Left = 0;
+                h.Many = 0;
+            }
             foreach (var f in fight.Foes)
             {
-                if (f.Down || f.Daze <= 0 || f.Dragged || f.Swung || f.Ice > 0) continue;
-                many++;
-                sum += (float)f.X;
-                high = Mathf.Max(high, (float)f.Of.Tall);
-                left = Mathf.Max(left, (float)f.Daze);
+                if (f.Down || f.Daze <= 0 || f.Dragged || f.Swung || f.Ice > 0 || Awaits(f)) continue;
+                var h = HeapOf(f.Turn);
+                if (h == null) continue;
+                h.Many++;
+                h.X += (float)f.Gx;
+                h.Z += (float)f.Gz;
+                h.High = Mathf.Max(h.High, (float)f.Of.Tall);
+                h.Left = Mathf.Max(h.Left, (float)f.Daze);
             }
+            foreach (var h in heaps) StepHeap(h, dt);
+        }
+
+        void StepHeap(Heap h, float dt)
+        {
+            var dizzy = h.Stars;
+            int many = h.Many;
             if (many == 0)
             {
                 foreach (var p in dizzy) p.Drop(.12f);
                 dizzy.Clear();
                 return;
             }
-            var to = new Vector2(sum / many, RoadStage.Floor - Mathf.Min(230, high) - 34);
-            dizzyAt = dizzy.Count == 0 ? to : Vector2.Lerp(dizzyAt, to, 1 - Mathf.Exp(-dt * 14));
+            var foot = RoadStage.At(h.X / many, h.Z / many);
+            if (Around) h.Turn = System.Math.Atan2(h.Z / many, h.X / many - RoadFight.Start);
+            var to = new Vector2(foot.x, foot.y - Mathf.Min(230, h.High) - 34);
+            h.At = dizzy.Count == 0 ? to : Vector2.Lerp(h.At, to, 1 - Mathf.Exp(-dt * 14));
             int want = many > 8 ? 6 : many > 2 ? 5 : 4;
-            while (dizzy.Count < want) dizzy.Add(Hold(Raise(PaperShape.Pow, dizzyAt.x, dizzyAt.y, 26, Gleam, 1, Over + 4, 5, more: new Vector4(0, .5f), up: .1f)));
+            while (dizzy.Count < want) dizzy.Add(Hold(Raise(PaperShape.Pow, h.At.x, h.At.y, 26, Gleam, 1, Level(foot, Over, 4), 5, more: new Vector4(0, .5f), up: .1f)));
             float wide = 44 + 5 * Mathf.Min(10, many);
             for (int i = 0; i < dizzy.Count; i++)
             {
                 float a = time * 6.2f + i * Mathf.PI * 2 / dizzy.Count, near = Mathf.Sin(a);
                 var p = dizzy[i];
-                p.At = dizzyAt + new Vector2(Mathf.Cos(a) * wide, near * 15);
-                p.Size = (24 + 5 * near) * Mathf.Clamp01(.35f + left * 3);
+                p.At = h.At + new Vector2(Mathf.Cos(a) * wide, near * 15);
+                p.Size = (24 + 5 * near) * Mathf.Clamp01(.35f + h.Left * 3);
                 p.Turn = time * 140 + 40 * i;
-                p.Order = Over + (near > 0 ? 6 : 3);
+                p.Order = Level(foot, Over, near > 0 ? 6 : 3);
                 p.Age = Mathf.Min(p.Age, .28f);
             }
         }
@@ -488,7 +599,8 @@ namespace Drakepg
             public readonly List<SpriteRenderer> Line = new List<SpriteRenderer>();
             public SpriteRenderer Float, Hook;
             public CutPiece Trail;
-            public Vector2 Last;
+            /// <summary>Where the hook was drawn last, and the spot of the ground under it.</summary>
+            public Vector2 Last, Foot;
             public float Home = -1;
             public bool Bit;
         }
@@ -504,7 +616,7 @@ namespace Drakepg
             foreach (var k in fight.Lines)
             {
                 if (casts.ContainsKey(k.Id) || !(Whose(heroes, k.By) is RoadHero h)) continue;
-                var c = casts[k.Id] = new Cast { Of = k, By = h, Last = h.Tip, Float = Put(Floater, Before + 5), Hook = Put(HookArt, Before + 4) };
+                var c = casts[k.Id] = new Cast { Of = k, By = h, Last = h.Tip, Foot = new Vector2(h.At.x, h.Floor), Float = Put(Floater, Before + 5), Hook = Put(HookArt, Before + 4) };
                 for (int i = 0; i < Bits; i++)
                 {
                     var r = Put(Cord, Before + 3);
@@ -516,34 +628,42 @@ namespace Drakepg
             {
                 var c = kv.Value;
                 var rod = c.By.Tip;
-                Vector2 end;
+                Vector2 end, root = new Vector2(c.By.At.x, c.By.Floor), foot;
                 float sag;
                 if (c.Home < 0 && fight.Lines.Contains(c.Of))
                 {
                     var u = c.Of.Of;
                     // The nape of his neck.
-                    var on = Find?.Invoke(u.Id) is RoadFoe f && f.Made ? f.Heart + new Vector2(0, -.22f * f.Tall) : new Vector2((float)u.X, RoadStage.Floor - (float)(u.High + u.Of.Tall * .7));
+                    var on = Find?.Invoke(u.Id) is RoadFoe f && f.Made ? f.Heart + new Vector2(0, -.22f * f.Tall) : RoadStage.At(u.Gx, u.Gz) - new Vector2(0, (float)(u.High + u.Of.Tall * .7));
+                    // He may fly from one side of the three to the other: his picture's height is his flight's, the spot under him goes along the ground.
+                    c.Foot = RoadStage.At(u.Gx, u.Gz);
                     float bite = Mathf.Clamp01((float)(c.Of.T / RoadCatch.Bites));
                     end = Vector2.Lerp(rod, on, bite);
+                    foot = Vector2.Lerp(root, c.Foot, bite);
                     sag = bite < 1 ? -46 : c.Of.Lifts ? 10 : 0;
                     if (bite >= 1 && !c.Bit)
                     {
                         c.Bit = true;
-                        Mark(Frost, on.x, on.y, 54 + 10 * c.Of.Size, .2f, Before + 6);
+                        Mark(Frost, on.x, on.y, 54 + 10 * c.Of.Size, .2f, Level(c.Foot, Before, 6));
                         Sfx.Play("pluck", 1.25f - .15f * c.Of.Size);
                         if (c.Of.Lifts)
                         {
-                            c.Trail = Hold(Raise(PaperShape.Streak, on.x, on.y, 16 + 6 * c.Of.Size, ColdInk, 1, Over - 5, more: new Vector4(130 + 40 * c.Of.Size, 0), up: .06f));
+                            c.Trail = Hold(Raise(PaperShape.Streak, on.x, on.y, 16 + 6 * c.Of.Size, ColdInk, 1, Level(c.Foot, Over, -5), more: new Vector4(130 + 40 * c.Of.Size, 0), up: .06f));
                             Sfx.Play("whoosh", 1.05f - .12f * c.Of.Size);
-                            Dust((float)c.Of.X0, RoadStage.Floor, 4 + c.Of.Size);
+                            Stir(c.Of.X0, c.Of.Z0, 4 + c.Of.Size);
                         }
-                        else GameRoot.I.Kick(-3 - c.Of.Size, 1);
+                        else
+                        {
+                            var go = Around ? (c.Foot - root).normalized : Vector2.right;
+                            GameRoot.I.Kick((-3 - c.Of.Size) * go.x, 1 + (-3 - c.Of.Size) * go.y);
+                        }
                     }
                     if (c.Trail != null)
                     {
                         var go = end - c.Last;
                         c.Trail.At = end + new Vector2(0, .22f * (float)u.Of.Tall);
                         if (go.sqrMagnitude > 1) c.Trail.Turn = Points(go);
+                        if (Around) c.Trail.Order = Level(c.Foot, Over, -5);
                     }
                     c.Last = end;
                 }
@@ -553,6 +673,7 @@ namespace Drakepg
                     if (c.Trail != null) { c.Trail.Drop(.1f); c.Trail = null; }
                     if (c.Home >= Reel * 1.4f) { gone.Add(kv.Key); continue; }
                     end = Vector2.Lerp(c.Last, rod, c.Home / (Reel * 1.4f));
+                    foot = Vector2.Lerp(c.Foot, root, c.Home / (Reel * 1.4f));
                     sag = 34;
                 }
                 Vector2 On(float u) => Vector2.Lerp(rod, end, u) + new Vector2(0, sag * 4 * u * (1 - u));
@@ -563,10 +684,14 @@ namespace Drakepg
                     t.position = Design.World(a.x, a.y);
                     t.localRotation = Quaternion.Euler(0, 0, Points(way));
                     t.localScale = new Vector3((way.magnitude + 1) / 16, .42f, 1);
+                    if (Around) c.Line[i].sortingOrder = Level(Vector2.Lerp(root, foot, (i + .5f) / Bits), Before, 3);
                 }
                 var last = end - On(.92f);
                 Set(c.Float, On(.86f), 0, 1, 1);
-                Set(c.Hook, end - last.normalized * 14, last.sqrMagnitude < 1 ? 0 : Points(last), .3f, .3f);
+                Set(c.Hook, end - last.normalized * 14, last.sqrMagnitude < 1 ? 0 : Points(last), .3f, Around && last.x < 0 ? -.3f : .3f);
+                if (!Around) continue;
+                c.Float.sortingOrder = Level(Vector2.Lerp(root, foot, .86f), Before, 5);
+                c.Hook.sortingOrder = Level(foot, Before, 4);
             }
             foreach (int id in gone)
             {
@@ -579,21 +704,24 @@ namespace Drakepg
         }
 
         /// <summary>He comes down on them: the road breaks into ice as far as it hurts.</summary>
-        public void Slammed(float x, int size, float wide)
+        public void Slammed(double x, double z, int size, float wide)
         {
-            var at = new Vector2(x, RoadStage.Floor);
+            var at = Lies(x, z);
+            var mid = at - new Vector2(0, 40);
             Lay(PaperShape.Patch, at, wide + 40, Frozen, .8f + .25f * size, up: .07f, down: .4f);
-            Mark(Frost, at.x, at.y - 40, 96 + .5f * wide, .28f + .04f * size, Over);
-            Raise(PaperShape.Shards, at.x, at.y - 40, 100 + .7f * wide, Ices, .40f + .04f * size, Over + 1, 4 + 2 * size, Random.Range(0, 60f), up: 0, down: .01f);
+            Mark(Frost, mid.x, mid.y, Clears(at, mid, 96 + .5f * wide), .28f + .04f * size, Level(at, Over, 0));
+            Raise(PaperShape.Shards, mid.x, mid.y, Clears(at, mid, 100 + .7f * wide), Ices, .40f + .04f * size, Level(at, Over, 1), 4 + 2 * size, Random.Range(0, 60f), up: 0, down: .01f);
             int many = 3 + 2 * size;
             for (int i = 0; i < many; i++)
             {
                 // Splinters of ice all round him, leaning on nobody.
-                float a = (i + .5f) / many * Mathf.PI * 2, y = at.y + Mathf.Sin(a) * 30 + 8;
+                float a = (i + .5f) / many * Mathf.PI * 2, y = at.y + Mathf.Sin(a) * (Around ? wide * RoadStage.Lean : 30) + 8;
+                // Attacked from all sides they stand in a true circle; none of them among the three.
+                if (Around && new Vector2(at.x + Mathf.Cos(a) * wide - Heart.x, (y - Heart.y) / RoadStage.Lean).magnitude < RoadFight.Hold + 30) continue;
                 Raise(PaperShape.Spikes, at.x + Mathf.Cos(a) * wide, y, (50 + 13 * size) * Random.Range(.85f, 1.15f), Ices, .55f + .18f * size, Design.Depth(y) + 3, 3 + i % 2, wait: .008f * i, up: .07f, down: .28f, line: 3.4f);
             }
             Shock(at, Frost, size);
-            Dust(at.x - 30, at.y + 8, 4 + 2 * size);
+            if (Around) Stir(x, z, 4 + 2 * size); else Dust(at.x - 30, at.y + 8, 4 + 2 * size);
             Shed(at.x, at.y - 30, 3 + 3 * size, 120, 520 + 60 * size, Splinters, Form.Shard, 1.2f);
             Sfx.Play("quake", 1.35f - .15f * size);
             Sfx.Play("freeze", 1.3f - .12f * size);
@@ -607,11 +735,22 @@ namespace Drakepg
             public RoadFlower Of;
             public SpriteRenderer Stem, Head;
             public Vector2 At;
+            /// <summary>How high it grows; the side it looks to and the one it turns to, 1 to the right.</summary>
+            public float High, Look = 1, To = 1;
             public float T, Kick;
             public int Spat;
         }
         readonly Dictionary<int, Bloom> blooms = new Dictionary<int, Bloom>();
         const float SmallHigh = 92, SunHigh = 214, Withers = .40f;
+
+        /// <summary>How high a flower stands there when they are attacked from all sides: a small one right before the three stays low, right behind them it grows
+        /// up over them, or nobody would see it.</summary>
+        static float Grows(RoadFlower w)
+        {
+            if (w.Big) return SunHigh;
+            float middle = Mathf.Clamp01((170 - Mathf.Abs((float)(w.X - RoadFight.Start))) / 60);
+            return SmallHigh * (w.Z > 0 ? 1 - .38f * middle * Mathf.Clamp01((float)w.Z / 128) : 1 + .9f * middle * Mathf.Clamp01((float)-w.Z / 166));
+        }
 
         void StepBlooms(float dt)
         {
@@ -621,7 +760,16 @@ namespace Drakepg
                 float y = RoadStage.Y(w.Lane) + (w.Lane > 0 ? 6 : 0);
                 // The small ones nearer to us before the heroes' feet, the others behind them.
                 int order = w.Lane > 0 ? Before - 4 : w.Big ? Behind - 14 : Behind - 10;
-                blooms[w.Id] = new Bloom { Of = w, Stem = Put(StemArt, order), Head = Put(w.Big ? SunHead : SmallHead, order + 1), At = new Vector2((float)w.X, y) };
+                float high = w.Big ? SunHigh : SmallHigh, look = 1;
+                if (Around)
+                {
+                    // As deep in the picture as its foot; until it has somebody to spit at it looks away from the three.
+                    y = RoadStage.At(w.X, w.Z).y;
+                    order = Design.Depth(y) + 2;
+                    high = Grows(w);
+                    look = w.X < RoadFight.Start ? -1 : 1;
+                }
+                blooms[w.Id] = new Bloom { Of = w, Stem = Put(StemArt, order), Head = Put(w.Big ? SunHead : SmallHead, order + 1), At = new Vector2((float)w.X, y), High = high, Look = look, To = look };
                 Dust((float)w.X, y, w.Big ? 5 : 3);
                 Shed((float)w.X, y - 10, w.Big ? 4 : 2, 0, 320, Leaves, Form.Leaf);
                 Glow(new Vector2((float)w.X, y), Light(Thorn), w.Big ? 1.1f : .7f, w.Big ? 320 : 170, .45f, 70);
@@ -636,21 +784,22 @@ namespace Drakepg
                 b.T += dt;
                 if (w.Spat != b.Spat) { b.Spat = w.Spat; b.Kick = 1; }
                 b.Kick = Mathf.Max(0, b.Kick - dt * 5);
+                b.Look = Mathf.MoveTowards(b.Look, b.To, dt * 14);
                 // Up in a tenth of a second and a little past it; at the end it hangs its head and shrinks into the road.
                 float up = Soft(0, .11f, b.T) * (1 + .22f * Mathf.Exp(-b.T * 9) * Mathf.Sin(b.T * 26)), dry = 1 - Mathf.Clamp01((float)w.Left / Withers);
-                float high = (w.Big ? SunHigh : SmallHigh) * up * (1 - .55f * dry * dry), sway = 4 * Mathf.Sin(time * 2.3f + w.Id) - 9 * Mathf.Sin(b.Kick * Mathf.PI) - 58 * dry * dry;
+                float high = b.High * up * (1 - .55f * dry * dry), sway = 4 * Mathf.Sin(time * 2.3f + w.Id) - 9 * b.Look * Mathf.Sin(b.Kick * Mathf.PI) - 58 * b.Look * dry * dry;
                 float wide = (w.Big ? 1.25f : .8f) * up, s = Mathf.Sin(-sway * .35f * Mathf.Deg2Rad), hop = 1 + .20f * Mathf.Sin(b.Kick * Mathf.PI);
                 Set(b.Stem, b.At, sway * .35f, wide, high / 112);
                 // The head sits where the stem ends, and looks at them.
                 var top = b.At + new Vector2(s * high, -high * Mathf.Cos(sway * .35f * Mathf.Deg2Rad));
-                Set(b.Head, top + new Vector2(6 - 10 * Mathf.Sin(b.Kick * Mathf.PI), 0), sway, .88f * up * hop * (1 - .4f * dry), up * hop * (1 - .4f * dry));
+                Set(b.Head, top + new Vector2((6 - 10 * Mathf.Sin(b.Kick * Mathf.PI)) * b.Look, 0), sway, .88f * up * hop * (1 - .4f * dry), up * hop * (1 - .4f * dry));
                 b.Head.color = b.Stem.color = Color.Lerp(Color.white, new Color(.62f, .50f, .40f), dry);
             }
             foreach (int id in gone)
             {
                 var b = blooms[id];
                 bool sun = b.Of.Big;
-                var at = b.At + new Vector2(0, -(sun ? SunHigh : SmallHigh) * .45f);
+                var at = b.At + new Vector2(0, -b.High * .45f);
                 Shed(at.x, at.y, sun ? 7 : 3, 0, 260, sun ? SunLeaves : PinkLeaves, Form.Leaf);
                 // With his second card it bursts, and three seeds more fly out of it.
                 if (b.Of.Bursts && b.Of.Left <= 0 && !fight.Lost && !fight.Won)
@@ -665,6 +814,9 @@ namespace Drakepg
         }
         static readonly long[] PinkLeaves = { 0xff8fb4, 0xd64d86, 0x62bd4c }, SunLeaves = { 0xffcf3a, 0xf0861c, 0x62bd4c };
 
+        /// <summary>How far from this flower the seed sets out, px.</summary>
+        float Apart(Bloom b, RoadShot s) => Around ? (b.At - RoadStage.At(s.X0, s.Z0)).magnitude : Mathf.Abs(b.At.x - (float)s.X0);
+
         /// <summary>A seed leaves the flower that spits it.</summary>
         void LaunchSeed(Flying v, RoadShot s)
         {
@@ -672,13 +824,16 @@ namespace Drakepg
             var at = Place(s);
             Bloom from = null;
             foreach (var b in blooms.Values)
-                if (b.Of.Big == sun && (from == null || Mathf.Abs(b.At.x - (float)s.X0) < Mathf.Abs(from.At.x - (float)s.X0))) from = b;
-            var mouth = from != null && Mathf.Abs(from.At.x - (float)s.X0) < 60 ? Design.FromWorld(from.Head.transform.position) + new Vector2(16, 0) : at;
+                if (b.Of.Big == sun && (from == null || Apart(b, s) < Apart(from, s))) from = b;
+            if (from != null && Apart(from, s) >= 60) from = null;
+            // It turns to whom it spits at: the rules set the seed out on that side of it.
+            if (Around && from != null) from.To = s.X0 < from.Of.X ? -1 : 1;
+            var mouth = from != null ? Design.FromWorld(from.Head.transform.position) + new Vector2(16 * from.To, 0) : at;
             v.Off = mouth - at;
             v.Last = mouth;
             v.Dart = Hold(Raise(PaperShape.Dart, mouth.x, mouth.y, sun ? 56 : 34, sun ? GoldSeed : Seeds, 1, Before, more: new Vector4(Grain, 0), up: 0, line: 3));
             v.Body = Hold(Raise(PaperShape.Streak, mouth.x, mouth.y, sun ? 9 : 5, sun ? Gleam : LeafInk, 1, Over - 6, more: new Vector4(sun ? 100 : 60, 0), up: .03f));
-            Raise(PaperShape.Pow, mouth.x, mouth.y, sun ? 62 : 34, sun ? Gleam : LeafInk, .16f, Before + 1, 6, Random.Range(0, 45f), more: new Vector4(.2f, .5f), down: 0);
+            Raise(PaperShape.Pow, mouth.x, mouth.y, sun ? 62 : 34, sun ? Gleam : LeafInk, .16f, Around && from != null ? from.Head.sortingOrder + 1 : Before + 1, 6, Random.Range(0, 45f), more: new Vector4(.2f, .5f), down: 0);
             Sfx.Once("pluck", sun ? .8f : Random.Range(1.35f, 1.6f), .05f);
         }
 

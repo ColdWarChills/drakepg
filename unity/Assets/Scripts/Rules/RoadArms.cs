@@ -7,8 +7,9 @@ namespace Drakepg.Rules
     public sealed class RoadHook
     {
         public int Id, By, Size;
-        /// <summary>The edge of the one in front, how far out it gets, where its tip is now; seconds since it was thrown.</summary>
-        public double Edge, Far, Tip, T;
+        /// <summary>The edge of the one in front, how far out it gets, where its tip is now; seconds since it was thrown. Attacked from all sides: which way it
+        /// flies (RoadUnit.Turn); the three are then as far from the middle as X says (RoadUnit.X).</summary>
+        public double Edge, Far, Tip, T, Turn;
         /// <summary>Seconds it flies out and seconds it takes back.</summary>
         public const double Out = .11, Back = .33;
         public bool Comes => T >= Out;
@@ -29,8 +30,8 @@ namespace Drakepg.Rules
         public RoadUnit Of;
         /// <summary>He is swung up; else the line only jerks him.</summary>
         public bool Lifts;
-        /// <summary>From here to there, so high; seconds since the press.</summary>
-        public double X0, X1, High, T;
+        /// <summary>From here to there, so high; seconds since the press. (Attacked from all sides: places on the ground, RoadUnit.Gx and Gz.)</summary>
+        public double X0, X1, Z0, Z1, High, T;
         /// <summary>Whom he was going to land on as the block was pressed: they are hit also if they have walked on a little since.</summary>
         internal List<RoadUnit> sure;
         /// <summary>Seconds until the hook is in him, until he comes down; a jerked one is let go after so many.</summary>
@@ -38,6 +39,7 @@ namespace Drakepg.Rules
 
         internal static double Way(double t) => Math.Max(0, Math.Min(1, (t - Bites) / (Time - Bites)));
         internal double At(double t) { double u = Way(t); return X0 + (X1 - X0) * u * u * (3 - 2 * u); }
+        internal double AtZ(double t) { double u = Way(t); return Z0 + (Z1 - Z0) * u * u * (3 - 2 * u); }
     }
 
     /// <summary>A flower of Thorn's beside the heroes: it spits seeds until it withers.</summary>
@@ -46,7 +48,7 @@ namespace Drakepg.Rules
         public int Id, By;
         /// <summary>The sunflower of three joined.</summary>
         public bool Big;
-        public double X, Lane, Left, Of, Power;
+        public double X, Z, Lane, Left, Of, Power;
         /// <summary>Seeds it has spat so far.</summary>
         public int Spat;
         /// <summary>It bursts when it withers (Thorn's second card).</summary>
@@ -122,7 +124,7 @@ namespace Drakepg.Rules
         /// <summary>Whom it would hit now.</summary>
         List<RoadUnit> OtherAim(RoadUnit h, int size)
         {
-            if (h.Kind == Ram) return Hooked(size);
+            if (h.Kind == Ram) return Hooked(size, Toward(h, size, HookLane[size - 1], Math.Min(Sight, Math.Max(HookFar[size - 1], Off + HookOn))));
             var hit = new List<RoadUnit>();
             if (h.Kind == Frost)
             {
@@ -130,8 +132,8 @@ namespace Drakepg.Rules
                 if (f == null) return hit;
                 hit.Add(f);
                 if (!Lifts(f, size)) return hit;
-                double to = Down(f, size);
-                foreach (var o in Foes) if (o != f && !o.Down && !o.Swung && Math.Abs(Lead(o, RoadCatch.Time) - to) - o.Wide <= SlamWide[size - 1]) hit.Add(o);
+                var to = Down(f, size);
+                foreach (var o in Foes) if (o != f && !o.Down && !o.Swung && Aside(o, to) - o.Wide <= SlamWide[size - 1]) hit.Add(o);
                 return hit;
             }
             // The first seed of each; then as if nobody had looked.
@@ -151,21 +153,22 @@ namespace Drakepg.Rules
 
         // --- Ram's chain hook ---
 
-        List<RoadUnit> Hooked(int size)
+        List<RoadUnit> Hooked(int size, double turn)
         {
-            var all = Within(Math.Min(View, Math.Max(HookFar[size - 1], Off + HookOn)));
-            all.RemoveAll(f => f.Rolls > 0 || f.doomed || f.Swung);
+            var all = Within(Math.Min(Sight, Math.Max(HookFar[size - 1], Off + HookOn)));
+            all.RemoveAll(f => f.Rolls > 0 || f.doomed || f.Swung || !Along(f, turn, HookLane[size - 1]));
             return all;
         }
 
         void Hook(RoadUnit h, int size)
         {
+            if (Around) Swings(h, Toward(h, size, HookLane[size - 1], Math.Min(Sight, Math.Max(HookFar[size - 1], Off + HookOn))));
             h.outFrom = h.Out;
             h.Tail = .5;
             flung = 0;
-            var hook = new RoadHook { Id = ids++, By = h.Seat, Size = size, Edge = Line, Tip = Line, Far = Line + Math.Min(View, Math.Max(HookFar[size - 1], Off + HookOn)) };
+            var hook = new RoadHook { Id = ids++, By = h.Seat, Size = size, Edge = Line, Tip = Line, Far = Line + Math.Min(Sight, Math.Max(HookFar[size - 1], Off + HookOn)), Turn = h.Turn };
             Hooks.Add(hook);
-            var caught = Hooked(size);
+            var caught = Hooked(size, h.Turn);
             // Ram's second card: the small ones crash into the big one that lies in the heap with them, or into a giant who stands there.
             RoadUnit big = h.Pick != 2 ? null : caught.Find(f => f.Of.HeavyEvery > 0 && !f.Of.Boss) ?? caught.Find(f => f.Of.Boss && f.X - f.Wide - Line <= f.Of.Reach + 60);
             int n = 0;
@@ -187,7 +190,7 @@ namespace Drakepg.Rules
                 f.was = f.X;
                 if (Yard && double.IsNaN(f.home)) f.home = f.X;
                 // They lie on one another right where the first one would stand; whoever stands nearer already stays there.
-                f.heaped = Math.Min(f.X - Line, f.Of.Reach + f.Wide + n++ % 4 * 6);
+                f.heaped = Math.Min(f.X - Line, f.Of.Reach + Hidden(h.Turn) + f.Wide + n++ % 4 * 6);
                 f.Daze = DazeTime[size - 1];
                 if (big == null || !f.Of.Small || flung >= FlingMost) continue;
                 flying.Add((Time + RoadHook.Out + RoadHook.Back + .02 * flung++, big, h.Seat, size, h.Might * FlingHits));
@@ -203,7 +206,7 @@ namespace Drakepg.Rules
         /// the nearest one there is.</summary>
         RoadUnit Fish(int size)
         {
-            var all = Within(View);
+            var all = Seen();
             all.RemoveAll(f => f.Rolls > 0 || f.doomed || f.Swung);
             if (Closing != null && all.Contains(Closing) && Breaks(Closing, size)) return Closing;
             RoadUnit best = null;
@@ -212,24 +215,36 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Where he comes down: on the thickest of the others, or where he stands if there are none.</summary>
-        double Down(RoadUnit f, int size)
+        (double x, double z) Down(RoadUnit f, int size)
         {
-            double wide = SlamWide[size - 1], least = Line + f.Of.Reach + f.Wide, best = Math.Max(least, f.X), most = 0;
-            var all = Within(View - 60);
+            double wide = SlamWide[size - 1], least = Line + f.Of.Reach + f.Wide, most = 0;
+            var best = Ground(Math.Max(least, f.X), f.Turn);
+            var all = Within(Sight - 60);
             all.RemoveAll(o => o == f || o.Rolls > 0 || o.doomed || o.Swung);
             foreach (var c in all)
             {
-                double sum = 0, mid = 0, at = Lead(c, RoadCatch.Time);
+                double sum = 0, mid = 0, midZ = 0;
+                var at = Then(c, RoadCatch.Time);
                 foreach (var o in all)
                 {
-                    double x = Lead(o, RoadCatch.Time);
-                    if (Math.Abs(x - at) - o.Wide > wide) continue;
+                    if (Aside(o, at) - o.Wide > wide) continue;
+                    var (x, z) = Then(o, RoadCatch.Time);
                     sum++;
                     mid += x;
+                    midZ += z;
                 }
-                if (sum > most) { most = sum; best = Math.Max(least, mid / sum); }
+                if (sum <= most) continue;
+                most = sum;
+                best = Around ? Ground(Math.Max(least, Start + Length(mid / sum - Start, midZ / sum)), Math.Atan2(midZ / sum, mid / sum - Start)) : (Math.Max(least, mid / sum), 0);
             }
             return best;
+        }
+
+        /// <summary>px from where he comes down to where this one will be then.</summary>
+        double Aside(RoadUnit o, (double x, double z) at)
+        {
+            var (x, z) = Then(o, RoadCatch.Time);
+            return Around ? Length(x - at.x, z - at.z) : Math.Abs(x - at.x);
         }
 
         void Cast(RoadUnit h, int size)
@@ -237,7 +252,8 @@ namespace Drakepg.Rules
             h.Tail = .5;
             var f = Fish(size);
             if (f == null) return;
-            var c = new RoadCatch { Id = ids++, By = h.Seat, Size = size, Of = f, Lifts = Lifts(f, size), X0 = f.X, High = SlamHigh[size - 1] };
+            Face(h, f.Gx, f.Gz);
+            var c = new RoadCatch { Id = ids++, By = h.Seat, Size = size, Of = f, Lifts = Lifts(f, size), X0 = f.Gx, Z0 = f.Gz, High = SlamHigh[size - 1] };
             Lines.Add(c);
             bool closes = f == Closing && !f.Struck && Breaks(f, size);
             if (!c.Lifts)
@@ -250,7 +266,7 @@ namespace Drakepg.Rules
                 if (h.Pick == 2) Glaze(h, f.X, size);
                 return;
             }
-            c.X1 = Down(f, size);
+            (c.X1, c.Z1) = Down(f, size);
             c.sure = OtherAim(h, size);
             if (closes) Break(f, h.Seat);
             if (Yard && double.IsNaN(f.home)) f.home = f.X;
@@ -278,6 +294,7 @@ namespace Drakepg.Rules
         void Glaze(RoadUnit h, double at, int size)
         {
             double from = Math.Max(Line + 40, at - SheetLong[size - 1] * .5);
+            if (Around) from = Math.Max(Line + 40, Math.Min(from, Start + Rim - 10 - SheetLong[size - 1]));
             Sheets.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = from, X1 = Lies(from + SheetLong[size - 1]), Left = SheetTime, Of = SheetTime });
         }
 
@@ -290,8 +307,8 @@ namespace Drakepg.Rules
             f.line = null;
             f.Air = 0;
             f.Cool = Math.Max(f.Cool, .4);
-            Events.Add(new RoadEvent(RoadCue.Slammed, f.Id, f.X, c.Size, SlamWide[c.Size - 1], c.By));
-            var under = Foes.FindAll(o => !o.Down && !o.Swung && o.Rolls <= 0 && (o == f || Math.Abs(o.X - f.X) - o.Wide <= SlamWide[c.Size - 1] + (c.sure.Contains(o) ? 70 : 0)));
+            Events.Add(new RoadEvent(RoadCue.Slammed, f.Id, f.Gx, c.Size, SlamWide[c.Size - 1], c.By, z: f.Gz));
+            var under = Foes.FindAll(o => !o.Down && !o.Swung && o.Rolls <= 0 && (o == f || Between(o, f) - o.Wide <= SlamWide[c.Size - 1] + (c.sure.Contains(o) ? 70 : 0)));
             foreach (var o in under) { Hurt(o, power, c.By, c.Size); Ice(o, c.Size); }
             if (h.Pick == 2) Glaze(h, f.X, c.Size);
         }
@@ -304,6 +321,12 @@ namespace Drakepg.Rules
             for (int i = 0; i < size; i++)
             {
                 bool big = size == 3 && i == 0;
+                if (Around)
+                {
+                    var (x, z) = Plot(big);
+                    Flowers.Add(new RoadFlower { Id = ids++, By = h.Seat, Big = big, X = x, Z = z, Left = FlowerTime + .06 * i, Of = FlowerTime + .06 * i, Power = h.Might * (big ? SunSeedHits : SeedHits), cool = SpitFirst + .12 * i, bursts = h.Pick == 2 });
+                    continue;
+                }
                 var spots = big ? SunAt : SmallAt;
                 var at = spots[0];
                 double out_ = 0;
@@ -329,8 +352,9 @@ namespace Drakepg.Rules
 
         void Spit(RoadFlower w, RoadUnit t, bool whole, double wait)
         {
-            var s = Lob(Heroes[w.By], RoadLook.Seed, w.Big ? 3 : 2, t.X, .08 + Math.Abs(t.X - w.X) / 3400, w.Big ? 30 : 46, w.Power, 0);
-            s.X0 = s.X = w.X + (w.Big ? 26 : 16);
+            var s = Lob(Heroes[w.By], RoadLook.Seed, w.Big ? 3 : 2, (t.Gx, t.Gz), .08 + Between(t, w.X, w.Z) / 3400, w.Big ? 30 : 46, w.Power, 0);
+            s.X0 = s.X = w.X + (Around && t.Gx < w.X ? -1 : 1) * (w.Big ? 26 : 16);
+            s.Z0 = s.Z = w.Z;
             s.Y0 = s.Y = w.Big ? 214 : 92;
             s.Wait = wait;
             s.whole = whole;
@@ -374,7 +398,7 @@ namespace Drakepg.Rules
                 k.Tip = k.At(k.T);
                 if (k.T < RoadHook.Out + RoadHook.Back) continue;
                 Hooks.RemoveAt(i--);
-                if (!Won) Events.Add(new RoadEvent(RoadCue.Heaped, x: Line + 60, size: k.Size, amount: Foes.FindAll(f => f.hook == k && !f.Down).Count, by: k.By));
+                if (!Won) Events.Add(new RoadEvent(RoadCue.Heaped, x: Ground(Line + 60, k.Turn).x, size: k.Size, amount: Foes.FindAll(f => f.hook == k && !f.Down).Count, by: k.By, z: Ground(Line + 60, k.Turn).z));
                 foreach (var f in Foes)
                 {
                     if (f.hook != k) continue;
@@ -390,7 +414,7 @@ namespace Drakepg.Rules
                 if (holds && c.T < (c.Lifts ? RoadCatch.Time : RoadCatch.Jerk)) continue;
                 Lines.RemoveAt(i--);
                 if (c.Of.line == c) c.Of.line = null;
-                if (holds && c.Lifts) { c.Of.X = c.X1; Slam(c); }
+                if (holds && c.Lifts) { if (Around) Place(c.Of, c.X1, c.Z1); else c.Of.X = c.X1; Slam(c); }
             }
             StepFlowers(dt);
         }
@@ -400,6 +424,7 @@ namespace Drakepg.Rules
         {
             if (f.line != null)
             {
+                if (Around) { Place(f, f.line.At(f.line.T), f.line.AtZ(f.line.T)); return true; }
                 f.line.X1 = Math.Max(f.line.X1, Line + f.Of.Reach + f.Wide);
                 f.X = f.line.At(f.line.T);
                 return true;
@@ -408,6 +433,8 @@ namespace Drakepg.Rules
             {
                 // Once the hook has passed it on its way back it comes along.
                 if (f.hook.Comes) f.X = Math.Min(f.was, f.hook.Tip + f.heaped);
+                // Attacked from all sides they come together on the side he threw it to.
+                if (Around && f.hook.Comes) f.Turn = Turned(f.Turn + Turned(f.hook.Turn - f.Turn) * (1 - Math.Exp(-dt * 5)));
                 f.Ice = Math.Max(0, f.Ice - dt);
                 f.Air = Math.Max(0, f.Air - dt);
                 return true;

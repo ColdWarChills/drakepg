@@ -268,6 +268,12 @@ namespace Drakepg
             edge.SetPropertyBlock(block);
         }
 
+        /// <summary>He looks to the left (RoadHero.Way; the figure is turned over as a whole): his weapon stays in his right hand, and that arm is the far one now. It goes
+        /// behind him, and the light still comes from the right.</summary>
+        public bool Turned;
+        static readonly int[] Ahead = { RoadDoll.Back, RoadDoll.FarLeg, RoadDoll.Leg, RoadDoll.Body, RoadDoll.Head, RoadDoll.Arm },
+            Over = { RoadDoll.Back, RoadDoll.Arm, RoadDoll.FarLeg, RoadDoll.Leg, RoadDoll.Body, RoadDoll.Head };
+
         /// <summary>What hangs from the end of his weapon is out on the road right now (Ram's hook on its chain): it is not in his hand as well.</summary>
         public bool Thrown;
 
@@ -277,12 +283,12 @@ namespace Drakepg
         void Pieces()
         {
             material.mainTexture = sheet.texture;
-            for (int i = 0; i < RoadDoll.Parts; i++)
+            foreach (int i in Turned ? Over : Ahead)
             {
                 if (doll.Of[i] == null) continue;
-                if (!Dark && (i == RoadDoll.Head || i == RoadDoll.Arm))
+                if (!Dark && (i == RoadDoll.Head || i == RoadDoll.Arm && !Turned))
                 {
-                    off = Falls;
+                    off = Turned ? new Vector2(-Falls.x, Falls.y) : Falls;
                     Lay(i, 4);
                     off = Vector2.zero;
                 }
