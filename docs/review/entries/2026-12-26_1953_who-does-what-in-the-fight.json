@@ -1,0 +1,31 @@
+{
+  "id": "2026-12-26_1953_who-does-what-in-the-fight",
+  "at": "2026-12-26T19:53:24",
+  "job": "what does what",
+  "kind": "visuals",
+  "title": "Who does what in the fight",
+  "line": "Each hero has a colour now: his numbers, whom he hits, the line round him. All around, the deck shows for a moment how far your block reaches.\n\nFresh viewers could say for sure whose a number was 130 times in 156, before 47 in 163.\n\nTo see it: Map, fight 8, \"Fight again\". I think it is much clearer. Not sure yet: whether the line on the deck is one thing too many for you.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-26_1953_who-does-what-in-the-fight/old_008.0.jpg",
+      "label": "Before: whose are the 365s?"
+    },
+    {
+      "src": "2026-12-26_1953_who-does-what-in-the-fight/new_008.0.jpg",
+      "label": "Now: pink, the hyena's"
+    },
+    {
+      "src": "2026-12-26_1953_who-does-what-in-the-fight/old_017.0.jpg",
+      "label": "Before: how far does Thorn reach?"
+    },
+    {
+      "src": "2026-12-26_1953_who-does-what-in-the-fight/new_017.0.jpg",
+      "label": "Now: to the green line"
+    },
+    {
+      "src": "2026-12-26_1953_who-does-what-in-the-fight/face3.jpg",
+      "label": "On the road, one press picture by picture"
+    }
+  ]
+}
