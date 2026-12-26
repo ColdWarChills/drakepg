@@ -319,7 +319,7 @@ namespace Drakepg
             foolSelf = whom == this;
             foolRan = runs;
             // Whoever it is after stands before it: then it turns once all the way round, so that one sees it.
-            foolSpins = !runs && whom != null && whom != this && whom.Made && (whom.Feet.x - Feet.x) * Side < -40;
+            foolSpins = !runs && whom != null && whom != this && whom.Made && (whom.Feet.x - Feet.x) * Side < (Of.Of.Sneezes ? -(float)Of.Of.Wide : -40);
             foolFar = whom != null && whom != this && whom.Made ? Mathf.Clamp(Mathf.Abs(whom.Feet.x - Feet.x) - (float)Of.Of.Wide * .8f, FoolReach.x, FoolReach.y) : 96;
         }
 
@@ -375,6 +375,8 @@ namespace Drakepg
 
         /// <summary>This blow of a fooled one goes to that side (+: to the right), and so it looks there, if the one before went to the other.</summary>
         public void Faces(float side) => foolTo = -side * Side;
+        /// <summary>The way its sneeze goes when it has been fooled.</summary>
+        public float SneezesTo => foolTo != 0 ? -foolTo * Side : 1;
 
         // (One whose helmet turns by itself: it goes with the rest.)
         /// <summary>`t` seconds after it was fooled: which of its blows comes next (0 the first), and when it falls. False: there is none any more.</summary>

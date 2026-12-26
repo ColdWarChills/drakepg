@@ -180,6 +180,37 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void NobodyInItsLeeBitesIntoTheEmptyAir()
+        {
+            // (Only its gang: nobody stands before them who would keep them from it.)
+            var f = Against(new[] { Stone, Fire, Bow }, small: 12);
+            var gang = f.Foes.Where(u => u.Herd != null).ToList();
+            Assert.AreEqual(12, gang.Count);
+            for (int i = 0; i < 900; i++)
+            {
+                Quiet(f);
+                f.Step(Tick);
+                f.Events.Clear();
+                foreach (var u in gang) if (u.Doing == RoadAct.Blow) Assert.Less(u.X - u.Wide - Line(f), u.Of.Reach + 6 * 25 + 1, "it bites only what it reaches");
+            }
+        }
+
+        [Test]
+        public void WhoeverIsDraggedBeforeItGoesForHimself()
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, small: 12);
+            var m = Mammoth(f);
+            Rears(f, 1.2);
+            var u = f.Foes.First(o => o.Herd == m);
+            u.X = m.X - m.Wide - 60;
+            Run(f, .1);
+            Assert.IsNull(u.Herd, "it holds him no more");
+            Assert.AreEqual(11, f.Foes.Count(o => o.Herd == m), "the others stay in its lee");
+            Run(f, 2);
+            Assert.IsTrue(u.Down || u.X - u.Wide - Line(f) < u.Of.Reach + 6 * 25 + 1, "he runs up to the three");
+        }
+
+        [Test]
         public void TwoOfThemShareTheWaveAndTakeTurns()
         {
             var f = Against(new[] { Stone, Fire, Bow }, small: 30, big: 2);

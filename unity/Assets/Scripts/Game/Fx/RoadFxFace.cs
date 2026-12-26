@@ -444,9 +444,10 @@ namespace Drakepg
             var at = Lies(x, z);
             if (f.Of.Of.Sneezes)
             {
-                float side = at.x < f.Feet.x ? -1 : 1;
+                // Away from the three it goes, also when the one who wears the face stands at its feet; their way only if he stands well before it, and never as far as to them.
+                float side = at.x < f.Feet.x - (float)f.Of.Of.Wide ? -1 : 1, end = side > 0 ? Mathf.Max(at.x + far, f.Feet.x + 560) : Mathf.Max(wallAt + 70, Mathf.Min(at.x - far, f.Feet.x - 460));
                 f.Faces(side);
-                SneezesOnIts(f, at + new Vector2(side * far, -70), 110);
+                SneezesOnIts(f, new Vector2(end, at.y - 70), 110);
                 return;
             }
             // As heavy as it would have been on the three (Smash).

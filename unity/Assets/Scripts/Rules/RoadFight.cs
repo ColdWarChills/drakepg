@@ -1318,8 +1318,8 @@ namespace Drakepg.Rules
             // (The fifth big one and all after it stand so far back that they would never strike.)
             f.queues = big && before > 0 && gap >= f.Of.Far && gap - stop <= 14;
             if (big && f.HeavyIn <= 0 && (gap < f.Of.Far || f.queues) && !Eats(f) && ItsTurn(f)) { Rear(f, f.Of.HeavyWind); return; }
-            // (On the heroes' page they bite only to show what comes of it.)
-            if (gap - stop > 14 || before >= Biters || f.Cool > 0 || f.Might <= 0 || Yard && (Skin <= 0 || !f.Of.Small)) return;
+            // (On the heroes' page they bite only to show what comes of it. Whoever walks in a big one's lee has nobody before him to bite.)
+            if (f.Herd != null && gap > f.Of.Reach + Biters * Rank || gap - stop > 14 || before >= Biters || f.Cool > 0 || f.Might <= 0 || Yard && (Skin <= 0 || !f.Of.Small)) return;
             Begin(f, RoadAct.Blow, f.Of.Wind, .3);
             f.Cool = f.Of.Every;
         }

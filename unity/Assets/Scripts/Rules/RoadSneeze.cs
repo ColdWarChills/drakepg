@@ -55,12 +55,13 @@ namespace Drakepg.Rules
 
         static double Lee(RoadUnit o) => LeeFrom + LeeApart * o.herdAt;
 
-        /// <summary>How near to the one in front it may go: whoever walks in the lee of a big one not past it, as long as that one stands.</summary>
+        /// <summary>How near to the one in front it may go: whoever walks in the lee of a big one not past it, as long as that one stands. (Dragged or thrown before it he goes for
+        /// himself from then on.)</summary>
         double Sheltered(RoadUnit f, double stop)
         {
             var to = f.Herd;
             if (to == null) return stop;
-            if (to.Down || to.doomed || to.Rolls > 0) { f.Herd = null; return stop; }
+            if (to.Down || to.doomed || to.Rolls > 0 || f.X < to.X - to.Wide) { f.Herd = null; return stop; }
             return Math.Max(stop, to.X + Lee(f) - f.Wide - Line);
         }
     }
