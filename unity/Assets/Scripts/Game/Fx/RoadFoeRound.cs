@@ -72,7 +72,7 @@ namespace Drakepg
             var at = Ground(off);
             if (!Of.InRing) return at;
             double t = Of.Turn, gx = Of.Gx + System.Math.Cos(t) * off, gz = Of.Gz + System.Math.Sin(t) * off;
-            float was = wet, want = Of.Air > 0 || Of.Rolls > 0 ? 0 : RoadStage.Water(gx, gz);
+            float was = wet, want = Of.Air > 0 || Of.Rolls > 0 && !Of.RunsBack ? 0 : RoadStage.Water(gx, gz);
             // Thrown out of the water or into it: in a few pictures, not from one to the next.
             wet = first || Mathf.Abs(want - wet) < .34f ? want : Mathf.MoveTowards(wet, want, dt * 10);
             first = false;
@@ -87,7 +87,7 @@ namespace Drakepg
             {
                 swam = false;
                 // Thrown out of the water it flies already.
-                climbs = Of.Air > 0 || Of.Rolls > 0 ? 0 : 1;
+                climbs = Of.Air > 0 || Of.Rolls > 0 && !Of.RunsBack ? 0 : 1;
                 fx.Splash(at.x, line, small ? 3 : 7);
             }
             climbs = Mathf.MoveTowards(climbs, 0, dt / .30f);

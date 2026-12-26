@@ -77,7 +77,7 @@ namespace Drakepg
         static readonly Color[] Stones = Inks(Line, 0x6b5f59, 0x9b8e84, 0xcdc1b2, 0x93a045), Ices = Inks(Line, 0x5aa7dd, 0xa9dcf8, 0xe4f8ff, 0xffffff),
             Thorns = Inks(Line, 0x2a6830, 0x4a9e3a, 0x9bd85a), Feathered = Inks(Line, 0x1f5cb8, 0x3f9bf0, 0x9fdcff), Seeds = Inks(Line, 0x4e2c18, 0x8f5a2c, 0xdba360);
 
-        static Color[] Ream(int kind) => kind == Fire ? FireInk : kind == Thorn ? LeafInk : kind == Lightning ? BoltInk : kind == Frost ? ColdInk : kind == Stone ? RockInk : kind == Ram ? RamInk : SkyInk;
+        static Color[] Ream(int kind) => kind == Fire ? FireInk : kind == Thorn ? LeafInk : kind == Lightning ? BoltInk : kind == Frost ? ColdInk : kind == Stone ? RockInk : kind == Ram ? RamInk : kind == Hyena ? PinkInk : SkyInk;
         static Color Light(int kind) => MaskClimbScreen.Light(kind);
 
         CutPiece Raise(PaperShape shape, float x, float y, float size, Color[] inks, float life, int order, float count = 9, float turn = 0, float wait = 0,
@@ -104,6 +104,7 @@ namespace Drakepg
                 firstPan = Put(art, Over);
                 Set(firstPan, at, 0, .03f, .03f);
             }
+            FirstFaces(at);
             shown = Time.frameCount + 2;
         }
 
@@ -121,9 +122,9 @@ namespace Drakepg
         {
             var had = Joined(PaperShape.Pow, Ream(kind), x, y, size, order);
             if (had != null) return had;
-            // Ranger's is long and thin, as his arrows fly; Frost's has six points; Stone's is blunt, Ram's rough, Thorn's many leaves.
-            float turn = kind == Bow ? Random.Range(-14f, 14f) : Random.Range(0, 60f), count = kind == Bow ? 4 : kind == Frost ? 6 : kind == Thorn ? 8 : kind == Stone ? 8 : 10;
-            var more = kind == Bow ? new Vector4(.12f, .80f, 0, .55f) : kind == Frost ? new Vector4(.15f, .66f) : kind == Thorn ? new Vector4(.2f, .52f) : kind == Stone ? new Vector4(.35f, .42f, .15f) : new Vector4(.40f, .50f);
+            // Ranger's is long and thin, as his arrows fly; Frost's has six points; Stone's is blunt, Ram's rough, Thorn's many leaves, the hyena's a star with five.
+            float turn = kind == Bow ? Random.Range(-14f, 14f) : Random.Range(0, 60f), count = kind == Bow ? 4 : kind == Frost ? 6 : kind == Thorn ? 8 : kind == Stone ? 8 : kind == Hyena ? 5 : 10;
+            var more = kind == Bow ? new Vector4(.12f, .80f, 0, .55f) : kind == Frost ? new Vector4(.15f, .66f) : kind == Thorn ? new Vector4(.2f, .52f) : kind == Stone ? new Vector4(.35f, .42f, .15f) : kind == Hyena ? new Vector4(.15f, .52f) : new Vector4(.40f, .50f);
             return Noted(Raise(PaperShape.Pow, x, y, size, Ream(kind), life, order, count, turn, wait, more, down: 0));
         }
 
@@ -197,6 +198,7 @@ namespace Drakepg
                 Taken(h, size, at + new Vector2(off, 0));
                 return;
             }
+            if (h.Of.Kind == Hyena) { Pastes(h, size); return; }
             if (size == RoadFight.Round) { Own(h, at); return; }
             if (h.Of.Kind == Stone)
             {
@@ -247,6 +249,7 @@ namespace Drakepg
             var at = f.Heart;
             var who = e.By >= 0 ? fight.Heroes[e.By] : null;
             if (who != null && (who.Kind == Ram || who.Kind == Thorn || who.Kind == Frost)) { Taken(f, e, who.Kind); return; }
+            if (who != null && who.Kind == Hyena) { Teased(f, e); return; }
             bool bow = who != null && who.Kind == Bow;
             if (e.Size == RoadFight.Round)
             {
@@ -327,6 +330,7 @@ namespace Drakepg
                 return;
             }
             if (look == RoadLook.Seed) return;
+            if (look == RoadLook.Paste) { PasteLands(at); return; }
             if (look == RoadLook.Sun) { if (Around) SunkRound(); else Sunk(at); return; }
             if (look == RoadLook.Spike || look == RoadLook.RainArrow) { LandPick(look, at, size); return; }
             if (look != RoadLook.FireBall) return;
@@ -376,6 +380,9 @@ namespace Drakepg
             /// <summary>The thing itself: an arrow, a thorn, a seed.</summary>
             public CutPiece Dart;
             public CutPiece Body;
+            /// <summary>The hyena's poster or his box (RoadFxFace.cs).</summary>
+            public SpriteRenderer Sheet;
+            public float Grown;
             public PaperLight.Lamp Lamp;
             /// <summary>How far from its way its picture starts: at the flame, at the bow.</summary>
             public Vector2 Last, Off;
@@ -422,6 +429,7 @@ namespace Drakepg
                         v.Body.Age = Mathf.Min(v.Body.Age, .28f);
                     }
                 }
+                if (v.Sheet != null) StepSheet(v, s, at);
                 if (v.Lamp != null) v.Lamp.At = new Vector2(at.x, RoadStage.At(s.X, s.Z).y);
                 v.Last = at;
             }
@@ -432,6 +440,7 @@ namespace Drakepg
                 var v = flying[id];
                 flying.Remove(id);
                 v.Dart?.Kill();
+                Stow(v.Sheet);
                 v.Body?.Drop(.08f);
                 v.Lamp?.Drop();
             }
@@ -484,6 +493,7 @@ namespace Drakepg
                     break;
                 case RoadLook.Seed: LaunchSeed(v, s); break;
                 case RoadLook.Spike: case RoadLook.RainArrow: LaunchPick(v, s, heroes); break;
+                case RoadLook.Paste: case RoadLook.Face: case RoadLook.Box: LaunchFace(v, s, at, heroes); break;
                 default:
                     v.Body = Held(Raise(PaperShape.Ball, at.x, at.y, Ball(s.Size) * .55f, FireInk, 1, Over - 6));
                     v.Lamp = PaperLight.Hold(at, Light(Fire), .35f + .12f * s.Size, 180 + 70 * s.Size, 90);
@@ -817,6 +827,7 @@ namespace Drakepg
             sky = false;
             StepWall(dt);
             StepPan(dt);
+            StepFaces(dt);
             StepDread();
             StepRings();
             StepPicks(dt);
@@ -827,6 +838,8 @@ namespace Drakepg
                 first.Clear();
                 Stow(firstPan);
                 firstPan = null;
+                foreach (var r in firstFaces) Stow(r);
+                firstFaces.Clear();
             }
             cuts?.Step(dt);
             StepBits(dt);
