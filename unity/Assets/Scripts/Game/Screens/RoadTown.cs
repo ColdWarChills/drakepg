@@ -215,13 +215,16 @@ namespace Drakepg
             hero.Layer = RoadHero.Top + 30 - 10 * seat;
         }
 
+        /// <summary>The top of whoever stands at this place, the hare's ears too.</summary>
+        float TopOf(int seat) => RoadTownStage.Floor(seat) - (RoadTownStage.High + three[seat].Ears) * RoadTownStage.Big;
+
         /// <summary>Whoever stands at this place feels the pointer.</summary>
         void Feels(int seat)
         {
             feel[seat]?.RemoveFromHierarchy();
             over[seat] = false;
             int kind = three[seat].Of.Kind;
-            feel[seat] = RoadCut.Feels(street, RoadTownStage.Stand[seat] - 68, RoadTownStage.Floor(seat) - RoadTownStage.High * RoadTownStage.Big, 136, RoadTownStage.High * RoadTownStage.Big + 16 + RoadKit.NamePlate.High, "road-hero-" + kind, on => { over[seat] = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => Look(kind));
+            feel[seat] = RoadCut.Feels(street, RoadTownStage.Stand[seat] - 68, TopOf(seat), 136, RoadTownStage.Floor(seat) - TopOf(seat) + 16 + RoadKit.NamePlate.High, "road-hero-" + kind, on => { over[seat] = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => Look(kind));
         }
 
         /// <summary>Under each of the three his name and his level; over whoever has just joined them, for a moment, that he has.</summary>
@@ -233,7 +236,7 @@ namespace Drakepg
             {
                 int kind = three[i].Of.Kind;
                 names[i].Say(ClimbBook.MaskNames[kind], $"Level {gains.StepsOf(kind) + 1}");
-                if (kind == joined && time < told) joins = new RoadKit.Tag(street, RoadTownStage.Stand[i], RoadTownStage.Floor(i) - RoadTownStage.High * RoadTownStage.Big - 32) { Word = "Joins the team" };
+                if (kind == joined && time < told) joins = new RoadKit.Tag(street, RoadTownStage.Stand[i], TopOf(i) - 32) { Word = "Joins the team" };
             }
         }
 

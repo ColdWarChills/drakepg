@@ -905,19 +905,72 @@ namespace Drakepg.Tests
         public void EverybodyAtHomeHasAPlaceOfHisOwnAndKeepsIt([Values(1, 2, 3, 4)] int seed)
         {
             // They stand by the tree in the order the rules keep them in. Whoever comes home takes the place of the one who goes along for him: nobody else moves.
-            Assert.GreaterOrEqual(RoadTownWork.Places.Distinct().Count(), 3, "nobody stands in anybody");
+            Assert.AreEqual(RoadKits.Guests.Length, RoadTownWork.Places.Distinct().Count(), "three fight, and one place for everybody else");
             var g = new RoadGains { Home = 5000 };
             var dice = new System.Random(seed);
             for (int turn = 0; turn < 60; turn++)
             {
                 var were = g.Rest.ToArray();
                 if (turn % 5 == 0 && g.Away.Count > 0) { g.Take(g.Offered[dice.Next(g.Offered.Count)]); CollectionAssert.AreEqual(were, g.Rest, "who becomes his stands where he will stay"); }
+                var at = g.Rest.Where(g.Owns).Select(k => RoadTownWork.PlaceOf(g, k)).ToArray();
+                Assert.AreEqual(at.Length, at.Distinct().Count(), "nobody stands in anybody");
+                if (g.Away.Count > 0) CollectionAssert.DoesNotContain(at, RoadTownWork.Places.Length - 1, "over that one hangs the sign, as long as somebody can come");
                 int comes = g.Rest[dice.Next(g.Rest.Length)], stays = g.Team[dice.Next(3)];
                 if (!g.Swap(comes, stays)) continue;
                 Assert.AreEqual(stays, g.Rest[System.Array.IndexOf(were, comes)], "he takes the place of the one who goes");
                 for (int i = 0; i < were.Length; i++) if (were[i] != comes) Assert.AreEqual(were[i], g.Rest[i], "he has not moved");
             }
             Assert.AreEqual(0, g.Away.Count);
+        }
+
+        /// <summary>Measured on their figures at ease: nobody at home reaches farther to the left than Fire's tail, nor to the right than Stone's pan, and no plate is longer
+        /// than Ranger's.</summary>
+        [Test]
+        public void FiveAtHomeStandApart()
+        {
+            const float left = 57, right = 84, plate = 138;
+            var x = RoadTownWork.Places.Select(p => p.x).OrderBy(p => p).ToArray();
+            for (int i = 1; i < x.Length; i++) Assert.Greater(x[i] - x[i - 1], System.Math.Max(left + right, plate));
+            Assert.Greater(x[0] - left, RoadTownStage.Stand[0] + right * RoadTownStage.Big / .62f, "the pan of the one in front, who is bigger");
+            Assert.Less(x[x.Length - 1] + right, 1280);
+            foreach (float at in x) Assert.Greater(System.Math.Abs(at - RoadTownStage.Tree.x), 45, "not before the trunk");
+        }
+
+        /// <summary>Wherever all of them are shown, they lie beside each other with air between, inside their board or before the one on the right.</summary>
+        [Test]
+        public void EveryPageHasRoomForAllOfThem()
+        {
+            int all = RoadKits.All.Length, last = all - 1;
+            // The strip on the heroes' page: who is in the team, at home, can join, is locked, so four groups at the most. Its lower edge is the one the page counts on.
+            Assert.GreaterOrEqual(RoadRoster.PlateX(1, 0) - RoadRoster.PlateX(0, 0) - RoadRoster.W, 6);
+            Assert.Greater(RoadRoster.PlateX(1, 1), RoadRoster.PlateX(1, 0) + 6);
+            Assert.LessOrEqual(RoadRoster.PlateX(last, 3) + RoadRoster.W, RoadSkillSheet.X - 12);
+            Assert.AreEqual(190, RoadRoster.Foot);
+            // The shop: two rows on the cloth, a price under every card.
+            for (int i = 0; i < all; i++)
+            {
+                var (x, y) = RoadShopPage.CardAt(i);
+                Assert.That(x, Is.InRange(40, RoadSkillSheet.X - 40 - RoadShopPage.CardW));
+                Assert.That(y, Is.InRange(80, 693 - 12 - RoadShopPage.CardH - 5 - RoadShopPage.FootH), "above the hem");
+                for (int k = 0; k < i; k++)
+                {
+                    var (a, b) = RoadShopPage.CardAt(k);
+                    Assert.IsTrue(System.Math.Abs(x - a) >= RoadShopPage.CardW + 12 || System.Math.Abs(y - b) >= RoadShopPage.CardH + 5 + RoadShopPage.FootH + 12, k + " and " + i);
+                }
+            }
+            // The end of the climb.
+            Assert.AreEqual(RoadSummit.X + RoadSummit.In, RoadSummit.CardX(0));
+            Assert.AreEqual(RoadSummit.X + RoadSummit.W - RoadSummit.In, RoadSummit.CardX(last) + RoadSummit.Wide, .01);
+            Assert.GreaterOrEqual(RoadSummit.CardX(1) - RoadSummit.CardX(0) - RoadSummit.Wide, 12);
+            // Cards of a choice: everybody at home, for one of the three; three new ones at the most.
+            for (int n = 1; n <= RoadKits.Guests.Length; n++)
+            {
+                var (w, gap) = RoadChoice.Size(n, false);
+                Assert.LessOrEqual(n * w + (n - 1) * gap, 1280 - 2 * 40);
+                Assert.GreaterOrEqual(gap, 20);
+                (w, gap) = RoadChoice.Size(n, true);
+                if (n <= 3) Assert.LessOrEqual(n * w + (n - 1) * gap, 1280 - 2 * 40);
+            }
         }
 
         /// <summary>The heroes' page says how much he has; the town does not count the same paper up once more, but its tree still grows by it.</summary>

@@ -20,9 +20,9 @@ namespace Drakepg
         /// <summary>Their heads are this far over their feet.</summary>
         const float Head = RoadTownStage.High * Big;
         /// <summary>The places, by his number among those at home (RoadGains.Rest): who goes home gets the number of the one who goes along for him, so everybody
-        /// else stays where he is. So far apart that their plates do not meet, nor one's hammer the other's tail. Over the last one hangs the sign "Next hero": it is taken only
-        /// when four are at home, for then all of them are here and the sign is gone (PlaceOf).</summary>
-        internal static readonly Vector2[] Places = { new Vector2(904, 537), new Vector2(1056, 533), new Vector2(752, 536), new Vector2(600, 536) };
+        /// else stays where he is. So far apart that their plates do not meet, nor one's pan the other's tail; three of them stand beside the tree, the fourth before the end of
+        /// the stall. Over the last one hangs the sign "Next hero": it is taken only when five are at home, for then all of them are here and the sign is gone (PlaceOf).</summary>
+        internal static readonly Vector2[] Places = { new Vector2(892, 537), new Vector2(1038, 533), new Vector2(746, 536), new Vector2(1184, 536), new Vector2(600, 536) };
 
         /// <summary>Their names lie on one line, whoever stands a little farther back.</summary>
         const float Plates = 552;
@@ -52,7 +52,7 @@ namespace Drakepg
             foreach (int k in gains.Rest) if (gains.Owns(k)) Stand(k, PlaceOf(k));
         }
 
-        /// <summary>Which place is his. Whoever has the fourth number stands where one who is not here yet will stand, as long as there is one.</summary>
+        /// <summary>Which place is his. Whoever has the last number stands where one who is not here yet will stand, as long as there is one.</summary>
         int PlaceOf(int kind) => PlaceOf(gains, kind);
         internal static int PlaceOf(RoadGains gains, int kind)
         {
@@ -83,7 +83,8 @@ namespace Drakepg
             one.Hero.Of.X = feet.x;
             one.Hero.Stands = feet.y;
             one.Hero.Layer = Order + 100 * place;
-            one.Hit = RoadCut.Feels(layer, feet.x - 52, feet.y - Head, 104, Plates + RoadKit.NamePlate.High - feet.y + Head, "road-hero-" + kind, on => { one.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
+            float head = Head + one.Hero.Ears * Big;
+            one.Hit = RoadCut.Feels(layer, feet.x - 52, feet.y - head, 104, Plates + RoadKit.NamePlate.High - feet.y + head, "road-hero-" + kind, on => { one.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
             one.Name = new RoadKit.NamePlate(layer, feet.x, Plates);
             one.Name.Say(ClimbBook.MaskNames[kind], "At home");
         }
@@ -115,7 +116,7 @@ namespace Drakepg
         public void Comes(int kind, Vector2 feet, float air, float small, float high, float wait, bool anew)
         {
             Gone(kind);
-            // The last hero is here: who stood in his place hops on to the fourth.
+            // The last hero is here: who stood in his place hops on to the last one.
             foreach (var other in all)
             {
                 int to = PlaceOf(other.Kind);
@@ -140,7 +141,7 @@ namespace Drakepg
             {
                 int n = caught[one.Kind];
                 if (n <= 0) continue;
-                float at = wait + .26f * one.Place;
+                float at = wait + .2f * one.Place;
                 paper.Bring(n, Places[one.Place] - new Vector2(0, 60), at, Mathf.Min(3, n));
                 Rises(one, n, at);
             }
@@ -150,6 +151,7 @@ namespace Drakepg
         void Rises(One one, int n, float wait)
         {
             var at = Places[one.Place];
+            float top = at.y - Head - one.Hero.Ears * Big - 34;
             var row = RoadKit.Row(layer, at.x - 60, 0, 120, 30);
             // On a strip of its own, as his name is: roofs and sky behind it are light.
             var strip = RoadKit.Row(row, 0, 0, 120, 30);
@@ -164,7 +166,7 @@ namespace Drakepg
             Anim.Float(0, 1, 2, u =>
             {
                 row.style.opacity = Mathf.Clamp01(u * 9) * (1 - MaskClimbScreen.Smooth(.82f, 1, u));
-                row.style.top = at.y - Head - 34 - 22 * (1 - (1 - u) * (1 - u) * (1 - u));
+                row.style.top = top - 22 * (1 - (1 - u) * (1 - u) * (1 - u));
             }, Ease.Linear, wait).OnComplete(() => row.RemoveFromHierarchy());
         }
 
