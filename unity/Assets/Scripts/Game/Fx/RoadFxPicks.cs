@@ -1041,6 +1041,7 @@ namespace Drakepg
             White(false);
             Wet(false);
             Tint(Color.white);
+            Stains(Ram, 1);
             var body = Fig.Body;
             if (body == null) { Drop(); return; }
             float floor = Feet.y, tall = Tall;

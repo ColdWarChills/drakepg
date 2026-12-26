@@ -30,6 +30,39 @@ namespace Drakepg
         /// <summary>The floor under somebody: on the road its middle line, there where he stands.</summary>
         Vector2 Under(RoadFoe f) => Around ? f.Feet : new Vector2(f.Heart.x, RoadStage.Floor);
 
+        // --- How far a press reaches ---
+
+        // Each hero's colour with a dark line round it, by the mask's number.
+        static Color[][] swept;
+
+        /// <summary>At the press the deck shows what this block strikes: all around the three, a part of the ring, a lane; in the hero's colour, under everybody's feet and gone in half a
+        /// second (2026-12-26, the designer's "really cool, but need better indications on what does what"). Never before the press.</summary>
+        void Sweeps(RoadHero h, int size, double off)
+        {
+            var (how, far, wide) = fight.Swath(h.Of, size, off);
+            if (how == RoadSwath.None) return;
+            const float rim = (float)RoadFight.Rim, from = (float)RoadFight.Hold - 24;
+            float to = Mathf.Min((float)far, rim), life = .42f + .05f * Mathf.Min(size, 3);
+            var at = Heart;
+            if (how == RoadSwath.All) Swath(h.Of.Kind, at, to, life, 0, new Vector4(4, from, 0, 0));
+            else if (how == RoadSwath.Arc) Swath(h.Of.Kind, at, to, life, TurnOf(h.Of.Turn), new Vector4((float)wide, from, 0, 0));
+            else
+            {
+                var lane = new Vector4(4, 60, (float)wide, rim);
+                Swath(h.Of.Kind, at, to, life, how == RoadSwath.Through ? 0 : TurnOf(h.Of.Turn), lane);
+                if (how == RoadSwath.Through) Swath(h.Of.Kind, at, to, life, 180, lane);
+            }
+        }
+
+        /// <summary>The same for what strikes round one spot of the deck.</summary>
+        void Sweeps(int kind, Vector2 at, double far, float life = .46f)
+        {
+            if (Around && far > 0) Swath(kind, at, (float)far, life, 0, new Vector4(4, -20, 0, 0));
+        }
+
+        void Swath(int kind, Vector2 at, float far, float life, float turn, Vector4 more) =>
+            Raise(PaperShape.Reach, at.x, at.y, far, (swept ??= System.Array.ConvertAll(Dyed, two => Inks(Line, two[1], two[0])))[kind], life, MaskClimbScreen.CutOrder + 1, 1, turn, 0, more, 0, 0, RoadStage.Lean, 3.5f);
+
         /// <summary>Water flies up where one climbs out of it or falls into it.</summary>
         public void Splash(float x, float y, int much)
         {

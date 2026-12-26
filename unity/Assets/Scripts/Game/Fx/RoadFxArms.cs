@@ -203,7 +203,8 @@ namespace Drakepg
             Lay(ref c, core, r - 30);
             return c;
         }, 1.1f);
-        static Sprite SmallHead => smallHead ??= Blossom(7, 84, 0xff8fb4, 0xd64d86, 0xffd35a, 0x7a3a1c);
+        // (The small one's petals were pink once: that is the hyena's colour.)
+        static Sprite SmallHead => smallHead ??= Blossom(7, 84, 0xf6ffd6, 0xa9d65c, 0xffd35a, 0x7a3a1c);
         static Sprite SunHead => sunHead ??= Blossom(13, 150, 0xffcf3a, 0xf0861c, 0x8f5527, 0x4e2712);
 
         /// <summary>Everything this hero with this weapon asks for is painted, once a session: behind the black, never in a fight.</summary>
@@ -712,6 +713,7 @@ namespace Drakepg
         {
             var at = Lies(x, z);
             var mid = at - new Vector2(0, 40);
+            Sweeps(Frost, at, wide);
             Lay(PaperShape.Patch, at, wide + 40, Frozen, .8f + .25f * size, up: .07f, down: .4f);
             Mark(Frost, mid.x, mid.y, Clears(at, mid, 96 + .5f * wide), .28f + .04f * size, Level(at, Over, 0));
             Raise(PaperShape.Shards, mid.x, mid.y, Clears(at, mid, 100 + .7f * wide), Ices, .40f + .04f * size, Level(at, Over, 1), 4 + 2 * size, Random.Range(0, 60f), up: 0, down: .01f);
@@ -791,12 +793,12 @@ namespace Drakepg
                 b.Look = Mathf.MoveTowards(b.Look, b.To, dt * 14);
                 // Up in a tenth of a second and a little past it; at the end it hangs its head and shrinks into the road.
                 float up = Soft(0, .11f, b.T) * (1 + .22f * Mathf.Exp(-b.T * 9) * Mathf.Sin(b.T * 26)), dry = 1 - Mathf.Clamp01((float)w.Left / Withers);
-                float high = b.High * up * (1 - .55f * dry * dry), sway = 4 * Mathf.Sin(time * 2.3f + w.Id) - 9 * b.Look * Mathf.Sin(b.Kick * Mathf.PI) - 58 * b.Look * dry * dry;
-                float wide = (w.Big ? 1.25f : .8f) * up, s = Mathf.Sin(-sway * .35f * Mathf.Deg2Rad), hop = 1 + .20f * Mathf.Sin(b.Kick * Mathf.PI);
+                float high = b.High * up * (1 - .55f * dry * dry), sway = 4 * Mathf.Sin(time * 2.3f + w.Id) - 20 * b.Look * Mathf.Sin(b.Kick * Mathf.PI) - 58 * b.Look * dry * dry;
+                float wide = (w.Big ? 1.25f : .8f) * up, s = Mathf.Sin(-sway * .35f * Mathf.Deg2Rad), hop = 1 + .28f * Mathf.Sin(b.Kick * Mathf.PI);
                 Set(b.Stem, b.At, sway * .35f, wide, high / 112);
                 // The head sits where the stem ends, and looks at them.
                 var top = b.At + new Vector2(s * high, -high * Mathf.Cos(sway * .35f * Mathf.Deg2Rad));
-                Set(b.Head, top + new Vector2((6 - 10 * Mathf.Sin(b.Kick * Mathf.PI)) * b.Look, 0), sway, .88f * up * hop * (1 - .4f * dry), up * hop * (1 - .4f * dry));
+                Set(b.Head, top + new Vector2((6 - 18 * Mathf.Sin(b.Kick * Mathf.PI)) * b.Look, 0), sway, .88f * up * hop * (1 - .4f * dry), up * hop * (1 - .4f * dry));
                 b.Head.color = b.Stem.color = Color.Lerp(Color.white, new Color(.62f, .50f, .40f), dry);
             }
             foreach (int id in gone)
@@ -804,7 +806,7 @@ namespace Drakepg
                 var b = blooms[id];
                 bool sun = b.Of.Big;
                 var at = b.At + new Vector2(0, -b.High * .45f);
-                Shed(at.x, at.y, sun ? 7 : 3, 0, 260, sun ? SunLeaves : PinkLeaves, Form.Leaf);
+                Shed(at.x, at.y, sun ? 7 : 3, 0, 260, sun ? SunLeaves : PaleLeaves, Form.Leaf);
                 // With his second card it bursts, and three seeds more fly out of it.
                 if (b.Of.Bursts && b.Of.Left <= 0 && !fight.Lost && !fight.Won)
                 {
@@ -816,7 +818,7 @@ namespace Drakepg
                 blooms.Remove(id);
             }
         }
-        static readonly long[] PinkLeaves = { 0xff8fb4, 0xd64d86, 0x62bd4c }, SunLeaves = { 0xffcf3a, 0xf0861c, 0x62bd4c };
+        static readonly long[] PaleLeaves = { 0xf6ffd6, 0xa9d65c, 0x62bd4c }, SunLeaves = { 0xffcf3a, 0xf0861c, 0x62bd4c };
 
         /// <summary>How far from this flower the seed sets out, px.</summary>
         float Apart(Bloom b, RoadShot s) => Around ? (b.At - RoadStage.At(s.X0, s.Z0)).magnitude : Mathf.Abs(b.At.x - (float)s.X0);
@@ -836,7 +838,8 @@ namespace Drakepg
             v.Off = mouth - at;
             v.Last = mouth;
             v.Dart = Hold(Raise(PaperShape.Dart, mouth.x, mouth.y, sun ? 56 : 34, sun ? GoldSeed : Seeds, 1, Before, more: new Vector4(Grain, 0), up: 0, line: 3));
-            v.Body = Hold(Raise(PaperShape.Streak, mouth.x, mouth.y, sun ? 9 : 5, sun ? Gleam : LeafInk, 1, Over - 6, more: new Vector4(sun ? 100 : 60, 0), up: .03f));
+            // A hard tail in his own green: whose seed that is one sees from the flower to whoever it hits.
+            v.Body = Hold(Raise(PaperShape.Streak, mouth.x, mouth.y, sun ? 12 : 8, LeafInk, 1, Over - 6, more: new Vector4(sun ? 150 : 105, 0), up: .02f));
             Raise(PaperShape.Pow, mouth.x, mouth.y, sun ? 62 : 34, sun ? Gleam : LeafInk, .16f, Around && from != null ? from.Head.sortingOrder + 1 : Before + 1, 6, Random.Range(0, 45f), more: new Vector4(.2f, .5f), down: 0);
             Sfx.Once("pluck", sun ? .8f : Random.Range(1.35f, 1.6f), .05f);
         }

@@ -40,7 +40,7 @@ namespace Drakepg
             if (w <= 0) return;
             var mid = new Vector2(w * .5f, contentRect.height * .5f);
             if (art != null) { Painted(ctx, mid, (bare ? 48 : 48.6f) * u, u); return; }
-            var light = MaskClimbScreen.Light(kind);
+            var light = RoadHue.Of(kind);
             // Ram's is the ivory of his horns, as on his square ones: Fire is red already.
             var paper = kind == 8 ? Design.Hex(0xe0c79a) : PaperPiece.Fill(kind);
             light.a = lit ? .75f : .45f;

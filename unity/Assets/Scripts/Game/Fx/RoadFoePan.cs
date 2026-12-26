@@ -52,7 +52,7 @@ namespace Drakepg
             White(false);
             Tint(Color.white);
             Wet(false);
-            flash = frost = lit = 0;
+            frost = lit = 0;
             cakeFrom = cakeAt = Heart;
             cakeFloor = Feet.y;
             cakeTurn0 = Mathf.DeltaAngle(0, Fig.ArtRoot.localEulerAngles.z);
@@ -230,7 +230,7 @@ namespace Drakepg
             cake = Cake.None;
             turn = squash = give = default;
             walked = Of.Walked;
-            flash = hurt = bright = wasAir = rolled = rolling = landing = 0;
+            hurt = bright = wasAir = rolled = rolling = landing = 0;
             slid = outs = false;
             stepsDown = 0;
             first = true;
@@ -306,6 +306,9 @@ namespace Drakepg
             art.localScale = new Vector3(wide, high, 1);
             Fig.Monster?.Pose(dt, 0, Tall, 0, 0, 0, false);
             foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, cakeAt.x, cakeFloor, 0, 0);
+            // (As long as it is in the air it keeps some of the colour of whoever threw it there.)
+            if (cake == Cake.Flies && dyedBy >= 0) dyed = Mathf.Max(dyed, DyeGoes * .4f);
+            StepHue(dt);
             RoadHero.Oval(shade, cakeAt.x, cakeFloor, (float)Of.Wide * 2.8f, Mathf.Max(0, cakeFloor - cakeAt.y - half), shadow);
         }
     }

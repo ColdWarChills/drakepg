@@ -29,6 +29,8 @@ Shader "Drakepg/PaperCard"
         [PerRendererData] _CardMid ("Its middle, px a unit, height", Vector) = (0,0,100,180)
         // It is in water (RoadFoeRound.cs): 1, the stage y down to which one sees it, seed; how wide the pale line is there, px. 0: it is not.
         [PerRendererData] _CardWet ("In water", Vector) = (0,0,0,0)
+        // A hero's block has hit it, or is about to (RoadFoe.cs): that hero's colour over the whole of it, flat, its ink and its eyes stay dark; w: how much of it.
+        [PerRendererData] _CardHue ("Whose block hits it", Vector) = (0,0,0,0)
     }
     SubShader
     {
@@ -48,7 +50,7 @@ Shader "Drakepg/PaperCard"
             #include "Bend.cginc"
             #include "PaperLight.cginc"
             #include "PaperGone.cginc"
-            float4 _CardAt, _CardIn, _CardWet;
+            float4 _CardAt, _CardIn, _CardWet, _CardHue;
 
             struct card { float4 pos : SV_POSITION; fixed4 color : COLOR; float2 uv : TEXCOORD0; float2 at : TEXCOORD1; float2 own : TEXCOORD2; };
 
@@ -94,6 +96,7 @@ Shader "Drakepg/PaperCard"
                 }
                 float3 col = lerp(ink, PaperLit(ink, i.at, _CardAt.xy, n, _CardIn.z, _CardIn.w), _CardIn.x);
                 col = col * (1 - _CardIn.y) + glow;
+                [branch] if (_CardHue.w > 0) col = lerp(col, _CardHue.rgb * smoothstep(.09, .27, dot(tex.rgb, float3(.30, .59, .11))), _CardHue.w);
                 a *= i.color.a;
                 return fixed4(saturate(PaperShoulder(col)) * a, a);
             }

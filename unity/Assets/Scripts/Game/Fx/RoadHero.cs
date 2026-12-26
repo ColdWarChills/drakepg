@@ -127,7 +127,7 @@ namespace Drakepg
             if (!dark || !RoadShape.Up(u)) return;
             Dark = false;
             flash = .06f;
-            PaperLight.Flash(new Vector2(X, Floor), MaskClimbScreen.Light(Of.Kind), 1, 380, .7f, 110);
+            PaperLight.Flash(new Vector2(X, Floor), RoadHue.Of(Of.Kind), 1, 380, .7f, 110);
         }
 
         const float WinkTime = .34f;
@@ -145,7 +145,18 @@ namespace Drakepg
         public bool Bodied => body != null;
 
         /// <summary>Where he stands, or where Ram is out on the road.</summary>
-        float X => (float)Of.Gx + Off.x + slip.x;
+        float X => (float)Of.Gx + Off.x + slip.x + Apart.x;
+        /// <summary>Attacked from all sides they stand so close that the two in front hid the third one's face: they are drawn a little farther apart than the rules have them, the one
+        /// behind higher up. Out on the deck Ram runs along the middle of his way.</summary>
+        Vector2 Apart
+        {
+            get
+            {
+                if (!Of.InRing) return Vector2.zero;
+                float home = Mathf.Max(0, 1 - Mathf.Abs((float)Of.Out) / 160);
+                return new Vector2(Of.SpotX > 1 ? 13 : Of.SpotX < -1 ? -13 : 0, Of.SpotZ < 0 ? -24 : 0) * home;
+            }
+        }
         // Ram: where he was a frame ago, px he ran out there, how high he leaps on his way back.
         double wasOut, ran;
         bool otherWay;
@@ -167,19 +178,62 @@ namespace Drakepg
         public Vector2 Head(Vector2 sheet) => body != null ? By(body.Pose.Put(RoadDoll.Head, sheet)) : At;
         /// <summary>Ram is furious (RoadFx.StepRage), 0 to 1: the edge round him is red-hot.</summary>
         public float Heat;
-        bool hot;
         static readonly int InkId = Shader.PropertyToID("_Ink");
         static readonly Color Gold = new Color(1, .812f, .369f), Red = new Color(1, .42f, .10f);
-        static MaterialPropertyBlock heatBlock;
+        static MaterialPropertyBlock inkBlock;
+        Color inked;
 
-        void Heats()
+        // --- What the line round him says ---
+        // In a fight there is one meaning to it (the designer, 2026-12-26: "it could glow when it was activated by some ones 2 block chain"): a block was pressed, and this one does
+        // something for it now. His own block: a band in his colour for a moment, the wider the more are joined, and only round the one pressed last. Another one's joined
+        // blocks at work on him: a thin band in that one's colour as long as it lasts. What he strikes by himself never has one.
+
+        /// <summary>One px of the screen as the view is now, in px of the stage: the band is as wide from far off as from near.</summary>
+        public float Fine = 1;
+        // Seconds the band still stands, how wide it is; how much of the other's band is there, and whose.
+        float band, bandWide, lent;
+        int lender = -1;
+        const float BandOut = .12f, LentWide = 2.6f;
+
+        void Band(float wide, float seconds)
         {
-            if (edge == null || Heat <= 0 && !hot) return;
-            hot = Heat > 0;
-            heatBlock ??= new MaterialPropertyBlock();
-            edge.GetPropertyBlock(heatBlock);
-            heatBlock.SetColor(InkId, Color.Lerp(Gold, Red, Heat * 1.4f));
-            edge.SetPropertyBlock(heatBlock);
+            if (band > BandOut && bandWide > wide) { band = Mathf.Max(band, seconds); return; }
+            bandWide = wide;
+            band = seconds;
+        }
+
+        /// <summary>Another one's block was pressed: only the last press is lit.</summary>
+        public void Yields() => band = Mathf.Min(band, BandOut);
+
+        /// <summary>What he put there a while ago goes off now: a short one.</summary>
+        public void Answers() => Band(3.2f, .24f);
+
+        /// <summary>The joined blocks of `kind` make him stronger right now; -1: nobody's do.</summary>
+        public void Lent(int kind, float dt)
+        {
+            if (kind >= 0) lender = kind;
+            lent = Mathf.MoveTowards(lent, kind >= 0 ? 1 : 0, dt * 6);
+        }
+
+        /// <summary>The line round him, the loudest reason first.</summary>
+        void Edges(float dt, float gold)
+        {
+            band = Mathf.Max(0, band - dt);
+            if (edge == null) return;
+            float stands = 1 - Mathf.Clamp01(fallen * 3), own = Mathf.Clamp01(band / BandOut);
+            var ink = Gold;
+            float wide = 3.2f, much = gold, rim = 0;
+            if (Heat > 0) { ink = Color.Lerp(Gold, Red, Heat * 1.4f); wide = 3.2f + (2 + 1.2f * Mathf.Sin(time * 16)) * Heat; much = Mathf.Max(Heat, gold); }
+            // (As it goes it draws in, it does not pale.)
+            if (own > 0) { ink = RoadHue.Of(Of.Kind); wide = bandWide * Fine * (.4f + .6f * own); much = Mathf.Clamp01(own * 2); rim = 1.6f * Fine; }
+            else if (lent > 0 && Heat <= 0 && gold <= 0) { ink = RoadHue.Of(lender); wide = LentWide * Fine * (.86f + .14f * Mathf.Sin(time * 9)) * lent; much = Mathf.Clamp01(lent * 2); rim = 1.4f * Fine; }
+            body.Shine(edge, wide, much * stands, rim);
+            if (ink == inked || much <= .01f) return;
+            inked = ink;
+            inkBlock ??= new MaterialPropertyBlock();
+            edge.GetPropertyBlock(inkBlock);
+            inkBlock.SetColor(InkId, ink);
+            edge.SetPropertyBlock(inkBlock);
         }
 
         /// <summary>One more like him, `off` px beside him, as he looks right now (Ram's herd).</summary>
@@ -217,8 +271,10 @@ namespace Drakepg
         {
             // His own round block (4) is as big as three.
             size = Mathf.Min(size, 3);
-            pop.Speed += .9f + .5f * size;
-            PaperLight.Flash(new Vector2(At.x, Floor), MaskClimbScreen.Light(Of.Kind), .55f + .25f * size, 190 + 70 * size, .45f, 110);
+            // He swells at once, in the picture of the press, whatever his own movement does then.
+            pop.Speed += body != null ? 9 + 2.5f * size : .9f + .5f * size;
+            Band(size == 3 ? 7 : size == 2 ? 5 : 3.6f, .30f + .08f * size + BandOut);
+            PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Of(Of.Kind), .55f + .25f * size, 190 + 70 * size, .45f, 110);
         }
 
         /// <summary>Paper has come to him between two fights: he swells for a moment in his own light.</summary>
@@ -226,7 +282,7 @@ namespace Drakepg
         {
             pop.Speed += 2.4f;
             made = 0;
-            PaperLight.Flash(new Vector2(At.x, Floor), MaskClimbScreen.Light(Of.Kind), 1, 380, .7f, 110);
+            PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Of(Of.Kind), 1, 380, .7f, 110);
         }
 
         public void Hurt(double amount)
@@ -363,12 +419,10 @@ namespace Drakepg
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             if (cheer > 0) cheer += dt;
-            // A gold edge for whom a menu points at, and for a moment when he is made stronger; red-hot in Ram's rage.
+            // A gold edge for whom a menu points at, and for a moment when he is made stronger; red-hot in Ram's rage; in a fight what a press sets off (Edges).
             made += dt;
             gold = Mathf.MoveTowards(gold, Pointed && !Plain && !dark ? 1 : 0, dt * 9);
-            float shine = Plain || dark ? 0 : Mathf.Max(gold, 1 - Smooth(.35f, .8f, made));
-            body.Shine(edge, 3.2f + (2 + 1.2f * Mathf.Sin(time * 16)) * Heat, Mathf.Max(Heat, shine) * (1 - Mathf.Clamp01(fallen * 3)));
-            Heats();
+            Edges(dt, Plain || dark ? 0 : Mathf.Max(gold, 1 - Smooth(.35f, .8f, made)));
             var pose = body.Pose;
             float shoved = push.Step(dt, 0, 17, .55f);
             bool put = Storm(dt);

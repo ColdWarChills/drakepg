@@ -29,7 +29,7 @@ namespace Drakepg
         static Dictionary<string, RoadDoll> dolls;
         static Material material, golden;
         static MaterialPropertyBlock block;
-        static readonly int GrowId = Shader.PropertyToID("_Grow"), BorderId = Shader.PropertyToID("_Border"), SpreadId = Shader.PropertyToID("_Spread"), GoldId = Shader.PropertyToID("_Gold");
+        static readonly int GrowId = Shader.PropertyToID("_Grow"), BorderId = Shader.PropertyToID("_Border"), SpreadId = Shader.PropertyToID("_Spread"), GoldId = Shader.PropertyToID("_Gold"), RimId = Shader.PropertyToID("_Rim");
 
         public readonly RoadPose Pose;
         public readonly Sprite Picture;
@@ -255,8 +255,8 @@ namespace Drakepg
             return r;
         }
 
-        /// <summary>`wide` px of it past his dark line, `much` of it there (0 to 1).</summary>
-        public void Shine(SpriteRenderer edge, float wide, float much)
+        /// <summary>`wide` px of it past his dark line, `much` of it there (0 to 1); `rim`: so many px more of dark ink round it.</summary>
+        public void Shine(SpriteRenderer edge, float wide, float much, float rim = 0)
         {
             if (edge == null) return;
             bool on = much > .01f;
@@ -265,6 +265,7 @@ namespace Drakepg
             block ??= new MaterialPropertyBlock();
             edge.GetPropertyBlock(block);
             block.SetVector(GoldId, new Vector4(fine / w, fine / h, wide, much));
+            block.SetFloat(RimId, rim);
             edge.SetPropertyBlock(block);
         }
 

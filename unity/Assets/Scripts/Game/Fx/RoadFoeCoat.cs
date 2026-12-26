@@ -48,7 +48,7 @@ namespace Drakepg
         public void Lower(int left)
         {
             if (!Made || left != 2 || two == null || Fig == two) return;
-            White(false);
+            Bared();
             Fig.gameObject.SetActive(false);
             Fig = two;
             round = Fig.Shadow;
@@ -123,7 +123,7 @@ namespace Drakepg
         {
             if (!Made) return;
             Unface(true);
-            White(false);
+            Bared();
             fx.Unstick(this);
             if (!Art.Has(EmptyArt)) { Drop(); return; }
             float floor = Feet.y;

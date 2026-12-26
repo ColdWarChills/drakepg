@@ -158,8 +158,8 @@ namespace Drakepg
                 float u = Mathf.Clamp01(s.T / s.Last), out_ = 1 - (1 - u) * (1 - u) * (1 - u), left = 1 - u;
                 if (s.Wide > 0)
                 {
-                    // White over the whole piece while it swells.
-                    if (!s.Of.Cast) Flash(ctx, s.At + new Vector2(0, s.Of.Lift - 9 * s.Of.Grow), new Vector2(s.Wide - 3, H - 3) * (.5f * (1 + s.Of.Grow)), left * left * (s.Size == 3 ? 1 : .5f));
+                    // Lighter while it swells; not white, that is the press's.
+                    if (!s.Of.Cast) Flash(ctx, s.At + new Vector2(0, s.Of.Lift - 9 * s.Of.Grow), new Vector2(s.Wide - 3, H - 3) * (.5f * (1 + s.Of.Grow)), left * left * (s.Size == 3 ? .55f : .3f));
                     continue;
                 }
                 Glow(ctx, s.At, Mathf.Lerp(46, 104 + 10 * s.Size, out_) * K, s.C, left);
@@ -354,7 +354,7 @@ namespace Drakepg
                 t.Tilt = (i - (size - 1) * .5f) * Pitch;
                 t.Gone = 0;
                 leaving.Add(t);
-                Light(new Shine { At = new Vector2(Left + t.X + W * .5f, Top + H * .5f), C = MaskClimbScreen.Light(t.Kind), Last = round ? .42f : .24f + .04f * size, Size = round ? 5 : size, Turn = t.Id * 47 % 360 });
+                Light(new Shine { At = new Vector2(Left + t.X + W * .5f, Top + H * .5f), C = RoadHue.Of(t.Kind), Last = round ? .42f : .24f + .04f * size, Size = round ? 5 : size, Turn = t.Id * 47 % 360 });
             }
             Sfx.Once("deal", round || size == 3 ? .8f : size == 2 ? .95f : 1.12f);
             if (round) Sfx.Play("glint", .8f);
@@ -426,7 +426,7 @@ namespace Drakepg
                 if (t.Disc == null || t.Came || t.X - to > 3) continue;
                 // A round one comes to rest in its own light.
                 t.Came = true;
-                Light(new Shine { At = new Vector2(Left + to + W * .5f, Top + H * .5f), C = MaskClimbScreen.Light(t.Kind), Last = .5f });
+                Light(new Shine { At = new Vector2(Left + to + W * .5f, Top + H * .5f), C = RoadHue.Of(t.Kind), Last = .5f });
                 Sfx.Once("rare", 1.1f, .1f);
             }
             for (int i = 0; i < tiles.Count;)
@@ -468,7 +468,7 @@ namespace Drakepg
             for (int i = leaving.Count - 1; i >= 0; i--)
             {
                 var t = leaving[i];
-                t.Gone += dt / (t.Cast ? .16f : .5f);
+                t.Gone += dt / (t.Cast ? .11f : .5f);
                 float u = Mathf.Clamp01(t.Gone);
                 if (t.Gone >= 1)
                 {
@@ -478,11 +478,11 @@ namespace Drakepg
                 }
                 if (t.Cast)
                 {
-                    // Off in the same moment: it swells once and is gone in its own light.
+                    // Off in the same moment: it swells once and is gone in its own light, whole to the end (half gone it was a dark ghost over the next blocks).
                     float go = 1 - (1 - u) * (1 - u), big = .24f * go;
                     t.Box.style.translate = new Translate(t.From.x + t.Tilt * big, t.From.y - 12 * go);
                     t.Box.style.scale = new Scale(Vector3.one * (1 + big));
-                    t.Box.style.opacity = 1 - u * u;
+                    t.Box.style.opacity = 1 - Mathf.Pow(u, 6);
                 }
                 else
                 {

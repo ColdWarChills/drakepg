@@ -37,7 +37,7 @@ namespace Drakepg
 
         void Turns(bool on)
         {
-            White(false);
+            Bared();
             // (What the water cuts off the one is cut off the other, and is whole again on the one that is put away.)
             bool wet = cut;
             Wet(false);

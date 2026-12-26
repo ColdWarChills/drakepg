@@ -17,8 +17,9 @@ namespace Drakepg
         public float Lift { get; private set; }
         public Vector2 Heart => new Vector2(Feet.x, Feet.y + sunk * .55f - Lift - Tall * .5f);
         public Figure Fig { get; private set; }
-        /// <summary>The block under the pointer will hit it.</summary>
+        /// <summary>The block under the pointer will hit it; whose that is (the mask's number).</summary>
         public bool Lit;
+        public int LitBy = -1;
         /// <summary>So much stands over it already, px of the screen: its numbers begin above that.</summary>
         public float Sign;
         readonly Transform world;
@@ -26,7 +27,7 @@ namespace Drakepg
         readonly bool small;
         SpriteRenderer shade, round;
         MaskClimbScreen.Spring turn, squash, give;
-        float time, walk, flash, hurt, wasAir, lit, bright, sinceWhite = 9, dusty, rolled, rolledFrom, frost, drawn, dragged;
+        float time, walk, hurt, wasAir, lit, bright, dusty, rolled, rolledFrom, frost, drawn, dragged;
         // Poses that come and go in a few frames instead of one: how much of the charge, of the chain's pull and of the daze shows; how far the charge had come.
         float charge, ran, pulled, dazed;
         // Sent back by the wall: how much of the roll shows, how much of its landing is over, from which turn and height it lands; the pose it was in before.
@@ -91,19 +92,66 @@ namespace Drakepg
             Step(0, true);
         }
 
-        /// <summary>It lost this much: a white blink and a shudder, harder the more it was.</summary>
-        public void Struck(double amount, int size)
+        /// <summary>It lost this much: a shudder, harder the more it was. `by`: whose block it was (the mask's number): all it hits are in his colour for a moment, so that one sees
+        /// whom a press has hit and whose it was. What a hero strikes by himself (`size` 0) only makes it brighter.</summary>
+        public void Struck(double amount, int size, int by)
         {
             float hard = Mathf.Clamp01((float)(amount / Of.MaxHp) * 2.2f);
-            // A small one blinks white; a big one only brightens, or ten small hits make a white hole of it.
-            // (In the water it only brightens: the white would show what is under it.)
-            // (The raccoons in their coat neither: it is their fall that is to be seen.)
-            if (!cut && Of.Of.Coat <= 0 && (Of.Of.Tall < 130 || !Of.Of.Boss && size >= 3 && sinceWhite > .5f)) { flash = Mathf.Max(flash, size >= 2 ? .07f : .045f); sinceWhite = 0; }
-            bright = 1;
+            // Once for each press: a block that hits it again and again would paint it over for good. (The raccoons in their coat a little: it is their fall that is to be seen.)
+            if (size > 0 && by >= 0 && (sinceDyed > .3f || by != dyedBy))
+            {
+                dyed = DyeStays + DyeGoes;
+                dyedBy = by;
+                sinceDyed = 0;
+            }
+            bright = Mathf.Max(bright, size > 0 ? 1 : .6f);
             hurt = 1;
             turn.Speed -= 60 + 260 * hard;
             give.Speed += 40 + 220 * hard;
             squash.Speed += 1.2f + 3 * hard;
+        }
+
+        // --- In the colour of whose block hits it ---
+
+        const float DyeStays = .07f, DyeGoes = .13f;
+        /// <summary>How long that colour still shows; since when; whose it is. How much of any is on it now, told to the drawing only while there is some.</summary>
+        float dyed, sinceDyed = 9;
+        int dyedBy = -1;
+        bool hued;
+        static readonly int HueId = Shader.PropertyToID("_CardHue");
+        static readonly MaterialPropertyBlock hues = new MaterialPropertyBlock();
+        /// <summary>A small one is all of it, a big one keeps its own drawing, and of the giant one sees no more than that he was hit.</summary>
+        float Dyes => small ? 1 : Of.Of.Boss ? .42f : Of.Of.Coat > 0 ? .45f : .62f;
+
+        static void Hue(SpriteRenderer r, Color c, float much)
+        {
+            r.GetPropertyBlock(hues);
+            hues.SetVector(HueId, new Vector4(c.r, c.g, c.b, much));
+            r.SetPropertyBlock(hues);
+        }
+
+        void Hue(Color c, float much)
+        {
+            if (much <= 0 && !hued) return;
+            hued = much > 0;
+            foreach (var r in Fig.Renderers) if (r != null && r != round) Hue(r, c, much);
+        }
+
+        /// <summary>Another picture of it is shown from now on: on this one nothing stays of a hit.</summary>
+        void Bared()
+        {
+            White(false);
+            Hue(Color.white, 0);
+        }
+
+        /// <summary>Hit just now it is in that hero's colour; whom the block under the pointer will hit beats softly in the colour of his.</summary>
+        void StepHue(float dt)
+        {
+            sinceDyed += dt;
+            dyed = Mathf.Max(0, dyed - dt);
+            float much = Mathf.Clamp01(dyed / DyeGoes) * Dyes;
+            if (much > 0) Hue(RoadHue.Of(dyedBy), much);
+            else Hue(RoadHue.Of(LitBy), lit * (.27f + .15f * Mathf.Sin(Time.unscaledTime * 9)) * (small ? 1 : .8f));
         }
 
         static float Smooth(float a, float b, float x) => MaskClimbScreen.Smooth(a, b, x);
@@ -136,7 +184,6 @@ namespace Drakepg
             if (Of.Ice <= 0) time += dt;
             hurt = Mathf.Max(0, hurt - dt * 5);
             bright = Mathf.Max(0, bright - dt * 7);
-            sinceWhite += dt;
             float travel = Mathf.Max((float)(Of.Walked - walked), Went());
             walked = Of.Walked;
             walk = Mathf.MoveTowards(walk, Of.Walking ? 1 : 0, dt * 6);
@@ -309,17 +356,18 @@ namespace Drakepg
             // In ice it does not breathe either, once its last step and the shudder of a blow have run out.
             if (Of.Ice <= 0 || frost < 1 || hurt > 0 || shook) Fig.Monster?.Pose(dt, travel, Tall, raise, hit, hurt, false);
             shook = hurt > 0;
-            if (flash > 0) { flash -= dt; White(true); } else White(false);
+            White(false);
             if (!white)
             {
                 lit = Mathf.MoveTowards(lit, Lit ? 1 : 0, dt * 9);
                 // Whom the block under the pointer will hit: they glow and swell in one beat.
-                var tint = Color.white * (1 + (.34f + .26f * Mathf.Sin(Time.unscaledTime * 9)) * lit + .55f * bright);
+                var tint = Color.white * (1 + (.17f + .13f * Mathf.Sin(Time.unscaledTime * 9)) * lit + .55f * bright);
                 // While its ring closes it stands out white-hot, faster and faster.
                 if (Of.Big) tint = Color.Lerp(tint, new Color(1.9f, 1.55f, 1.2f, 1), (rams ? 1 : raise) * (Of.Of.Sneezes ? .4f : 1) * (.35f + .25f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
                 if (frost > 0) tint = Color.Lerp(tint, new Color(.60f, .88f, 1.32f, 1) * (1 + .5f * bright), .8f * frost);
                 Tint(tint);
                 foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, x, floor, 0, 0);
+                StepHue(dt);
             }
             if (Of.InRing) Wet(line != 0);
             else if (Of.Of.Tips > 0) Sits(Of.OnBack > 0);

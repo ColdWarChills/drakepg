@@ -7,10 +7,11 @@ using Random = UnityEngine.Random;
 namespace Drakepg
 {
     /// <summary>
-    /// What a hit took, written over the one it hit (2026-12-23, from the video of Crusaders Quest he sent): small what
-    /// a hero strikes by himself, big what a block did; white with a line of ink, so that nothing behind it matters. The hits of one skill on one monster count up in one
-    /// number, the one its line promised: what Fire's dead do to it as they burst is a smaller one beside it. A number takes the nearest
-    /// free place, so a hit on a whole group can be read. They stay at their place on the road while the view goes on.
+    /// What a hit took, written over the one it hit (2026-12-23, from the video of Crusaders Quest he sent). Since 2026-12-26 it says whose it was and what the block did (the
+    /// designer's "a little difficult understanding what is happening when a lot of enemies are right nearby"): every number is in the colour of its hero (RoadHue) with a line
+    /// of ink round it, and one press writes one number on a crowd, over the middle of whom it hit, not one on each; it counts up while the block is at work. More is always
+    /// bigger, whoever did it. What a hero strikes by himself is small and quiet. Nothing is written over the three. What Fire's dead do as they burst, and what the
+    /// monsters do to each other in a trick, is a number of its own. A number takes the nearest free place and stays there on the road while the view goes on.
     /// </summary>
     internal sealed class RoadNumbers
     {
@@ -21,17 +22,23 @@ namespace Drakepg
             public RoadFoe Over;
             // On the road: where it began, where it is now, and how much room it takes.
             public Vector2 At, Now, Box;
-            public float Age, Letters;
+            public float Age, Letters, Life;
             /// <summary>So far it has made way for a newer one, px.</summary>
             public float Way;
             /// <summary>How big it is now. Age is its life, which every further hit begins again; the pop has a clock of its own (Beat, from the size From), and so has
             /// the height (Up), or a number that counts up would shrink and drop with each hit.</summary>
             public float Pop, Beat, From, Up;
+            /// <summary>How big it is against the letters it was laid out with, and how big it is to be: it grows with what it counts, and is not laid out anew for that.</summary>
+            public float Grow = 1, Want = 1;
             /// <summary>Where it lies among the others: a higher one over a lower one.</summary>
             public int Rank;
             public double Sum;
             public int Foe, Kind, Size;
             public bool Live, Burst;
+            // What one press did here: which press, on which side of the three, from where to where along the road, on the giant (his number, 0 the crowd).
+            public int Press, Side, Giant;
+            public float Left, Right;
+            public bool Dull;
         }
 
         /// <summary>A number in two layers: a thick dark one below, the white one over it. A line of ink round the white one alone would eat half its width out of
@@ -74,53 +81,149 @@ namespace Drakepg
             }
         }
 
-        // For a hero's own blow, one, two, three and a round block: letters, seconds, how far it jumps up in size.
-        static readonly float[] Letters = { 28, 40, 52, 68, 72 }, Life = { .55f, .8f, .95f, 1.15f, 1.35f }, Jump = { 1.2f, 1.3f, 1.35f, 1.4f, 1.5f };
-        // Each mask's ink for them, light enough to stand on its own fire (Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena).
-        static readonly long[] Inks = { 0x74e0ff, 0xffd257, 0xd9bfff, 0xbdf27f, 0xfff08c, 0xe2f6ff, 0xfbeac6, 0x9ff0d6, 0xffc49a, 0xcfe3fa, 0xffa8d2 };
-        static readonly Color Edge = Design.Hex(0x1a1322), Dulls = Design.Hex(0xa39cb4), Loss = Design.Hex(0xff5a42), Kept = Design.Hex(0xfff2d2), Gain = Design.Hex(0x9df06a);
+        // For a hero's own blow, one, two, three and a round block: seconds, how far it jumps up in size.
+        static readonly float[] Lives = { .45f, .95f, 1.05f, 1.2f, 1.3f }, Jump = { 1.15f, 1.3f, 1.35f, 1.4f, 1.5f };
+        // Letters, px of the screen as the fight is seen: his own blow; those a press is laid out with (how big it is then: Loud); a word; what a heavy blow took, what Thorn gives back.
+        const float Own = 17, Laid = 34, Told = 31, Lost = 44, Given = 32;
+        /// <summary>So long it takes to go: it shrinks. What pales instead lies grey on the crowd and says nothing any more.</summary>
+        const float Goes = .18f;
+        /// <summary>What was hit at most so far apart (px of the road) by one press is one number.</summary>
+        const float Near = 210;
+        static readonly Color Edge = Design.Hex(0x1a1322), Dulls = Design.Hex(0xa39cb4), Loss = Design.Hex(0xff3a30), Gain = Design.Hex(0x58d86a);
 
         readonly VisualElement layer;
         readonly List<One> all = new List<One>();
 
         public RoadNumbers(VisualElement layer) => this.layer = layer;
 
+        /// <summary>What one blow of theirs takes, on the average of those who go: the size of the letters is measured by it.</summary>
+        public double Blow = 1;
+        float Loud(double sum) => Mathf.Clamp(20 + 5 * Mathf.Log((float)Math.Max(1, sum / Math.Max(1e-6, Blow))), 20, 46);
+        /// <summary>Seen from nearer everything is bigger, and so are they.</summary>
+        float Nearer => Mathf.Lerp(1, 1.19f, Mathf.InverseLerp(RoadStage.Far, RoadStage.Close, zoom));
+
+        /// <summary>Where the heads of the three are, px of the stage: nothing is written there but what is said of themselves.</summary>
+        public Rect Faces;
+        bool Covers(Vector2 at, Vector2 box) => Faces.width > 0 && Mathf.Abs(at.x - Faces.center.x) < (Faces.width + box.x) * .5f && Mathf.Abs(at.y - Faces.center.y) < (Faces.height + box.y) * .5f;
+
+        // Which press of his it is by now, by the mask's number.
+        readonly int[] presses = new int[16];
+        /// <summary>A block of his was pressed: what it does is a number of its own.</summary>
+        public void Pressed(int kind) { if (kind >= 0 && kind < presses.Length) presses[kind]++; }
+
+        /// <summary>One that was hit by a skill in this picture, and where its number would stand.</summary>
+        struct Hit
+        {
+            public RoadFoe Foe;
+            public Vector2 At;
+            public double Amount;
+            public int Kind, Size, Press, Side, Giant;
+            public bool Burst, Dull, Small;
+            public bool With(in Hit o) => Kind == o.Kind && Size == o.Size && Press == o.Press && Side == o.Side && Giant == o.Giant && Burst == o.Burst && Dull == o.Dull;
+            public bool With(One o) => Kind == o.Kind && Size == o.Size && Press == o.Press && Side == o.Side && Giant == o.Giant && Burst == o.Burst && Dull == o.Dull;
+        }
+        readonly List<Hit> hits = new List<Hit>(96), group = new List<Hit>(96);
+
         /// <summary>`size`: 0 his own blow, 1 to 3 a skill. `kind`: whose (the mask's number). `burst`: not the skill itself, one of its dead burst. `dull`: it resists him,
-        /// the number is small and grey.</summary>
+        /// the number is grey.</summary>
         public void Add(RoadFoe foe, double amount, int kind, int size, bool burst = false, bool dull = false)
         {
-            int id = foe.Of.Id;
-            One n = null;
-            if (size > 0)
-                foreach (var o in all)
-                    if (o.Live && o.Foe == id && o.Kind == kind && o.Size == size && o.Burst == burst && o.Age < .4f) { n = o; break; }
-            bool fresh = n == null;
-            if (fresh)
+            // (A giant that wears the hyena's face has its numbers over its head: nothing covers that face.)
+            bool boss = foe.Of.Of.Boss, on = boss && foe.Of.Faced <= 0;
+            var at = on ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
+                : foe.Crown + new Vector2(size > 0 ? 0 : Random.Range(-8f, 8f), -(size > 0 ? 26 : 12) - foe.Sign / zoom);
+            if (size <= 0) { Blows(foe, amount, kind, dull, at); return; }
+            hits.Add(new Hit
             {
-                n = Next(size > 0);
-                n.Sum = 0;
-                n.Foe = id;
-                n.Kind = kind;
-                n.Size = size;
-                n.Burst = burst;
-                n.Over = foe;
-            }
-            n.Sum += amount;
+                Foe = foe, At = at, Amount = amount, Kind = kind, Size = size, Press = presses[Mathf.Clamp(kind, 0, presses.Length - 1)], Side = Middle == float.MinValue ? 0 : at.x < Middle ? -1 : 1,
+                Giant = boss ? foe.Of.Id : 0, Burst = burst, Dull = dull, Small = foe.Of.Of.Small
+            });
+        }
+
+        /// <summary>What he strikes by himself. Where it would lie over one of the three there is none.</summary>
+        void Blows(RoadFoe foe, double amount, int kind, bool dull, Vector2 at)
+        {
+            string text = Math.Max(1, (int)Math.Round(amount)).ToString();
+            if (Covers(at, new Vector2(Room(text, Own), Own / zoom))) return;
+            var n = Next(false);
+            n.Sum = amount;
+            n.Foe = foe.Of.Id;
+            n.Kind = kind;
+            n.Size = 0;
+            n.Burst = n.Dull = false;
+            n.Press = -1;
+            n.Over = foe;
             n.Age = 0;
-            Again(n);
-            string text = Math.Max(1, (int)Math.Round(n.Sum)).ToString();
-            Grows(n, text);
-            if (fresh)
+            n.Text.Says = text;
+            Stand(n, text, Own, dull ? Dulls : Color.Lerp(RoadHue.Of(kind), Dulls, .30f), at);
+        }
+
+        /// <summary>What was hit in this picture: each press is one number for those who stand near each other, attacked from all sides one to the left and one to the right.</summary>
+        void Settle()
+        {
+            while (hits.Count > 0)
             {
-                // (A giant that wears the hyena's face has its numbers over its head: nothing covers that face.)
-                bool boss = foe.Of.Of.Boss, faced = boss && foe.Of.Faced > 0;
-                // One great arrow, one great number; the sun writes on a whole crowd.
-                float letters = (dull ? .78f : 1) * (burst ? 36 : Letters[size]) * (size == Drakepg.Rules.RoadFight.Round && kind == 0 ? 1.3f : 1) * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
-                Stand(n, text, letters, dull ? Dulls : Color.white, boss && !faced
-                    ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
-                    : foe.Crown + new Vector2(Random.Range(-8f, 8f), -(size > 0 ? 30 : 14) - foe.Sign / zoom));
+                var a = hits[hits.Count - 1];
+                hits.RemoveAt(hits.Count - 1);
+                group.Clear();
+                group.Add(a);
+                float left = a.At.x, right = left;
+                for (int i = hits.Count - 1; i >= 0; i--)
+                {
+                    var h = hits[i];
+                    if (!h.With(a) || h.At.x < left - Near || h.At.x > right + Near) continue;
+                    group.Add(h);
+                    hits.RemoveAt(i);
+                    // It reaches farther now: whoever was too far off may belong to it after all.
+                    if (h.At.x < left || h.At.x > right) i = hits.Count;
+                    left = Mathf.Min(left, h.At.x);
+                    right = Mathf.Max(right, h.At.x);
+                }
+                double sum = 0;
+                var mid = Vector2.zero;
+                foreach (var h in group) { sum += h.Amount; mid += h.At / group.Count; }
+                One n = null;
+                foreach (var o in all) if (o.Live && o.Age < .4f && a.With(o) && left <= o.Right + Near && right >= o.Left - Near) { n = o; break; }
+                bool fresh = n == null;
+                if (fresh)
+                {
+                    n = Next(true);
+                    n.Sum = 0;
+                    n.Kind = a.Kind;
+                    n.Size = a.Size;
+                    n.Press = a.Press;
+                    n.Side = a.Side;
+                    n.Giant = a.Giant;
+                    n.Burst = a.Burst;
+                    n.Dull = a.Dull;
+                    n.Left = left;
+                    n.Right = right;
+                }
+                n.Left = Mathf.Min(n.Left, left);
+                n.Right = Mathf.Max(n.Right, right);
+                n.Sum += sum;
+                n.Age = 0;
+                Again(n);
+                string text = Math.Max(1, (int)Math.Round(n.Sum)).ToString();
+                n.Want = Loud(n.Sum) * (n.Dull ? .85f : 1) / Laid;
+                Grows(n, text);
+                if (fresh)
+                {
+                    // Over the big one that was hit, in a crowd of small ones over the one in its middle.
+                    var over = group[0];
+                    float best = float.MinValue;
+                    foreach (var h in group)
+                    {
+                        float near = (h.Small ? 0 : 1000) - Mathf.Abs(h.At.x - mid.x) - .5f * Mathf.Abs(h.At.y - mid.y);
+                        if (near > best) { best = near; over = h; }
+                    }
+                    n.Foe = over.Foe.Of.Id;
+                    // (One alone takes it along when it is thrown far back; a crowd's stays where that stood.)
+                    n.Over = group.Count == 1 ? over.Foe : null;
+                    Stand(n, text, Laid, n.Dull ? Dulls : RoadHue.Of(n.Kind), over.At, n.Want);
+                }
+                Front(n);
             }
-            if (size > 0) Front(n);
         }
 
         One held;
@@ -141,7 +244,7 @@ namespace Drakepg
             Again(held);
             string text = "Blocked " + Math.Max(1, (int)Math.Round(held.Sum));
             Grows(held, text);
-            if (fresh) Stand(held, text, 46, Kept, at);
+            if (fresh) Stand(held, text, Told, RoadHue.Of(6), at);
             Front(held);
         }
 
@@ -156,7 +259,7 @@ namespace Drakepg
             n.Over = foe;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, 44, Design.Hex(Inks[kind]), !foe.Of.Of.Boss ? foe.Crown - new Vector2(0, 62 + foe.Sign * .5f / zoom)
+            Stand(n, text, Told, RoadHue.Of(kind), !foe.Of.Of.Boss ? foe.Crown - new Vector2(0, 62 + foe.Sign * .5f / zoom)
                 : foe.Of.Faced > 0 ? foe.Crown - new Vector2(0, 96) : new Vector2(foe.Heart.x - 60, foe.Heart.y - 110));
             Front(n);
         }
@@ -172,7 +275,7 @@ namespace Drakepg
             n.Age = 0;
             string text = "-" + (int)Math.Round(amount);
             n.Text.Says = text;
-            Stand(n, text, 54, Loss, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
+            Stand(n, text, Lost, Loss, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
             Front(n);
         }
 
@@ -187,7 +290,7 @@ namespace Drakepg
             n.Age = 0;
             string text = "+" + Math.Max(1, (int)Math.Round(amount));
             n.Text.Says = text;
-            Stand(n, text, 40, Gain, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
+            Stand(n, text, Given, Gain, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
             Front(n);
         }
 
@@ -198,22 +301,27 @@ namespace Drakepg
         void Grows(One n, string text)
         {
             n.Text.Says = text;
-            if (n.Live) n.Box.x = Room(text, n.Letters);
+            if (n.Live) n.Box = new Vector2(Room(text, n.Letters * n.Want), n.Letters * n.Want * .8f / zoom);
         }
 
-        void Stand(One n, string text, float letters, Color ink, Vector2 at)
+        /// <summary>`loud`: so many times as big as `letters` it is seen.</summary>
+        void Stand(One n, string text, float letters, Color ink, Vector2 at, float loud = 1)
         {
             if (n.Kind == -1 || n.Kind == -2) n.Over = null;
-            // Seen from farther off they are a little smaller too: they must not lie on the whole crowd.
-            letters *= Mathf.Lerp(.84f, 1, Mathf.InverseLerp(RoadStage.Far, RoadStage.Close, zoom));
+            letters *= Nearer;
             n.Letters = letters;
             n.Text.Letters = letters;
             n.Text.Ink = ink;
-            n.Box = new Vector2(Room(text, letters), letters * .8f / zoom);
+            n.Grow = n.Want = loud;
+            n.Life = Lives[n.Size];
+            n.Box = new Vector2(Room(text, letters * loud), letters * loud * .8f / zoom);
+            // Not over the three: on the road it steps before the first of them, attacked from all sides to its own side.
+            bool clear = n.Kind != -1 && n.Kind != -2;
+            if (clear && Covers(at, n.Box)) at.x = at.x < Middle ? Faces.xMin - n.Box.x * .5f : Faces.xMax + n.Box.x * .5f;
             // At the edge of the picture it steps in, so that none is cut there; over one who stands farther beyond it there is nothing to be read.
             if (at.x - n.Box.x * .5f < Ends || Ends == Most) at.x = Mathf.Min(at.x, Ends - n.Box.x * .5f);
             if (at.x + n.Box.x * .5f > Begins || Middle == float.MinValue) at.x = Mathf.Max(at.x, Begins + n.Box.x * .5f);
-            n.At = n.Now = Free(at, n.Box, n.Foe);
+            n.At = n.Now = Free(at, n.Box, n.Foe, clear);
             n.Way = n.Beat = n.Up = 0;
             n.Pop = n.From = .7f;
             // Step, later in this same frame, puts it there and shows it.
@@ -267,7 +375,7 @@ namespace Drakepg
         }
 
         // Every size of letters there is, and what is said with them.
-        static readonly float[] Sizes = { 28, 40, 52, 68, 72, 36, 44, 46, 54 };
+        static readonly float[] Sizes = { Own, Laid, Told, Lost, Given };
         static readonly string[] Words = { "0123456789", "Blocked 10", "-10", "+10", "Stopped!", "Wrong way!" };
 
         /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
@@ -279,7 +387,7 @@ namespace Drakepg
                 var one = Make();
                 one.Text.Says = Words[i % Words.Length];
                 // As big as from far off, and as from near.
-                one.Text.Letters = Sizes[i % Sizes.Length] * (i % 2 == 0 ? .84f : 1);
+                one.Text.Letters = Sizes[i % Sizes.Length] * (i % 2 == 0 ? 1 : 1.19f);
                 Hide(one);
                 all.Add(one);
             }
@@ -288,7 +396,7 @@ namespace Drakepg
         // The nearest place where no other number stands: first to its right, then a row higher; with no more room under what is written up there
         // (Least), a row lower. To its left only where there is no more room at its right (Ends): in a fight the heroes are there. Two over the
         // same one rise one after the other: the second leaves the first its whole way.
-        Vector2 Free(Vector2 at, Vector2 box, int foe)
+        Vector2 Free(Vector2 at, Vector2 box, int foe, bool clear)
         {
             float top = stage == null ? float.MinValue : (Least - stage.Hud(0, 0).y) / stage.Zoom + Rise;
             at.y = Mathf.Max(at.y, top);
@@ -301,6 +409,7 @@ namespace Drakepg
                 {
                     var p = at + new Vector2((i < 4 ? i : 3 - i) * side * box.x * .34f, (row <= up ? -row : row - up) * box.y);
                     if (i > 0 && i < 4 && (side > 0 ? p.x + box.x * .5f > ends : p.x - box.x * .5f < begins)) continue;
+                    if (clear && (row > 0 || i > 0) && Covers(p, box)) continue;
                     bool free = true;
                     foreach (var o in all)
                     {
@@ -354,7 +463,7 @@ namespace Drakepg
         float Ends => stage == null ? Most : Mathf.Min(Most, (1264 - stage.Hud(0, 0).x) / stage.Zoom);
 
         /// <summary>So far a number floats up while it is there, px.</summary>
-        const float Rise = 38;
+        const float Rise = 30;
         float zoom = RoadStage.Close;
         RoadStage stage;
 
@@ -362,17 +471,19 @@ namespace Drakepg
         {
             this.stage = stage;
             zoom = stage.Zoom;
+            Settle();
             foreach (var n in all)
             {
                 if (!n.Live) continue;
                 n.Age += dt;
                 n.Beat += dt;
                 n.Up += dt;
-                float life = Life[n.Size];
+                float life = n.Life;
                 if (n.Age >= life) { Hide(n); continue; }
                 // Up in one beat, back to its size, then it only floats.
                 float peak = Jump[n.Size];
                 n.Pop = n.Beat < .05f ? Mathf.Lerp(n.From, peak, n.Beat / .05f) : Mathf.Lerp(peak, 1, Mathf.Clamp01((n.Beat - .05f) / .13f));
+                n.Grow = Mathf.MoveTowards(n.Grow, n.Want, dt * 4);
                 float rise = 1 - Mathf.Min(1, n.Up / life);
                 // (One that rolls round the three leaves its word behind: it would lie over their faces.)
                 if (n.Over != null && n.Over.Of.Rolls > 0 && !n.Over.Of.Hoop) n.At = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
@@ -381,8 +492,8 @@ namespace Drakepg
                 n.Now.y -= n.Way;
                 var p = stage.Hud(n.Now.x, n.Now.y);
                 n.Text.style.translate = new Translate(p.x, Mathf.Max(Least, p.y));
-                n.Text.style.scale = new Scale(Vector3.one * n.Pop);
-                n.Text.style.opacity = Mathf.Clamp01((life - n.Age) / (life * .3f));
+                n.Text.style.scale = new Scale(Vector3.one * Mathf.Max(.02f, n.Pop * n.Grow * Mathf.Clamp01((life - n.Age) / Goes)));
+                n.Text.style.opacity = 1;
             }
         }
     }

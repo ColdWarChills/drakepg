@@ -9,6 +9,9 @@ namespace Drakepg.Rules
         public bool Around;
     }
 
+    /// <summary>Which part of the round deck a block strikes: nothing of its own there, all around the three, a part of the ring, a lane out to one side, one right through the middle.</summary>
+    public enum RoadSwath { None, All, Arc, Lane, Through }
+
     public sealed partial class RoadUnit
     {
         /// <summary>Where the three are attacked from all sides (RoadStop.Around), in radians, 0 to the right, a quarter turn on towards us. A monster: the side it
@@ -62,6 +65,31 @@ namespace Drakepg.Rules
         /// both sides, radians.</summary>
         static readonly double[] RamLane = { 70, 95, 130, 150 }, HookLane = { 120, 150, 190 };
         const double BoltLane = 26, ArrowArc = .8;
+        /// <summary>What the block he has just pressed strikes there: how, how far from the middle of the three, px, and half as wide as what, px (an arc: radians); the way is his
+        /// Turn. `off`: what its event says (RoadCue.Act). Only the drawing asks (RoadFxRound.cs); what is thrown strikes where it comes down (Covers).</summary>
+        public (RoadSwath how, double far, double wide) Swath(RoadUnit h, int size, double off)
+        {
+            int n = Math.Min(size, Round) - 1;
+            bool own = size >= Round;
+            double all = Hold + Sight;
+            switch (h.Kind)
+            {
+                case Stone: return h.Arm == 1 && !own ? (RoadSwath.None, 0, 0) : (RoadSwath.All, Hold + (h.Arm == 2 && !own ? TossFar : ShoveFar)[n], 0);
+                case Thorn: case Frost: return Other(h, size) ? (RoadSwath.None, 0, 0) : (RoadSwath.All, Hold + Math.Min(Sight, off + Far(h.Kind, size)), 0);
+                case Ram: return own ? (RoadSwath.Through, all, RamLane[n]) : Other(h, size) ? (RoadSwath.Lane, Hold + Math.Min(Sight, Math.Max(HookFar[n], off + HookOn)), HookLane[n])
+                    : (RoadSwath.Lane, Hold + h.outHits - Own(h), RamLane[n]);
+                case Fire: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
+                case Bow: return own ? (RoadSwath.None, 0, 0) : h.Arm == 1 ? (RoadSwath.Lane, all, BoltLane) : h.Pick == 2 ? (RoadSwath.All, all, 0) : (RoadSwath.Arc, all, ArrowArc);
+                default: return (RoadSwath.None, 0, 0);
+            }
+        }
+
+        /// <summary>So far round the place where it comes down a thrown thing reaches, px: Fire's ball burns them, the hyena's face and his box call them. 0: only the one it hits.</summary>
+        public static double Covers(RoadLook look, int size) => size < 1 || size >= Round ? 0 : look == RoadLook.FireBall ? BallWide[size - 1] : look == RoadLook.Box ? BoxFar[size - 1] : look == RoadLook.Face ? FaceFar[size - 1] : 0;
+
+        /// <summary>So far before the three his wall throws them back, px.</summary>
+        public static double Shoves(int size) => ShoveFar[Math.Min(size, Round) - 1];
+
         /// <summary>From how many sides at once the small ones of a wave come, wave after wave.</summary>
         static readonly int[] Sides = { 2, 4, 3 };
         /// <summary>Where the three stand.</summary>

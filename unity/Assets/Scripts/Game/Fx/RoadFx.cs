@@ -41,9 +41,10 @@ namespace Drakepg
             this.world = world;
             this.fight = fight;
             bool fen = look == PaperField.Fen, snow = look == PaperField.Snow;
-            dustInk = snow ? Inks(Line, 0x86a6cf, 0xc3d8ec, 0xffffff) : fen ? Inks(Line, 0x5d8a70, 0x8fbf9c, 0xc4e2bd) : Inks(Line, 0xa87048, 0xe0b080, 0xf6d9b0);
-            earth = snow ? Inks(Line, 0x5a7fae, 0x9dbbdd, 0xe6f0f9) : fen ? Inks(Line, 0x2f5a4c, 0x4c8468, 0x7db78c) : Inks(Line, 0x6b3d2a, 0xa0623c, 0xd08e56);
-            clods = snow ? new long[] { 0xe6eff8, 0xa9c3e0 } : fen ? new long[] { 0x3f7a62, 0x2f5a4c } : new long[] { 0x8a4f2e, 0x6b3a24 };
+            // (The fen's was green once: that is Thorn's colour, and his skills are not everywhere. It is the planks' and the mud's now.)
+            dustInk = snow ? Inks(Line, 0x86a6cf, 0xc3d8ec, 0xffffff) : fen ? Inks(Line, 0x7c6a58, 0xb09a80, 0xd8c6a8) : Inks(Line, 0xa87048, 0xe0b080, 0xf6d9b0);
+            earth = snow ? Inks(Line, 0x5a7fae, 0x9dbbdd, 0xe6f0f9) : fen ? Inks(Line, 0x4c3c34, 0x7a6450, 0xa88e6e) : Inks(Line, 0x6b3d2a, 0xa0623c, 0xd08e56);
+            clods = snow ? new long[] { 0xe6eff8, 0xa9c3e0 } : fen ? new long[] { 0x6e5844, 0x4a3a30 } : new long[] { 0x8a4f2e, 0x6b3a24 };
             // All of it is got ready behind the black: nothing is painted or made in the frame of a blow.
             Paint();
             if (PaperStack.Ready) cuts = new PaperStack(world, PaperStack.Most);
@@ -78,7 +79,7 @@ namespace Drakepg
             Thorns = Inks(Line, 0x2a6830, 0x4a9e3a, 0x9bd85a), Feathered = Inks(Line, 0x1f5cb8, 0x3f9bf0, 0x9fdcff), Seeds = Inks(Line, 0x4e2c18, 0x8f5a2c, 0xdba360);
 
         static Color[] Ream(int kind) => kind == Fire ? FireInk : kind == Thorn ? LeafInk : kind == Lightning ? BoltInk : kind == Frost ? ColdInk : kind == Stone ? RockInk : kind == Ram ? RamInk : kind == Hyena ? PinkInk : SkyInk;
-        static Color Light(int kind) => MaskClimbScreen.Light(kind);
+        static Color Light(int kind) => RoadHue.Of(kind);
 
         CutPiece Raise(PaperShape shape, float x, float y, float size, Color[] inks, float life, int order, float count = 9, float turn = 0, float wait = 0,
             Vector4 more = default, float up = .06f, float down = .2f, float flat = 1, float line = 3.7f)
@@ -161,7 +162,8 @@ namespace Drakepg
             PaperLight.Press(at, -1.4f - .4f * size, 90 + 45 * size, .45f + .12f * size);
             PaperLight.Ripple(at, .8f + .7f * size, 240 + 90 * size, 40 + 30 * size, .5f + .2f * size, 30);
             Glow(at, Light(kind), .8f + .25f * size, 220 + 120 * size, .4f + .12f * size, 80);
-            if (size > 2) Raise(PaperShape.Wave, at.x, at.y + 4, 90 + 75 * size, Ream(kind), .30f + .05f * size, MaskClimbScreen.CutOrder + 1, 4 + size, more: new Vector4(.24f, 0), up: 0, down: 0, flat: Low);
+            // (Where they stand in the middle the deck shows how far it goes: Sweeps.)
+            if (size > 2 && !(Around && at == Heart)) Raise(PaperShape.Wave, at.x, at.y + 4, 90 + 75 * size, Ream(kind), .30f + .05f * size, MaskClimbScreen.CutOrder + 1, 4 + size, more: new Vector4(.24f, 0), up: 0, down: 0, flat: Low);
         }
 
         /// <summary>A puff of the road's dust where a foot or a body comes down.</summary>
@@ -190,6 +192,7 @@ namespace Drakepg
         /// <summary>A hero's skill happens. `off`: px from the one in front to the nearest of them.</summary>
         public void Act(RoadHero h, int size, float off)
         {
+            if (Around) Sweeps(h, size, off);
             Picked(h, size);
             var at = new Vector2((float)(h.Of.X + h.Of.Wide), RoadStage.Floor);
             if (h.Of.Kind == Ram || h.Of.Kind == Thorn || h.Of.Kind == Frost)
@@ -336,6 +339,7 @@ namespace Drakepg
             if (look != RoadLook.FireBall) return;
             // One: a burst. Two: a bigger one with flames round it. Three: two bursts, a ring of high flames, a wave along the road.
             float hole = size == 1 ? 60 : size == 2 ? 104 : 190, wide = size == 1 ? 96 : size == 2 ? 158 : 262, high = 66 + 30 * size, life = .3f + .1f * size;
+            Sweeps(Fire, at, RoadFight.Covers(look, size));
             Lay(PaperShape.Scorch, at, hole, Burnt, .5f + .28f * size, up: .12f, down: .5f);
             Boom(at.x, at.y - 34 - 20 * size, wide, life, Over, 8 + 2 * size);
             if (size == 3) Boom(at.x + 30, at.y - 150, 150, .46f, Over + 1, 9, .06f);
@@ -352,18 +356,25 @@ namespace Drakepg
             GameRoot.I.Kick(1 + size, size == 3 ? 11 : 3 * size);
         }
 
-        /// <summary>One of them is out: it goes up in scraps, a big one shakes the picture.</summary>
-        public void Fell(RoadFoe f, int size)
+        /// <summary>One of them is out: it goes up in scraps, a big one shakes the picture. `by`: whose block it was (the mask's number); what flies then is in his colour.</summary>
+        public void Fell(RoadFoe f, int size, int by = -1)
         {
             bool boss = f.Of.Of.Boss, small = f.Of.Of.Tall < 100;
             // Lumps of its own colour and a puff, no cloud of snippets.
-            Shed(f.Feet.x, f.Heart.y, boss ? 18 : small ? size > 0 ? 2 : 1 : 6, 300 + 60 * Mathf.Min(3, size), 640 + 60 * Mathf.Min(3, size), Skins[Mathf.Clamp(f.Of.Kind, 0, Skins.Length - 1)], Form.Lump, boss ? 1.9f : small ? .9f : 1.3f,
+            var lumps = size > 0 && by >= 0 && by < Dyed.Length && !boss ? Dyed[by] : Skins[Mathf.Clamp(f.Of.Kind, 0, Skins.Length - 1)];
+            Shed(f.Feet.x, f.Heart.y, boss ? 18 : small ? 1 : 5, 300 + 60 * Mathf.Min(3, size), 640 + 60 * Mathf.Min(3, size), lumps, Form.Lump, boss ? 1.9f : small ? .9f : 1.3f,
                 Mathf.Max(0, f.Feet.y - f.Heart.y - 60));
             if (small) Raise(PaperShape.Puff, f.Feet.x, f.Feet.y - 14, 34, dustInk, .30f, Design.Depth(f.Feet.y) + 2);
             Sfx.Once(small ? "paper_crush" : "crinkle", Random.Range(.9f, 1.1f), .04f);
             if (boss) Shock(f.Feet, Fire, 3);
             else if (!small) { GameRoot.I.Kick(4, 5); Dust(f.Feet.x, f.Feet.y, 6); }
         }
+        // Each hero's colour and a darker one of it, by the mask's number (RoadHue).
+        static readonly long[][] Dyed =
+        {
+            new long[] { 0x5ab4ff, 0x2f78c4 }, new long[] { 0xffb52e, 0xd0701c }, new long[] { 0xd9bfff, 0x9678c8 }, new long[] { 0xa4f060, 0x5c9c30 }, new long[] { 0xfff08c, 0xc8a83c }, new long[] { 0x7fecf5, 0x3c9cb8 },
+            new long[] { 0xfff3dc, 0xb8a68c }, new long[] { 0x9ff0d6, 0x4ca48c }, new long[] { 0xff6a48, 0xb03824 }, new long[] { 0xcfe3fa, 0x7c94b4 }, new long[] { 0xff74d0, 0xb8307c }
+        };
         // Each monster's own two colours (RoadKits.Foes, in that order).
         static readonly long[][] Skins =
         {

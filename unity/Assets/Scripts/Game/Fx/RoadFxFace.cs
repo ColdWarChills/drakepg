@@ -199,8 +199,8 @@ namespace Drakepg
                 Shed(at.x, at.y, 1, 90, 260, PasteBits, Form.Lump, .6f);
                 Sfx.Once("paper_light", Random.Range(.95f, 1.15f), .07f);
             }
-            // Whoever flies out of the heap leaves a star there; what the poster does to its wearer is seen on him.
-            else if (f.Thrown) Star(at, Over - 30, 34);
+            // Whoever flies out of the heap leaves a star there, in the colour of whose joke that was; what the poster does to its wearer is seen on him.
+            else if (f.Thrown) Star(at, Over - 30, 34, PinkInk);
         }
 
         // --- The poster ---
@@ -222,6 +222,7 @@ namespace Drakepg
             var at = f.FacePlace;
             float wide = f.FaceWide(size);
             int big = Mathf.Min(size, 3);
+            Sweeps(Hyena, f.Feet, RoadFight.Covers(RoadLook.Face, size));
             Raise(PaperShape.Pow, at.x, at.y, wide * .95f, PasteInk, .17f, Over - 12, 9, Random.Range(0, 40f), more: new Vector4(.45f, .42f), up: .03f, down: 0);
             Shed(at.x, at.y, 1 + big, 200, 380, PasteBits, Form.Lump, .8f, Mathf.Max(0, f.Feet.y - at.y - 50));
             Sfx.Once("slap", (f.Of.Of.Boss ? .8f : 1.18f - .1f * big) * Random.Range(.97f, 1.03f), .03f);
@@ -405,7 +406,7 @@ namespace Drakepg
             Sfx.Play("bonk", Random.Range(.88f, 1.2f));
         }
 
-        void Star(Vector2 at, int order, float size) => Raise(PaperShape.Pow, at.x, at.y, size, Gleam, .19f, order, 5, Random.Range(0, 72f), more: new Vector4(0, .5f), up: .03f, down: .07f, line: 3);
+        void Star(Vector2 at, int order, float size, Color[] inks = null) => Raise(PaperShape.Pow, at.x, at.y, size, inks ?? Gleam, .19f, order, 5, Random.Range(0, 72f), more: new Vector4(0, .5f), up: .03f, down: .07f, line: 3);
 
         readonly Dictionary<int, float> dusted = new Dictionary<int, float>();
 
@@ -514,6 +515,8 @@ namespace Drakepg
             if (Drawn("road_box") is Sprite art) b.Case = Put(art, b.Order);
             boxes[id] = b;
             Shows(b, 0);
+            // From so far off he calls them.
+            Sweeps(Hyena, b.Foot, RoadFight.Covers(RoadLook.Box, size), .6f);
             Dust(b.Foot.x + 60 * b.Big, b.Foot.y + 4, 3 + size);
             Dust(b.Foot.x - 90 * b.Big, b.Foot.y + 4, 2 + size);
             PaperLight.Press(b.Foot, -1.6f, 120, .4f);

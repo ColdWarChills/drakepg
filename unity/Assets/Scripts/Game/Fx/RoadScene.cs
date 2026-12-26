@@ -14,7 +14,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadScene
     {
-        const int Stone = 6;
+        const int Thorn = 3, Frost = 5, Stone = 6, Hyena = 10;
         public readonly RoadFight Fight;
         public readonly RoadStage Stage;
         public readonly RoadFx Fx;
@@ -148,7 +148,15 @@ namespace Drakepg
         public void Draw(float dt, int seat, float lead)
         {
             Profiler.BeginSample("road heroes");
-            foreach (var h in Heroes) h.Step(dt, h.Of.Seat == seat);
+            // What one hero's joined blocks do for all three is seen round all three, as long as it lasts: Thorn's sap, Frost's skin (the talents of level 7).
+            int lends = Fight.Sap > .15 ? Thorn : Fight.Skin > .15 ? Frost : -1, aims = -1;
+            foreach (var h in Heroes)
+            {
+                h.Fine = 1 / Stage.Zoom;
+                h.Lent(h.Of.Down ? -1 : lends, dt);
+                h.Step(dt, h.Of.Seat == seat);
+                if (h.Of.Seat == seat) aims = h.Of.Kind;
+            }
             Profiler.EndSample();
             Profiler.BeginSample("road stage");
             if (Fight.Boss != null) Stage.Giant((float)Fight.Boss.X, lead, !Fight.Boss.Walking && Fight.Boss.Ice <= 0);
@@ -167,6 +175,7 @@ namespace Drakepg
                     built = true;
                 }
                 f.Lit = Aimed.Contains(f.Of.Id);
+                if (f.Lit) f.LitBy = aims;
                 if (f.Of.Helps != 0 && !f.Helping) f.Goes(FoeOf(f.Of.Helps));
                 f.Step(dt, Seen(f, 260));
             }
@@ -176,9 +185,38 @@ namespace Drakepg
             Fx.Step(dt, Heroes);
             Profiler.EndSample();
             Profiler.BeginSample("road numbers");
-            Numbers?.Step(dt, Stage);
+            if (Numbers != null)
+            {
+                Clears();
+                Numbers.Step(dt, Stage);
+            }
             if (hud != null) StepBars(dt);
             Profiler.EndSample();
+        }
+
+        /// <summary>The numbers are as big as what they say is against a blow of theirs, and keep clear of the heads of those who stand together.</summary>
+        void Clears()
+        {
+            float left = float.MaxValue, right = float.MinValue, top = float.MaxValue, foot = float.MinValue;
+            foreach (var h in Heroes)
+            {
+                // (Ram out on the road is not where they stand.)
+                if (h.Of.Down || Math.Abs(h.Of.Out) > 30) continue;
+                left = Mathf.Min(left, h.At.x - 46);
+                right = Mathf.Max(right, h.At.x + 46);
+                top = Mathf.Min(top, h.At.y - h.Side * .5f);
+                foot = Mathf.Max(foot, h.At.y + h.Side * .1f);
+            }
+            Numbers.Faces = right > left ? Rect.MinMaxRect(left, top, right, foot) : default;
+            double blow = 0;
+            foreach (var u in Fight.Heroes) blow += u.Might;
+            if (Fight.Heroes.Count > 0) Numbers.Blow = blow / Fight.Heroes.Count;
+        }
+
+        /// <summary>What a hero put on the road a while ago goes off now: one sees round him that it was his.</summary>
+        void Answers(int kind)
+        {
+            foreach (var h in Heroes) if (h.Of.Kind == kind && !h.Of.Down) h.Answers();
         }
 
         // What a heavy blow took from a hero, while it is still on its way to him.
@@ -233,7 +271,13 @@ namespace Drakepg
             switch (e.Cue)
             {
                 case RoadCue.Blow: if (hero != null) Fx.Blow(hero, Fight.Around ? Stands(FoeOf((int)e.Amount)) : Near((float)e.X)); else if (foe != null) Fx.Claw(foe, (float)e.X); break;
-                case RoadCue.Act: if (hero != null) { hero.Skill(e.Size); Fx.Act(hero, e.Size, (float)e.Amount); } break;
+                case RoadCue.Act:
+                    if (hero == null) break;
+                    foreach (var h in Heroes) if (h != hero) h.Yields();
+                    hero.Skill(e.Size);
+                    Numbers?.Pressed(hero.Of.Kind);
+                    Fx.Act(hero, e.Size, (float)e.Amount);
+                    break;
                 case RoadCue.Hurt:
                     if (hero != null)
                     {
@@ -244,10 +288,10 @@ namespace Drakepg
                     }
                     else if (foe != null && foe.Made)
                     {
-                        foe.Struck(e.Amount, e.Size);
+                        foe.Struck(e.Amount, e.Size, by);
                         Fx.Hit(foe, e);
-                        // Of the small ones only those that still stand: where a crowd dies one sees it die, not numbers.
-                        if (e.By >= 0 && !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
+                        // A block's number counts everybody it hit. What they strike by themselves is written on those that still stand: whoever falls is seen to fall.
+                        if (e.By >= 0 && (e.Size > 0 || !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
                     }
                     break;
                 case RoadCue.Land: Fx.Land(e.Look, e.X, e.Z, e.Size); break;
@@ -281,8 +325,8 @@ namespace Drakepg
                         if (foe.Stuck) { foe.FlyOff(e.Size >= 3); Fx.Fell(foe, 0); break; }
                         if (foe.Inside) { foe.BlowOut(new Vector2((float)e.X, RoadStage.Floor - 90)); Fx.Fell(foe, 0); break; }
                         // Out of the heap: it is in pieces where it comes down (RoadFoeFace.cs).
-                        if (foe.Thrown) { Fx.Unstick(foe); foe.TumblesOff(0); break; }
-                        Fx.Fell(foe, e.Size);
+                        if (foe.Thrown) { Fx.Unstick(foe); foe.TumblesOff(0, by); break; }
+                        Fx.Fell(foe, e.Size, by);
                         Fx.Unstick(foe);
                         // Ram's second card: it flies into the big one, and that is its end.
                         var into = FoeOf(Fx.Into(e.Who));
@@ -309,7 +353,7 @@ namespace Drakepg
                     Fx.Boxed(e.Who, e.X, e.Z, (float)e.Amount, e.Size);
                     Laughs(e.By, e.Size, (float)e.Amount);
                     break;
-                case RoadCue.Sprung: Fx.Sprung(e.Who, e.X, e.Z, e.Size); break;
+                case RoadCue.Sprung: Fx.Sprung(e.Who, e.X, e.Z, e.Size); Answers(Hyena); break;
                 // The cards of the third level (RoadFxPicks.cs).
                 case RoadCue.Back: Comes(e.Who); break;
                 case RoadCue.Rolls: Fx.Rolls(); break;
@@ -464,8 +508,9 @@ namespace Drakepg
                 f.Sign = 52;
                 if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = spareTags.Count > 0 ? spareTags.Pop() : Tag();
                 var at = Stage.Hud(f.Crown.x, f.Crown.y - 14);
-                // (Not over its head while something happens to its helmet.)
-                if (at.x <= -60 || at.x >= 1340 || u.Wrong > 0 || Beside(at.x)) { Hide(t); continue; }
+                // (Not over its head while something happens to its helmet; and never before one of the three.)
+                var plate = new Rect(f.Crown.x - 110, f.Crown.y - 74, 220, 60);
+                if (at.x <= -60 || at.x >= 1340 || u.Wrong > 0 || Beside(at.x) || Numbers != null && Numbers.Faces.Overlaps(plate)) { Hide(t); f.Sign = 0; continue; }
                 told.Add(at.x);
                 t.style.opacity = 1;
                 t.style.translate = new Translate(at.x - 180, at.y - 40);

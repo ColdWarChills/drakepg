@@ -24,6 +24,7 @@ namespace Drakepg
             Unface(true);
             White(false);
             Tint(Color.white);
+            Stains(by, size);
             if (Of.Of.Boss) GoOver();
             else if (bursting) Pop();
             // Under the raccoons' coat (RoadFoeCoat.cs).
@@ -44,6 +45,9 @@ namespace Drakepg
             else if (by == Stone || by == Ram || small) Fling(by == Stone || by == Ram ? 1 + .25f * Mathf.Min(3, size) : .8f);
             else GoOver();
         }
+
+        /// <summary>Whom a block has felled keeps some of that hero's colour as it goes: a crowd that flies off says whose block that was. (Fire's burn in it as it is.)</summary>
+        void Stains(int by, int size) => Hue(RoadHue.Of(by), by < 0 || size <= 0 ? 0 : by == Fire ? .28f : small ? .55f : .42f);
 
         // What every end needs: the picture's middle in its own units, px a unit, how tall it is.
         Vector4 Mid(SpriteRenderer body, out float unit)
@@ -347,6 +351,7 @@ namespace Drakepg
                 h.Speed.x *= Aside;
                 h.Spin *= Side;
                 Going(h.R, h.At.x, floor, h.Kind, 0, seed, line, mid);
+                if (size > 0) Hue(h.R, RoadHue.Of(Bow), .5f);
                 // Cut while it swam: what was under the water stays unseen there.
                 if (cut) Cuts(h.R, new Vector4(1, this.line, 0, 0));
                 h.R.enabled = true;
@@ -400,8 +405,9 @@ namespace Drakepg
             });
         }
 
-        /// <summary>Knocked out of the picture: up and away, over and over, some of them right past the eye. `wait`: so many seconds it still stands there.</summary>
-        void Fling(float hard, Vector2? way = null, float past = .5f, float wait = 0)
+        /// <summary>Knocked out of the picture: up and away, over and over, one in five right past the eye (more of them hid what the next block did). `wait`: so many seconds it still
+        /// stands there.</summary>
+        void Fling(float hard, Vector2? way = null, float past = .2f, float wait = 0)
         {
             var body = Fig.Body;
             if (fx.Flung > MostFlung || body == null) { Drop(); return; }
@@ -413,7 +419,8 @@ namespace Drakepg
             pivot.position = Design.World(at.x, at.y);
             Fig.ArtRoot.SetParent(pivot, true);
             var start = pivot.localScale;
-            bool near = Random.value < past;
+            // (Where they stand in the middle there is a crowd on every side: nobody flies past the eye there.)
+            bool near = Random.value < past && !Of.InRing;
             body.sortingOrder = near ? RoadHero.Top + 60 : Design.Depth(floor) - 200;
             var speed = (way ?? new Vector2(Random.Range(240f, 640f) * Aside, -Random.Range(560f, 940f))) * hard;
             float spin = -Random.Range(300f, 760f) * Side, flip = Random.Range(8f, 15f), phase = Random.Range(-.5f, .5f), life = Random.Range(.85f, 1.1f), last = 0, angle = 0, there = 1;
@@ -436,7 +443,7 @@ namespace Drakepg
                 // Whoever is still in the picture at the end shrinks away.
                 if (lands && speed.y > 0 && at.y > Lowest(at.x)) { lands = false; Plunges(at.x); there = .99f; }
                 if (there < 1) there = Mathf.Max(0, there - dt * 14);
-                float over = Mathf.Cos(phase + u * life * flip), size = Mathf.Lerp(1, near ? 1.7f : .6f, u) * (1 - Smooth(.86f, 1, u)) * there;
+                float over = Mathf.Cos(phase + u * life * flip), size = Mathf.Lerp(1, near ? 1.5f : .6f, u) * (1 - Smooth(.86f, 1, u)) * there;
                 pivot.position = Design.World(at.x, at.y);
                 pivot.localRotation = Quaternion.Euler(0, 0, angle);
                 pivot.localScale = new Vector3(start.x * size * (Mathf.Abs(over) < .12f ? .12f : over), start.y * size, 1);

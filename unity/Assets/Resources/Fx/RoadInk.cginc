@@ -495,6 +495,23 @@ void Torn(float2 q)
     Lay(_Ink[2].rgb, d - COUNT * OPEN * 0.36);
 }
 
+// How far a press reaches where they are attacked from all sides, flat on the deck and under everybody's feet: one sees through it, only its outer edge is strong. SIZE: how far
+// from its middle; _More.x: half the angle it takes up (over 3.1: all around), _More.y: where it begins, _More.z: half as wide as a lane (0: a ring or a part of one), _More.w: past
+// this from the middle there is nothing of it (0: everywhere). Its front runs out in a moment, then all of it goes at once.
+void Reach(float2 q)
+{
+    float run = saturate(AGE / 0.17), front = lerp(_More.y, SIZE, 1.0 - (1.0 - run) * (1.0 - run)), go = 1.0 - smoothstep(0.50, 1.0, U), r = length(q);
+    float far = _More.z > 0.5 ? front - q.x : front - r, side = 1000.0;
+    if (_More.z > 0.5) side = _More.z - abs(q.y);
+    else if (_More.x < 3.1) side = q.x * sin(_More.x) - abs(q.y) * cos(_More.x);
+    if (_More.w > 0.5) far = min(far, _More.w - r);
+    float from = _More.z > 0.5 ? q.x - _More.y : r - _More.y, d = min(far, side), inside = min(far - 11.0, side - 6.0);
+    float soft = clamp(fwidth(d) * 0.8, PX * 0.7, PX * 2.4), begins = saturate(0.5 + from / soft) * go;
+    float line_ = saturate(0.5 + (d + LINE) / soft), all = saturate(0.5 + d / soft), fill = saturate(0.5 + inside / soft);
+    C = float4(_Ink[0].rgb, 1.0) * (line_ - all) * 0.8 + float4(_Ink[2].rgb, 1.0) * ((all - fill) * 0.95 + fill * 0.24);
+    C *= begins;
+}
+
 void Solid(float2 q)
 {
     if (SHAPE < 40.5) Spikes(q);
@@ -513,7 +530,8 @@ void Solid(float2 q)
     else if (SHAPE < 53.5) Scorch(q);
     else if (SHAPE < 54.5) Patch(q);
     else if (SHAPE < 55.5) Torn(q);
-    else Gale(q);
+    else if (SHAPE < 56.5) Gale(q);
+    else Reach(q);
 }
 
 #else

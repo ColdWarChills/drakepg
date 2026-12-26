@@ -64,6 +64,7 @@ namespace Drakepg
         {
             if (Around)
             {
+                Swath(Stone, Heart, (float)(RoadFight.Hold + RoadFight.Shoves(fight.WallSize)), .45f, 0, new Vector4(4, (float)RoadFight.Hold - 24, 0, 0));
                 for (int i = 0; i < 6; i++)
                 {
                     var at = Out(WallOut, (i + .5) * System.Math.PI / 3);

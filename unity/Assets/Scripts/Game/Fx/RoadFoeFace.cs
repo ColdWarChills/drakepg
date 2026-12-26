@@ -256,7 +256,7 @@ namespace Drakepg
         public bool Thrown => Time.frameCount - thrownAt <= 1;
 
         /// <summary>That was its end: up out of the heap in a high arc, over and over, one to this side, one to that, and where it comes down it is in pieces.</summary>
-        public void TumblesOff(int size)
+        public void TumblesOff(int size, int by)
         {
             if (!Made) return;
             var body = Fig.Body;
@@ -264,7 +264,8 @@ namespace Drakepg
             Unface(true);
             White(false);
             Tint(Color.white);
-            if (fx.Flung > MostFlung || body == null) { fx.Fell(this, size); Drop(); return; }
+            Stains(by, 1);
+            if (fx.Flung > MostFlung || body == null) { fx.Fell(this, size, by); Drop(); return; }
             fx.Flung++;
             Wet(false);
             float floor = Feet.y, tall = Tall, side = thrownAs % 2 == 0 ? 1 : -1;
@@ -299,7 +300,7 @@ namespace Drakepg
                     Lift = sunk = 0;
                     Feet = to;
                     if (ring) Plunges(to.x); else fx.Dust(to.x, to.y, small ? 2 : 5);
-                    fx.Fell(this, size);
+                    fx.Fell(this, size, by);
                 }
                 Drop();
                 Give(pivot, world);

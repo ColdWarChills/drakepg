@@ -1,0 +1,22 @@
+using UnityEngine;
+
+namespace Drakepg
+{
+    /// <summary>
+    /// One colour for each hero of the road (2026-12-26, the designer's "better feedback on what I'm doing"): his numbers, the band round him when his block is pressed, whom
+    /// that block hits and how far it reaches are in it, and nothing else of a fight is. So one sees who did what while a crowd stands all over it. Purple is the crowd's own,
+    /// gold the closing ring's, deep red what the heroes lose, green what they get back. Any two of them can be told apart (measured; the nearest are Frost and Stone, and for
+    /// eyes that mix up red and green Fire and Thorn). The old climb keeps its own lights (MaskClimbScreen.Light).
+    /// </summary>
+    internal static class RoadHue
+    {
+        // By the mask's number: Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena.
+        static readonly Color[] Hues =
+        {
+            Design.Hex(0x5ab4ff), Design.Hex(0xffb52e), Design.Hex(0xd9bfff), Design.Hex(0xa4f060), Design.Hex(0xfff08c), Design.Hex(0x7fecf5),
+            Design.Hex(0xfff3dc), Design.Hex(0x9ff0d6), Design.Hex(0xff6a48), Design.Hex(0xcfe3fa), Design.Hex(0xff74d0)
+        };
+
+        public static Color Of(int kind) => kind >= 0 && kind < Hues.Length ? Hues[kind] : Color.white;
+    }
+}

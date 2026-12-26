@@ -42,7 +42,7 @@ namespace Drakepg
             bool fat = full != null && swell >= FullFrom;
             if (full != null && fat != (Fig == full))
             {
-                White(false);
+                Bared();
                 Fig.gameObject.SetActive(false);
                 Fig = fat ? full : thin;
                 round = Fig.Shadow;
@@ -102,7 +102,7 @@ namespace Drakepg
         /// <summary>On the tongue it comes along head over heels, and is small as the mouth shuts on it.</summary>
         void StepEaten(float dt)
         {
-            if (!Inside) { White(false); Tint(Color.white); }
+            if (!Inside) { White(false); Tint(Color.white); Hue(Color.white, 0); }
             Inside = true;
             if (!fx.OnTongue(Of, out var at, out float u)) { Seen(false); return; }
             float size = 1 - .5f * Smooth(.5f, 1, u), floor = RoadStage.Y(Of.Lane), own = -250 * Smooth(0, 1, u);
