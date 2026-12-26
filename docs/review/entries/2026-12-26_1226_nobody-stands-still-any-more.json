@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-26_1226_nobody-stands-still-any-more",
+  "at": "2026-12-26T12:26:28",
+  "job": "this guy stuck",
+  "kind": "skills",
+  "title": "Nobody stands still any more",
+  "line": "Only one big one may strike at a time, and the two beside Stone took every turn. Now whoever has waited longest is next, and a waiting one creeps closer. It was not only fight 8.\n\nAlso new: the board after a fight tells you when a new hero can join.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2026-12-26_1226_nobody-stands-still-any-more/creeps.jpg",
+      "label": "Fight 8: the one from the left gets its turn"
+    },
+    {
+      "src": "2026-12-26_1226_nobody-stands-still-any-more/end.jpg",
+      "label": "New hero, told after a fight"
+    }
+  ]
+}
