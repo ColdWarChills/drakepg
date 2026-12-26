@@ -141,6 +141,12 @@ namespace Drakepg.Rules
         internal double way, run;
         /// <summary>It is still far off and runs (RoadFight.Yonder).</summary>
         public bool Hurries;
+        /// <summary>It has not charged yet and it is not its turn (RoadFight.ItsTurn): until then it comes creeping nearer, `crept` px so far.</summary>
+        public bool Creeps;
+        internal double crept;
+        /// <summary>Since when it has wanted to draw back (under 0: it does not), and in which tick it last asked whether it may.</summary>
+        internal double wants = -1;
+        internal int asked = -9;
         /// <summary>Ram: how far he is out before his place, px (RoadFight.StepCharge).</summary>
         public double Out;
         internal double outFrom, outTo, outHits, outMost;
@@ -256,8 +262,9 @@ namespace Drakepg.Rules
         /// <summary>They come from here, beyond the edge of the picture also when he has moved it farther off. A monster farther off than Yonder
         /// runs so much faster, and as much farther apart: they are there no later than from the edge of the near picture, and as close together.</summary>
         const double Edge = 1700, Yonder = 640, Hurry = 2.4;
-        /// <summary>From here on a charging one draws back: the way it runs while its ring closes.</summary>
-        const double Charges = 1100;
+        /// <summary>From here on a charging one draws back: the way it runs while its ring closes. Until it is its turn it creeps nearer, so many times as fast as it
+        /// walks: nobody stands still out there.</summary>
+        const double Charges = 1100, Creep = .4;
         public const int Places = 9;
         /// <summary>A round block's skill, where the others say 1, 2 and 3.</summary>
         public const int Round = 4;
@@ -373,6 +380,7 @@ namespace Drakepg.Rules
         int ids = 1, wallSeat;
         // `wall`: the wall's own seconds; past them it only still stands for the blow of `waits`. `ring`: when the next ring may begin.
         double wave = .25, last = -9, help, ring, wall;
+        int ticks;
         RoadUnit waits;
         // How many stood there as the last wave had come; paper of the small ones that is not a whole scrap yet.
         int came;
@@ -653,6 +661,7 @@ namespace Drakepg.Rules
         void Tick(double dt)
         {
             Time += dt;
+            ticks++;
             wall = Math.Max(0, wall - dt);
             if (waits != null && waits != Closing) waits = null;
             Wall = wall > 0 ? wall : waits != null ? .001 : 0;
@@ -1205,7 +1214,7 @@ namespace Drakepg.Rules
 
         void StepFoe(RoadUnit f, double dt)
         {
-            f.Walking = false;
+            f.Walking = f.Creeps = false;
             if (f.Down) return;
             if (f.Topples > 0) return;
             if (f.Rolls > 0) { Roll(f, dt); return; }
@@ -1267,29 +1276,35 @@ namespace Drakepg.Rules
                 if (o != f && !o.Down && o.Air <= 0 && o.Rolls <= 0 && big == o.Of.HeavyEvery > 0 && (o.X - o.Wide < f.X - f.Wide || o.X - o.Wide == f.X - f.Wide && o.Id < f.Id)) before++;
             if (f.Of.Charge > 0 && f.way == 0 && gap < (Around ? RingCharges : Charges))
             {
-                // It has not charged yet: from where it comes into the picture, as soon as no other ring closes. Until then it waits there.
-                if (!Free) return;
-                f.way = Math.Max(1, gap - f.Of.Reach - Hidden(f.Turn));
-                // They stand before it already: it draws back where it is. From not far it comes slower: a ring always takes long enough to be answered.
-                if (gap < HeavyFar) { Rear(f, f.Of.HeavyWind); return; }
-                double seconds = Math.Max(Shortest, f.way / f.Of.Charge);
-                f.run = f.way / seconds;
-                Rear(f, seconds);
-                f.Rams = true;
-                return;
+                // It has not charged yet: from where it comes into the picture, as soon as it is its turn. Until then it creeps nearer, and once it is near it walks up
+                // to the others.
+                if (ItsTurn(f))
+                {
+                    f.way = Math.Max(1, gap - f.Of.Reach - Hidden(f.Turn));
+                    // They stand before it already: it draws back where it is. From not far it comes slower: a ring always takes long enough to be answered, and never
+                    // less long because it has crept nearer meanwhile.
+                    if (gap < HeavyFar) { Rear(f, f.Of.HeavyWind); return; }
+                    double seconds = Math.Max(Shortest, (f.way + f.crept) / f.Of.Charge);
+                    f.run = f.way / seconds;
+                    Rear(f, seconds);
+                    f.Rams = true;
+                    return;
+                }
+                f.Creeps = gap > HeavyFar;
             }
             double stop = Around ? Nears(f, big, dt, out before) : Keeps(big) + f.Of.Reach + Math.Min(before, 15) * (big ? 90 : Rank);
             if (gap > stop)
             {
-                f.Hurries = gap > (Around ? RingYonder : Yonder);
-                double step = Math.Min(gap - stop, f.Of.Speed * f.Fast * (f.Hurries ? Hurry : 1) * Slow(f) * dt);
+                f.Hurries = !f.Creeps && gap > (Around ? RingYonder : Yonder);
+                double step = Math.Min(gap - stop, Feet(f) * Slow(f) * dt);
                 f.X -= step;
                 f.Walked += step;
+                if (f.Creeps) f.crept += step;
                 f.Walking = step > 1e-6;
             }
             // Two big ones never stand in each other: the later one makes room.
             else if (big && before > 0 && stop - gap > 14) f.X += Math.Min(stop - gap, f.Of.Speed * .6 * dt);
-            if (big && f.HeavyIn <= 0 && gap < HeavyFar && Free && !Eats(f)) { Rear(f, f.Of.HeavyWind); return; }
+            if (big && f.HeavyIn <= 0 && gap < HeavyFar && !Eats(f) && ItsTurn(f)) { Rear(f, f.Of.HeavyWind); return; }
             // (On the heroes' page they bite only to show what comes of it.)
             if (gap - stop > 14 || before >= Biters || f.Cool > 0 || f.Might <= 0 || Yard && (Skin <= 0 || !f.Of.Small)) return;
             Begin(f, RoadAct.Blow, f.Of.Wind, .3);
@@ -1298,6 +1313,21 @@ namespace Drakepg.Rules
 
         /// <summary>No ring closes, and the last one has been over for a while: the next may begin.</summary>
         bool Free => Closing == null && Time >= ring;
+
+        /// <summary>It wants to draw back now. May it? As soon as the next ring may begin, and whoever has waited longest first. (Without that the two who stood before the
+        /// three took every turn between them, and a third one far off never got his: the designer's "This guy stuck for some reason", 2026-12-26.)</summary>
+        bool ItsTurn(RoadUnit f)
+        {
+            f.asked = ticks;
+            if (f.wants < 0) f.wants = Time;
+            if (!Free) return false;
+            // (Who asked in this tick or the last one: whoever is frozen or in the air by now holds nobody up.)
+            foreach (var o in Foes) if (o != f && !o.Down && o.asked >= ticks - 1 && o.wants < f.wants) return false;
+            return true;
+        }
+
+        /// <summary>px a second it goes on its own feet now.</summary>
+        static double Feet(RoadUnit f) => f.Of.Speed * f.Fast * (f.Hurries ? Hurry : f.Creeps ? Creep : 1);
 
         /// <summary>Its own small blow, at the one in front. The wall throws it back.</summary>
         void Bite(RoadUnit f, RoadUnit t, double gap)
@@ -1324,6 +1354,7 @@ namespace Drakepg.Rules
         void Rear(RoadUnit f, double seconds)
         {
             f.HeavyIn = f.Of.HeavyEvery;
+            f.wants = -1;
             f.Cool = seconds + 1.2;
             Begin(f, RoadAct.Blow, seconds, f.Of.Boss ? .55 : .4);
             f.Big = true;
@@ -1533,7 +1564,7 @@ namespace Drakepg.Rules
         // --- What flies ---
 
         /// <summary>Where it will be then: as far as it is still pushed until then (Slide), and as far as it walks.</summary>
-        static double Lead(RoadUnit t, double seconds) => t.hook != null || t.line != null ? Ends(t, seconds) : t.X + t.Shove * (1 - Math.Exp(-seconds * (t.Air > 0 ? 4.5 : 9))) - (t.Air <= 0 && t.Walking ? (t.Rams ? t.run : t.Of.Speed * t.Fast * (t.Hurries ? Hurry : 1)) * seconds : 0);
+        static double Lead(RoadUnit t, double seconds) => t.hook != null || t.line != null ? Ends(t, seconds) : t.X + t.Shove * (1 - Math.Exp(-seconds * (t.Air > 0 ? 4.5 : 9))) - (t.Air <= 0 && t.Walking ? (t.Rams ? t.run : Feet(t)) * seconds : 0);
 
         RoadShot Lob(RoadUnit h, RoadLook look, int size, (double x, double z) to, double seconds, double high, double power, double radius)
         {
@@ -1583,7 +1614,8 @@ namespace Drakepg.Rules
                     s.Y1 = s.aim.High + s.aim.Of.Tall * .42;
                 }
                 s.T += dt;
-                double u = Math.Min(1, s.T / s.Time);
+                // (Fifteen steps of a sixtieth add up to a hair less than a quarter of a second: it lands with the fifteenth all the same, as the preview reckons.)
+                double u = s.T >= s.Time - 1e-9 ? 1 : s.T / s.Time;
                 s.X = s.X0 + (s.X1 - s.X0) * u;
                 s.Z = s.Z0 + (s.Z1 - s.Z0) * u;
                 s.Y = s.Y0 * (1 - u) + s.Y1 * u + s.High * 4 * u * (1 - u);

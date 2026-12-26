@@ -499,6 +499,76 @@ namespace Drakepg.Tests
             }
         }
 
+        /// <summary>So long each big one stood still at most while it was still far off, seconds; `rears`: how often each drew back.</summary>
+        static double Stills(RoadFight f, double seconds, System.Collections.Generic.Dictionary<int, int> rears = null, bool plays = false)
+        {
+            var (at, since) = (new System.Collections.Generic.Dictionary<int, double>(), new System.Collections.Generic.Dictionary<int, double>());
+            double most = 0;
+            for (int i = 0; i < seconds * 60 && !f.Won && !f.Lost; i++)
+            {
+                f.Step(Tick);
+                foreach (var e in f.Events) if (e.Cue == RoadCue.Rear && rears != null) rears[e.Who] = (rears.TryGetValue(e.Who, out int n) ? n : 0) + 1;
+                f.Events.Clear();
+                if (plays && i % 60 == 0 && f.Row.Count > 0) f.Play(f.Row[i / 60 * 7 % f.Row.Count].Id);
+                if (f.Front == null) break;
+                double line = f.Around ? RoadFight.Start + RoadFight.Hold : Line(f);
+                foreach (var e in f.Foes)
+                {
+                    bool still = at.TryGetValue(e.Id, out double x) && System.Math.Abs(x - e.X) < 1e-6 && !e.Down && e.Of.HeavyEvery > 0 && e.Doing == RoadAct.None && e.Ice <= 0 && e.Air <= 0 && e.X - e.Wide - line > 330;
+                    if (!still) since[e.Id] = f.Time;
+                    most = System.Math.Max(most, f.Time - since[e.Id]);
+                    at[e.Id] = e.X;
+                }
+            }
+            return most;
+        }
+
+        /// <summary>Two big ones stand before the three, a third one has not charged yet: until 2026-12-26 the two took every turn between them, and he stood far off until
+        /// the end of the fight (the designer's "This guy stuck for some reason").</summary>
+        [Test]
+        public void EveryBigOneGetsItsTurnAndCreepsNearerUntilThen([Values(false, true)] bool around)
+        {
+            foreach (int kind in new[] { RoadKits.Mossling, RoadKits.Boar, RoadKits.Lurker })
+            {
+                var f = new RoadFight(stop: new RoadStop { Around = around, Waves = new[] { new[] { (kind, 3) } } }, seed: 3) { Safe = true };
+                foreach (var h in f.Heroes) h.Cool = 1e9;
+                Run(f, .3);
+                foreach (var e in f.Foes) e.Hp = e.MaxHp = 1e9;
+                double line = around ? RoadFight.Start + RoadFight.Hold : Line(f);
+                for (int i = 0; i < 2; i++) f.Foes[i].X = line + f.Foes[i].Wide + 60 + 150 * i;
+                f.Foes[2].X = line + f.Foes[2].Wide + (around ? 700 : 1090);
+                var rears = f.Foes.ToDictionary(e => e.Id, e => 0);
+                Assert.Less(Stills(f, 60, rears), .1, "kind " + kind + ": nobody stands still far off");
+                Assert.GreaterOrEqual(rears.Values.Min(), 4, "kind " + kind + ": everybody has his turn");
+                Assert.LessOrEqual(rears.Values.Max() - rears.Values.Min(), 1, "kind " + kind + ": one after the other");
+            }
+        }
+
+        /// <summary>(The Lurker may: a second long it is dizzy after its lap.)</summary>
+        [Test]
+        public void NobodyStandsStillFarOffInAnyOfTheTen([Values(0, 1, 2, 3, 4, 5, 6, 7, 8, 9)] int number)
+        {
+            var stop = RoadKits.Road[number];
+            for (int seed = 1; seed <= 4; seed++) Assert.Less(Stills(new RoadFight(stop: stop, seed: seed, steps: Enumerable.Repeat(stop.Level - 1, RoadKits.Kinds).ToArray()), 120, plays: true), 1.1, "seed " + seed);
+        }
+
+        [Test]
+        public void ItsRingClosesNoFasterForHavingCreptNearer()
+        {
+            var f = Against(null, (RoadKits.Mossling, 2));
+            f.Safe = true;
+            var (near, far) = (f.Foes[0], f.Foes[1]);
+            near.X = Line(f) + near.Wide + near.Of.Reach;
+            far.X = Line(f) + far.Wide + 1090;
+            for (int i = 0; i < 60 && f.Closing == null; i++) f.Step(Tick);
+            Assert.AreSame(near, f.Closing);
+            double from = far.X;
+            for (int i = 0; i < 600 && f.Closing != far; i++) f.Step(Tick);
+            Assert.IsTrue(f.Closing == far && far.Rams, "it charges");
+            Assert.Greater(from - far.X, 150, "it has come nearer meanwhile");
+            Assert.AreEqual((1090 - far.Of.Reach) / far.Of.Charge, far.Wind, .03, "as long as from where it came into the picture");
+        }
+
         [Test]
         public void NobodyStandsThereWithEmptyHandsWhenARingCloses()
         {
