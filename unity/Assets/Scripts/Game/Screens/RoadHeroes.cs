@@ -21,7 +21,7 @@ namespace Drakepg
         const float Near = 1.3f, FeetX = 412, FeetY = 540, Apart = 1500, Lane = .10f, VeilFoot = RoadRoster.Foot + 32;
         /// <summary>Where the view looks from him, so that he stands there (RoadStage goes ahead of that by its own Ahead).</summary>
         float Shift => (640 - FeetX) / Near - scene.Stage.Ahead;
-        const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8, Hyena = 10;
+        const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8, Hyena = 10, Hare = RoadFight.Hare;
 
         readonly RoadGains gains = RoadStore.Gains;
         internal readonly RoadFight Fight = RoadFight.ForYard();
@@ -30,6 +30,8 @@ namespace Drakepg
         RoadRoster roster;
         RoadSheet sheet;
         RoadSkillSheet skills;
+        /// <summary>Ranger's blocks beside the road, which wake the hare.</summary>
+        RoadSkillSheet.Mate mate;
         RoadPaper paper;
         RoadDock dock;
         /// <summary>"Who goes home?" or "Choose a talent", over this screen.</summary>
@@ -99,8 +101,11 @@ namespace Drakepg
             RoadCut.Part(Root, 0, 40, 1280, VeilFoot - 40, ctx => RoadCut.Fade(ctx, 1280, VeilFoot - 40, new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .64f), new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, 0)));
             var layer = RoadCut.Part(Root, 0, 0, 1280, 720);
             scene.Write(bars, layer);
+            // What their blocks are made of is made now, behind the black, as before a fight.
+            scene.Ahead(RoadFight.YardFoes, at - 3000);
             scene.Numbers.Least = RoadRoster.Foot + 38;
             Bring();
+            mate = new RoadSkillSheet.Mate(Root, RoadKits.Ranger.Kind);
             sheet = new RoadSheet(Root, gains, Pay, Team, () => Go(RoadPlace.Tree));
             skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Choice);
             roster = new RoadRoster(Root, gains, () => Ready, Choose);
@@ -161,12 +166,13 @@ namespace Drakepg
         void Choose(int kind)
         {
             if (!Ready) return;
-            if (kind == about) { Show(3, 0, false); return; }
+            if (kind == about) { Greet(); return; }
             int from = roster.PlaceOf(kind) > roster.PlaceOf(about) ? 1 : -1;
             Sfx.Play("page");
             comes = chooses = trying = -1;
             on = (0, 0);
             script = null;
+            mate.Hide();
             tries = -1;
             about = kind;
             at += from * Apart;
@@ -191,6 +197,7 @@ namespace Drakepg
         void Holds()
         {
             script = null;
+            mate.Hide();
             scene.Send(hero);
             Fight.Enter(about, Steps, Arm, Worn, at, Forked);
             Bring();
@@ -207,8 +214,8 @@ namespace Drakepg
         // --- He shows it ---
 
         /// <summary>One moment of what he shows, `At` seconds after its beginning: the big one draws back, health is taken from him, he does his block of
-        /// this size, so many come running. `Stand`: so many small ones have to stand there first.</summary>
-        struct Beat { public float At; public bool Ring, Low; public int Hurt, Cast, Come, Stand; }
+        /// this size, so many come running; so many joined blocks of Ranger's come up beside the road, and they go off. `Stand`: so many small ones have to stand there first.</summary>
+        struct Beat { public float At; public bool Ring, Low; public int Hurt, Cast, Come, Lies, Goes, Stand; }
         Beat[] script;
         int beat;
         float clock, idle;
@@ -220,8 +227,11 @@ namespace Drakepg
         static Beat Hurts(int size, float at = 0) => new Beat { At = at, Hurt = size };
         /// <summary>He is nearly down.</summary>
         static Beat Low() => new Beat { Low = true };
-        static Beat Do(int size, float at = 0) => new Beat { At = at, Cast = size };
+        static Beat Do(int size, float at = 0, int stand = 0) => new Beat { At = at, Cast = size, Stand = stand };
         static Beat Come(int many, float at) => new Beat { At = at, Come = many };
+        /// <summary>Ranger's blocks: first one sees them lie there, then they go off.</summary>
+        static Beat Lies(int size, float at, int stand = 0) => new Beat { At = at, Lies = size, Stand = stand };
+        static Beat Goes(int size, float at) => new Beat { At = at, Goes = size };
 
         /// <summary>What shows a talent of his seventh level, the first or the second.</summary>
         static Beat[] Second(int kind, int arm, bool one)
@@ -236,6 +246,8 @@ namespace Drakepg
             // third the next ones.) And with the other card there is one big one among those who beat.
             if (kind == Hyena && one) return arm == 1 ? new[] { Ring(0, 8), Do(1, .5f), Come(5, 1.35f) } : new[] { Ring(), Come(5, .02f), Do(1, .4f), Come(5, .72f) };
             if (kind == Hyena) return new[] { Do(2), Come(6, .5f) };
+            // One block of Ranger's breaks the ring while it is gold, and the hare comes down on that one's head. The two little ones leap along with three joined.
+            if (kind == Hare) return one ? new[] { Ring(0, 9), Lies(1, .15f), Goes(1, .75f) } : new[] { Do(3, 0, 9) };
             return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(5, .5f) };
         }
 
@@ -261,13 +273,21 @@ namespace Drakepg
             if (kind == Thorn) return card == 0 ? new[] { Hurts(block), Do(block, .15f) } : one ? new[] { Do(2), Come(6, .5f) } : new[] { Do(2) };
             // Three joined take the big one, less a small one: the others who stand there beat it up. Where his face jumps on to, or his box, new ones have to stand by then, not behind the right board.
             if (kind == Hyena) return card == 0 ? new[] { Do(block) } : one ? new[] { Do(1) } : arm == 1 ? new[] { Do(2), Come(8, .58f) } : new[] { Come(8, 0), Do(2, .35f) };
+            // Without a block (0): two of Ranger's wake him, that is what he is for, and so he greets. With the first card one of his own follows while his ears are still
+            // up, and by then new ones stand there; with the second some have to be left, into whom those fly who fell.
+            if (kind == Hare && card == 0) return block > 0 ? new[] { Do(block, 0, 9) } : new[] { Lies(2, 0, 9), Goes(2, .6f) };
+            if (kind == Hare) return one ? new[] { Lies(2, 0, 9), Goes(2, .6f), Come(8, .65f), Do(1, 2.15f) } : new[] { Do(2, 0, 14) };
             // The crossbow has its five in somebody with the second one; an arrow of the bow stops the big one's blow.
             if (one && arm == 1) return new[] { Do(3), Do(3, .5f) };
             return card == 0 && arm == 0 && block < RoadFight.Round ? new[] { Ring(), Do(block, .75f) } : new[] { Do(card == 0 ? block : 3) };
         }
 
+        /// <summary>He has come onto the road, or his own face is pressed.</summary>
+        void Greet() => Show(about == Hare ? 0 : 3, 0, false);
+
         void Show(int block, int card, bool again)
         {
+            mate.Hide();
             script = Script(about, Arm, block, card);
             shown = (block, card);
             loops = again;
@@ -290,6 +310,7 @@ namespace Drakepg
         {
             if (!Ready) return;
             greets = -1;
+            mate.Hide();
             Wears(0);
             // There has to be something to heal.
             if (about == Thorn && (Arm == 0 || size == RoadFight.Round) && Worn != 2) Lacks(size);
@@ -318,11 +339,16 @@ namespace Drakepg
         /// <summary>They still beat each other up, or the hyena's face or box is on its way: he does not show it again before that is over.</summary>
         bool Brawls => Fight.Brawls.Count > 0 || Fight.Shots.Exists(s => s.Look == RoadLook.Face || s.Look == RoadLook.Box);
 
+        /// <summary>So long after he has shown something the hare is woken once more: he has gone home and slept for a while by then.</summary>
+        const float Sleeps = 3.9f;
+
         void StepShow(float dt)
         {
             // The pointer was there already when no press counted yet (it opens with a card right under it): he is told only once.
             if (on != (0, 0)) Points(on.block, on.card);
-            if (greets >= 0 && (greets -= dt) < 0) Show(3, 0, false);
+            // (The hare greets again and again, as long as nothing is pointed at and no other page lies over this one.)
+            if (about == Hare && script == null && greets < 0 && on == (0, 0) && Ready) greets = Sleeps;
+            if (greets >= 0 && (greets -= dt) < 0) Greet();
             if (script == null) return;
             if (beat < 0)
             {
@@ -347,6 +373,8 @@ namespace Drakepg
                 if (b.Low) Fight.Stands.Hp = Fight.Stands.MaxHp * .3;
                 if (b.Cast > 0) { Fight.Cast(b.Cast); skills.Pops(b.Cast); }
                 if (b.Come > 0) Fight.Come(b.Come);
+                if (b.Lies > 0) mate.Lies(b.Lies);
+                if (b.Goes > 0) { mate.Goes(); Fight.Partner(b.Goes); }
             }
             if (beat < script.Length) return;
             if (!loops) { script = null; return; }
@@ -584,6 +612,7 @@ namespace Drakepg
             roster.Step(dt);
             sheet.Step(dt);
             skills.Step(dt);
+            mate.Step(dt);
             paper.Step(dt);
             dock.Step(dt);
             panel?.Step(dt);

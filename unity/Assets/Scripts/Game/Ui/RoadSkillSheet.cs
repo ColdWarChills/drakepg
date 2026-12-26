@@ -157,19 +157,94 @@ namespace Drakepg
             var drawn = RoadCut.Part(lies, 0, 0, PieceW * n, PieceH);
             drawn.style.transformOrigin = new TransformOrigin(0, 0);
             drawn.style.scale = new Scale(Vector3.one * k);
-            Blocks(drawn, n);
+            Blocks(drawn, n, kind);
             RoadKit.Mid(slot, 0, 69, SlotW, n == 1 ? "1 block" : n + " joined", 16, RoadKit.Dim);
             var row = RoadKit.Row(slot, 0, 86, SlotW, 24);
             row.Add(signs[n - 1] = RoadKit.SignIn("sword", 17));
             row.Add(numbers[n - 1] = RoadKit.In("", 20, RoadKit.Text, true, 6));
         }
 
-        void Blocks(VisualElement on, int n)
+        static void Blocks(VisualElement on, int n, int kind)
         {
             for (int i = 0; i < n; i++)
             {
                 new PaperPiece(on, i * PieceW, 0, PieceW, PieceH, kind) { Of = n, Close = true }.Set(kind, i == 0, i == n - 1, false, 1.8f);
                 new ClimbMask(on, (i + .5f) * PieceW, PieceH * .5f, 33, kind) { OnBlock = true };
+            }
+        }
+
+        // --- Another one's blocks, beside the road ---
+
+        /// <summary>One block or two joined of another hero's at the foot of the page, left of whoever stands there (2026-12-26): they come up, and a moment later they go off as a
+        /// press does in the fight (RoadRow). They wake the hare, who does nothing by himself. Both are made with the page and wait there unseen.</summary>
+        public sealed class Mate
+        {
+            /// <summary>Their middle, on the dark earth under the road: right of the left board, left of the hero's feet. How big they are beside those on the board; seconds to come up and to be
+            /// gone; px they rise as they go.</summary>
+            const float MidX = 346, MidY = 662, Big = 1.2f, UpTime = .18f, OffTime = .20f, Rise = 14;
+            readonly VisualElement[] all = new VisualElement[2];
+            int seen;
+            float t;
+            bool off, told;
+
+            /// <summary>So many joined lie there now (0: none).</summary>
+            public int Size { get; private set; }
+
+            public Mate(VisualElement parent, int kind)
+            {
+                for (int n = 1; n <= all.Length; n++)
+                {
+                    var part = all[n - 1] = RoadCut.Part(parent, MidX - PieceW * n * .5f, MidY - PieceH * .5f, PieceW * n, PieceH);
+                    part.usageHints = UsageHints.DynamicTransform;
+                    Blocks(part, n, kind);
+                    Away(part);
+                }
+            }
+
+            /// <summary>So many joined come up.</summary>
+            public void Lies(int size) => (Size, t, off) = (size, 0, false);
+            /// <summary>They are pressed.</summary>
+            public void Goes() => (t, off, told) = (0, true, false);
+            public void Hide() => Size = 0;
+
+            /// <summary>Not seen, and out of the picture. Not display None: with that they would be laid out and drawn anew each time.</summary>
+            static void Away(VisualElement part)
+            {
+                part.style.opacity = 0;
+                part.style.translate = new Translate(-2000, 0);
+            }
+
+            public void Step(float dt)
+            {
+                if (off && t >= OffTime) Size = 0;
+                if (seen > 0 && seen != Size) Away(all[seen - 1]);
+                seen = Size;
+                if (Size == 0) return;
+                t += dt;
+                float u = Mathf.Clamp01(t / (off ? OffTime : UpTime)), left = 1 - u, big, lit, up = 0;
+                if (off)
+                {
+                    // Like a block in the fight's row, only that it hardly rises: the hero's feet are right over it.
+                    if (!told)
+                    {
+                        told = true;
+                        Sfx.Once("deal", Size == 1 ? 1.12f : .95f);
+                        Sfx.Play(Size == 1 ? "whoosh" : "gust", Size == 1 ? 1.15f : 1);
+                    }
+                    big = 1 + .16f * Mathf.Sin(Mathf.PI * Mathf.Min(1, 1.3f * u)) - .3f * Mathf.Max(0, u - .77f) / .23f;
+                    lit = 1 - Mathf.Pow(u, 6);
+                    up = Rise * (1 - left * left * left);
+                }
+                else
+                {
+                    // A little too big, and back.
+                    big = 1 - .5f * left * left * (2.7f * left - 1.7f);
+                    lit = Mathf.Min(1, 3 * u);
+                }
+                var part = all[Size - 1];
+                part.style.opacity = lit;
+                part.style.translate = new Translate(0, -up);
+                part.style.scale = new Scale(Vector3.one * Big * big);
             }
         }
 
@@ -223,7 +298,7 @@ namespace Drakepg
             var small = RoadCut.Part(special, Beside, 50.5f, PieceW, PieceH);
             small.style.transformOrigin = new TransformOrigin(0, 0);
             small.style.scale = new Scale(Vector3.one * .31f);
-            Blocks(small, 1);
+            Blocks(small, 1, kind);
             RoadKit.Say(special, Beside + 19, 50, $"comes after {RoadKits.Of(kind).Calls} of his blocks", 16, RoadKit.Dim);
             if (came) RoadShape.Turn(turns, dark, bright, .1f, "equip");
         }

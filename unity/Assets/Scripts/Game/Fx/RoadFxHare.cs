@@ -260,6 +260,8 @@ namespace Drakepg
                 float squash = Mathf.Clamp(s.Give.Step(dt, 0, 44, .34f), -.15f, .35f);
                 var ground = RoadStage.At(s.Of.X, s.Of.Z);
                 int order = (Around ? Design.Depth(ground.y + half * RoadStage.Lean) : Over - 10) + 3 * i;
+                // (On the heroes' page there is no room beside his great stamp: they come down before it.)
+                if (fight.Yard) order = h.Order + 6 + 3 * i;
                 if (!Mounts(s.S, true)) continue;
                 Stands(s.S, ground, high, half, squash, GripRides * LittleBig * Mathf.Lerp(.5f, 1, grow), order);
                 var feet = ground - new Vector2(h.Way * 29 * grow, high + half * RoadRide.Face * (1 - squash) * grow);
