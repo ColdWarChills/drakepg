@@ -11,15 +11,17 @@ namespace Drakepg
     /// </summary>
     internal static class RoadTold
     {
-        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = RoadFight.Hyena;
 
         /// <summary>What he holds, his first weapon or another one.</summary>
         public static string Weapon(int kind, int arm) => kind == Stone ? arm == 2 ? "Frying pan" : arm == 1 ? "Thunder hammer" : "Hammer" : kind == Fire ? arm == 1 ? "Lantern" : "Torch" :
-            kind == Ram ? arm == 1 ? "Chain hook" : "Axe" : kind == Frost ? arm == 1 ? "Fishing rod" : "Sword" : kind == Thorn ? arm == 1 ? "Seed bag" : "Staff" : arm == 1 ? "Crossbow" : "Bow";
+            kind == Ram ? arm == 1 ? "Chain hook" : "Axe" : kind == Frost ? arm == 1 ? "Fishing rod" : "Sword" : kind == Thorn ? arm == 1 ? "Seed bag" : "Staff" :
+            kind == Hyena ? arm == 1 ? "Jack-in-the-box" : "Paste brush" : arm == 1 ? "Crossbow" : "Bow";
 
         /// <summary>And its picture (scripts/climb_weapons.py).</summary>
         public static string WeaponArt(int kind, int arm) => "weapon_" + (kind == Stone ? arm == 2 ? "pan" : arm == 1 ? "thunder" : "hammer" : kind == Fire ? arm == 1 ? "lantern" : "torch" :
-            kind == Ram ? arm == 1 ? "hook" : "axe" : kind == Frost ? arm == 1 ? "rod" : "sword" : kind == Thorn ? arm == 1 ? "seeds" : "staff" : arm == 1 ? "crossbow" : "bow");
+            kind == Ram ? arm == 1 ? "hook" : "axe" : kind == Frost ? arm == 1 ? "rod" : "sword" : kind == Thorn ? arm == 1 ? "seeds" : "staff" :
+            kind == Hyena ? arm == 1 ? "box" : "brush" : arm == 1 ? "crossbow" : "bow");
 
         static string N(double x) => ((int)Math.Round(x)).ToString();
         static string S(double x) => x.ToString("0.#", CultureInfo.InvariantCulture);
@@ -37,6 +39,7 @@ namespace Drakepg
                 case Ram: return one ? "Charge" : "Chain pull";
                 case Frost: return one ? "Freeze" : "Slam";
                 case Thorn: return one ? "Heal" : "Flowers";
+                case Hyena: return one ? "Silly face" : "Surprise";
                 default: return one ? "Arrows" : "Bolt";
             }
         }
@@ -52,6 +55,7 @@ namespace Drakepg
                 case Ram: return one ? "Runs through them, stops a heavy blow" : "Pulls them together, stops a heavy blow";
                 case Frost: return one ? "Freezes them, stops a heavy blow" : "Throws one at the others, stops a blow";
                 case Thorn: return one ? "Heals all three heroes" : $"This many flowers shoot for {S(RoadFight.FlowerTime)} seconds";
+                case Hyena: return one ? "This many beat up one, stops a blow" : "Draws and throws this many, stops a blow";
                 default: return one ? "Hits the biggest one, stops a heavy blow" : "One bolt goes through this many";
             }
         }
@@ -70,6 +74,7 @@ namespace Drakepg
                 case Frost: return one ? "flake" : "sword";
                 case Thorn: return one ? "heal" : "flower";
                 case Ram: return "sword";
+                case Hyena: return "laugh";
                 default: return "arrow";
             }
         }
@@ -86,6 +91,8 @@ namespace Drakepg
                     return (pick == 2 && size > 1 ? many + RoadFight.Count(kind, size - 1, arm) : pick == 1 && size == 1 ? many + RoadFight.Twice : many).ToString();
                 case Frost when arm == 0: return S(RoadFight.Ices(size)) + " s";
                 case Thorn: return arm == 1 ? many.ToString() : N(RoadFight.Heals(size, might));
+                // Two single ones at once with his first talent; with his second one more follows, as big as with one block less.
+                case Hyena: return (pick == 1 && size == 1 ? 2 * many : pick == 2 && size > 1 ? many + RoadFight.Count(kind, size - 1, arm) : many).ToString();
                 case Bow: return arm == 1 ? size == 3 ? "all" : many.ToString() : (pick == 2 ? RoadFight.Rains(size) : many).ToString();
                 default: return N(RoadFight.Does(kind, size, might, arm));
             }
@@ -93,7 +100,7 @@ namespace Drakepg
 
         // --- His round block ---
 
-        public static string Special(int kind) => kind == Stone ? "Great wall" : kind == Fire ? "Sun" : kind == Ram ? "Herd" : kind == Thorn ? "Great heal" : kind == Frost ? "Deep freeze" : "Great arrow";
+        public static string Special(int kind) => kind == Stone ? "Great wall" : kind == Fire ? "Sun" : kind == Ram ? "Herd" : kind == Thorn ? "Great heal" : kind == Frost ? "Deep freeze" : kind == Hyena ? "Big brawl" : "Great arrow";
 
         public static string SpecialDoes(int kind, double might)
         {
@@ -106,6 +113,7 @@ namespace Drakepg
                 case Ram: return $"A herd runs them over for {hits}";
                 case Thorn: return $"Heals {N(RoadFight.Heals(Size, might))} or wakes a fallen hero";
                 case Frost: return $"Freezes all of them for {S(RoadFight.Ices(Size))} s";
+                case Hyena: return $"They all beat each other up for {hits}";
                 default: return $"One huge arrow for {hits}";
             }
         }
@@ -124,6 +132,7 @@ namespace Drakepg
                 case Frost: return one ? "Shatter" : "Ice road";
                 case Fire: return one ? "Twins" : "Once more";
                 case Thorn: return one ? "Brambles" : "Overflow";
+                case Hyena: return one ? "Two faces" : "Passed on";
                 default: return one ? "Quills" : "Rain";
             }
         }
@@ -139,6 +148,7 @@ namespace Drakepg
                 case Frost: return one ? "shatter" : "iceroad";
                 case Fire: return one ? "twins" : "more";
                 case Thorn: return one ? "brambles" : "overflow";
+                case Hyena: return one ? "twofaces" : "passon";
                 default: return one ? "quills" : "rain";
             }
         }
@@ -155,6 +165,7 @@ namespace Drakepg
                 case Frost: return one ? "Whoever falls\nfrozen bursts" : arm == 1 ? "The slam leaves\nslippery ice" : "The ice stays,\nthey slip on it";
                 case Fire: return one ? "A single block\ngoes off twice" : "Joined blocks\ngo off again";
                 case Thorn: return arm == 1 ? one ? "Roots grow too\nand slow them" : "Dying flowers\nburst into seeds" : one ? "The roots stay\nand slow them" : "Spare healing\nturns to spikes";
+                case Hyena: return one ? arm == 1 ? "A single block\nthrows two boxes" : "A single block\nfools two of them" : arm == 1 ? "Joined blocks:\nthe box hops on" : "Joined blocks:\nthe face jumps on";
                 default: return one ? "Five arrows in\none: it explodes" : arm == 1 ? "Two bolts\ninstead of one" : "Twice the arrows,\nall over them";
             }
         }
@@ -169,6 +180,7 @@ namespace Drakepg
                 case Frost: return one ? "Deep frost" : "Cold skin";
                 case Fire: return one ? "Embers" : "Wildfire";
                 case Thorn: return one ? "Rescue" : "Fresh sap";
+                case Hyena: return one ? "Turncoat" : "Big ones too";
                 default: return one ? "Topple" : "Nailed";
             }
         }
@@ -182,6 +194,7 @@ namespace Drakepg
                 case Frost: return one ? "deepfrost" : "coldskin";
                 case Fire: return one ? "embers" : "wildfire";
                 case Thorn: return one ? "rescue" : "sap";
+                case Hyena: return one ? "turncoat" : "bigtoo";
                 default: return one ? "topple" : "nailed";
             }
         }
@@ -195,6 +208,7 @@ namespace Drakepg
                 case Frost: return one ? "Stop a heavy blow:\nit stays frozen long" : "After joined blocks\nwhoever bites freezes";
                 case Fire: return one ? "A single block sets\nthe big ones on fire" : "Joined blocks: the\ndead burst far wider";
                 case Thorn: return one ? arm == 1 ? "Also heals\none nearly down" : "Triple healing for\none nearly down" : "After joined blocks\nall strike faster";
+                case Hyena: return one ? "Whoever he fools\nstrikes 3 times" : "Joined blocks: big\nones join in too";
                 default: return one ? "A stopped one falls on\nothers, not giants" : "Joined blocks nail\nthem, not giants";
             }
         }

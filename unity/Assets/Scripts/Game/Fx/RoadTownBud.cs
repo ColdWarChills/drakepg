@@ -9,7 +9,7 @@ namespace Drakepg
     /// What the great tree is for: the next hero (2026-12-24, his "some other meta loop"). In its fork stands a bud that swells with every scrap that comes
     /// home, and from two of its boughs hangs a sign that says so in the way every game does (2026-12-25): "Next hero", a bar, "538 / 700" with the tree's own
     /// sign, for what it has grown cannot be spent. When enough has come home the bud opens and the line round the sign turns gold: "New hero". A press on either, or on the tree, leads to its page, where he chooses whom. Whom he
-    /// has chosen comes out of it (Taken), and it closes for the next one. When all of them are here blossom and sign are gone: the tree is whole.
+    /// has chosen comes out of it (Taken), and it closes for the next one: four times, and never more than three are offered (RoadGains.Offered). When all of them are here blossom and sign are gone: the tree is whole.
     /// </summary>
     internal sealed class RoadTownBud
     {
@@ -169,7 +169,7 @@ namespace Drakepg
             int now = open ? -Away : Mathf.Min(Mathf.RoundToInt(has), Ripe);
             if (now != said || of != Ripe)
             {
-                much.text = open ? Away > 1 ? "Choose one" : "Free" : $"{now} / {Ripe}";
+                much.text = open ? gains.Offered.Count > 1 ? "Choose one" : "Free" : $"{now} / {Ripe}";
                 much.style.color = open ? RoadKit.Green : RoadKit.Dim;
             }
             (said, of) = (now, Ripe);

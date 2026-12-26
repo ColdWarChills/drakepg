@@ -18,13 +18,14 @@ namespace Drakepg
 
     /// <summary>
     /// The great tree seen from near (2026-12-25): the view goes to it, and on a board beside it stands what it is for. All paper that ever came home makes
-    /// it grow, and three times it brings a new hero: how far the next one is stands first and biggest, under it who has come already and what is still far.
+    /// it grow, and four times it brings a new hero: how far the next one is stands first and biggest, under it who has come already and what is still far.
     /// What it has grown has the tree's own sign: it is no paper he could spend. Gold is only what is there to choose, when it is in blossom. One board without boxes
     /// in it since that evening (his "still very mobiley"): thin lines part what belongs together.
     /// </summary>
     internal sealed class RoadTreePage : IRoadPage
     {
-        const float X = 868, Y = 62, W = 392, In = 20, Wide = W - 2 * In, Top = 144, Step1 = 56;
+        // Whoever has come, and what is still far, stand two in a line, `Half` apart, the lines `Step1`.
+        const float X = 868, Y = 62, W = 392, In = 20, Wide = W - 2 * In, Top = 144, Step1 = 56, Half = 184;
         readonly VisualElement board;
         readonly Func<bool> open;
         readonly RoadKit.Knob knob;
@@ -34,9 +35,11 @@ namespace Drakepg
         public RoadTreePage(VisualElement on, RoadGains gains, Func<bool> open, Action choose)
         {
             this.open = open;
-            int n = RoadGains.Blossoms, came = gains.Joined;
+            int n = RoadGains.Blossoms, came = gains.Joined, place = 0;
             bool all = gains.Away.Count == 0;
-            float rest = Top + (gains.Open ? 180 : 116), high = all ? Top + 3 * Step1 + 48 : rest + 90;
+            // All but the next one, who stands over them.
+            int lines = ((all ? came : n - 1) + 1) / 2;
+            float rest = Top + (gains.Open ? 180 : 116), high = all ? Top + lines * Step1 + 48 : rest + 34 + lines * Step1;
             board = RoadKit.Frame(on, X, Y, W, high);
             board.usageHints = UsageHints.DynamicTransform;
             board.pickingMode = PickingMode.Position;
@@ -47,9 +50,8 @@ namespace Drakepg
             if (all)
             {
                 // Everybody is here: only who they are.
-                int k = 0;
-                foreach (var guest in RoadKits.Guests) Came(In, Top - 6 + k++ * Step1, Wide, guest.Kind);
-                RoadKit.Mid(board, In, high - 44, Wide, "All six heroes are here", 18, RoadKit.Green, true);
+                foreach (var guest in RoadKits.Guests) Came(At(place++, Top - 6), guest.Kind);
+                RoadKit.Mid(board, In, high - 44, Wide, "All seven heroes are here", 18, RoadKit.Green, true);
                 Step(0);
                 return;
             }
@@ -66,30 +68,31 @@ namespace Drakepg
                 row.Add(RoadKit.SignIn("tree", 20));
                 row.Add(RoadKit.In($"{gains.Home} / {ripe}", 20, RoadKit.Text, true, 7));
             }
-            if (gains.Open) knob = RoadKit.Button(board, In, Top + 104, Wide, 48, RoadKit.Push.Pay, gains.Away.Count > 1 ? "Choose a new hero" : "See who it is", 22, "road-choose", choose);
+            if (gains.Open) knob = RoadKit.Button(board, In, Top + 104, Wide, 48, RoadKit.Push.Pay, gains.Offered.Count > 1 ? "Choose a new hero" : "See who it is", 22, "road-choose", choose);
             // Who has come already, and what is still far.
             RoadKit.Line(board, In, rest - 12, Wide);
-            const float half = 184;
-            int place = 0;
-            foreach (var guest in RoadKits.Guests) if (gains.Owns(guest.Kind)) Came(In + place++ * half, rest + 6, half - 16, guest.Kind);
+            foreach (var guest in RoadKits.Guests) if (gains.Owns(guest.Kind)) Came(At(place++, rest + 6), guest.Kind);
             for (int i = came + 1; i < n; i++)
             {
-                float x = In + place++ * half;
-                var shut = RoadCut.Part(board, x, rest + 6, 44, 44, ctx => RoadKit.PaintTile(ctx, 44, 44, RoadKit.ShutLight, RoadKit.ShutDark));
+                var to = At(place++, rest + 6);
+                var shut = RoadCut.Part(board, to.x, to.y, 44, 44, ctx => RoadKit.PaintTile(ctx, 44, 44, RoadKit.ShutLight, RoadKit.ShutDark));
                 RoadKit.Icon(shut, "lock", 11, 11, 22);
-                RoadKit.Say(board, x + 56, rest + 6, "Another", 17, RoadKit.Dim);
-                var row = RoadKit.Row(board, x + 56, rest + 26, 110, 22, Justify.FlexStart);
+                RoadKit.Say(board, to.x + 56, to.y, "Another", 17, RoadKit.Dim);
+                var row = RoadKit.Row(board, to.x + 56, to.y + 20, 110, 22, Justify.FlexStart);
                 row.Add(RoadKit.SignIn("tree", 18));
                 row.Add(RoadKit.In($"{RoadGains.Blossom(i)}", 17, RoadKit.Dim, true, 5));
             }
             Step(0);
         }
 
+        /// <summary>The upper left of this one of them, the first line at `y`.</summary>
+        static Vector2 At(int place, float y) => new Vector2(In + place % 2 * Half, y + place / 2 * Step1);
+
         /// <summary>One the tree has brought already.</summary>
-        void Came(float x, float y, float w, int kind)
+        void Came(Vector2 to, int kind)
         {
-            RoadKit.Tile(board, kind, x, y, 44, 44);
-            var row = RoadKit.Row(board, x + 56, y, w - 56, 44, Justify.FlexStart);
+            RoadKit.Tile(board, kind, to.x, to.y, 44, 44);
+            var row = RoadKit.Row(board, to.x + 56, to.y, Half - 72, 44, Justify.FlexStart);
             row.Add(RoadKit.In(ClimbBook.MaskNames[kind], 20, RoadKit.Text, true));
             row.Add(RoadKit.SignIn("check", 18, 9));
         }

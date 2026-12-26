@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The shop (2026-12-25): on its cloth lie six cards of paper, the next weapon of every hero (RoadGains.Ware), each always in the same place; under each on the cloth its price
+    /// The shop (2026-12-25): on its cloth lie seven cards of paper, four and three under them, the next weapon of every hero (RoadGains.Ware), each always in the same place; under each on the cloth its price
     /// or a green "Bought". Who is not here yet has a dark card with a lock. The chosen one lies a little higher, with a line of gold round it, and stands on the board beside
     /// them: the thing at work, what his block does now and what it would do, and the one gold button. In slate and paper since that evening (his "still
     /// very mobiley"): no rays, no plates in plates.
@@ -25,8 +25,10 @@ namespace Drakepg
             public float Lift, Rise, Pop;
         }
 
-        /// <summary>The cloth is painted for cells of 262 x 300 from (40, 84) on: a card in each, and 40 px under it for its price.</summary>
-        const float CardW = 236, CardH = 246, X0 = 53, Y0 = 92, StepX = 262, StepY = 300, FootH = 30;
+        /// <summary>The cloth is painted for them (scripts/climb_cards.py): four in the upper row, three in the lower one, each of these between two of those; and 40 px under every card
+        /// for its price.</summary>
+        const float CardW = 180, CardH = 246, X0 = 52, Y0 = 92, StepX = 194, StepY = 300, FootH = 30;
+        const int Upper = 4;
         /// <summary>So long after a purchase "To Frost", which comes where the gold button was, counts for nothing: a double click is only the first one.</summary>
         const float Still = .6f;
         /// <summary>And so long its card says "Bought", before his next one lies there.</summary>
@@ -78,7 +80,7 @@ namespace Drakepg
         Ware Make(int i)
         {
             int kind = RoadKits.All[i].Kind;
-            float x = X0 + i % 3 * StepX, y = Y0 + i / 3 * StepY;
+            float x = X0 + (i < Upper ? i : i - Upper + .5f) * StepX, y = Y0 + (i < Upper ? 0 : StepY);
             bool here = gains.Owns(kind);
             var w = new Ware { Kind = kind, Mid = new Vector2(x + CardW * .5f, y + CardH * .5f) };
             w.Lifts = RoadCut.Part(page, x, y, CardW, CardH);
@@ -108,11 +110,12 @@ namespace Drakepg
             var sheet = here ? RoadKit.Paper(w.Sheet, 0, 0, CardW, CardH) : RoadCut.Part(w.Sheet, 0, 0, CardW, CardH, Night);
             Color light = here ? RoadKit.Ground(kind, true) : RoadKit.ShutLight, dark = here ? RoadKit.Ground(kind, false) : RoadKit.ShutDark;
             const float pw = CardW - 24, ph = 146;
-            var hold = RoadCut.Part(sheet, 12, 12, pw, ph, ctx => RoadKit.Pool(ctx, pw, ph, light, dark, new Vector2(pw * .5f, ph * .56f), 82));
+            var hold = RoadCut.Part(sheet, 12, 12, pw, ph, ctx => RoadKit.Pool(ctx, pw, ph, light, dark, new Vector2(pw * .5f, ph * .54f), 66));
             Weapon(hold, kind, w.Arm, pw, ph, !here);
             if (here)
             {
-                RoadKit.Name(sheet, 0, 166, RoadTold.Weapon(kind, w.Arm), 24, RoadKit.Dark, CardW, TextAnchor.UpperCenter);
+                // "Thunder hammer" is 150 px long at this size, and the line inside the card leaves 166.
+                RoadKit.Name(sheet, 0, 168, RoadTold.Weapon(kind, w.Arm), 20, RoadKit.Dark, CardW, TextAnchor.UpperCenter);
                 var row = RoadKit.Row(sheet, 0, 199, CardW, 30);
                 var face = RoadKit.Face(row, kind, 0, 0, 26);
                 face.style.position = Position.Relative;
@@ -143,7 +146,7 @@ namespace Drakepg
         static void Weapon(VisualElement on, int kind, int arm, float w, float h, bool shut)
         {
             string key = RoadTold.WeaponArt(kind, arm);
-            (float high, float turned) = key == "weapon_crossbow" ? (h - 12, 0f) : key == "weapon_rod" ? (h + 44, 40f) : key == "weapon_thunder" ? (h + 34, 52f) : key == "weapon_lantern" ? (h + 36, 52f) : key == "weapon_pan" ? (h - 6, 20f) : (h - 18, 0f);
+            (float high, float turned) = key == "weapon_crossbow" ? (h - 12, 0f) : key == "weapon_rod" ? (h + 28, 30f) : key == "weapon_thunder" ? (h + 22, 46f) : key == "weapon_lantern" ? (h + 6, 42f) : key == "weapon_pan" ? (h - 6, 20f) : (h - 18, 0f);
             var art = RoadKit.Pic(on, key, 8, (h - high) * .5f, w - 16, high, turned);
             if (shut) art.style.unityBackgroundImageTintColor = new Color(.16f, .14f, .22f);
         }
