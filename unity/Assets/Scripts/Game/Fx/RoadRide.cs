@@ -123,7 +123,8 @@ namespace Drakepg
                 wide = Mathf.Lerp((float)l.Wide, wide, Mathf.Exp(-dt * 26));
                 // As he begins to fall it is known whose head it is. If somebody else is wanted there after all, or that one falls under him, he goes over to where he is to be.
                 var aim = !(Head is Vector2 head) ? Vector2.zero : Bell ? head - new Vector2(0, .75f * wide) : head;
-                to = u < .55f ? aim : Vector2.MoveTowards(to, aim, dt * 1500);
+                // (If it falls as he comes down on it, he stays up there with his bell for the moment before he leaps off.)
+                if (!l.Landed || Head != null || l.T > l.Time + .15) to = u < .55f ? aim : Vector2.MoveTowards(to, aim, dt * 1500);
             }
             else
             {
