@@ -501,6 +501,26 @@ namespace Drakepg.Tests
             Assert.AreEqual(heads.Count, told.Count(e => e.Cue == RoadCue.Faced && e.Size == 4 && e.Amount == 1.4));
         }
 
+        /// <summary>A small face is on its way to the giant already (it breaks no ring of his), or one that draws back now was called to a heap: the round block stops his blow all the same.</summary>
+        [Test]
+        public void TheRoundBlockStopsTheBlowOfOneWhoIsSpokenFor([Values(false, true)] bool giant)
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 6), (giant ? RoadKits.Thornheart : RoadKits.Mossling, 1) });
+            if (!giant) He(f).Fork = 2;
+            var b = Put(f, Big(f), giant ? 260 : 300);
+            b.Hp = b.MaxHp = 1e5;
+            foreach (var u in Small(f)) { if (!giant) Put(f, u, 300); u.Hp = u.MaxHp = 1e5; }
+            if (giant) Rears(f, b, .3);
+            Use(f, giant ? 1 : 2);
+            if (!giant) { Rears(f, b, 9); foreach (var s in f.Shots) Assert.IsTrue(s.sure.Contains(b)); }
+            else { Assert.AreSame(b, f.Shots.Single().aim); foreach (var u in Small(f)) Put(f, u, 900); }
+            Assert.IsTrue(f.Shots.Count > 0 && f.Closing == b);
+            CollectionAssert.Contains(f.Aim(Lay(f, Hyena, 4)), b.Id);
+            Use(f, 4);
+            Told(f, 1.5);
+            Assert.AreEqual((1, 0), (f.Broken, f.Smashes));
+        }
+
         [Test]
         public void HerHelpersHangOnTheGiant()
         {
