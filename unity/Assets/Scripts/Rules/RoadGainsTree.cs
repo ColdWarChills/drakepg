@@ -5,7 +5,7 @@ namespace Drakepg.Rules
 {
     /// <summary>
     /// The great tree in the middle of the town (2026-12-24, his "some other meta loop ... rebuild the world tree ... just gotta have the
-    /// direction"): all paper ever brought home, won or lost, makes it grow, and spending never takes a leaf away. It blossoms three times, and
+    /// direction"): all paper ever brought home, won or lost, makes it grow, and spending never takes a leaf away. It blossoms four times, and
     /// each time one of the heroes who are not his yet joins him, for nothing, the one he picks; the others come later. The shop sells only weapons,
     /// one after the other for every hero he has, each at a price that never changes ("Choose one chain hook or paper? why is that?", the same evening:
     /// one place, one kind of thing). Who stays at home works by the tree and brings in a little himself ("like what can masks do").

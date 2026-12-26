@@ -5,8 +5,8 @@ namespace Drakepg.Rules
 {
     public sealed partial class RoadUnit
     {
-        /// <summary>It has its own tail in its mouth and rolls (it never rolls in any other way).</summary>
-        public bool Hoop => Rolls > 0 && Of != null && Of.Hoops > 0;
+        /// <summary>It has its own tail in its mouth and rolls (it never rolls in any other way; fooled by the hyena it runs: RunsBack).</summary>
+        public bool Hoop => Rolls > 0 && !RunsBack && Of != null && Of.Hoops > 0;
         /// <summary>How long it has been a hoop, seconds.</summary>
         public double Hooped => Hoop ? rollOf - Rolls : 0;
         // From where it set off, which way round (1: towards us first), and how many it has bowled over.

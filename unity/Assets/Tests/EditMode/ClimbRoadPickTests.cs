@@ -18,11 +18,11 @@ namespace Drakepg.Tests
 
         static int next = 100000;
 
-        static int[] Each(int value) => Enumerable.Repeat(value, MaskClimb.Kinds).ToArray();
+        static int[] Each(int value) => Enumerable.Repeat(value, RoadKits.Kinds).ToArray();
 
         static int[] Of(params (int kind, int value)[] some)
         {
-            var r = new int[MaskClimb.Kinds];
+            var r = new int[RoadKits.Kinds];
             foreach (var (kind, value) in some) r[kind] = value;
             return r;
         }
@@ -1355,7 +1355,7 @@ namespace Drakepg.Tests
         {
             var g = new RoadGains { Steps = Each(2), Picks = new[] { 7, -3, 2 } };
             g.Mend();
-            Assert.AreEqual(MaskClimb.Kinds, g.Picks.Length);
+            Assert.AreEqual(RoadKits.Kinds, g.Picks.Length);
             Assert.AreEqual(2, g.Picks[Bow], "there are only two");
             Assert.AreEqual(0, g.Picks[Fire]);
             Assert.AreEqual(0, g.Picks[2], "a mask that walks no road");
@@ -1692,7 +1692,7 @@ namespace Drakepg.Tests
         {
             File.WriteAllText(file, "{\"Paper\":12,\"Won\":3,\"Steps\":[2,1,0,0,0,0,14,0,0,0]}");
             Assert.AreEqual(12, RoadStore.Gains.Paper);
-            Assert.AreEqual(MaskClimb.Kinds, RoadStore.Gains.Picks.Length);
+            Assert.AreEqual(RoadKits.Kinds, RoadStore.Gains.Picks.Length);
             Assert.IsTrue(RoadStore.Gains.Waits(MaskClimb.Bow));
             Assert.IsFalse(RoadStore.Gains.Waits(MaskClimb.Fire), "his second level");
             Assert.AreEqual(9, RoadStore.Gains.StepsOf(MaskClimb.Stone), "the tenth level is the last");

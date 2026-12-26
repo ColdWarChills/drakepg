@@ -27,7 +27,7 @@ namespace Drakepg.Tests
         /// <summary>A coat at the front, so many small ones and loose raccoons behind it, and they have all come up to the three.</summary>
         static RoadFight Against(int[] team, int small = 8, int loose = 1, int level = 1, int[] arms = null, double seconds = 7)
         {
-            var steps = Enumerable.Repeat(level - 1, MaskClimb.Kinds).ToArray();
+            var steps = Enumerable.Repeat(level - 1, RoadKits.Kinds).ToArray();
             var f = new RoadFight(team.Select(RoadKits.Of).ToArray(), new RoadStop { Coat = true, Waves = new[] { new[] { (RoadKits.Bandit, 3 + loose), (RoadKits.Tadpole, small) } } }, 3, steps) { Safe = true };
             for (int i = 0; i < f.Heroes.Count; i++) if (arms != null) f.Heroes[i].Arm = arms[Array.IndexOf(team, f.Heroes[i].Kind)];
             Run(f, seconds);
@@ -232,7 +232,7 @@ namespace Drakepg.Tests
         [Test]
         public void TheLastOneIsAsFastAsTheOthers()
         {
-            var steps = Enumerable.Repeat(5, MaskClimb.Kinds).ToArray();
+            var steps = Enumerable.Repeat(5, RoadKits.Kinds).ToArray();
             var f = new RoadFight(new[] { Stone, Fire, Bow }.Select(RoadKits.Of).ToArray(), new RoadStop { Coat = true, Fast = true, Waves = new[] { new[] { (RoadKits.Bandit, 4) } } }, 3, steps) { Safe = true };
             Run(f, 5);
             var coat = Coat(f);
@@ -248,7 +248,7 @@ namespace Drakepg.Tests
         [Test]
         public void TheWholeSixthFightCountsThemAll()
         {
-            var f = new RoadFight(new[] { Stone, Frost, Bow }.Select(RoadKits.Of).ToArray(), RoadKits.Road[5], 5, Enumerable.Repeat(9, MaskClimb.Kinds).ToArray()) { Safe = true };
+            var f = new RoadFight(new[] { Stone, Frost, Bow }.Select(RoadKits.Of).ToArray(), RoadKits.Road[5], 5, Enumerable.Repeat(9, RoadKits.Kinds).ToArray()) { Safe = true };
             int coats = 0;
             for (int i = 0; i < 60 * 120 && !f.Won; i++)
             {

@@ -73,7 +73,9 @@ namespace Drakepg.Tests
             CollectionAssert.AreEqual(new[] { 8, 1, 0 }, g.Team);
             Assert.AreEqual((1, 1, 1, 1), (g.StepsOf(0), g.StepsOf(1), g.StepsOf(6), g.StepsOf(8)));
             Assert.IsTrue(g.Open && g.Offers);
-            CollectionAssert.AreEqual(new[] { 5, 3 }, g.Away);
+            CollectionAssert.AreEqual(new[] { 5, 3, 10 }, g.Away);
+            CollectionAssert.AreEqual(new[] { 5, 3 }, g.Offered);
+            CollectionAssert.AreEqual(new[] { 6, 5, 3, 10 }, g.Rest);
         }
 
         [Test]

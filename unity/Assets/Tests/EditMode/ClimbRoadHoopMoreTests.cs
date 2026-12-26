@@ -24,7 +24,7 @@ namespace Drakepg.Tests
         }
         static RoadFight Against(int[] team, bool around, int[] arms = null, int small = 24, int big = RoadKits.Lurker)
         {
-            var steps = Enumerable.Repeat(8, MaskClimb.Kinds).ToArray();
+            var steps = Enumerable.Repeat(8, RoadKits.Kinds).ToArray();
             var who = new List<(int, int)> { (RoadKits.Tadpole, small), (big, 1) };
             var f = new RoadFight(team.Select(RoadKits.Of).ToArray(), new RoadStop { Around = around, Waves = new[] { who.ToArray() } }, 3, steps) { Safe = true };
             if (arms != null) foreach (var h in f.Heroes) h.Arm = arms[Array.IndexOf(team, h.Kind)];
@@ -256,7 +256,7 @@ namespace Drakepg.Tests
                 var r = new Random(seed);
                 var kinds = new[] { Stone, Fire, Bow, Ram, Frost, Thorn }.OrderBy(_ => r.Next()).Take(3).ToArray();
                 if (!kinds.Any(x => x == Bow || x == Ram || x == Frost)) kinds[0] = Frost;
-                int[] All(Func<int> of) => Enumerable.Range(0, MaskClimb.Kinds).Select(_ => of()).ToArray();
+                int[] All(Func<int> of) => Enumerable.Range(0, RoadKits.Kinds).Select(_ => of()).ToArray();
                 bool ring = r.Next(3) > 0;
                 var others = new[] { RoadKits.Toad, RoadKits.Boar, RoadKits.Revenant, RoadKits.Lurker, RoadKits.Bandit, RoadKits.Mossling };
                 var waves = Enumerable.Range(0, 5).Select(_ => new[] { (RoadKits.Tadpole, 16), (RoadKits.Lurker, 1 + r.Next(3)), (others[r.Next(6)], 1 + r.Next(3)) }).ToList();

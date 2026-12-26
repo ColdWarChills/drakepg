@@ -27,7 +27,7 @@ namespace Drakepg.Tests
 
         static RoadFight Against(int[] team, bool around, int[] arms = null, int big = 1, int small = 24, int bandits = 0)
         {
-            var steps = Enumerable.Repeat(8, MaskClimb.Kinds).ToArray();
+            var steps = Enumerable.Repeat(8, RoadKits.Kinds).ToArray();
             var who = new List<(int, int)> { (RoadKits.Tadpole, small), (RoadKits.Lurker, big) };
             if (bandits > 0) who.Add((RoadKits.Bandit, bandits));
             var f = new RoadFight(team.Select(RoadKits.Of).ToArray(), new RoadStop { Around = around, Waves = new[] { who.ToArray() } }, 3, steps) { Safe = true };

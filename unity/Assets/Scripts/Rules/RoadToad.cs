@@ -65,7 +65,7 @@ namespace Drakepg.Rules
             {
                 var t = Tongues[i];
                 t.T += dt;
-                if (t.Of.Down || !t.Has && (t.T >= RoadTongue.Out && (!Tasty(t.Prey) || Won || Lost))) { Tongues.RemoveAt(i--); continue; }
+                if (t.Of.Down || !t.Has && (t.T >= RoadTongue.Out && (!Tasty(t.Prey) || Busy(t.Prey) || Won || Lost))) { Tongues.RemoveAt(i--); continue; }
                 if (!t.Has && t.T >= RoadTongue.Out)
                 {
                     t.Has = true;
@@ -123,7 +123,7 @@ namespace Drakepg.Rules
             double near = GulpFar;
             foreach (var f in Foes)
             {
-                if (!Tasty(f) || f.X - Line > Sight) continue;
+                if (!Tasty(f) || Busy(f) || f.X - Line > Sight) continue;
                 double far = Between(f, toad);
                 if (far > near || Tongues.Exists(t => t.Prey == f)) continue;
                 best = f;
