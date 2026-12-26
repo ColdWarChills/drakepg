@@ -580,6 +580,8 @@ namespace Drakepg
         {
             if (dull.Count == 0) return;
             float half = (47 + 13.5f * (dull.Count - 1)) / Stage.Zoom;
+            // Where the hare comes down, his stamp and all: a sign that hangs there is gone before he is, until he is off again.
+            var lands = Numbers != null && Numbers.Out.width > 0 ? Rect.MinMaxRect(Numbers.Out.xMin - 16, Numbers.Out.yMin, Numbers.Out.xMax + 16, Numbers.Out.yMax + 150) : default;
             Numbers?.Plates.Clear();
             gone.Clear();
             foreach (var kv in tags) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
@@ -593,13 +595,14 @@ namespace Drakepg
                 if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = spareTags.Count > 0 ? spareTags.Pop() : Tag();
                 var plate = new Rect(f.Crown.x - half, f.Crown.y - 74, 2 * half, 60);
                 bool known = asides.TryGetValue(u.Id, out var aside);
-                float way = 0, seen = 1;
-                if (heads.width > 0 && heads.Overlaps(plate))
+                float way = 0, seen = 1, fast = 6;
+                if (lands.width > 0 && lands.Overlaps(plate)) (way, seen, fast) = (aside.x, 0, 16);
+                else if (heads.width > 0 && heads.Overlaps(plate))
                 {
                     way = Fight.Around && plate.center.x < heads.center.x ? heads.xMin - plate.xMax : heads.xMax - plate.xMin;
                     if (Mathf.Abs(way) > Aside) { way = aside.x; seen = 0; }
                 }
-                aside = known ? new Vector2(Mathf.MoveTowards(aside.x, way, 700 * dt), Mathf.MoveTowards(aside.y, seen, 6 * dt)) : new Vector2(way, seen);
+                aside = known ? new Vector2(Mathf.MoveTowards(aside.x, way, 700 * dt), Mathf.MoveTowards(aside.y, seen, fast * dt)) : new Vector2(way, seen);
                 asides[u.Id] = aside;
                 var at = Stage.Hud(f.Crown.x + aside.x, f.Crown.y - 14);
                 // (Not over its head while something happens to its helmet.)
