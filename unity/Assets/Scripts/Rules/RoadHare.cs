@@ -30,8 +30,9 @@ namespace Drakepg.Rules
         /// <summary>Whom this press has struck already; how many of them have flown on as planes.</summary>
         internal HashSet<int> had = new HashSet<int>();
         internal int folded;
-        /// <summary>Nobody was there any more: he goes for others (RoadFight.Steers).</summary>
+        /// <summary>Hardly anybody is there any more: he goes for others (RoadFight.Steers), there.</summary>
         internal bool turns;
+        internal double goX, goZ;
 
         /// <summary>So much of the time, and he is over the place; so much of it, and he is as high as he gets. From there it falls on them from above.</summary>
         const double Over = .62, Top = .45;
@@ -98,6 +99,8 @@ namespace Drakepg.Rules
         const double LeapHigh = 330, NextHigh = 210, HomeHigh = 110;
         /// <summary>In the air he still gets so far to one side, px a second.</summary>
         const double Veers = 2400;
+        /// <summary>And he does as soon as another place is worth so many times as much.</summary>
+        const double Better = 1.4;
         /// <summary>If all those are gone whom the other one's blocks were about, he goes for whoever has come so near, px, and is so near to where they were.</summary>
         const double Eager = 640, About = 420;
         /// <summary>So many calls wait for him at most; the newest takes the place of the one before it.</summary>
@@ -162,7 +165,7 @@ namespace Drakepg.Rules
                 {
                     var (x, z) = Then(f, seconds);
                     if ((Around ? Length(x - at.x, z - at.z) : Math.Abs(x - at.x)) - f.Wide > wide) continue;
-                    double much = Heavy(f) ? 3 : f.Of.Small ? 1 : 2;
+                    double much = Much(f);
                     sum += much;
                     mid += much * x;
                     midZ += much * z;
@@ -172,6 +175,20 @@ namespace Drakepg.Rules
                 best = Clear((mid / sum, midZ / sum), wide, c.Turn);
             }
             return best;
+        }
+
+        static double Much(RoadUnit f) => Heavy(f) ? 3 : f.Of.Small ? 1 : 2;
+
+        /// <summary>So much stands under it there so many seconds from now, counted in the same way.</summary>
+        double Worth(double px, double pz, List<RoadUnit> all, double wide, double seconds)
+        {
+            double sum = 0;
+            foreach (var f in all)
+            {
+                var (x, z) = Then(f, seconds);
+                if ((Around ? Length(x - px, z - pz) : Math.Abs(x - px)) - f.Wide <= wide) sum += Much(f);
+            }
+            return sum;
         }
 
         /// <summary>Where a block of his own comes down: on the one whose ring it breaks (`on`), else on the most of them.</summary>
@@ -361,16 +378,13 @@ namespace Drakepg.Rules
             }
             else
             {
-                // Those they were about and who still stand; if none of them does, whoever is about there, else the nearest one.
+                // Those they were about and who still stand, and whoever is about there: among them where the most are. If there is nobody, the nearest one.
+                // (Not for the first ones at the edge of the picture: he waits until they are near.)
+                var near = all.FindAll(f => f.X - f.Wide - Line <= Eager);
                 var some = all.FindAll(f => c.Aimed.Contains(f.Id));
-                if (some.Count == 0)
-                {
-                    // (Not for the first ones at the edge of the picture: he waits until they are near.)
-                    var near = all.FindAll(f => f.X - f.Wide - Line <= Eager);
-                    if (near.Count == 0) return false;
-                    some = near.FindAll(f => Between(f, c.X, c.Z) <= About);
-                    if (some.Count == 0) { near.Sort((a, b) => Between(a, c.X, c.Z).CompareTo(Between(b, c.X, c.Z))); some.Add(near[0]); }
-                }
+                if (some.Count == 0 && near.Count == 0) return false;
+                foreach (var f in near) if (Between(f, c.X, c.Z) <= About && !some.Contains(f)) some.Add(f);
+                if (some.Count == 0) { near.Sort((a, b) => Between(a, c.X, c.Z).CompareTo(Between(b, c.X, c.Z))); some.Add(near[0]); }
                 (l.X1, l.Z1) = Crowded(some, all, l.Wide, ChaseTime);
             }
             calls.Remove(c);
@@ -497,14 +511,13 @@ namespace Drakepg.Rules
             h.Out = h.Leap == null ? 0 : Around ? Length(h.Gx - Start - h.SpotX, h.Gz - h.SpotZ) : h.Gx - h.X;
         }
 
-        /// <summary>Whoever he was coming down on is gone (the others strike too): in the air he turns to where the most of those stand whom he still gets to, and the little
-        /// ones go along.</summary>
+        /// <summary>Whoever he was coming down on is gone, or most of them (the others strike too, and push them about): in the air he turns to where the most of those stand
+        /// whom he still gets to, and the little ones go along.</summary>
         void Steers(RoadLeap l, double dt)
         {
             if (l.all != null) return;
             double left = Math.Max(0, l.Time - l.T);
             bool own = l.By < 0;
-            if (!l.turns && Below(l, left, own).Count > 0) return;
             var near = Seen().FindAll(f =>
             {
                 if (!Stampable(f, own)) return false;
@@ -512,8 +525,13 @@ namespace Drakepg.Rules
                 return Length(x - l.X1, z - l.Z1) - f.Wide - l.Wide * .5 <= left * Veers;
             });
             if (near.Count == 0) return;
-            l.turns = true;
             var to = Crowded(near, near, l.Wide, left);
+            double worth = Worth(to.x, to.z, near, l.Wide, left);
+            // Once he has turned he goes there, and does not change his mind for one or two more.
+            if (l.turns && Worth(l.goX, l.goZ, near, l.Wide, left) * Better >= worth) to = (l.goX, l.goZ);
+            else if (!l.turns && Worth(l.X1, l.Z1, near, l.Wide, left) * Better >= worth) return;
+            l.turns = true;
+            (l.goX, l.goZ) = to;
             double x0 = l.X1, z0 = l.Z1, far = Length(to.x - x0, to.z - z0);
             if (far < 1e-6) return;
             double part = Math.Min(1, Veers * dt / far);

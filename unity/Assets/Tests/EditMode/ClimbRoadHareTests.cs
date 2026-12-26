@@ -176,6 +176,39 @@ namespace Drakepg.Tests
             Assert.Less(Math.Sqrt((e.X - x) * (e.X - x) + (e.Z - z) * (e.Z - z)), 80, "among those the ball was about");
         }
 
+        /// <summary>One of those is left, and right behind it stands a whole crowd: there he comes down, not on the one.</summary>
+        [Test]
+        public void HeComesDownWhereTheMostAreAboutThere()
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 16) });
+            var s = Small(f);
+            for (int i = 0; i < 16; i++) Put(f, s[i], i == 0 ? 120 : 420 + 8 * i);
+            Tough(s);
+            Use(f, 2, Stone);
+            f.Events.Clear();
+            var all = Told(f, 2.2);
+            var hit = all.Where(e => e.Cue == RoadCue.Hurt && e.By == He(f).Seat && e.Size > 0).Select(e => e.Who).Distinct().Count();
+            Assert.GreaterOrEqual(hit, 10);
+        }
+
+        /// <summary>In the air already, and somebody else pushes them back: he goes after them, and does not come down where hardly anybody is any more.</summary>
+        [Test]
+        public void WhenTheyArePushedBackHeGoesAfterThem([Values] bool around, [Values] bool own)
+        {
+            var f = Against(around, who: new[] { (RoadKits.Tadpole, 14) });
+            var s = Crowd(f, 150, around ? 0 : 6);
+            if (around) foreach (var u in s) Put(f, u, 150, .04 * s.IndexOf(u));
+            Tough(s);
+            if (own) Use(f, 1); else { Use(f, 2, Stone); for (int i = 0; i < 90 && He(f).Leap == null; i++) f.Step(Tick); }
+            Assert.IsNotNull(He(f).Leap);
+            Run(f, .06);
+            f.Events.Clear();
+            // All but one of them.
+            foreach (var u in s.Skip(1)) u.X += 260;
+            var hit = Told(f, .5).Where(e => e.Cue == RoadCue.Hurt && e.By == He(f).Seat && e.Size > 0).Select(e => e.Who).Distinct().Count();
+            Assert.GreaterOrEqual(hit, around ? 6 : 10);
+        }
+
         [Test]
         public void WhenTheyAreAllGoneHeTakesWhoeverIsNearOrWaits()
         {
