@@ -13,8 +13,8 @@ namespace Drakepg.Tests
         const double Tick = 1 / 60.0;
         static readonly int[] Six = { Stone, Ram, Frost, Fire, Thorn, Bow };
 
-        static int[] Each(int value) => Enumerable.Repeat(value, MaskClimb.Kinds).ToArray();
-        static int[] Of(int kind, int value) { var r = new int[MaskClimb.Kinds]; r[kind] = value; return r; }
+        static int[] Each(int value) => Enumerable.Repeat(value, RoadKits.Kinds).ToArray();
+        static int[] Of(int kind, int value) { var r = new int[RoadKits.Kinds]; r[kind] = value; return r; }
         static RoadUnit Who(RoadFight f, int kind) => f.Heroes.Find(h => h.Kind == kind);
         static int[] Three(int kind) => kind == Ram ? new[] { Ram, Fire, Bow } : kind == Frost || kind == Thorn ? new[] { Stone, kind, Bow } : new[] { Stone, Fire, Bow };
 
@@ -338,7 +338,7 @@ namespace Drakepg.Tests
             Assert.AreEqual((0, 2, 0), (g.Forks[Fire], g.Forks[Stone], g.Climb));
             g.Forks = null;
             g.Mend();
-            Assert.AreEqual(MaskClimb.Kinds, g.Forks.Length);
+            Assert.AreEqual(RoadKits.Kinds, g.Forks.Length);
         }
     }
 }

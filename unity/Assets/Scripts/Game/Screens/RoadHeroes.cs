@@ -9,7 +9,7 @@ namespace Drakepg
 {
     /// <summary>
     /// The heroes (2026-12-24, his "a more general interface to see all the unlocked heroes and locked ones"; built anew 2026-12-25 after his six pictures of
-    /// games that "are really clear"): all six under the strip (RoadRoster); on the left who he is and what the next level makes of him (RoadSheet), on the right what
+    /// games that "are really clear"): all seven under the strip (RoadRoster); on the left who he is and what the next level makes of him (RoadSheet), on the right what
     /// he can do (RoadSkillSheet); between the two he stands on the fight's own road, a crowd before him, and does what is pressed or pointed at. It is the
     /// fight's rules and the fight's picture (RoadFight.ForYard, RoadScene), so what is seen here is what it does there. Another one stands a little farther along the
     /// road, and the view runs there. Who is not his yet is a dark shape. Along the top lies the strip that leads everywhere else (RoadDock); the foot is the
@@ -21,7 +21,7 @@ namespace Drakepg
         const float Near = 1.3f, FeetX = 412, FeetY = 540, Apart = 1500, Lane = .10f, VeilFoot = RoadRoster.Foot + 32;
         /// <summary>Where the view looks from him, so that he stands there (RoadStage goes ahead of that by its own Ahead).</summary>
         float Shift => (640 - FeetX) / Near - scene.Stage.Ahead;
-        const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8;
+        const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8, Hyena = 10;
 
         readonly RoadGains gains = RoadStore.Gains;
         internal readonly RoadFight Fight = RoadFight.ForYard();
@@ -95,7 +95,7 @@ namespace Drakepg
             ground.pickingMode = PickingMode.Position;
             Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && Ready) Home(); }, TrickleDown.TrickleDown);
             var bars = RoadCut.Part(Root, 0, 0, 1280, 720);
-            // The road is darker behind the six, so that the words over them can be read: most under the strip, nothing any more a little below them.
+            // The road is darker behind the seven, so that the words over them can be read: most under the strip, nothing any more a little below them.
             RoadCut.Part(Root, 0, 40, 1280, VeilFoot - 40, ctx => RoadCut.Fade(ctx, 1280, VeilFoot - 40, new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .64f), new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, 0)));
             var layer = RoadCut.Part(Root, 0, 0, 1280, 720);
             scene.Write(bars, layer);
@@ -207,8 +207,8 @@ namespace Drakepg
         // --- He shows it ---
 
         /// <summary>One moment of what he shows, `At` seconds after its beginning: the big one draws back, health is taken from him, he does his block of
-        /// this size, so many come running.</summary>
-        struct Beat { public float At; public bool Ring, Low; public int Hurt, Cast, Come; }
+        /// this size, so many come running. `Stand`: so many small ones have to stand there first.</summary>
+        struct Beat { public float At; public bool Ring, Low; public int Hurt, Cast, Come, Stand; }
         Beat[] script;
         int beat;
         float clock, idle;
@@ -216,7 +216,7 @@ namespace Drakepg
         /// <summary>What he shows, and what the pointer is on.</summary>
         (int block, int card) shown, on;
 
-        static Beat Ring(float at = 0) => new Beat { At = at, Ring = true };
+        static Beat Ring(float at = 0, int stand = 4) => new Beat { At = at, Ring = true, Stand = stand };
         static Beat Hurts(int size, float at = 0) => new Beat { At = at, Hurt = size };
         /// <summary>He is nearly down.</summary>
         static Beat Low() => new Beat { Low = true };
@@ -231,6 +231,11 @@ namespace Drakepg
             if (kind == Frost) return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(6, .4f), Come(4, 1.6f) };
             if (kind == Fire) return one ? new[] { Do(1), Come(3, 1.2f) } : arm == 1 ? new[] { Do(3), Come(6, .2f) } : new[] { Do(3) };
             if (kind == Thorn) return one ? new[] { Low(), Do(2, .5f) } : new[] { Do(2), Come(6, .4f), Come(4, 2f) };
+            // The big one draws back and is fooled well before its ring is gold. Its first blow takes all who stand there: the next come in time for the
+            // second, beside the right board, and for the third. (With the box: the first those round it, the second those who stand before the big one, the
+            // third the next ones.) And with the other card there is one big one among those who beat.
+            if (kind == Hyena && one) return arm == 1 ? new[] { Ring(0, 8), Do(1, .5f), Come(5, 1.35f) } : new[] { Ring(), Come(5, .02f), Do(1, .4f), Come(5, .72f) };
+            if (kind == Hyena) return new[] { Do(2), Come(6, .5f) };
             return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(5, .5f) };
         }
 
@@ -254,6 +259,8 @@ namespace Drakepg
             // The seed bag heals nobody: its flowers need some to shoot at as long as they stand, and with the second card they burst as they wither.
             if (kind == Thorn && arm == 1 && (card > 0 || block < RoadFight.Round)) return new[] { Do(card == 0 ? block : 2), Come(5, .6f), Come(5, (float)RoadFight.FlowerTime - (card == 2 ? .8f : 1.6f)) };
             if (kind == Thorn) return card == 0 ? new[] { Hurts(block), Do(block, .15f) } : one ? new[] { Do(2), Come(6, .5f) } : new[] { Do(2) };
+            // Three joined take the big one, less a small one: the others who stand there beat it up. Where his face jumps on to, or his box, new ones have to stand by then, not behind the right board.
+            if (kind == Hyena) return card == 0 ? new[] { Do(block) } : one ? new[] { Do(1) } : arm == 1 ? new[] { Do(2), Come(8, .58f) } : new[] { Come(8, 0), Do(2, .35f) };
             // The crossbow has its five in somebody with the second one; an arrow of the bow stops the big one's blow.
             if (one && arm == 1) return new[] { Do(3), Do(3, .5f) };
             return card == 0 && arm == 0 && block < RoadFight.Round ? new[] { Ring(), Do(block, .75f) } : new[] { Do(card == 0 ? block : 3) };
@@ -308,6 +315,9 @@ namespace Drakepg
             s.Hp = Math.Max(.01, s.MaxHp - RoadFight.Heals(size, s.Might));
         }
 
+        /// <summary>They still beat each other up, or the hyena's face or box is on its way: he does not show it again before that is over.</summary>
+        bool Brawls => Fight.Brawls.Count > 0 || Fight.Shots.Exists(s => s.Look == RoadLook.Face || s.Look == RoadLook.Box);
+
         void StepShow(float dt)
         {
             // The pointer was there already when no press counted yet (it opens with a card right under it): he is told only once.
@@ -318,7 +328,7 @@ namespace Drakepg
             {
                 // Until enough of them stand there; the pointer may only be passing.
                 idle += dt;
-                if (idle < .14f || !Fight.Ready(4) && idle < 4.5f) return;
+                if (idle < .14f || !Fight.Ready(Math.Max(4, script[0].Stand)) && idle < 4.5f) return;
                 // A ring that closes already is this script's: his wall comes up in time for it, not for the next one. And without a ring there is
                 // nothing to stop: right after a blow the big one needs a breath first.
                 bool ring = script[0].Ring;
@@ -340,7 +350,8 @@ namespace Drakepg
             }
             if (beat < script.Length) return;
             if (!loops) { script = null; return; }
-            if (clock < script[script.Length - 1].At + 1.5f) return;
+            float since = clock - script[script.Length - 1].At;
+            if (since < 1.5f || Brawls && since < 6) return;
             beat = -1;
             idle = 0;
         }
@@ -386,7 +397,7 @@ namespace Drakepg
         /// <summary>Who rests is as strong as the weakest of the three now: he says so (`but`: he has something else to say).</summary>
         void Keep(int[] were, int but = -1)
         {
-            foreach (int k in gains.Rest) if (k != but && gains.Owns(k) && gains.StepsOf(k) > were[k]) roster.Tells(k, $"Keeps up: level {gains.StepsOf(k) + 1}", 3);
+            foreach (int k in gains.Rest) if (k != but && gains.Owns(k) && gains.StepsOf(k) > were[k]) roster.Tells(k, $"Now level {gains.StepsOf(k) + 1}", 3);
         }
 
         /// <summary>A talent of his: the two of his third level side by side (1), or of his seventh (2), and who he is beside them. 0: the one that waits. He has it at
@@ -471,7 +482,7 @@ namespace Drakepg
             skills.Under = true;
         }
 
-        /// <summary>It is to be seen in the row of the six: the two leap past each other, and under each stands what has become of him.</summary>
+        /// <summary>It is to be seen in the row of the seven: the two leap past each other, and under each stands what has become of him.</summary>
         void Swaps(int comes, int stays)
         {
             if (leaving || panel == null) return;

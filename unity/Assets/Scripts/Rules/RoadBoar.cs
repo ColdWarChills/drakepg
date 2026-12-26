@@ -42,7 +42,7 @@ namespace Drakepg.Rules
             for (int i = 0; i < Foes.Count; i++)
             {
                 var boar = Foes[i];
-                if (!Spiky(boar) || boar.Down) continue;
+                if (!Spiky(boar) || boar.Down || boar.RunsBack) continue;
                 bool rolls_ = boar.Rolls > 0;
                 if (!rolls_ && (!boar.Rams || boar.Struck)) continue;
                 int most = rolls_ ? ClumpMost : boar.Of.Spikes, on = boar.fed?.Count ?? 0;

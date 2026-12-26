@@ -15,7 +15,7 @@ namespace Drakepg.Tests
         static readonly int[] Many = { 3, 6, 12 };
         static readonly int[] Three = { Stone, Fire, Bow };
 
-        static int[] Each(int value) => Enumerable.Repeat(value, MaskClimb.Kinds).ToArray();
+        static int[] Each(int value) => Enumerable.Repeat(value, RoadKits.Kinds).ToArray();
         static double Line(RoadFight f) => f.Around ? RoadFight.Start + RoadFight.Hold : f.Front.X + f.Front.Wide;
         static RoadUnit Who(RoadFight f, int kind) => f.Heroes.Find(h => h.Kind == kind);
         static RoadUnit First(RoadFight f, int kind) => f.Foes.First(u => u.Kind == kind);

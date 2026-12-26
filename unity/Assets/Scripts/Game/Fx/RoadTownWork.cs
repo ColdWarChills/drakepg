@@ -20,8 +20,9 @@ namespace Drakepg
         /// <summary>Their heads are this far over their feet.</summary>
         const float Head = RoadTownStage.High * Big;
         /// <summary>The places, by his number among those at home (RoadGains.Rest): who goes home gets the number of the one who goes along for him, so everybody
-        /// else stays where he is. So far apart that their plates do not meet, nor one's hammer the other's tail.</summary>
-        internal static readonly Vector2[] Places = { new Vector2(904, 537), new Vector2(1056, 533), new Vector2(752, 536) };
+        /// else stays where he is. So far apart that their plates do not meet, nor one's hammer the other's tail. Over the last one hangs the sign "Next hero": it is taken only
+        /// when four are at home, for then all of them are here and the sign is gone (PlaceOf).</summary>
+        internal static readonly Vector2[] Places = { new Vector2(904, 537), new Vector2(1056, 533), new Vector2(752, 536), new Vector2(600, 536) };
 
         /// <summary>Their names lie on one line, whoever stands a little farther back.</summary>
         const float Plates = 552;
@@ -48,23 +49,43 @@ namespace Drakepg
         public RoadTownWork(VisualElement layer, RoadGains gains, Func<int, RoadHero> make, Func<bool> ready, Action<int> look)
         {
             (this.layer, this.gains, this.make, this.ready, this.look) = (layer, gains, make, ready, look);
-            for (int i = 0; i < gains.Rest.Length; i++) if (gains.Owns(gains.Rest[i])) Stand(gains.Rest[i], i);
+            foreach (int k in gains.Rest) if (gains.Owns(k)) Stand(k, PlaceOf(k));
+        }
+
+        /// <summary>Which place is his. Whoever has the fourth number stands where one who is not here yet will stand, as long as there is one.</summary>
+        int PlaceOf(int kind) => PlaceOf(gains, kind);
+        internal static int PlaceOf(RoadGains gains, int kind)
+        {
+            int at = Mathf.Max(0, Array.IndexOf(gains.Rest, kind)), last = Places.Length - 1;
+            if (at < last) return at;
+            int free = Array.FindIndex(gains.Rest, k => !gains.Owns(k));
+            return free >= 0 && free < last ? free : last;
         }
 
         One Stand(int kind, int place)
         {
+            var one = new One { Kind = kind, Hero = make(kind) };
+            one.Hero.Big = Big;
+            Post(one, place);
+            all.Add(one);
+            return one;
+        }
+
+        /// <summary>He stands at this place now, his name under him, and feels the pointer there.</summary>
+        void Post(One one, int place)
+        {
+            one.Hit?.RemoveFromHierarchy();
+            one.Name?.RemoveFromHierarchy();
+            one.Over = false;
+            one.Place = place;
+            int kind = one.Kind;
             var feet = Places[place];
-            var hero = make(kind);
-            hero.Of.X = feet.x;
-            hero.Stands = feet.y;
-            hero.Big = Big;
-            hero.Layer = Order + 100 * place;
-            var one = new One { Kind = kind, Place = place, Hero = hero };
+            one.Hero.Of.X = feet.x;
+            one.Hero.Stands = feet.y;
+            one.Hero.Layer = Order + 100 * place;
             one.Hit = RoadCut.Feels(layer, feet.x - 52, feet.y - Head, 104, Plates + RoadKit.NamePlate.High - feet.y + Head, "road-hero-" + kind, on => { one.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
             one.Name = new RoadKit.NamePlate(layer, feet.x, Plates);
             one.Name.Say(ClimbBook.MaskNames[kind], "At home");
-            all.Add(one);
-            return one;
         }
 
         /// <summary>He holds another weapon now: another body.</summary>
@@ -94,7 +115,18 @@ namespace Drakepg
         public void Comes(int kind, Vector2 feet, float air, float small, float high, float wait, bool anew)
         {
             Gone(kind);
-            var one = Stand(kind, Mathf.Max(0, Array.IndexOf(gains.Rest, kind)));
+            // The last hero is here: who stood in his place hops on to the fourth.
+            foreach (var other in all)
+            {
+                int to = PlaceOf(other.Kind);
+                if (to == other.Place) continue;
+                var from = Places[other.Place];
+                other.Flight?.End();
+                Post(other, to);
+                other.Name.style.opacity = 0;
+                other.Flight = new RoadTownFlight(other.Hero, from, 0, Big, 46, .1f, .55f, () => other.Name.style.opacity = 1);
+            }
+            var one = Stand(kind, PlaceOf(kind));
             one.Name.style.opacity = 0;
             one.Flight = new RoadTownFlight(one.Hero, feet, air, small, high, wait, anew ? 1 : .9f, () => { one.Name.style.opacity = 1; one.Hero.Paid(); });
             if (anew) one.Hero.TurnsOver(wait + .45f, "rare");

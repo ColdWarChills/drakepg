@@ -627,7 +627,7 @@ namespace Drakepg
         /// <summary>The masks painted in ink and watercolour (`climb_mask_<id>`, scripts/climb_art.py), by mask id.</summary>
         internal static readonly string[] MaskArtKeys =
             { "climb_mask_ranger", "climb_mask_fire", "climb_mask_necro", "climb_mask_thorn", "climb_mask_storm", "climb_mask_frost",
-              "climb_mask_stone", "climb_mask_shell", "climb_mask_ram", "climb_mask_fang" };
+              "climb_mask_stone", "climb_mask_shell", "climb_mask_ram", "climb_mask_fang", "climb_mask_hyena" };
 
         /// <summary>Whether the mask is the painted picture (no cut-paper rim round it) rather than the drawn crest.</summary>
         internal static bool MaskPainted(int kind) => kind >= 0 && kind < MaskArtKeys.Length && Art.Has(MaskArtKeys[kind]);

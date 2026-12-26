@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""An idea, not in the game (2026-12-26, his "Maybe some mask character could something like chaos incarnate sowing madness in the field"): the
-Hyena, a seventh hero, who pastes his own laughing face on a monster, and the others take that one for the hero and jump on him. Drawn by hand here
-on the table of climb_cut.py, with the ink of the six heroes (climb_flat.py, inky). Nothing here writes into src/assets or unity.
+"""The Hyena, the seventh hero (2026-12-26, his "Maybe some mask character could something like chaos incarnate sowing madness in the field", then "Build it
+now"): he pastes his own laughing face on a monster, and the others take that one for the hero and jump on him. Drawn by hand here on the table of
+climb_cut.py, with the ink of the six heroes (climb_flat.py, inky). Only `game` writes into src/assets/art and heroes.json.
 
+  python scripts/climb_hyena.py game                   everything the game has of him: his two sheets with their entries in heroes.json, his weapons
+                                                       alone, what of his lies on the road; half a minute. Then python scripts/unity_art.py
+  python scripts/climb_hyena.py game sheets            only this of it (sheets, weapons, road)
   python scripts/climb_hyena.py <folder>               hyena.png, line.png, trick.png, face.png, half a minute
   python scripts/climb_hyena.py <folder> hyena face    only these
   python scripts/climb_hyena.py <folder> look          the hero big and as small as in the fight, on a dark and a light ground, beside two others
@@ -38,6 +41,7 @@ PAW, EDGE = "3a2352", "8f1a57"                      # his hands and feet; the th
 SHEET, SHEET2, PASTE = "f6e6c4", "e3cba0", "e6f0ec"  # his papers, those under the first one, and the paste
 DIM = (.74, .66, .80)                                # a plane in the shade: what is left of the colour
 SHOULDER = (386, 634)
+HIP = 800
 
 
 class Sheet(Table):
@@ -126,19 +130,20 @@ def teeth(t, top, low, n, inside, colour=CREAM, gaps=(), gold=None, jag=.12, see
 # --- his pieces, all in one frame: his soles at y = 1000 ---------------------------------------------------------------
 
 def tail(t):
-    t.lay(C((340, 812), (262, 806), (196, 816), (170, 786), (134, 800), (156, 862), (250, 878), (340, 862)), PINK)
+    t.lay(C((352, 812), (262, 806), (196, 816), (170, 786), (134, 800), (156, 862), (250, 878), (340, 864), (368, 838)), PINK)
     t.lay(np.concatenate([curve(tufts([(214, 884), (120, 880), (64, 812), (88, 736), (158, 722)], 5, 40, .5, (.7, 1.1)), 5, closed=False),
                           curve([(158, 722), (180, 770), (216, 814), (214, 884)], 6, closed=False)]), VIOLET)
 
 
 def leg(t, x, far=False):
-    t.lay(C((x - 46, 800, 1), (x + 46, 800, 1), (x + 43, 880), (x + 38, 940), (x + 40, 980, 1), (x - 42, 980, 1), (x - 40, 930), (x - 48, 870)), PINK)
+    top = [(x - 46 * math.cos(a), HIP - 46 * math.sin(a)) for a in np.linspace(0, math.pi, 25)]     # round, so that a leg that swings has no corner under the hem
+    t.lay(np.concatenate([top, C((x + 46, HIP, 1), (x + 43, 880), (x + 38, 940), (x + 40, 980, 1), (x - 42, 980, 1), (x - 40, 930), (x - 48, 870), (x - 46, HIP, 1))]), PINK)
     # a paw, dark, with three toes
     t.lay(C((x - 48, 926, 1), (x + 38, 922, 1), (x + 76, 946), (x + 92, 976), (x + 86, 1000, 1), (x - 50, 1000, 1)), PAW)
     for dx in (42, 66):
         t.line([(x + dx, 972), (x + dx + 3, 1000)], [5, 7])
     if far:
-        t.plane([np.array([(x - 80, 780), (x + 120, 780), (x + 120, 1010), (x - 80, 1010)])], (.76, .70, .82))
+        t.plane([np.array([(x - 80, 700), (x + 120, 700), (x + 120, 1010), (x - 80, 1010)])], (.76, .70, .82))
 
 
 def body(t):
@@ -182,21 +187,26 @@ def hand_far(t):
 
 
 ELBOW, FIST = (512, 742), (814, 650)
+BRUSH_MID, BRUSH_TIP = (965, 408), (999, 353)     # the middle of its bristles and their end, held as he holds it
 
 
 def arm(t):
     """His own right arm, nearer to us: a sleeve down to the elbow, there it bends, and in the fist is the paste brush."""
     brush(t, FIST, 32)
-    fore = strip([ELBOW, (640, 706), (780, 650)], [104, 94, 78])
-    t.lay([fore, oval(*ELBOW, 53, 53)], PINK)
-    keep = t.cover([fore, oval(*ELBOW, 53, 53)])
-    for x, y, rx, ry in ((640, 722, 19, 14), (700, 676, 13, 10)):
-        t.lay(oval(x, y, rx, ry, wob=.1, seed=int(x)), DEEP, inside=keep)
-    up = strip([SHOULDER, (440, 690), (506, 728)], [116, 116, 112])
+    limb(t, ELBOW, FIST)
+
+
+def limb(t, elbow, fist):
+    x, y = fist
+    fore = strip([elbow, ((elbow[0] + x) / 2 - 6, (elbow[1] + y) / 2 + 12), (x - 34, y)], [104, 94, 78])
+    t.lay([fore, oval(*elbow, 53, 53)], PINK)
+    keep = t.cover([fore, oval(*elbow, 53, 53)])
+    for dx, dy, rx, ry in ((128, -20, 19, 14), (188, -66, 13, 10)):
+        t.lay(oval(elbow[0] + dx, elbow[1] + dy, rx, ry, wob=.1, seed=int(512 + dx)), DEEP, inside=keep)
+    up = strip([SHOULDER, (440, 690), (elbow[0] + 1, elbow[1] - 9)], [116, 116, 112])
     t.lay([up, oval(*SHOULDER, 58, 58)], PLUM)
-    t.lay(turned(np.array([(-17, -66), (17, -64), (19, 64), (-15, 67)]), 34, to=(512, 734)), VIOLET)       # the cuff
+    t.lay(turned(np.array([(-17, -66), (17, -64), (19, 64), (-15, 67)]), 34, to=(elbow[0], elbow[1] - 8)), VIOLET)       # the cuff
     # The fist: its back, the thumb over the handle, three knuckles.
-    x, y = FIST
     t.lay(C((x - 58, y - 30), (x - 26, y - 54), (x + 20, y - 54), (x + 47, y - 42, 1), (x + 43, y - 22, 1), (x + 57, y - 8), (x + 46, y + 9, 1), (x + 52, y + 26), (x + 34, y + 45), (x - 10, y + 52), (x - 52, y + 34)), PAW)
     for dy in (-22, 9):
         t.line([(x + 6, y + dy - 2), (x + 46, y + dy)], [4, 7])
@@ -224,6 +234,68 @@ def brush(t, at, lean, drip=True):
         t.lay(T(oval(x, -219, 7, 7)), HOLE)
 
 
+OAK, OAKLIT, OAKDIM = "9a5c34", "bd7a48", "6d3f26"     # the box: its front, its lid and the side towards the lamp, its inside
+
+
+def toybox(t, T, open_=False, strap=False):
+    """His second weapon: a jack-in-the-box, seen a little from above and from its right. (0, 0): the middle of its front's lower edge; `T`: where that is put."""
+    P = lambda *q: T(np.array(q, float))
+    G = lambda *q: T(C(*q))
+    edge = lambda *q: t.lay([strip(P(a, b), [4.6, 4.6], 4) for a, b in zip(q, q[1:])], HOLE, inside=t.a.copy(), keep=True)     # a fold of the wood, straight from corner to corner
+    # The lid thrown back, its inside to us.
+    if open_:
+        t.lay(P((-62, -214), (154, -214), (176, -356), (-34, -356)), OAKLIT)
+        t.lay(P((-62, -214), (154, -214), (173, -336), (-37, -336)), OAKDIM)
+        t.lay(P((-32, -236), (130, -236), (143, -318), (-19, -318)), DEEP)
+        edge((-37, -336), (173, -336))
+    t.lay(P((100, 0), (146, -54), (146, -222), (100, -168)), OAKLIT)
+    t.lay(P((-100, 0), (100, 0), (100, -168), (-100, -168)), OAK)
+    edge((100, -2), (100, -168))
+    panel = P((-84, -16), (84, -16), (84, -150), (-84, -150))
+    t.lay(panel, CREAM)
+    keep = t.cover(panel)
+    for x, c in ((-56, PINK), (0, VIOLET), (56, PINK)):
+        t.lay(P((x, -14), (x + 29, -83), (x, -152), (x - 29, -83)), c, inside=keep)
+    if open_:
+        t.lay(P((-108, -154), (108, -154), (108, -178), (-108, -178)), OAK)
+        t.lay(P((108, -154), (156, -210), (156, -234), (108, -178)), OAK)
+        t.lay(P((-108, -178), (108, -178), (156, -234), (-60, -234)), OAKLIT)
+        t.lay(P((-78, -187), (96, -187), (126, -225), (-46, -225)), HOLE)
+        t.lay(P((-56, -213), (117, -213), (127, -226), (-45, -226)), NIGHT)
+        edge((-108, -178), (108, -178), (156, -234))
+        edge((108, -178), (108, -154))
+    else:
+        # A tuft of his mane is caught under the lid.
+        t.lay(P((-26, -160), (-44, -112), (-60, -138), (-80, -88), (-92, -134), (-126, -88), (-120, -134), (-152, -124), (-108, -176)), VIOLET)
+        t.lay(P((108, -164), (156, -218), (156, -252), (108, -198)), OAK)
+        t.lay(P((-108, -198), (108, -198), (156, -252), (-60, -252)), OAKLIT)
+        t.lay(P((-108, -164), (108, -164), (108, -198), (-108, -198)), OAK)
+        edge((-108, -164), (108, -164), (156, -218))
+        edge((-108, -198), (108, -198), (156, -252))
+        edge((108, -198), (108, -164))
+    if strap:
+        t.lay(T(strip([(-34, -218), (-26, -286), (24, -350), (74, -286), (82, -218)], [26, 24, 22, 24, 26])), DEEP)
+    # The crank: out of the side, and a knob to turn it by.
+    x, y = 123, -98
+    t.lay([T(oval(x, y, 21, 25)), P((x, y - 14), (146, y - 14), (146, y + 14), (x, y + 14))], HOLE)
+    t.lay(T(oval(x, y, 15, 19)), IRON)
+    t.lay(T(strip([(x, y), (x + 54, y)], [18, 18], 2)), IRON)
+    t.lay(T(strip([(x + 50, y - 9), (x + 50, y + 50)], [18, 18], 2)), IRON)
+    t.lay(T(oval(x + 50, y + 58, 20, 22)), PINK)
+
+
+FIST2, ELBOW2, HANG = (882, 594), (530, 736), .88
+BOXED = (lambda p: turned(np.asarray(p, float)[:, :2], -5, at=(24, -346), size=HANG, to=FIST2))      # it hangs from his fist by its strap
+BOX_MID = tuple(BOXED([(20, -112)])[0])
+BOX_TIP = tuple(BOXED([(24, -236)])[0])
+
+
+def arm_box(t):
+    """The same arm, held out a little farther, and the box hangs from his fist like a lantern."""
+    toybox(t, BOXED, strap=True)
+    limb(t, ELBOW2, FIST2)
+
+
 def mane(t):
     """One mantle of stiff dark hair from the back of his head down to the coat; the mask sits before it."""
     t.lay(np.concatenate([curve(tufts([(262, 700), (196, 610), (176, 500), (182, 390), (214, 270)], 5, 58, -.75, (.6, .9, 1.1)), 6, closed=False),
@@ -248,8 +320,9 @@ def ear(t, x, y, rx, ry, tilt, torn=False):
 BACK = [(352, 150), (300, 206), (270, 290), (262, 380), (282, 470), (330, 540), (410, 584)]     # where the mask ends behind: a carved edge, not fur
 
 
-def head(t, wide=False):
-    """The mask: one carved board with a thick edge, worn before the mane, and it laughs. `wide`: with its mouth torn open."""
+def head(t, wide=False, small=False):
+    """The mask: one carved board with a thick edge, worn before the mane, and it laughs. `wide`: with its mouth torn open and its eyes squeezed shut; `small`: only the teeth
+    that are still seen when he is drawn small."""
     ear(t, 602, 128, 66, 92, 14)
     front = [(440, 120), (540, 128), (612, 164), (664, 232), (724, 290), (800, 330), (846, 376), (850, 430), (818, 492), (744, 548), (640, 590), (520, 602)]
     if wide:
@@ -274,22 +347,37 @@ def head(t, wide=False):
         mouth = C((826, 434, 1), (770, 456), (680, 470), (580, 466), (480, 436), (396, 384), (344, 316, 1), (340, 400), (384, 500), (460, 586), (570, 648), (690, 664), (768, 632), (806, 550))
     t.lay(mouth, HOLE)
     m = (~grown(t.cover(mouth) < .5, 7 * t.k)).astype(np.float32)
-    teeth(t, [(334, 316), (396, 384), (480, 436), (580, 466), (680, 470), (770, 456), (830, 426)], [(326, 392), (372, 446), (458, 494), (570, 524), (680, 524), (770, 496), (826, 446)], 9, m, gold=6, sharp=(1, 7, 8))
+    teeth(t, [(334, 316), (396, 384), (480, 436), (580, 466), (680, 470), (770, 456), (830, 426)], [(326, 392), (372, 446), (458, 494), (570, 524), (680, 524), (770, 496), (826, 446)], 9, m, gaps=(0, 7, 8) if small else (), gold=6, sharp=(1, 7, 8))
     if wide:
         t.lay(C((470, 640), (492, 566), (560, 540), (640, 566), (700, 548), (764, 580), (780, 680), (600, 720)), ROSE, inside=m)
         t.line([(632, 572), (650, 612), (654, 640)], [5, 8, 3], DEEP, inside=m)
     low = [[(400, 536), (470, 612), (575, 664), (690, 680), (784, 640)], [(424, 496), (494, 566), (590, 618), (690, 632), (764, 594)]] if wide else [
         [(350, 486), (440, 542), (560, 578), (690, 566), (800, 510)], [(350, 446), (430, 486), (550, 526), (680, 534), (800, 482)]]
-    teeth(t, *low, 8, m, gaps=(5, 6), jag=-.05, seed=8)
+    if not small:
+        teeth(t, *low, 8, m, gaps=(5, 6), jag=-.05, seed=8)
     t.line([(312, 336), (330, 306), (368, 298)], [4, 11, 4])
     # The nose.
     t.lay(C((776, 338, 1), (812, 316), (850, 332), (872, 372), (852, 408), (812, 404), (786, 378)), HOLE)
     t.plane(C((806, 336), (834, 330), (852, 350), (826, 352)), .42)
-    # Eyes shut with laughing: two arcs cut into the wood.
-    t.lay(arc([(396, 304), (420, 246), (476, 216), (534, 240), (566, 300)], 30), HOLE)
-    t.lay(arc([(606, 270), (622, 240), (652, 234), (680, 254), (694, 286)], 20), HOLE)
+    if wide:
+        # Squeezed shut: two folds that run together, one in each eye, towards the nose.
+        t.lay([wedge((400, 218), (558, 272), 36), wedge((414, 322), (558, 272), 32), oval(556, 272, 16, 17)], HOLE, inside=keep)
+        t.lay([wedge((656, 222), (602, 262), 26), wedge((688, 300), (602, 262), 22), oval(604, 262, 11, 13)], HOLE, inside=keep)
+    else:
+        # Eyes shut with laughing: two arcs cut into the wood.
+        t.lay(arc([(396, 304), (420, 246), (476, 216), (534, 240), (566, 300)], 30), HOLE)
+        t.lay(arc([(606, 270), (622, 240), (652, 234), (680, 254), (694, 286)], 20), HOLE)
     for x, y, rx, ry, a in ((430, 172, 22, 15, -26), (482, 152, 14, 10, 0), (384, 214, 13, 17, 30)):
         t.lay(turned(oval(0, 0, rx, ry, wob=.12, seed=int(x)), a, to=(x, y)), DEEP, inside=keep)
+
+
+def wedge(a, b, wide):
+    """One fold of an eye pressed shut: a point at `a`, thickest shortly before `b`, round there."""
+    a, b = np.array(a, float), np.array(b, float)
+    d = (b - a) / np.linalg.norm(b - a)
+    n = np.array([-d[1], d[0]])
+    bow = (a + b) / 2 + n * (6 if n[1] * (a[1] - b[1]) > 0 else -6)
+    return strip([tuple(a), tuple(bow), tuple(b)], [3, wide * .8, wide])
 
 
 def arc(pts, wide):
@@ -576,6 +664,173 @@ def other(kind, arm_=8):
     """One of the six, put together from the game's own sheet, and how high he counts (`tall`)."""
     from climb_heroes import posed
     return posed(kind, 0, 0, arm_, 0, border=False), json.loads(BOOK.read_text(encoding="utf-8"))[kind]["tall"]
+
+
+# --- for the game: his pieces loose on one sheet, his two weapons, and what of his lies on the road ----------------------
+
+def one(t, wide=6, way=None, **how):
+    """A table as a picture of 1 px a design px."""
+    im = t.done(wide, **how)
+    return im.convert("RGBa").resize((round(im.width / t.k), round(im.height / t.k)), Image.LANCZOS).convert("RGBA")
+
+
+def piece(names, arm_=None):
+    """Some of his pieces as one, on the table all of them share (his soles at y = 1000)."""
+    out = None
+    for p in names:
+        t = Sheet(1200, 1200, k=2)
+        if p in ("head", "crest", "laugh"):
+            t.way = (.89, *NECK, 4, -16, 0)
+        if p.endswith("leg"):
+            leg(t, *((FARHIP[0], True) if p == "far_leg" else (NEARHIP[0],)))
+        else:
+            globals()[p](t)
+        im = one(t, 4 if p == "papers" else 6, pin=(*SHOULDER, 74, *ELBOW) if p == "arm" else (*SHOULDER, 74, *ELBOW2) if p == "arm_box" else None)
+        out = im if out is None else Image.alpha_composite(out, im)
+    return out
+
+
+def laugh(t):
+    """His head while they beat each other up: the mouth torn open, the eyes shut, one tear."""
+    head(t, True)
+    t.lay(drop(520, 372, 44, -6), TEAR)
+
+
+NECK, HIPS, NEARHIP, FARHIP, TAILPIN, FARSHOULDER = (440, 560), (457, 770), (366, HIP), (548, HIP), (322, 838), (600, 620)
+LOOSE = {"body": (("arm_far", "body", "papers", "hand_far"), HIPS), "head": (("mane", "crest", "head"), NECK), "arm": (("arm",), SHOULDER), "leg": (("near_leg",), NEARHIP),
+         "farLeg": (("far_leg",), FARHIP), "back": (("tail",), TAILPIN), "laugh": (("mane", "crest", "laugh"), NECK)}
+AIR = 24
+
+
+def solid(im):
+    return im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
+
+
+def sheets():
+    """hero_hyena and hero_hyena_box, and both entries in heroes.json. The arm lies last, so all other pieces have the same place on both."""
+    from climb_heroes import bled
+    from climb_measure import measure
+    book = json.loads(BOOK.read_text(encoding="utf-8"))
+    cut = {}
+    for n, (names, _) in LOOSE.items():
+        im = piece(names)
+        cut[n] = im, solid(im)
+    im = piece(("arm_box",))
+    arms = {"hyena": (cut["arm"], BRUSH_TIP, BRUSH_MID), "hyena_box": ((im, solid(im)), BOX_TIP, BOX_MID)}
+    size = lambda b: (b[2] - b[0], b[3] - b[1])
+    # Both heads, beside them the tail over the two legs; under them the body and the arm.
+    spot, x = {}, AIR
+    for n in ("head", "laugh"):
+        spot[n] = x, AIR
+        x += size(cut[n][1])[0] + AIR
+    spot["back"] = x, AIR
+    y = AIR + size(cut["back"][1])[1] + AIR
+    for n in ("leg", "farLeg"):
+        spot[n] = x, y
+        x += size(cut[n][1])[0] + AIR
+    y = AIR + max(size(cut[n][1])[1] for n in ("head", "laugh")) + AIR
+    spot["body"] = AIR, y
+    spot["arm"] = AIR + size(cut["body"][1])[0] + AIR, y
+    for key, (arm_, tip, mid) in arms.items():
+        cut["arm"] = arm_
+        W = max(spot[n][0] + size(cut[n][1])[0] for n in cut) + AIR
+        H = max(spot[n][1] + size(cut[n][1])[1] for n in cut) + AIR
+        W, H = -(-W // 4) * 4, -(-H // 4) * 4
+        sheet = Image.new("RGBA", (W, H))
+        e = {"w": W, "h": H, "tall": 1000}
+        for n, (_, pin) in LOOSE.items():
+            im, b = cut[n]
+            sheet.paste(im.crop(b), spot[n])
+            on = lambda p: [round(p[0] - b[0] + spot[n][0]), round(p[1] - b[1] + spot[n][1])]
+            e[n] = {"rect": [*spot[n], *size(b)], "pin": on(pin)}
+            if n == "body":
+                e[n].update(neck=on(NECK), shoulder=on(SHOULDER), farShoulder=on(FARSHOULDER), hip=on(NEARHIP), farHip=on(FARHIP), tail=on(TAILPIN))
+            if n == "arm":
+                e[n].update(tip=on(tip), middle=on(mid))
+            if n in ("leg", "farLeg"):
+                a = np.asarray(im.crop(b).getchannel("A")) > 128
+                low = int(np.nonzero(a.any(1))[0].max())
+                xs = np.nonzero(a[low - 30:low + 1].any(0))[0]
+                e[n]["sole"] = [round((xs.min() + xs.max()) / 2) + spot[n][0], low + 1 + spot[n][1]]
+        book[key] = measure(e, sheet)
+        bled(sheet, 6).save(ART / f"hero_{key}@2x.webp", lossless=True, quality=80, method=6, exact=True)
+        print(f"hero_{key}: {W} x {H}, " + ", ".join(f"{n} {e[n]['rect'][2]} x {e[n]['rect'][3]}" for n in LOOSE))
+    out = []
+    for n, e in book.items():      # as climb_weapons.py writes it: a line for each piece
+        first = ", ".join(f'"{k}": {e[k]}' for k in ("w", "h", "tall"))
+        out.append(f'  "{n}": {{ {first},\n' + ",\n".join(f'    "{k}": {json.dumps(v)}' for k, v in e.items() if isinstance(v, dict)) + " }")
+    BOOK.write_text("{\n" + ",\n".join(out) + "\n}\n", encoding="utf-8", newline="\r\n")
+
+
+def spring(t):
+    """The spring in his box, 90 x 240: four turns of thick wire, what is behind darker. It may be drawn long or short."""
+    turns, wire = 4, 23
+    way = lambda u: (46 + 30 * math.cos(u), 218 - 192 * u / (2 * math.pi * turns) + 4 * math.sin(u))
+    for front in (False, True):
+        for i in range(turns * 2):
+            if (i % 2 == 0) == front:
+                t.lay(strip([way(math.pi * (i + v)) for v in np.linspace(-.03, 1.03, 11)], [wire] * 2, 6), "d8d3e0" if front else "77718a")
+
+
+def puppet(t):
+    """His head on that spring: the laughing one with his crest, and a frill round the neck. Drawn at .41 of his own size, the ink as thick as on the box."""
+    t.way = (.41, 500, 700, 0, -396, 0)      # his neck in the middle of the picture
+    n, x, y = 9, 500, 716
+    for row, (rx, ry, up) in enumerate(((262, 122, 6), (206, 84, -30))):
+        for i in range(n):
+            a, b = (math.pi * (1.10 - 1.20 * (i + d) / n) for d in (0, 1))
+            at = lambda g, k: (x + rx * k * math.cos(g), y + up + ry * k * math.sin(g))
+            t.lay(np.array([(x, y + up - 30), at(a, .94), at((a + b) / 2, 1.16), at(b, .94)]), (CREAM, PINK)[(i + row) % 2])
+    crest(t)
+    head(t, True, True)
+    t.lay(drop(520, 378, 54, -6), TEAR)
+
+
+def put_in(im, w, h, foot=None):
+    """In the middle of a picture so big; `foot`: px under it."""
+    im = im.crop(solid(im))
+    out = Image.new("RGBA", (w, h))
+    out.paste(im, ((w - im.width) // 2, (h - im.height) // 2 if foot is None else h - foot - im.height))
+    return out
+
+
+def kept(name, im):
+    from climb_heroes import bled
+    bled(im, 6).save(ART / f"{name}@2x.webp", lossless=True, quality=80, method=6, exact=True)
+    print(f"{name}: {im.width} x {im.height}, drawn in {im.getbbox()}")
+
+
+def weapons():
+    """Each weapon by itself, 488 px high, its ink as wide as on the twelve others (climb_weapons.py, alone)."""
+    fine = dict(wide=4.5, edge=4.5, side=12, lit=5)
+    t = Sheet(700, 700, k=2)
+    t.way = (1.06, 0, 0, 300, 500, 0)
+    brush(t, (0, 0), 22)
+    im = one(t, **fine)
+    kept("weapon_brush", put_in(im, -(-(solid(im)[2] - solid(im)[0] + 8) // 4) * 4, 488))
+    t = Sheet(700, 700, k=2)
+    toybox(t, lambda p: turned(np.asarray(p, float)[:, :2], -4, size=1.28, to=(320, 560)), strap=True)
+    im = one(t, **fine)
+    kept("weapon_box", put_in(im, -(-(solid(im)[2] - solid(im)[0] + 8) // 4) * 4, 488))
+
+
+# The box on the road, shut and open, in pictures of one size with the box in the same place: the middle of its front's lower edge is at BOX_FOOT.
+BOX_PIC, BOX_FOOT = (364, 376), (159, 368)
+
+
+def road():
+    """What of his flies and lies on the road by itself."""
+    kept("road_face", face(420))
+    for name, open_ in (("road_box", False), ("road_box_open", True)):
+        t = Sheet(*BOX_PIC, k=2)
+        toybox(t, lambda p: np.asarray(p, float)[:, :2] + BOX_FOOT, open_)
+        kept(name, one(t, 5.5, edge=6, side=13, lit=6))
+    t = Sheet(92, 244, k=3)
+    spring(t)
+    kept("road_box_spring", one(t, 4, edge=4.5, side=0, shade=0, lit=3))
+    t = Sheet(1000, 380, k=3)
+    puppet(t)
+    kept("road_box_head", one(t, 5, edge=6, side=9, lit=5).crop((328, 0, 672, 380)))
 
 
 # --- the pictures ------------------------------------------------------------------------------------------------------
@@ -1001,6 +1256,10 @@ def trick():
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] == ["game"]:
+        for each in sys.argv[2:] or ("sheets", "weapons", "road"):
+            {"sheets": sheets, "weapons": weapons, "road": road}[each]()
+        return
     to = Path(sys.argv[1])
     to.mkdir(parents=True, exist_ok=True)
     want = sys.argv[2:] or ["hyena", "face", "line", "trick"]

@@ -33,18 +33,18 @@ namespace Drakepg
 
         // --- Masks ---
 
-        /// <summary>Six masks walk this road; what each is, in one word, and the sign beside it.</summary>
-        public static string Role(int kind) => kind == 0 ? "Shooter" : kind == 1 ? "Striker" : kind == 3 ? "Healer" : kind == 5 ? "Freezer" : kind == 6 ? "Defender" : "Charger";
-        public static string RoleSign(int kind) => kind == 0 ? "target" : kind == 1 ? "flame" : kind == 3 ? "leaf" : kind == 5 ? "flake" : kind == 6 ? "shield" : "breaker";
+        /// <summary>Seven masks walk this road; what each is, in one word, and the sign beside it.</summary>
+        public static string Role(int kind) => kind == 0 ? "Shooter" : kind == 1 ? "Striker" : kind == 3 ? "Healer" : kind == 5 ? "Freezer" : kind == 6 ? "Defender" : kind == 10 ? "Trickster" : "Charger";
+        public static string RoleSign(int kind) => kind == 0 ? "target" : kind == 1 ? "flame" : kind == 3 ? "leaf" : kind == 5 ? "flake" : kind == 6 ? "shield" : kind == 10 ? "laugh" : "breaker";
         /// <summary>The ground behind him: the pool of light he stands in, or the field round it.</summary>
         public static Color Ground(int kind, bool light) => Design.Hex(kind == 0 ? light ? 0x3f6fb0 : 0x233f70 : kind == 1 ? light ? 0x9c3a2a : 0x5a2026 : kind == 3 ? light ? 0x4f7a42 : 0x28493a :
-            kind == 5 ? light ? 0x4f8fb8 : 0x28557a : kind == 6 ? light ? 0x6f6b80 : 0x45414f : light ? 0x9c7142 : 0x5d3d28);
+            kind == 5 ? light ? 0x4f8fb8 : 0x28557a : kind == 6 ? light ? 0x6f6b80 : 0x45414f : kind == 10 ? light ? 0x8a4474 : 0x4e2648 : light ? 0x9c7142 : 0x5d3d28);
         /// <summary>What he stands on.</summary>
-        public static Color Floor(int kind) => Design.Hex(kind == 0 ? 0x16284a : kind == 1 ? 0x35151d : kind == 3 ? 0x183028 : kind == 5 ? 0x1a3550 : kind == 6 ? 0x2c2936 : 0x38241d);
+        public static Color Floor(int kind) => Design.Hex(kind == 0 ? 0x16284a : kind == 1 ? 0x35151d : kind == 3 ? 0x183028 : kind == 5 ? 0x1a3550 : kind == 6 ? 0x2c2936 : kind == 10 ? 0x2f1730 : 0x38241d);
         /// <summary>The same three for who is not his yet.</summary>
         public static readonly Color ShutLight = Design.Hex(0x332d40), ShutDark = Design.Hex(0x262130), ShutFloor = Design.Hex(0x1b1722);
         /// <summary>The name his pictures go by: ui_face_, ui_shape_, ui_talent_.</summary>
-        public static string Key(int kind) => kind == 0 ? "ranger" : kind == 1 ? "fire" : kind == 3 ? "thorn" : kind == 5 ? "frost" : kind == 6 ? "stone" : "ram";
+        public static string Key(int kind) => kind == 0 ? "ranger" : kind == 1 ? "fire" : kind == 3 ? "thorn" : kind == 5 ? "frost" : kind == 6 ? "stone" : kind == 10 ? "hyena" : "ram";
 
         // --- Shapes ---
 

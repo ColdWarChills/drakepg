@@ -107,14 +107,14 @@ namespace Drakepg.Rules
         public readonly List<RoadCatch> Lines = new List<RoadCatch>();
         public readonly List<RoadFlower> Flowers = new List<RoadFlower>();
 
-        /// <summary>His block does what the second weapon does (Ram, Frost, Thorn).</summary>
-        static bool Other(RoadUnit h, int size) => h.Arm == 1 && size < Round && (h.Kind == Ram || h.Kind == Frost || h.Kind == Thorn);
+        /// <summary>His block does what the second weapon does (Ram, Frost, Thorn, the hyena: RoadFace.cs).</summary>
+        static bool Other(RoadUnit h, int size) => h.Arm == 1 && size < Round && (h.Kind == Ram || h.Kind == Frost || h.Kind == Thorn || h.Kind == Hyena);
 
         /// <summary>Seconds they are dazed in the heap.</summary>
         public static double Dazes(int size) => DazeTime[Math.Min(size, 3) - 1];
 
         /// <summary>What the second weapon's block does to the one it hits: the hook's tear, the slam on the others, a seed (the sunflower's with three).</summary>
-        static double OtherDoes(int kind, int size) => kind == Ram ? HookHits[size - 1] : kind == Frost ? SlamHits[size - 1] : size == 3 ? SunSeedHits : SeedHits;
+        static double OtherDoes(int kind, int size) => kind == Ram ? HookHits[size - 1] : kind == Frost ? SlamHits[size - 1] : kind == Hyena ? BoxHits[size - 1] : size == 3 ? SunSeedHits : SeedHits;
 
         void UseOther(RoadUnit h, int size)
         {
@@ -295,7 +295,7 @@ namespace Drakepg.Rules
         /// <summary>They stand in ice for a moment. (Whoever still draws back is a giant, and it was not enough for him.)</summary>
         void Ice(RoadUnit f, int size)
         {
-            if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0) return;
+            if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0 || LastBlow(f)) return;
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
             f.Ice = f.IceOf = Math.Max(f.Ice, (f.deep ? DeepTime : ChillTime[size - 1]) * (f.Of.Boss ? IceGiant : 1));

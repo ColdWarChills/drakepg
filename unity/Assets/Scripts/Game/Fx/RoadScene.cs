@@ -245,6 +245,8 @@ namespace Drakepg
                         if (foe.Tossed) { foe.Scraps(1); break; }
                         if (foe.Stuck) { foe.FlyOff(e.Size >= 3); Fx.Fell(foe, 0); break; }
                         if (foe.Inside) { foe.BlowOut(new Vector2((float)e.X, RoadStage.Floor - 90)); Fx.Fell(foe, 0); break; }
+                        // Out of the heap: it is in pieces where it comes down (RoadFoeFace.cs).
+                        if (foe.Thrown) { Fx.Unstick(foe); foe.TumblesOff(0); break; }
                         Fx.Fell(foe, e.Size);
                         Fx.Unstick(foe);
                         // Ram's second card: it flies into the big one, and that is its end.
@@ -258,6 +260,21 @@ namespace Drakepg
                 case RoadCue.Tossed: foe?.Toss(FoeOf((int)e.Amount)); break;
                 case RoadCue.Splat: if (foe != null && foe.Made) { foe.Lands(FoeOf((int)e.Amount), e.Size); Fx.Splat(foe, e.Size); } break;
                 case RoadCue.Slides: foe?.Off(); break;
+                // The hyena's silly face and his box (RoadFxFace.cs, RoadFoeFace.cs).
+                case RoadCue.Faced:
+                    if (foe != null && foe.Made) Fx.Pasted(foe, e.Size);
+                    Laughs(e.By, e.Size, (float)e.Amount);
+                    break;
+                case RoadCue.Piles: if (foe != null && e.Size < FirstToSee) Fx.Sees(foe, 1); break;
+                case RoadCue.Tumbles: if (foe != null && foe.Made) foe.Tumbles(e.Size, Fx.Springs((int)e.Amount)); break;
+                case RoadCue.Brawled: break;
+                case RoadCue.Fooled: if (foe != null && foe.Made) { foe.Fools(FoeOf((int)e.Amount), e.Size > 0); Fx.Sees(foe, foe.Of.Of.Boss ? 2.2f : 1.6f); } break;
+                case RoadCue.Slaps: if (foe != null && foe.Made) Fx.Slaps(foe, e.X, e.Z, (float)e.Amount, e.Size); break;
+                case RoadCue.Boxed:
+                    Fx.Boxed(e.Who, e.X, e.Z, (float)e.Amount, e.Size);
+                    Laughs(e.By, e.Size, (float)e.Amount);
+                    break;
+                case RoadCue.Sprung: Fx.Sprung(e.Who, e.X, e.Z, e.Size); break;
                 // The cards of the third level (RoadFxPicks.cs).
                 case RoadCue.Back: Comes(e.Who); break;
                 case RoadCue.Rolls: Fx.Rolls(); break;
@@ -325,6 +342,16 @@ namespace Drakepg
                 case RoadCue.Slammed: Fx.Slammed(e.X, e.Z, e.Size, (float)e.Amount); break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
+        }
+
+        /// <summary>Over so many of those who run to a heap stands an "!".</summary>
+        const int FirstToSee = 3;
+
+        /// <summary>From three joined on he bends over with laughter as long as they are at it.</summary>
+        void Laughs(int seat, int size, float seconds)
+        {
+            if (size < 3 || seat < 0 || seat >= Fight.Heroes.Count) return;
+            HeroOf(Fight.Heroes[seat].Id)?.Laugh(seconds);
         }
 
         /// <summary>That block flies back to its place in the row, wherever that is by then: the view goes on meanwhile. Pressed while it still flies it has none any more, and it goes on to the last one.</summary>

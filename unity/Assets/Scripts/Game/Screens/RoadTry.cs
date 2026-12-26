@@ -7,7 +7,7 @@ namespace Drakepg
 {
     /// <summary>
     /// "All fights open" in the town's menu, in the editor and with -dev: a late fight can be looked at without earning the way to it (2026-12-25, for the Toad's, the fast
-    /// ones and the one in which they are attacked from all sides). It is a progress of its own: all six heroes with all their weapons and their talents, all ten
+    /// ones and the one in which they are attacked from all sides). It is a progress of its own: all seven heroes with all their weapons and their talents, four of them at home, all ten
     /// fights on the map, and in every fight they are as strong as that one is made for. The designer's own progress is not touched and comes back with "Back to your own game".
     /// </summary>
     internal static class RoadTry

@@ -306,7 +306,7 @@ namespace Drakepg
     {
         // Per mask id: a strong colour on cream, close pairs set apart by value as well as hue (Fire bright red / Ram dark
         // rust, Ranger mid blue / Frost pale ice, Thorn bright leaf / Shell deep teal, Stone warm grey / Fang dark slate).
-        public static readonly long[] Fills = { 0x2f86c8, 0xdc3b2a, 0x7444b8, 0x6cb236, 0xf2c12e, 0xbfe4f5, 0xa69a88, 0x146f60, 0x8a3619, 0x39434f };
+        public static readonly long[] Fills = { 0x2f86c8, 0xdc3b2a, 0x7444b8, 0x6cb236, 0xf2c12e, 0xbfe4f5, 0xa69a88, 0x146f60, 0x8a3619, 0x39434f, 0xc23a78 };
         public static Color Fill(int k) => Design.Hex(Fills[Mathf.Clamp(k, 0, Fills.Length - 1)]);
         public static Color Rim(int k) => Color.Lerp(Fill(k), InkBrown, k == 5 || k == 4 || k == 6 ? .72f : .55f);
         static readonly Color InkBrown = Design.Hex(0x2b1a0c), Window = Design.Hex(0xfbf3df), Gold = Design.Hex(0xd99a12);

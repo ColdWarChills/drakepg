@@ -211,6 +211,7 @@ namespace Drakepg
         {
             if (kind == Bow) { _ = ShaftArt; RoadHero.Spot(); }
             else if (kind == Stone) { Block(); if (arm == 2) PanArt(); }
+            else if (kind == Hyena) PaintFace();
             else if (arm != 1) return;
             else if (kind == Ram) { _ = Link; _ = LinkSide; _ = HookArt; }
             else if (kind == Frost) { _ = HookArt; _ = Cord; _ = Floater; }
@@ -233,6 +234,7 @@ namespace Drakepg
             while (arms && snips.Count < 60) Stow(NewSnip());
             while (bow && spare.Count < 60) Spare(NewShaft());
             AheadPan();
+            AheadFaces();
             AheadToads();
         }
 
@@ -550,7 +552,7 @@ namespace Drakepg
             }
             foreach (var f in fight.Foes)
             {
-                if (f.Down || f.Daze <= 0 || f.Dragged || f.Swung || f.Ice > 0 || Awaits(f)) continue;
+                if (f.Down || f.Daze <= 0 || f.Faced > 0 || f.Dragged || f.Swung || f.Ice > 0 || Awaits(f)) continue;
                 var h = HeapOf(f.Turn);
                 if (h == null) continue;
                 h.Many++;

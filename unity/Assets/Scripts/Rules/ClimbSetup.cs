@@ -49,7 +49,7 @@ namespace Drakepg.Rules
 
     public static class ClimbBook
     {
-        public static readonly string[] MaskNames = { "Ranger", "Fire", "Necromancer", "Thorn", "Storm", "Frost", "Stone", "Shell", "Ram", "Fang" };
+        public static readonly string[] MaskNames = { "Ranger", "Fire", "Necromancer", "Thorn", "Storm", "Frost", "Stone", "Shell", "Ram", "Fang", "Hyena" };
         // [mask, level-1]: the name and words of each level, 1 to 4. The offer after a floor shows [k, Levels[k]].
         public static readonly string[,] LevelNames = {
             { "Leaping arrow", "Double shot", "Triple shot", "Five arrows" },

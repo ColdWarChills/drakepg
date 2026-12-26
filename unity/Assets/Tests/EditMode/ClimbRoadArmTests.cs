@@ -15,7 +15,7 @@ namespace Drakepg.Tests
 
         static int[] Of(params (int kind, int value)[] some)
         {
-            var r = new int[MaskClimb.Kinds];
+            var r = new int[RoadKits.Kinds];
             foreach (var (kind, value) in some) r[kind] = value;
             return r;
         }
@@ -39,7 +39,7 @@ namespace Drakepg.Tests
         static RoadFight Against(int kind, int pick, params (int kind, int many)[] who)
         {
             var three = kind == Ram ? new[] { Ram, Fire, Bow } : new[] { Stone, kind, Bow };
-            var steps = Enumerable.Repeat(2, MaskClimb.Kinds).ToArray();
+            var steps = Enumerable.Repeat(2, RoadKits.Kinds).ToArray();
             var f = new RoadFight(Array.ConvertAll(three, RoadKits.Of), new RoadStop { Waves = new[] { who } }, 3, steps, Of((kind, 1)), picks: Of((kind, pick)));
             foreach (var h in f.Heroes) h.Cool = 1e9;
             Run(f, .3);

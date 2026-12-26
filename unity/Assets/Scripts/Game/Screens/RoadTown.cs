@@ -180,8 +180,8 @@ namespace Drakepg
             foreach (int k in RoadFight.YardFoes) RoadFoe.Preload(k);
             Art.Preload("bg_road_shop");
             Art.Preload("bg_road_map");
-            // Stone's third weapon puts a thing of its own on the road, on the heroes' page too.
-            Art.Preload("road_pan");
+            // Stone's third weapon and both of the hyena's put things of their own on the road, on the heroes' page too.
+            foreach (string thing in new[] { "road_pan", "road_face", "road_box", "road_box_open", "road_box_spring", "road_box_head" }) Art.Preload(thing);
             // The first time Unity looks for what is under the pointer takes .15 to .3 s in the editor: it is had here, before the picture is there.
             if (ran) return;
             ran = true;
@@ -290,7 +290,7 @@ namespace Drakepg
             dock.Press(RoadPlace.Tree);
         }
 
-        /// <summary>It is in blossom: everybody who is not his yet stands there, a dark shape first that turns over at once, and he takes one.</summary>
+        /// <summary>It is in blossom: those it offers now, three at the most, stand there, each a dark shape first that turns over at once, and he takes one.</summary>
         void Join()
         {
             if (!Ready) return;
@@ -298,17 +298,18 @@ namespace Drakepg
             asks = !bud.Open && gains.Open && page is RoadTreePage;
             if (!bud.Open) return;
             var cards = new List<RoadChoice.Card>();
-            foreach (int k in gains.Away)
+            var offered = gains.Offered;
+            foreach (int k in offered)
             {
                 int kind = k;
                 cards.Add(new RoadChoice.Card
                 {
                     Id = "road-take-" + kind, Name = ClimbBook.MaskNames[kind], Small = RoadKit.Role(kind), SmallSign = RoadKit.RoleSign(kind), Does = RoadTownThing.Brings(kind), Key = "ui_deed_" + RoadKit.Key(kind), Kind = kind, Turns = true,
-                    Mark = "Free", Button = gains.Away.Count > 1 ? "Choose" : "Take " + ClimbBook.MaskNames[kind], Press = () => Take(kind)
+                    Mark = "Free", Button = offered.Count > 1 ? "Choose" : "Take " + ClimbBook.MaskNames[kind], Press = () => Take(kind)
                 });
             }
             Sfx.Play("page");
-            choice = new RoadChoice(Root, cards.Count > 1 ? "Choose a new hero" : "A new hero", cards.Count > 1 ? "The tree brings the others later" : null, cards, Shut, 0, null, "tree");
+            choice = new RoadChoice(Root, cards.Count > 1 ? "Choose a new hero" : "A new hero", cards.Count > 2 ? "The tree brings the others later" : cards.Count > 1 ? "The tree brings the other one later" : null, cards, Shut, 0, null, "tree");
         }
 
         /// <summary>"Back" on a choice: nothing changes.</summary>

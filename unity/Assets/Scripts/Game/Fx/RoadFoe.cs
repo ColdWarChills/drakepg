@@ -115,6 +115,12 @@ namespace Drakepg
         public void Step(float dt, bool seen)
         {
             if (!Made) return;
+            // (Eaten, tossed or stuck on somebody it wears no poster any more, and back on its feet it is not in the heap it was taken from: RoadFoeFace.cs.)
+            if (on != null || cake != Cake.None || Of.Eaten != null)
+            {
+                grip = 0;
+                Unface(true);
+            }
             // (Whoever sticks on a Boar goes with its body: that one steps him, RoadFoeSpikes.cs.)
             if (on != null) return;
             // (Whom the pan has tossed: RoadFoePan.cs. Licked up before it was on its feet again, it hangs on the tongue.)
@@ -128,7 +134,7 @@ namespace Drakepg
             hurt = Mathf.Max(0, hurt - dt * 5);
             bright = Mathf.Max(0, bright - dt * 7);
             sinceWhite += dt;
-            float travel = (float)(Of.Walked - walked);
+            float travel = Mathf.Max((float)(Of.Walked - walked), Went());
             walked = Of.Walked;
             walk = Mathf.MoveTowards(walk, Of.Walking ? 1 : 0, dt * 6);
             float w = (float)Of.Walked, bob = small ? Mathf.Abs(Mathf.Sin(w * .038f + Of.Id)) * 22 : Mathf.Abs(Mathf.Sin(w * .026f + Of.Id)) * 9;
@@ -178,10 +184,11 @@ namespace Drakepg
             StepWrong(dt, ref x, ref angle, ref up, ref crouch, ref grow, ref raise, ref hit);
             StepCoat(dt, ref angle, ref up, ref raise);
             StepMother(dt, ref x, ref angle, ref up, ref crouch);
+            StepFace(dt, ref x, ref angle, ref up, ref crouch, ref grow, ref raise, ref hit);
 
             Lift = (float)Of.High;
             if (hoop != null) StepHoop(dt, stands, ref x, ref angle, ref up, ref crouch, ref grow, ref hit);
-            else if (Of.Rolls > 0)
+            else if (Of.Rolls > 0 && !Of.RunsBack)
             {
                 // Sent back by the wall: low over the road, over and over, the road's dust behind it. The pose of its blow runs out in the first .06 s.
                 rolling = Mathf.MoveTowards(rolling, 1, dt / .06f);
@@ -259,7 +266,7 @@ namespace Drakepg
             }
             wasAir = (float)Of.Air;
 
-            Feet = Swims(x - (float)Of.X, dt);
+            Feet = Piled(Swims(x - (float)Of.X, dt), dt, ref angle, ref up, ref crouch);
             x = Feet.x;
             float floor = Feet.y;
             Fig.SetFeet(x, floor + sunk);
@@ -277,6 +284,7 @@ namespace Drakepg
             if (Of.Topples > 0) Fig.Order = RoadFx.Over + 8;
             // (On her back she lies before the other big ones, and as she comes up over all who helped her.)
             if (Of.OnBack > 0) Fig.Order = Design.Depth(ComesOver ? floor + 64 : RoadStage.Y(.45));
+            PiledLast(floor);
             Tall = Fig.TopY;
             // A mirrored one's own turn goes the other way round. In the air it turns about its middle, and about the same point until it has landed.
             float own = small ? angle : -angle, pivot = Tall * .48f * (slid ? 1 : Mathf.Max(balled, Mathf.Clamp01(Mathf.Max(Lift, landing > 0 ? landHigh : 0) / 40))), rad = own * Mathf.Deg2Rad;
@@ -289,6 +297,7 @@ namespace Drakepg
             shown = angle;
             StepStuck(dt);
             StepCakes(dt);
+            StepPoster(dt);
             if (!seen) return;
             // In ice it does not breathe either, once its last step and the shudder of a blow have run out.
             if (Of.Ice <= 0 || frost < 1 || hurt > 0 || shook) Fig.Monster?.Pose(dt, travel, Tall, raise, hit, hurt, false);

@@ -39,8 +39,8 @@ namespace Drakepg
         readonly int w, h;
         bool still;
 
-        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang; then with the other weapon in his hand (RoadGains.Holds).
-        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null }, Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null };
+        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena; then with the other weapon in his hand (RoadGains.Holds).
+        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null, "hyena" }, Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null, "hyena_box" };
 
         /// <summary>The name of his sheet with this weapon in his hand; null: he has no body.</summary>
         public static string Name(int kind, int arm)
@@ -274,7 +274,7 @@ namespace Drakepg
         static readonly int[] Ahead = { RoadDoll.Back, RoadDoll.FarLeg, RoadDoll.Leg, RoadDoll.Body, RoadDoll.Head, RoadDoll.Arm },
             Over = { RoadDoll.Back, RoadDoll.Arm, RoadDoll.FarLeg, RoadDoll.Leg, RoadDoll.Body, RoadDoll.Head };
 
-        /// <summary>What hangs from the end of his weapon is out on the road right now (Ram's hook on its chain): it is not in his hand as well.</summary>
+        /// <summary>What hangs from the end of his weapon is out on the road right now (Ram's hook on its chain): it is not in his hand as well. The hyena's box the same.</summary>
         public bool Thrown;
 
         System.Action draw;
@@ -339,10 +339,23 @@ namespace Drakepg
             }
         }
 
+        /// <summary>The piece that is seen in this place: laughing he has another head.</summary>
+        RoadDoll.Piece Now(int part) => part == RoadDoll.Head && Pose.Laughs && doll.Laugh != null ? doll.Laugh : doll.Of[part];
+
         void Piece(int part)
         {
-            var b = doll.Of[part].Box;
+            var b = Now(part).Box;
             float x0 = b.xMin - Air, x1 = b.xMax + Air, y0 = b.yMin - Air, y1 = b.yMax + Air;
+            if (Thrown && part == RoadDoll.Arm && doll.Laugh != null)
+            {
+                // The hyena's box hangs under his fist: the arm as far as the elbow, what is over the box up to the wrist, and the fist.
+                var box = doll.Of[part].Tip + doll.Of[part].Pin;
+                Box(part, x0, y0, box.x - 146, y1);
+                Box(part, box.x - 146, y0, box.x - 103, box.y + 17);
+                Box(part, box.x - 103, y0, box.x - 63, box.y - 11);
+                Box(part, box.x - 63, y0, x1, box.y - 46);
+                return;
+            }
             if (Thrown && part == RoadDoll.Arm)
             {
                 // The ring at the end of the handle stays, the chain that hangs from it is left out.
@@ -365,7 +378,7 @@ namespace Drakepg
         {
             var r = sheet.rect;
             var t = sheet.texture;
-            var p = Pose.Put(part, new Vector2(x, y)) - Pose.Pan + off;
+            var p = Pose.Put(part, Now(part), new Vector2(x, y)) - Pose.Pan + off;
             GL.TexCoord2((r.x + x) / t.width, (r.yMax - y) / t.height);
             GL.Vertex3((p.x + Left) * fine, (Below - p.y) * fine, 0);
         }

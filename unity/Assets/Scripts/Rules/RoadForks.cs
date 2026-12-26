@@ -26,6 +26,7 @@ namespace Drakepg.Rules
     ///  - Fire: a big one struck by a single block burns on / the dead of two and three joined burst much farther.
     ///  - Thorn: whoever is nearly down gets three times as much / after two or three joined all three strike twice as fast by themselves.
     ///  - Ranger: whose ring he breaks falls on the ones round him / two and three joined nail them down.
+    ///  - The hyena: whoever he fools strikes its own three times / after two and three joined big ones beat along as well (both in RoadFace.cs).
     /// </summary>
     public sealed partial class RoadFight
     {

@@ -87,7 +87,7 @@ namespace Drakepg.Rules
         /// <summary>1: the end of this climb has been shown to him.</summary>
         public int Told;
         /// <summary>Which of the two cards of his seventh level each wears, by the masks' numbers: 0 none yet, 1 or 2 (RoadForks.cs).</summary>
-        public int[] Forks = new int[MaskClimb.Kinds];
+        public int[] Forks = new int[RoadKits.Kinds];
 
         /// <summary>So many steps, and he has two more cards to choose from: his seventh level.</summary>
         public const int ForkAt = 6;
@@ -128,7 +128,7 @@ namespace Drakepg.Rules
         {
             Climb = Math.Max(0, Math.Min(99, Climb));
             Told = Told > 0 ? 1 : 0;
-            Array.Resize(ref Forks, MaskClimb.Kinds);
+            Array.Resize(ref Forks, RoadKits.Kinds);
             for (int i = 0; i < Forks.Length; i++) Forks[i] = RoadKits.Of(i) != null && Steps[i] >= ForkAt ? Math.Max(0, Math.Min(2, Forks[i])) : 0;
         }
     }

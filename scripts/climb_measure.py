@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-PARTS = ("body", "head", "arm", "leg", "farLeg", "back")
+PARTS = ("body", "head", "laugh", "arm", "leg", "farLeg", "back")
 
 def hull(pts):
     pts = sorted(set(map(tuple, pts)))

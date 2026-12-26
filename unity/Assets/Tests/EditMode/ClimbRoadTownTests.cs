@@ -8,14 +8,14 @@ namespace Drakepg.Tests
     /// weapon each of them has, who goes, and what of it is kept.</summary>
     public class ClimbRoadTownTests
     {
-        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10;
         const double Tick = 1 / 60.0;
 
         static void Run(RoadFight f, double seconds) { for (int i = 0; i < seconds * 60; i++) f.Step(Tick); }
 
         static int[] Of(params (int kind, int value)[] some)
         {
-            var r = new int[MaskClimb.Kinds];
+            var r = new int[RoadKits.Kinds];
             foreach (var (kind, value) in some) r[kind] = value;
             return r;
         }
@@ -86,7 +86,7 @@ namespace Drakepg.Tests
         {
             foreach (var team in new[] { new[] { Ram, Fire, Bow }, new[] { Stone, Thorn, Bow }, new[] { Frost, Fire, Thorn }, new[] { Ram, Frost, Thorn } })
             {
-                var f = new RoadFight(System.Array.ConvertAll(team, RoadKits.Of), RoadKits.Road[4], 7, Enumerable.Repeat(12, MaskClimb.Kinds).ToArray(), Enumerable.Repeat(1, MaskClimb.Kinds).ToArray()) { Safe = true };
+                var f = new RoadFight(System.Array.ConvertAll(team, RoadKits.Of), RoadKits.Road[4], 7, Enumerable.Repeat(12, RoadKits.Kinds).ToArray(), Enumerable.Repeat(1, RoadKits.Kinds).ToArray()) { Safe = true };
                 for (int n = 0; n < 240 * 60 && !f.Won; n++)
                 {
                     f.Step(Tick);
@@ -696,7 +696,7 @@ namespace Drakepg.Tests
             Assert.IsTrue(g.Swap(Stone, Fire));
             CollectionAssert.AreEqual(new[] { Stone, Ram, Bow }, g.Three().Select(k => k.Kind));
             Assert.AreEqual(4, g.StepsOf(Stone), "nothing he was given is lost");
-            CollectionAssert.AreEqual(new[] { Fire, Frost, Thorn }, g.Rest, "who stays has the place at home of the one who came");
+            CollectionAssert.AreEqual(new[] { Fire, Frost, Thorn, Hyena }, g.Rest, "who stays has the place at home of the one who came");
         }
 
         [Test]
@@ -812,9 +812,13 @@ namespace Drakepg.Tests
                 g.Mend();
                 CollectionAssert.AreEquivalent(RoadKits.All.Select(k => k.Kind), g.Team.Concat(g.Rest));
             }
+            // A file from before the hyena: the three at home keep their places, and he stands behind them.
             g.Rest = new[] { 3, 6, 5 };
             g.Mend();
-            CollectionAssert.AreEqual(new[] { 3, 6, 5 }, g.Rest);
+            CollectionAssert.AreEqual(new[] { 3, 6, 5, Hyena }, g.Rest);
+            g.Rest = new[] { Hyena, 3, 6, 5 };
+            g.Mend();
+            CollectionAssert.AreEqual(new[] { Hyena, 3, 6, 5 }, g.Rest);
         }
 
         [Test]
@@ -836,12 +840,13 @@ namespace Drakepg.Tests
         // --- The tree ---
 
         [Test]
-        public void ItBlossomsThreeTimesAndEachTimeOneJoinsHim([Values(0, 1, 2)] int first)
+        public void ItBlossomsFourTimesAndEachTimeOneJoinsHim([Values(0, 1, 2)] int first)
         {
             var g = new RoadGains();
-            CollectionAssert.AreEqual(new[] { Ram, Frost, Thorn }, g.Away);
+            CollectionAssert.AreEqual(new[] { Ram, Frost, Thorn, Hyena }, g.Away);
+            CollectionAssert.AreEqual(new[] { Ram, Frost, Thorn }, g.Offered);
             Assert.IsFalse(g.Take(Ram), "it is still shut");
-            foreach (int ripe in new[] { 100, 310, 700 })
+            foreach (int ripe in new[] { 100, 310, 700, 1200 })
             {
                 g.Home = ripe - 1;
                 Assert.IsFalse(g.Open);
@@ -849,7 +854,11 @@ namespace Drakepg.Tests
                 g.Home = ripe;
                 Assert.IsTrue(g.Open);
                 Assert.AreEqual((0, 1.0), (g.Until, g.Swells(g.Home)));
-                int who = g.Away[first % g.Away.Count];
+                // The hyena only once two others have joined: there are never more than three to choose from.
+                Assert.LessOrEqual(g.Offered.Count, 3);
+                Assert.AreEqual(g.Joined >= 2 && !g.Owns(Hyena), g.Offered.Contains(Hyena));
+                if (g.Joined < 2) Assert.IsFalse(g.Take(Hyena), "not yet");
+                int who = g.Offered[first % g.Offered.Count];
                 Assert.IsTrue(g.Take(who));
                 Assert.IsTrue(g.Owns(who));
                 CollectionAssert.DoesNotContain(g.Away, who);
@@ -859,7 +868,7 @@ namespace Drakepg.Tests
             CollectionAssert.IsEmpty(g.Away);
             Assert.AreEqual((0, 0.0), (g.Until, g.Swells(5000)));
             // In the end he can have everything, whomever he took first.
-            g.Paper = 7 * 70;
+            g.Paper = 8 * 70;
             foreach (int kind in g.Goods) Assert.IsTrue(g.Buy(kind));
             CollectionAssert.AreEqual(new[] { Stone }, g.Goods, "he alone has a third one");
             Assert.IsTrue(g.Buy(Stone));
@@ -872,7 +881,7 @@ namespace Drakepg.Tests
         public void TheTreeGrowsWithWhatComesHomeAndNeverShrinks()
         {
             Assert.AreEqual(0, RoadGains.Grown(0));
-            Assert.AreEqual(1, RoadGains.Grown(700), "whole with the last one who joins");
+            Assert.AreEqual(1, RoadGains.Grown(700), "whole with the third one who joins: a tree he has already is never smaller");
             Assert.AreEqual(1, RoadGains.Grown(9999));
             Assert.Greater(RoadGains.Grown(RoadKits.Pays(0)), .1, "the first fight already shows");
             var g = new RoadGains();
@@ -899,11 +908,11 @@ namespace Drakepg.Tests
             for (int turn = 0; turn < 60; turn++)
             {
                 var were = g.Rest.ToArray();
-                if (turn % 5 == 0 && g.Away.Count > 0) { g.Take(g.Away[dice.Next(g.Away.Count)]); CollectionAssert.AreEqual(were, g.Rest, "who becomes his stands where he will stay"); }
-                int comes = g.Rest[dice.Next(3)], stays = g.Team[dice.Next(3)];
+                if (turn % 5 == 0 && g.Away.Count > 0) { g.Take(g.Offered[dice.Next(g.Offered.Count)]); CollectionAssert.AreEqual(were, g.Rest, "who becomes his stands where he will stay"); }
+                int comes = g.Rest[dice.Next(g.Rest.Length)], stays = g.Team[dice.Next(3)];
                 if (!g.Swap(comes, stays)) continue;
                 Assert.AreEqual(stays, g.Rest[System.Array.IndexOf(were, comes)], "he takes the place of the one who goes");
-                for (int i = 0; i < 3; i++) if (were[i] != comes) Assert.AreEqual(were[i], g.Rest[i], "he has not moved");
+                for (int i = 0; i < were.Length; i++) if (were[i] != comes) Assert.AreEqual(were[i], g.Rest[i], "he has not moved");
             }
             Assert.AreEqual(0, g.Away.Count);
         }
@@ -974,7 +983,7 @@ namespace Drakepg.Tests
             Assert.AreEqual((home, false), (g.Home, g.Open), "only once");
             g.Caught = g.Eyed = null;
             g.Mend();
-            Assert.AreEqual((MaskClimb.Kinds, MaskClimb.Kinds), (g.Caught.Length, g.Eyed.Length));
+            Assert.AreEqual((RoadKits.Kinds, RoadKits.Kinds), (g.Caught.Length, g.Eyed.Length));
             // Two were bought in those days and nothing else is left: the tree has blossomed for them, and the bar to the next one moves at once.
             g = new RoadGains { Fights = 7, Won = 3, Has = Of((Ram, 1), (Frost, 1)) };
             g.Mend();
@@ -1001,7 +1010,9 @@ namespace Drakepg.Tests
             CollectionAssert.AreEqual(new[] { Ram, Fire, Bow }, g.Team);
             Assert.AreEqual((1, 1), (g.Holds[Stone], g.Holds[Bow]));
             Assert.IsTrue(g.Open, "a new hero waits for him");
-            CollectionAssert.AreEqual(new[] { Frost, Thorn }, g.Away);
+            CollectionAssert.AreEqual(new[] { Frost, Thorn, Hyena }, g.Away);
+            CollectionAssert.AreEqual(new[] { Frost, Thorn }, g.Offered);
+            CollectionAssert.AreEqual(new[] { Stone, Frost, Thorn, Hyena }, g.Rest);
             CollectionAssert.AreEqual(new[] { Ram, Fire, Stone }, g.Goods);
             Assert.IsTrue(g.Take(Frost));
             Assert.AreEqual((162, 1), (g.Until, g.StepsOf(Frost)));

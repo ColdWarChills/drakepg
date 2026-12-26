@@ -8,7 +8,8 @@ game gives it its colour. Everything else of the menus (boards, buttons, the str
   python scripts/climb_kit.py               all of them: src/assets/art/ui_ic_<name>@2x.webp and ui_ln_<name>@2x.webp, 160 x 160 (then run unity_art.py)
   python scripts/climb_kit.py quake sap     only these; a line sign by its whole name: ln_forward
   python scripts/climb_kit.py look out.png  the whole set on one sheet, big and as small as they are used
-  python scripts/climb_kit.py shapes        whoever is not his yet: ui_shape_<mask>, the outline of ui_face_<mask> (scripts/climb_flat.py) in the dark
+  python scripts/climb_kit.py shapes        whoever is not his yet: ui_shape_<mask>, the outline of ui_face_<mask> (scripts/climb_flat.py) in the dark; `shapes hyena`: only him
+  python scripts/climb_kit.py face          the hyena's ui_face_hyena, from the head on his sheet (climb_hyena.py; the other six are pressed by climb_flat.py)
 
 A sign is drawn on a field of 48 x 48; the picture shows one more on every side, so that no line is cut.
 """
@@ -18,7 +19,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -163,6 +164,40 @@ IC["resist"] = (P("M2 10L7 5H22L27 10V30C27 38 21 42 14.500 46C8 42 2 38 2 30Z",
                 P("M31 2L41 7L36 17L30 14L27 8Z", "#dfe6f2", 2.6) + F("M30.500 4.500L34 6.200L32.500 13.800L30.700 13L28.500 8.200Z", "#9fb0cb") + P("M29 24L36 23L43 33L37 38L31 31Z", "#dfe6f2", 2.6) + F("M31 25.500L33 25.200L39 35L37.300 36L32 30.200Z", "#9fb0cb") +
                 P("M32 40L45 30L47.500 33.500L35 43.500Z", "#e0a23a", 2.4) + P("M41 38.500L44.500 36L48 42L44 45Z", "#7a4a2a", 2.4))
 
+
+# The hyena's: a laughing face, and what becomes of it.
+def laughs(x, y, r, line=3.0, tears=False):
+    """A round pink face that laughs, its middle at (x, y): eyes shut, the mouth wide open."""
+    q = r / 21
+    d = (F("M0 -21A21 21 0 1 1 -.1 -21Z", "#ef3d8f") + F("M-3 -20.800A21 21 0 1 0 13.500 16A25 25 0 0 1 -3 -20.800Z", "#a81c63") + P("M0 -21A21 21 0 1 1 -.1 -21Z", "none", line / q) +
+         L("M-14 -4.500Q-9.500 -12.500 -4.500 -4.500M4.500 -4.500Q9.500 -12.500 14 -4.500", INK, 3.6) +
+         P("M-14 1.500H14C14 11 8 16.500 0 16.500C-8 16.500 -14 11 -14 1.500Z", "#3a1326", 2.2) + F("M-12.300 2.800H12.300L11.200 6.600H-11.200Z", "#fffbe6") + F("M-7.500 12.200C-4 8.800 4 8.800 7.500 12.200C3.500 16 -3.500 16 -7.500 12.200Z", "#ff86b8"))
+    if tears:
+        d += P("M-15.500 -1C-24 0 -25.500 6 -22.500 8.500C-19 11 -15 7 -15.500 -1Z", "#9fe0f7", 2.4) + P("M15.500 -1C24 0 25.500 6 22.500 8.500C19 11 15 7 15.500 -1Z", "#9fe0f7", 2.4)
+    return f'<g transform="translate({x} {y}) scale({q:.4f})">{d}</g>'
+
+
+def hulk(x, y, s=1.0, line=3.0, c=("#6f8fc4", "#47618f")):
+    """The head of a big one, looking left: two horns, a heavy brow, a tusk. Its middle at (x, y)."""
+    return (f'<g transform="translate({x} {y}) scale({s})">' + P("M-12 -12C-20 -14 -22 -21 -18 -27C-15 -20 -9 -20 -4 -17Z", "#f3e9d2", line / s) + P("M12 -12C20 -14 22 -21 18 -27C15 -20 9 -20 4 -17Z", "#f3e9d2", line / s) +
+            P("M0 -18C12 -18 18 -10 18 2C18 13 10 18 0 18C-10 18 -18 13 -18 2C-18 -10 -12 -18 0 -18Z", c[0], line / s) + F("M-4 -16C-13 -14 -16.500 -8 -16.500 2C-16.500 11 -9 16.500 2 16.500C-6 10 -9 -4 -4 -16Z", c[1]) +
+            P("M-14 -6L-2 -1C-3 6 -13 4 -14 -6Z", "#ffd25e", 1.8 / s) + P("M14 -6L3 -1C4 6 13 4 14 -6Z", "#ffd25e", 1.8 / s) + P("M-10 14V7H10V14Z", "#2a1530", 2 / s) + P("M-10.500 14L-8 3L-4 14Z", "#fffbe6", 2 / s) + P("M10.500 14L8 3L4 14Z", "#fffbe6", 2 / s) + "</g>")
+
+
+IC["laugh"] = laughs(24, 24, 20, 3.2, True)
+IC["twofaces"] = laughs(33, 15.5, 13.5) + laughs(15.5, 31, 15)
+IC["passon"] = (P("M8 24C8 8 24 1 34 10L38 5L43 23L25 21L30 15C23 10 15 14 15 25Z", "#f5c65a", 2.8) + F("M9.500 23C10 12 19 6 27 8C18 10 13.500 15 13.500 23.500Z", "#c98a2a") + laughs(12, 34.5, 11.5) + laughs(38, 36.5, 8.5))
+BALL = (("#9fd136", "#6ea324"), ("#8f55ea", "#6536b4"))
+
+
+def ball(x, y, r, c):
+    """One of the small ones."""
+    return P(f"M{x} {y - r}A{r} {r} 0 1 1 {x - .1} {y - r}Z", c[0], 2.8) + F(f"M{x - 2} {y - r + 1.500}A{r - 1.500} {r - 1.500} 0 0 0 {x + 4} {y + r - 2.500}A{r} {r} 0 0 1 {x - 2} {y - r + 1.500}Z", c[1])
+
+
+IC["turncoat"] = (ball(9, 39.5, 7.5, BALL[0]) + hulk(33, 34, .72, 2.8) + P("M47 19C44 3 24 -4 13.500 10L5.500 6L6 28.500L25 21.500L19.500 16.500C26 8.500 35 10 38 21Z", "#d3432f", 2.8) + F("M45 17C42 5.500 26 0 15.500 12C26 4 37 7 41 19Z", "#f08a6a"))
+IC["bigtoo"] = hulk(25, 26, .98, 3, ("#3fa89a", "#2a7068")) + ball(10, 39, 8, BALL[0]) + ball(38.5, 40, 7, BALL[1])
+
 # These reach over their field: a little smaller, so that no line is cut.
 for _n, _k, _x, _y in (("coldskin", .94, -.3, .8), ("nailed", .93, 0, 1.4), ("resist", .96, -.4, 0), ("sap", .96, 0, -.4), ("secondwall", .96, 0, .4), ("wildfire", .92, .2, -.3)):
     IC[_n] = f'<g transform="translate({24 - 24 * _k + _x:.2f} {24 - 24 * _k + _y:.2f}) scale({_k})">{IC[_n]}</g>'
@@ -212,9 +247,26 @@ def sheet(cell, scale, names, clear=True):
         return Image.open(out).convert("RGBA")
 
 
-def shapes():
+def whole(im):
+    """The picture without a pinhole: what nobody can reach from outside is ink (between his torn ear and his hair)."""
+    a = Image.new("L", (im.width + 2, im.height + 2))
+    a.paste(im.getchannel("A").point(lambda v: 255 if v > 128 else 0), (1, 1))
+    ImageDraw.floodfill(a, (0, 0), 255)
+    hole = a.crop((1, 1, im.width + 1, im.height + 1)).point(lambda v: 255 - v).filter(ImageFilter.MaxFilter(5))
+    under = Image.new("RGBA", im.size, (26, 19, 34, 0))
+    under.putalpha(hole)
+    return Image.alpha_composite(under, im)
+
+
+def face():
+    """His head alone, as big and with the same line round it as the six have theirs."""
+    from climb_flat import face as head
+    whole(head(Image.open(ART / "hero_hyena@2x.webp").convert("RGBA"), "hyena")).save(ART / "ui_face_hyena@2x.webp", lossless=True, quality=80, method=6)
+
+
+def shapes(names=()):
     """A head as a dark shape with a thin lighter edge."""
-    for key in ("stone", "fire", "ranger", "ram", "frost", "thorn"):
+    for key in names or ("stone", "fire", "ranger", "ram", "frost", "thorn", "hyena"):
         out = Image.open(ART / f"ui_face_{key}@2x.webp").convert("RGBA").getchannel("A")
         deep = out.filter(ImageFilter.MinFilter(7))
         im = Image.new("RGBA", out.size, (92, 84, 110, 0))
@@ -226,7 +278,9 @@ def shapes():
 
 def main():
     if sys.argv[1:2] == ["shapes"]:
-        return shapes()
+        return shapes(sys.argv[2:])
+    if sys.argv[1:2] == ["face"]:
+        return face()
     marks = [n for n in LN if "ln_" + n in sys.argv[1:]]
     names = [n for n in sys.argv[1:] if n in IC] or ([] if marks else list(IC))
     if len(sys.argv) > 2 and sys.argv[1] == "look":

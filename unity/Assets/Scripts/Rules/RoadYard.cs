@@ -22,6 +22,8 @@ namespace Drakepg.Rules
         const double YardSees = 560;
         /// <summary>And Ram runs no farther, his herd aside: he would be gone behind the right board. Everybody who has come stands nearer.</summary>
         const double YardRuns = 290;
+        /// <summary>And the hyena's box comes down no farther: a good part of it would lie behind the right board.</summary>
+        const double YardBox = 283;
         double room, cast = -9;
 
         public static RoadFight ForYard(int seed = 5)
@@ -75,7 +77,8 @@ namespace Drakepg.Rules
             }
             // All of them stand near: he is seen from near, between two boards (2026-12-25). Stone's wall is about whoever stands right before him.
             // Into the flames of the lantern they have walked already: those lie right before him.
-            room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : 60;
+            // The hyena's box comes down behind the one who draws back: there has to be some road left there.
+            room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : kind == Hyena && arm == 1 ? 0 : 60;
             return Stands;
         }
 
@@ -103,7 +106,7 @@ namespace Drakepg.Rules
         /// <summary>The big one draws back and its ring closes. False: nobody is there to do it.</summary>
         public bool Rears()
         {
-            var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None);
+            var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None && !Busy(o) && o.Fooled <= 0);
             if (f == null || Closing != null) return false;
             Rear(f, f.Of.HeavyWind);
             f.HeavyIn = 1e9;
@@ -124,7 +127,7 @@ namespace Drakepg.Rules
             bool big = false;
             foreach (var f in Foes)
             {
-                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0) continue;
+                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0 || Busy(f) || f.Fooled > 0) continue;
                 if (f.Of.Small) { if (!f.Walking) small--; }
                 else big |= !f.Walking && f.Ice <= 0;
             }
@@ -134,6 +137,7 @@ namespace Drakepg.Rules
         /// <summary>All of them stand there at once: the page opens.</summary>
         public void Full()
         {
+            Brawls.Clear();
             Foes.Clear();
             aloft.Clear();
             outs.Clear();
@@ -148,7 +152,8 @@ namespace Drakepg.Rules
         void StepYard(double dt)
         {
             Foes.RemoveAll(f => f.Down && Time > f.fell + 3);
-            if (Stands == null || Time < cast + Next) return;
+            // (Nor while Fire's dead still set off the next ones: with new ones all the time that would never end.)
+            if (Stands == null || Time < cast + Next || pops.Count > 0) return;
             int small = aloft.FindAll(o => !o.doomed).Count;
             bool big = false;
             foreach (var f in Foes)

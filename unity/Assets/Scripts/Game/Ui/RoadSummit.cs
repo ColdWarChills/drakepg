@@ -13,9 +13,9 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadSummit : VisualElement
     {
-        const float X = 130, Y = 62, W = 1020, H = 628, In = 34, Still = .45f;
+        const float X = 80, Y = 62, W = 1120, H = 628, In = 34, Still = .45f;
         readonly VisualElement all, falls;
-        readonly VisualElement[] six = new VisualElement[6];
+        readonly VisualElement[] everybody = new VisualElement[7];
         readonly RoadGo go;
         readonly Action back;
         float time;
@@ -40,21 +40,21 @@ namespace Drakepg
             RoadKit.Line(all, X + In, Y + 96, W - 2 * In, RoadKit.Bronze);
 
             // Everybody he has, side by side.
-            const float wide = 148, gap = (W - 2 * In - 6 * wide) / 5;
+            const float wide = 138, gap = (W - 2 * In - 7 * wide) / 6;
             var team = new List<int>(gains.Team);
             foreach (int k in gains.Rest) team.Add(k);
-            for (int i = 0; i < team.Count && i < 6; i++)
+            for (int i = 0; i < team.Count && i < everybody.Length; i++)
             {
                 int kind = team[i];
                 bool his = gains.Owns(kind);
-                six[i] = RoadCut.Part(all, X + In + (wide + gap) * i, Y + 116, wide, 248);
-                six[i].usageHints = UsageHints.DynamicTransform;
+                everybody[i] = RoadCut.Part(all, X + In + (wide + gap) * i, Y + 116, wide, 248);
+                everybody[i].usageHints = UsageHints.DynamicTransform;
                 Color light = his ? RoadKit.Ground(kind, true) : RoadKit.ShutLight, dark = his ? RoadKit.Ground(kind, false) : RoadKit.ShutDark, floor = his ? RoadKit.Floor(kind) : RoadKit.ShutFloor;
                 float stands = wide * .5f + RoadTownThing.Light(kind, gains.Holds[kind], wide - 12, 150);
-                RoadCut.Part(six[i], 0, 0, wide, 190, ctx => RoadKit.Pool(ctx, wide, 190, light, dark, new Vector2(stands, 92), 66, floor, 150));
-                RoadTownThing.Picture(six[i], wide * .5f, 168, wide - 12, 150, kind, gains.Holds[kind], !his);
-                RoadKit.Name(six[i], 0, 198, ClimbBook.MaskNames[kind], 22, his ? RoadKit.Text : RoadKit.Dim);
-                RoadKit.Say(six[i], 0, 226, his ? $"Level {gains.StepsOf(kind) + 1}" : "Not here yet", 16, RoadKit.Dim);
+                RoadCut.Part(everybody[i], 0, 0, wide, 190, ctx => RoadKit.Pool(ctx, wide, 190, light, dark, new Vector2(stands, 92), 63, floor, 150));
+                RoadTownThing.Picture(everybody[i], wide * .5f, 168, wide - 12, 150, kind, gains.Holds[kind], !his);
+                RoadKit.Name(everybody[i], 0, 198, ClimbBook.MaskNames[kind], 22, his ? RoadKit.Text : RoadKit.Dim);
+                RoadKit.Say(everybody[i], 0, 226, his ? $"Level {gains.StepsOf(kind) + 1}" : "Not here yet", 16, RoadKit.Dim);
             }
 
             // What it was, and what comes now.
@@ -94,12 +94,12 @@ namespace Drakepg
             style.opacity = u;
             all.style.translate = new Translate(0, 18 * (1 - u));
             // One after the other they hop into the picture.
-            for (int i = 0; i < six.Length; i++)
+            for (int i = 0; i < everybody.Length; i++)
             {
-                if (six[i] == null) continue;
+                if (everybody[i] == null) continue;
                 float h = Mathf.Clamp01((time - .1f - .07f * i) / .32f);
-                six[i].style.translate = new Translate(0, 30 * (1 - h) * (1 - h) - 16 * Mathf.Sin(h * Mathf.PI));
-                six[i].style.opacity = Mathf.Clamp01(h * 3);
+                everybody[i].style.translate = new Translate(0, 30 * (1 - h) * (1 - h) - 16 * Mathf.Sin(h * Mathf.PI));
+                everybody[i].style.opacity = Mathf.Clamp01(h * 3);
             }
             go.Step(dt);
             if (falls != null && falls.parent != null) if (time < RoadEnd.Falls) falls.MarkDirtyRepaint(); else falls.RemoveFromHierarchy();
