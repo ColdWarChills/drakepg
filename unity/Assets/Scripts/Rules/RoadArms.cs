@@ -135,7 +135,8 @@ namespace Drakepg.Rules
                 hit.Add(f);
                 if (!Lifts(f, size)) return hit;
                 var to = Down(f, size);
-                foreach (var o in Foes) if (o != f && !o.Down && !o.Swung && Aside(o, to) - o.Wide <= SlamWide[size - 1]) hit.Add(o);
+                // (Not one that still rolls as he comes down.)
+                foreach (var o in Foes) if (o != f && !o.Down && !o.Swung && (o.Rolls <= 0 || o.Rolls < RoadCatch.Time && !o.doomed) && Aside(o, to) - o.Wide <= SlamWide[size - 1]) hit.Add(o);
                 if (f.Stack > 1) Toppled(f, hit, to.x);
                 return hit;
             }

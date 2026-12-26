@@ -210,7 +210,7 @@ namespace Drakepg
             n.Box = new Vector2(Room(text, letters), letters * .8f / zoom);
             // At the edge of the picture it steps in, so that none is cut there; over one who stands farther beyond it there is nothing to be read.
             if (at.x - n.Box.x * .5f < Ends || Ends == Most) at.x = Mathf.Min(at.x, Ends - n.Box.x * .5f);
-            at.x = Mathf.Max(at.x, Begins + n.Box.x * .5f);
+            if (at.x + n.Box.x * .5f > Begins || Middle == float.MinValue) at.x = Mathf.Max(at.x, Begins + n.Box.x * .5f);
             n.At = n.Now = Free(at, n.Box, n.Foe);
             n.Way = n.Beat = n.Up = 0;
             n.Pop = n.From = .7f;

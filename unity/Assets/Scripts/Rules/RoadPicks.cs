@@ -223,7 +223,7 @@ namespace Drakepg.Rules
                 var t = i == 0 && Closing != null && !Closing.Down && Breaks(Closing, size) ? Closing : Rained(had) ?? Rained(null);
                 if (i == 0 && t != null) Face(h, t.Gx, t.Gz);
                 var at = t != null ? (t.Gx, t.Gz) : Ground(Line + 260 + 40 * i, h.Turn);
-                var s = Lob(h, RoadLook.RainArrow, size, at, .26 + To(h, at) / 4200, 150 + 14 * (i % 4), power, 0);
+                var s = Lob(h, RoadLook.RainArrow, size, at, ByRain(h, at), 150 + 14 * (i % 4), power, 0);
                 s.Wait = i * .022;
                 s.aim = t;
                 if (t == null) continue;

@@ -22,10 +22,10 @@ namespace Drakepg.Tests
             for (int i = 0; i < size; i++) f.Row.Add(new RoadBlock { Id = id + i, Seat = Seat(f, kind), Round = round });
             return id;
         }
-        static RoadFight Against(int[] team, bool around, int[] arms = null, int small = 24)
+        static RoadFight Against(int[] team, bool around, int[] arms = null, int small = 24, int big = RoadKits.Lurker)
         {
             var steps = Enumerable.Repeat(8, MaskClimb.Kinds).ToArray();
-            var who = new List<(int, int)> { (RoadKits.Tadpole, small), (RoadKits.Lurker, 1) };
+            var who = new List<(int, int)> { (RoadKits.Tadpole, small), (big, 1) };
             var f = new RoadFight(team.Select(RoadKits.Of).ToArray(), new RoadStop { Around = around, Waves = new[] { who.ToArray() } }, 3, steps) { Safe = true };
             if (arms != null) foreach (var h in f.Heroes) h.Arm = arms[Array.IndexOf(team, h.Kind)];
             Run(f, .3);
@@ -94,14 +94,143 @@ namespace Drakepg.Tests
             Assert.AreEqual(4, With(Bow, 1, size, true).four, "with a wheel rolling");
         }
 
-        [Test] public void WhatIsShownOnTheWheelStrikesIt([Values(1, 2, 3)] int size, [Values(.3, .5, .7, .9)] double after)
+        /// <summary>It rolls, for so many seconds more, and four small ones are near it: whatever block has it light up strikes it too (4 = a round one). Of the rod the
+        /// other way round as well: it strikes nobody it does not show.</summary>
+        [Test] public void WhatIsShownOnTheWheelStrikesIt([Values(true, false)] bool around, [Values(1, 2, 3, 4)] int size)
         {
             var said = "";
-            foreach (var (kind, arm) in new[] { (Ram, 0), (Fire, 0), (Bow, 1), (Bow, 0), (Thorn, 0) })
+            foreach (var (kind, arm) in new[] { (Bow, 0), (Bow, 1), (Fire, 0), (Fire, 1), (Thorn, 0), (Frost, 0), (Frost, 1), (Ram, 0), (Ram, 1), (Stone, 0), (Stone, 1), (Stone, 2) })
+                foreach (double left in new[] { .9, .7, .5, .4, .36, .3, .2, .1, .03 })
+                {
+                    var f = Against(new[] { Stone, Frost, kind == Frost || kind == Stone ? Bow : kind }, around);
+                    var k = Rears(f, .4);
+                    foreach (var u in f.Foes) if (u != k) u.X = 1e5;
+                    Quiet(f); f.Play(Lay(f, Frost, 1));
+                    Run(f, .05);
+                    Assert.IsTrue(k.Hoop);
+                    if (k.Rolls < left) continue;
+                    while (k.Rolls > left) Run(f, Tick);
+                    f.Heroes[Seat(f, kind)].Arm = arm;
+                    int n = 0;
+                    foreach (var u in f.Foes)
+                    {
+                        if (u == k || u.Down) continue;
+                        u.X = 1e5;
+                        if (++n > 4) continue;
+                        u.Air = u.Ice = u.Shove = 0;
+                        u.Hp = u.MaxHp = 1e6;
+                        u.X = (around ? k.X : f.Heroes[0].X) + 130 + 20 * n;
+                        u.Turn = around ? RoadFight.Turned(k.Turn + .05 * n) : 0;
+                    }
+                    int id = Lay(f, kind, size == 4 ? 1 : size, size == 4), seat = Seat(f, kind);
+                    bool shown = f.Aim(id).Contains(k.Id), struck = false;
+                    f.Events.Clear();
+                    Quiet(f); f.Play(id);
+                    // (Flames of the lantern wait on the ground.)
+                    for (int i = 0; i < (arm == 1 && kind == Fire ? 420 : 40) && !struck; i++)
+                    {
+                        struck = f.Events.Any(e => e.Cue == RoadCue.Hurt && e.By == seat && e.Who == k.Id);
+                        f.Events.Clear();
+                        Quiet(f); f.Step(Tick);
+                    }
+                    if (shown && !struck || kind == Frost && arm == 1 && struck && !shown) said += $" [kind {kind} arm {arm}, {left} to roll: shown {shown}, struck {struck}]";
+                }
+            Assert.IsEmpty(said);
+        }
+
+        /// <summary>Attacked from all sides, a row of them stands on one side and the wheel rolls through the bolt's way: it takes nobody's place.</summary>
+        [Test] public void TheBoltStrikesAllItShows([Values(1, 2)] int size)
+        {
+            var said = "";
+            for (double off = -.9; off < .95; off += .1)
             {
-                var r = With(kind, arm, size, true, after, 0);
-                if (r.shown && !r.wheel) said += $" [kind {kind} arm {arm}: shown, not struck]";
+                var f = Against(new[] { Stone, Frost, Bow }, true);
+                var k = Rears(f, .4);
+                foreach (var u in f.Foes) if (u != k) u.X = 1e5;
+                Quiet(f); f.Play(Lay(f, Frost, 1));
+                Run(f, .5);
+                Assert.IsTrue(k.Hoop);
+                f.Heroes[Seat(f, Bow)].Arm = 1;
+                int n = 0, want = size == 1 ? 3 : 7;
+                foreach (var u in f.Foes)
+                {
+                    if (u == k || u.Down) continue;
+                    u.X = 1e5;
+                    if (++n > want) continue;
+                    u.Air = u.Ice = u.Shove = 0;
+                    u.Hp = u.MaxHp = 1e6;
+                    u.X = Start + 470 + 12 * n;
+                    u.Turn = RoadFight.Turned(k.Turn + off);
+                }
+                int id = Lay(f, Bow, size), seat = Seat(f, Bow);
+                var shown = f.Aim(id);
+                f.Events.Clear();
+                Quiet(f); f.Play(id);
+                var struck = new HashSet<int>();
+                Run(f, .7, () => { foreach (var e in f.Events) if (e.Cue == RoadCue.Hurt && e.By == seat) struck.Add(e.Who); f.Events.Clear(); });
+                Assert.AreEqual(want, shown.Count, $"{off:0.0}: shown");
+                if (shown.Any(x => !struck.Contains(x))) said += $" [{off:0.0}: {shown.Count(x => !struck.Contains(x))} shown and not struck, the wheel {struck.Contains(k.Id)}]";
             }
+            Assert.IsEmpty(said);
+        }
+
+        /// <summary>Its ring is about to turn gold, as it stands right before them or while it charges, through roots too: that its trick will go against its own is
+        /// shown only if it will, whoever breaks the ring.</summary>
+        [TestCase(RoadKits.Lurker, false, false)]
+        [TestCase(RoadKits.Lurker, true, false)]
+        [TestCase(RoadKits.Lurker, true, true)]
+        [TestCase(RoadKits.Boar, false, false)]
+        [TestCase(RoadKits.Boar, true, false)]
+        [TestCase(RoadKits.Boar, true, true)]
+        [TestCase(RoadKits.Revenant, false, false)]
+        public void TheTrickIsShownOnlyIfItComes(int big, bool rams, bool roots)
+        {
+            var said = "";
+            foreach (bool around in new[] { false, true })
+            foreach (var (kind, arm, pick) in new[] { (Bow, 0, 0), (Bow, 1, 0), (Bow, 0, 2), (Ram, 0, 0), (Ram, 1, 0) })
+                foreach (int size in new[] { 1, 2 })
+                {
+                    int lies = 0, came = 0;
+                    for (double left = .40; left < 1; left += Tick)
+                    {
+                        var f = Against(new[] { Stone, Frost, kind }, around, null, 12, big);
+                        RoadUnit k = null;
+                        for (int i = 0; i < 3600 && !(k != null && k.Big && k.Rams == rams && k.Wind - k.T <= left); i++)
+                        {
+                            if (roots && f.Beds.Count == 0) f.Beds.Add(new RoadPatch { Size = 1, X0 = Start - 200, X1 = Start + 2000, Left = 99, Of = 99 });
+                            Quiet(f); f.Step(Tick);
+                            f.Row.Clear();
+                            foreach (var u in f.Foes) u.Hp = u.MaxHp = 1e6;
+                            k = f.Closing;
+                        }
+                        Assert.IsTrue(k != null && k.Big && k.Rams == rams);
+                        var h = f.Heroes[Seat(f, kind)];
+                        h.Arm = arm;
+                        h.Pick = pick;
+                        int n = 0;
+                        foreach (var u in f.Foes)
+                        {
+                            if (u == k) continue;
+                            u.Air = u.Ice = u.Shove = 0;
+                            u.X = 1e5;
+                            if (++n > 3) continue;
+                            // On its way as a wheel, or behind the helmet, or before the spikes.
+                            u.X = big != RoadKits.Lurker ? k.X + 60 + 10 * n : around ? Start + 262 + n : k.X + 580 + 5 * n;
+                            u.Turn = !around ? 0 : big != RoadKits.Lurker ? k.Turn : RoadFight.Turned(k.Turn + 1.5);
+                        }
+                        int id = Lay(f, kind, size), shown = f.Aim(id).Count;
+                        double t = k.T;
+                        k.T = k.Wind - 5;
+                        int plain = f.Aim(id).Count;
+                        k.T = t;
+                        Quiet(f); f.Play(id);
+                        Run(f, 1.5);
+                        if (f.Hoops + f.Blunders + f.Bowled > 0) came++;
+                        else if (shown > plain) lies++;
+                    }
+                    Assert.Greater(came, 0, $"kind {kind} arm {arm} pick {pick} size {size}");
+                    if (lies > 0) said += $" [around {around} kind {kind} arm {arm} pick {pick} size {size}: {lies} times shown, not done]";
+                }
             Assert.IsEmpty(said);
         }
 

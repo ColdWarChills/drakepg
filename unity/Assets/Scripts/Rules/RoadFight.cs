@@ -977,7 +977,7 @@ namespace Drakepg.Rules
                     var t = Prey(size, i, h.Turn);
                     var at = t != null ? (t.Gx, t.Gz) : Ground(Line + 420, h.Turn);
                     double power = h.Might * ArrowHits;
-                    var s = Lob(h, RoadLook.LongArrow, size, at, .06 + To(h, at) / 3400, i % 3 * 16 - (n > 0 ? 12 : 0), power, 0);
+                    var s = Lob(h, RoadLook.LongArrow, size, at, ByBow(h, at), i % 3 * 16 - (n > 0 ? 12 : 0), power, 0);
                     s.Wait = i * .055;
                     s.aim = t;
                     if (t != null) t.meant += power * Part(t, h.Seat);
@@ -990,6 +990,10 @@ namespace Drakepg.Rules
 
         /// <summary>px from where he stands to that place.</summary>
         double To(RoadUnit h, (double x, double z) at) => Around ? Length(at.x - h.Gx, at.z - h.Gz) : Math.Abs(at.x - h.X);
+
+        /// <summary>Seconds an arrow of Ranger's flies there, and one of his rain.</summary>
+        double ByBow(RoadUnit h, (double x, double z) at) => .06 + To(h, at) / 3400;
+        double ByRain(RoadUnit h, (double x, double z) at) => .26 + To(h, at) / 4200;
 
         /// <summary>Whom the arrows of a block go for: the one who draws back, if they can break his ring (a giant's only three joined), else
         /// the nearest big one the arrows in the air leave standing, else the nearest of the others. The great arrow goes through everybody
@@ -1052,7 +1056,7 @@ namespace Drakepg.Rules
             if (Row[start].Round) size = Round;
             size = Counts(h, size);
             var hit = new List<RoadUnit>();
-            if (h.Kind == Stone) hit = size == Round || h.Arm == 0 ? Within(ShoveFar[size - 1]) : h.Arm == 1 ? Struck(size) : Flips(size);
+            if (h.Kind == Stone) hit = size == Round || h.Arm == 0 ? Within(ShoveFar[size - 1]).FindAll(f => f.Rolls <= 0) : h.Arm == 1 ? Struck(size) : Flips(size);
             else if (Other(h, size)) hit = OtherAim(h, size);
             else if (h.Kind == Ram)
             {
@@ -1063,7 +1067,7 @@ namespace Drakepg.Rules
             else if (h.Kind == Fire && size == Round) hit = Seen();
             else if (h.Kind == Fire && h.Arm == 1)
             {
-                hit = Within(Around ? Sight : FlameFrom + FlameApart * Flames[size - 1]);
+                hit = Within(Around ? Sight : FlameFrom + FlameApart * Flames[size - 1]).FindAll(f => !Around || f.Rolls <= 0 && !f.doomed);
                 if (hit.Count > Flames[size - 1]) hit.RemoveRange(Flames[size - 1], hit.Count - Flames[size - 1]);
             }
             else if (h.Kind == Fire)
@@ -1120,12 +1124,26 @@ namespace Drakepg.Rules
                 var up = h.Kind == Frost && Other(h, size) && hit.Count > 0 && Lifts(hit[0], size) ? hit[0] : null;
                 double x = up?.X ?? 0, turn = up?.Turn ?? 0;
                 if (up != null) { var to = Down(up, size); if (Around) Place(up, to.x, to.z); else up.X = to.x; }
-                // (An arrow flies and Ram runs; ice, rod and hook strike at once.)
-                Bangs(hit, size, h.Kind == Bow || h.Kind == Ram || h.Kind == Frost, h.Kind == Bow ? .2 : h.Kind == Ram && !Other(h, size) ? .1 : 0);
+                Bangs(hit, size, h.Kind == Bow || h.Kind == Ram || h.Kind == Frost, Flight(h, size));
                 if (up != null) { up.X = x; up.Turn = turn; }
             }
             foreach (var f in hit) ids.Add(f.Id);
             return ids;
+        }
+
+        /// <summary>For the preview: how far on the ring will be when a block of his gets there, seconds. An arrow flies and Ram runs; ice, rod and hook strike at once
+        /// (and three joined break it whenever they come).</summary>
+        double Flight(RoadUnit h, int size)
+        {
+            var f = Closing;
+            if (f == null || size >= 3 || h.Kind != Bow && h.Kind != Ram || Other(h, size)) return 0;
+            // One that charges comes towards it; in the roots it comes slower, and its ring closes slower with it.
+            double slow = f.Rams ? Slow(f) : 1, comes = f.Rams ? f.run * slow : 0;
+            if (h.Kind == Bow) return slow * (h.Arm == 1 ? Math.Max(0, f.X - f.Wide * .5 - h.X - h.Wide) / (BoltSpeed + comes) : h.Pick == 2 ? ByRain(h, (f.Gx, f.Gz)) : ByBow(h, (f.Gx, f.Gz)));
+            // Half his time he runs out, fastest at the start (StepCharge).
+            double half = RamTime[size - 1] * .5, far = Math.Max(1, Own(h) + Storms(h, size, Runs(h, size)) - h.Out), gap = f.X - f.Wide - h.X - h.Wide - h.Out;
+            double b = 2 * far + comes * half, root = b * b - 4 * far * gap;
+            return slow * Math.Max(0, (root < 0 ? half : half * Math.Min(1, (b - Math.Sqrt(root)) / (2 * far))) - 1 / 60.0);
         }
 
         /// <summary>A burst at this place reaches it.</summary>
@@ -1154,7 +1172,7 @@ namespace Drakepg.Rules
                 if (s.aim == f && (s.Look == RoadLook.LongArrow || s.Look == RoadLook.RainArrow || s.Look == RoadLook.GreatArrow)) return true;
                 if (s.Look != RoadLook.Bolt || s.hit.Contains(f.Id) || !Along(f, s.Turn, BoltLane)) continue;
                 int before = 0;
-                foreach (var o in Foes) if (o != f && !o.Down && !o.doomed && (Around ? Along(o, s.Turn, BoltLane) : o.X > s.X0) && o.X < f.X && !s.hit.Contains(o.Id)) before++;
+                foreach (var o in Foes) if (o != f && !o.Down && !o.doomed && (Around ? o.Rolls <= 0 && Along(o, s.Turn, BoltLane) : o.X > s.X0) && o.X < f.X && !s.hit.Contains(o.Id)) before++;
                 if (before < s.left) return true;
             }
             return Heroes.Exists(h => h.Kind == Ram && h.Doing == RoadAct.Skill && !Other(h, h.Size) && Breaks(f, h.Size) && Meets(h, f));

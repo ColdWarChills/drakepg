@@ -96,7 +96,7 @@ namespace Drakepg.Rules
         {
             if (Around && size != Round)
             {
-                var first = Within(Rim - Hold).Find(f => Along(f, turn, RamLane[size - 1]));
+                var first = Within(Rim - Hold).Find(f => f.Rolls <= 0 && Along(f, turn, RamLane[size - 1]));
                 return Math.Min(Rim - Hold - 10, Math.Max(RamFar[size - 1], first == null ? 0 : first.X - first.Wide - Line + RamOn));
             }
             double far = Math.Max(Gets(Ram, size), size == Round ? 0 : Math.Min(RamFar[2], h.Out - Own(h) + 160));
@@ -300,11 +300,11 @@ namespace Drakepg.Rules
         {
             if (size >= Round) return true;
             int before = 0;
-            foreach (var f in Foes) if (!f.Down && !f.doomed && f != Closing && f.X < Closing.X && Along(f, Closing.Turn, BoltLane)) before++;
+            foreach (var f in Foes) if (!f.Down && !f.doomed && !(Around && f.Rolls > 0) && f != Closing && f.X < Closing.X && Along(f, Closing.Turn, BoltLane)) before++;
             return before < BoltThrough[size - 1];
         }
 
-        /// <summary>It flies on through whoever stands there, the nearest first. True: it has gone through all it can.</summary>
+        /// <summary>It flies on through whoever stands there, the nearest first; attacked from all sides not through one that rolls past. True: it has gone through all it can.</summary>
         bool Through(RoadShot s)
         {
             while (s.left > 0)
@@ -313,7 +313,7 @@ namespace Drakepg.Rules
                 // Where it ends, at the edge of the picture, it still strikes whoever has come into it.
                 double deep = s.T >= s.Time ? 1 : .5, at = Around ? Start + (Line + Sight - Start) * Math.Min(1, s.T / s.Time) : s.X, from = Around ? Start : s.X0;
                 foreach (var f in Foes)
-                    if (!f.Down && !f.doomed && f.X - f.Wide * deep <= at && f.X > from && Along(f, s.Turn, BoltLane) && !s.hit.Contains(f.Id) && (next == null || f.X < next.X) && (!Yard || f.X - f.Wide <= Line + YardSees)) next = f;
+                    if (!f.Down && !f.doomed && !(Around && f.Rolls > 0) && f.X - f.Wide * deep <= at && f.X > from && Along(f, s.Turn, BoltLane) && !s.hit.Contains(f.Id) && (next == null || f.X < next.X) && (!Yard || f.X - f.Wide <= Line + YardSees)) next = f;
                 if (next == null) return false;
                 s.hit.Add(next.Id);
                 s.left--;
