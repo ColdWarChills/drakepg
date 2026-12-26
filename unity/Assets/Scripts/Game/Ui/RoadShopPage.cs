@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The shop (2026-12-25): on its cloth lie seven cards of paper, four and three under them, the next weapon of every hero (RoadGains.Ware), each always in the same place; under each on the cloth its price
+    /// The shop (2026-12-25): on its cloth lie eight cards of paper, four and four under them, the next weapon of every hero (RoadGains.Ware), each always in the same place; under each on the cloth its price
     /// or a green "Bought". Who is not here yet has a dark card with a lock. The chosen one lies a little higher, with a line of gold round it, and stands on the board beside
     /// them: the thing at work, what his block does now and what it would do, and the one gold button. In slate and paper since that evening (his "still
     /// very mobiley"): no rays, no plates in plates.
@@ -25,10 +25,10 @@ namespace Drakepg
             public float Lift, Rise, Pop;
         }
 
-        /// <summary>The cloth is painted for them (scripts/climb_cards.py): four in the upper row, three in the lower one, each of these between two of those; and 40 px under every card
-        /// for its price.</summary>
-        const float CardW = 180, CardH = 246, X0 = 52, Y0 = 92, StepX = 194, StepY = 300, FootH = 30;
-        const int Upper = 4;
+        /// <summary>The cloth is painted for them (scripts/climb_cards.py): four in the upper row, four in the lower one; and 40 px under every card for its price.</summary>
+        internal const float CardW = 180, CardH = 246, FootH = 30;
+        const float X0 = 52, Y0 = 92, StepX = 194, StepY = 300;
+        const int InRow = 4;
         /// <summary>So long after a purchase "To Frost", which comes where the gold button was, counts for nothing: a double click is only the first one.</summary>
         const float Still = .6f;
         /// <summary>And so long its card says "Bought", before his next one lies there.</summary>
@@ -77,10 +77,13 @@ namespace Drakepg
 
         // --- The cards ---
 
+        /// <summary>The upper left of the card with this number.</summary>
+        internal static (float x, float y) CardAt(int i) => (X0 + i % InRow * StepX, Y0 + i / InRow * StepY);
+
         Ware Make(int i)
         {
             int kind = RoadKits.All[i].Kind;
-            float x = X0 + (i < Upper ? i : i - Upper + .5f) * StepX, y = Y0 + (i < Upper ? 0 : StepY);
+            var (x, y) = CardAt(i);
             bool here = gains.Owns(kind);
             var w = new Ware { Kind = kind, Mid = new Vector2(x + CardW * .5f, y + CardH * .5f) };
             w.Lifts = RoadCut.Part(page, x, y, CardW, CardH);
@@ -279,11 +282,11 @@ namespace Drakepg
             RoadKit.Line(board, 20, 298, 352);
             RoadKit.Icon(board, "tree", 22, 316, 24);
             RoadKit.Say(board, 56, 317, "The tree brings new heroes", 18, RoadKit.Text);
-            // (The hyena only once two others have joined.)
+            // (The hyena only once two others have joined, the hare once three have.)
             bool open = gains.Open && gains.Offered.Contains(kind);
             RoadKit.Button(board, 20, 444, 352, 48, open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "To the tree", 22, "road-to-tree", tree);
             if (open) { RoadKit.Say(board, 56, 348, "One can come now", 20, RoadKit.Green, true); return; }
-            // The same as on the tree's own page; for the hyena the first blossom that can bring him.
+            // The same as on the tree's own page; for those two the first blossom that can bring them.
             int ripe = RoadGains.Blossom(Mathf.Max(gains.Joined, RoadKits.Of(kind).After));
             new RoadKit.Meter(board, 56, 350, 316, 14, gains.Home / (float)ripe);
             var row = RoadKit.Row(board, 56, 374, 316, 24, Justify.FlexStart);

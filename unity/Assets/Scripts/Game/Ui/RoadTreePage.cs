@@ -18,7 +18,7 @@ namespace Drakepg
 
     /// <summary>
     /// The great tree seen from near (2026-12-25): the view goes to it, and on a board beside it stands what it is for. All paper that ever came home makes
-    /// it grow, and four times it brings a new hero: how far the next one is stands first and biggest, under it who has come already and what is still far.
+    /// it grow, and five times it brings a new hero: how far the next one is stands first and biggest, under it who has come already and what is still far.
     /// What it has grown has the tree's own sign: it is no paper he could spend. Gold is only what is there to choose, when it is in blossom. One board without boxes
     /// in it since that evening (his "still very mobiley"): thin lines part what belongs together.
     /// </summary>
@@ -51,7 +51,7 @@ namespace Drakepg
             {
                 // Everybody is here: only who they are.
                 foreach (var guest in RoadKits.Guests) Came(At(place++, Top - 6), guest.Kind);
-                RoadKit.Mid(board, In, high - 44, Wide, "All seven heroes are here", 18, RoadKit.Green, true);
+                RoadKit.Mid(board, In, high - 44, Wide, "All eight heroes are here", 18, RoadKit.Green, true);
                 Step(0);
                 return;
             }

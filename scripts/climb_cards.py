@@ -1609,9 +1609,9 @@ def under(p, pts, d=9):
 
 
 def shop_table(p):
-    """One heavy cloth on the planks, a single woven line of bronze along its edge. Seven cards of 180 x 246 lie on it, four above (their left edges at
-    52, 246, 440 and 634, top 92) and three below in the middle (149, 343, 537, top 392): the cloth is sewn from pieces as wide as a card and its gap, so
-    every seam runs between two cards."""
+    """One heavy cloth on the planks, a single woven line of bronze along its edge. Eight cards of 180 x 246 lie on it, four above (their left edges at
+    52, 246, 440 and 634, top 92) and four below them (top 392): the cloth is sewn from pieces as wide as a card and its gap, so every seam runs between
+    two cards."""
     boards(p, 2)
     r = random.Random(11)
     x0, y0, x1, y1 = 14, 62, 852, 704
@@ -1639,8 +1639,9 @@ def shop_table(p):
             X, Y = x0_ + (x1_ - x0_) * t + (0 if along else q), y0_ + (y1_ - y0_) * t + (q if along else 0)
             d += f'M{X:.1f} {Y - 3:.1f}v6' if along else f'M{X - 3:.1f} {Y:.1f}h6'
         p.path(d, 'none', 1.3, '#1f3143')
-    for i, x in enumerate((239, 433, 627)): seam(x, 50, x, 384, (2.5, -2, 2)[i])
-    for i, x in enumerate((142, 336, 530, 724)): seam(x, 384, x, 716, (-2, 2, -2.5, 2)[i])
+    for i, x in enumerate((239, 433, 627)):
+        seam(x, 50, x, 384, (2.5, -2, 2)[i])
+        seam(x, 384, x, 716, (-2, 2, -2.5)[i])
     seam(4, 384, 864, 384, 2.5)
     # the weave, only here and there
     for _ in range(170):

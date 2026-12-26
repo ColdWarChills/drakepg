@@ -56,7 +56,8 @@ namespace Drakepg
 
             bool drawn = cards[0].Key != null, does = cards.Exists(c => c.Does != null);
             int n = cards.Count;
-            float cx = (left + 1280) * .5f, w = drawn ? 330 : n > 3 ? 264 : 288, gap = drawn ? 36 : 26;
+            var (w, gap) = Size(n, drawn);
+            float cx = (left + 1280) * .5f;
             float high = drawn ? Mathf.Round((w - 2 * Pad) * 196 / 310) : 214, named = Pad + high + 12, h = named + (does ? 140 : 72) + 44 + Pad;
             float y = why != null ? 150 : 126, x = cx - (n * w + (n - 1) * gap) * .5f;
             RoadKit.Name(this, cx - 300, 66, title, 32, RoadKit.Text, 600, TextAnchor.UpperCenter);
@@ -73,6 +74,9 @@ namespace Drakepg
             RoadDock.Corner(this, "Back", "road-leave", back);
             Step(0);
         }
+
+        /// <summary>How wide each card is and how far apart they lie, `n` of them. Five are the most there can be: all who are at home, for one of the three (RoadStay.Instead).</summary>
+        internal static (float w, float gap) Size(int n, bool drawn) => drawn ? (330, 36) : n > 4 ? (224, 20) : n > 3 ? (264, 26) : (288, 26);
 
         void Make(Card c, int i, float x, float y, float w, float h, float high, float named, bool only)
         {

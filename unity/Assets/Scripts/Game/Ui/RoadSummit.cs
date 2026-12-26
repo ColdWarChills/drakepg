@@ -13,9 +13,10 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadSummit : VisualElement
     {
-        const float X = 80, Y = 62, W = 1120, H = 628, In = 34, Still = .45f;
+        internal const float X = 40, Y = 62, W = 1200, H = 628, In = 34, Wide = 128;
+        const float Still = .45f;
         readonly VisualElement all, falls;
-        readonly VisualElement[] everybody = new VisualElement[7];
+        readonly VisualElement[] everybody = new VisualElement[RoadKits.All.Length];
         readonly RoadGo go;
         readonly Action back;
         float time;
@@ -40,19 +41,18 @@ namespace Drakepg
             RoadKit.Line(all, X + In, Y + 96, W - 2 * In, RoadKit.Bronze);
 
             // Everybody he has, side by side.
-            const float wide = 138, gap = (W - 2 * In - 7 * wide) / 6;
             var team = new List<int>(gains.Team);
             foreach (int k in gains.Rest) team.Add(k);
             for (int i = 0; i < team.Count && i < everybody.Length; i++)
             {
                 int kind = team[i];
                 bool his = gains.Owns(kind);
-                everybody[i] = RoadCut.Part(all, X + In + (wide + gap) * i, Y + 116, wide, 248);
+                everybody[i] = RoadCut.Part(all, CardX(i), Y + 116, Wide, 248);
                 everybody[i].usageHints = UsageHints.DynamicTransform;
                 Color light = his ? RoadKit.Ground(kind, true) : RoadKit.ShutLight, dark = his ? RoadKit.Ground(kind, false) : RoadKit.ShutDark, floor = his ? RoadKit.Floor(kind) : RoadKit.ShutFloor;
-                float stands = wide * .5f + RoadTownThing.Light(kind, gains.Holds[kind], wide - 12, 150);
-                RoadCut.Part(everybody[i], 0, 0, wide, 190, ctx => RoadKit.Pool(ctx, wide, 190, light, dark, new Vector2(stands, 92), 63, floor, 150));
-                RoadTownThing.Picture(everybody[i], wide * .5f, 168, wide - 12, 150, kind, gains.Holds[kind], !his);
+                float stands = Wide * .5f + RoadTownThing.Light(kind, gains.Holds[kind], Wide - 12, 150);
+                RoadCut.Part(everybody[i], 0, 0, Wide, 190, ctx => RoadKit.Pool(ctx, Wide, 190, light, dark, new Vector2(stands, 92), 58, floor, 150));
+                RoadTownThing.Picture(everybody[i], Wide * .5f, 168, Wide - 12, 150, kind, gains.Holds[kind], !his);
                 RoadKit.Name(everybody[i], 0, 198, ClimbBook.MaskNames[kind], 22, his ? RoadKit.Text : RoadKit.Dim);
                 RoadKit.Say(everybody[i], 0, 226, his ? $"Level {gains.StepsOf(kind) + 1}" : "Not here yet", 16, RoadKit.Dim);
             }
@@ -75,6 +75,9 @@ namespace Drakepg
             go.Say(0, $"Climb {gains.Climb + 2}", "Begin");
             Step(0);
         }
+
+        /// <summary>The left edge of the one with this number: all of them together are as wide as the lines of the board.</summary>
+        internal static float CardX(int i) => X + In + (W - 2 * In - Wide) / (RoadKits.All.Length - 1) * i;
 
         void Tells(int row, string what, int much)
         {
