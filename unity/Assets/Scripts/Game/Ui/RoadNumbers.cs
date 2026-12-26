@@ -103,8 +103,8 @@ namespace Drakepg
         /// <summary>Seen from nearer everything is bigger, and so are they.</summary>
         float Nearer => Mathf.Lerp(1, 1.19f, Mathf.InverseLerp(RoadStage.Far, RoadStage.Close, zoom));
 
-        /// <summary>Where the heads of the three are and their health over them, px of the stage: nothing is written there but what is said of themselves. Heads: the top of the
-        /// highest head.</summary>
+        /// <summary>Where the three stand, their health over them too, px of the stage: nothing is written there but what is said of themselves. Heads: the top of the highest
+        /// head.</summary>
         public Rect Faces;
         public float Heads;
         /// <summary>Where the signs over the big ones hang (RoadScene.StepTags): a number makes room for them.</summary>
@@ -335,6 +335,9 @@ namespace Drakepg
             if (n.Live) n.Box = new Vector2(Room(text, n.Letters * n.Want), n.Letters * n.Want * .8f / zoom);
         }
 
+        /// <summary>It is said of a monster, not of the three.</summary>
+        static bool Theirs(One n) => n.Kind != -1 && n.Kind != -2;
+
         /// <summary>`loud`: so many times as big as `letters` it is seen.</summary>
         void Stand(One n, string text, float letters, Color ink, Vector2 at, float loud = 1)
         {
@@ -346,9 +349,10 @@ namespace Drakepg
             n.Grow = n.Want = loud;
             n.Life = Lives[n.Size];
             n.Box = new Vector2(Room(text, letters * loud), letters * loud * .8f / zoom);
-            // Not over the three: on the road it steps before the first of them, attacked from all sides to its own side.
-            bool clear = n.Kind != -1 && n.Kind != -2;
-            if (clear && Covers(at, n.Box)) at.x = at.x < Middle ? Faces.xMin - n.Box.x * .5f : Faces.xMax + n.Box.x * .5f;
+            // Not over the three: on the road it stands before the first of them (whoever they hit is there), attacked from all sides it steps to its own side.
+            bool clear = Theirs(n);
+            if (clear && Middle == float.MinValue && Faces.width > 0) at.x = Mathf.Max(at.x, Faces.xMax + n.Box.x * .5f);
+            else if (clear && Covers(at, n.Box)) at.x = at.x < Middle ? Faces.xMin - n.Box.x * .5f : Faces.xMax + n.Box.x * .5f;
             // At the edge of the picture it steps in, so that none is cut there; over one who stands farther beyond it there is nothing to be read.
             if (at.x - n.Box.x * .5f < Ends || Ends == Most) at.x = Mathf.Min(at.x, Ends - n.Box.x * .5f);
             if (at.x + n.Box.x * .5f > Begins || Middle == float.MinValue) at.x = Mathf.Max(at.x, Begins + n.Box.x * .5f);
@@ -509,6 +513,8 @@ namespace Drakepg
                 n.Age += dt;
                 n.Beat += dt;
                 n.Up += dt;
+                // On the road the three walk on: once they are under it, it would be taken for one of theirs, and it goes.
+                if (Middle == float.MinValue && Faces.width > 0 && Theirs(n) && n.Now.x < Faces.xMax - 60) n.Life = Mathf.Min(n.Life, n.Age + Goes);
                 float life = n.Life;
                 if (n.Age >= life) { Hide(n); continue; }
                 // Up in one beat, back to its size, then it only floats.
@@ -517,7 +523,11 @@ namespace Drakepg
                 n.Grow = Mathf.MoveTowards(n.Grow, n.Want, dt * 4);
                 float rise = 1 - Mathf.Min(1, n.Up / life);
                 // (One that rolls round the three leaves its word behind: it would lie over their faces.)
-                if (n.Over != null && n.Over.Of.Rolls > 0 && !n.Over.Of.Hoop) n.At = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
+                if (n.Over != null && n.Over.Of.Rolls > 0 && !n.Over.Of.Hoop)
+                {
+                    var along = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
+                    if (!Covers(along, n.Box)) n.At = along;
+                }
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
                 n.Now.y -= n.Way;

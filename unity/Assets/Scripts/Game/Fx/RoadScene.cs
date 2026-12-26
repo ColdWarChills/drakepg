@@ -206,7 +206,7 @@ namespace Drakepg
                 right = Mathf.Max(right, h.At.x + 46);
                 // (With his health over him: a number right above a head was taken for that hero's.)
                 top = Mathf.Min(top, h.At.y - h.Side * .5f - Bars);
-                foot = Mathf.Max(foot, h.At.y + h.Side * .1f);
+                foot = Mathf.Max(foot, h.Floor - 8);
             }
             Numbers.Faces = right > left ? Rect.MinMaxRect(left, top, right, foot) : default;
             Numbers.Heads = top + Bars;
