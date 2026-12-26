@@ -57,10 +57,10 @@ namespace Drakepg.EditorTools
             }
         }
 
-        /// <summary>`kind`: whose mask (10: the hyena); `arm`: which weapon; `pick`: which card (0 none, 1 and 2 his third level's, 3 and 4 his seventh's); `steps`: his level less one. A line of
-        /// `script` is "cast 3" (1, 2, 3 joined, 4 his round block), "ring" (the big one draws back), "hurt" (he has only half his health), "low" (less than a third), "come 5" (five small ones), "tough"
-        /// (from now on nobody falls), "wait 60" (frames, 60 a second), "keep name" (a picture, 1920 by 1080), or "strip name 3 20 0 180 860 400" (a sheet of 20 small pictures, one every
-        /// 3 frames, of this part of the 1280 by 720 view: x, y, width, height).</summary>
+        /// <summary>`kind`: whose mask (10: the hyena, 11: the hare); `arm`: which weapon; `pick`: which card (0 none, 1 and 2 his third level's, 3 and 4 his seventh's); `steps`: his level less
+        /// one. A line of `script` is "cast 3" (1, 2, 3 joined, 4 his round block), "partner 2" (two joined of Ranger's, who is not to be seen: they wake the hare), "ring" (the big one draws
+        /// back), "hurt" (he has only half his health), "low" (less than a third), "come 5" (five small ones), "tough" (from now on nobody falls), "wait 60" (frames, 60 a second), "keep name"
+        /// (a picture, 1920 by 1080), or "strip name 3 20 0 180 860 400" (a sheet of 20 small pictures, one every 3 frames, of this part of the 1280 by 720 view: x, y, width, height).</summary>
         public static string Run(string folder, int kind, int arm, int pick, int steps, params string[] script)
         {
             if (active || GameRoot.I == null || RoadDrive.Status != "Idle" && !RoadDrive.Status.StartsWith("Done")) return "Need Play and an idle driver.";
@@ -126,6 +126,7 @@ namespace Drakepg.EditorTools
                     var word = line.Split(' ');
                     Status = "yard: " + line;
                     if (word[0] == "cast") fight.Cast(int.Parse(word[1]));
+                    else if (word[0] == "partner") fight.Partner(int.Parse(word[1]));
                     else if (word[0] == "ring") { if (!fight.Rears()) Debug.LogWarning("RoadYardDrive: nobody draws back"); }
                     else if (word[0] == "hurt") fight.Stands.Hp = fight.Stands.MaxHp * .5;
                     else if (word[0] == "low") fight.Stands.Hp = fight.Stands.MaxHp * .3;

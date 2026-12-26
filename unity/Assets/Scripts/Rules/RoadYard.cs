@@ -18,14 +18,24 @@ namespace Drakepg.Rules
         /// long after his last block; from so far off.</summary>
         const int Crowd = 9, Left = 3;
         const double Behind = 50, Next = .8, YardFrom = 760;
+        /// <summary>Before the hare so many, and whoever falls is always followed: one leap of his takes most of those who are seen beside the right board, and
+        /// from behind it others have to run up at once, into whom his planes fly and through whom his bell runs.</summary>
+        const int HareCrowd = 16;
+        int Fills => Stands != null && Stands.Kind == Hare ? HareCrowd : Crowd;
         /// <summary>px before him that are seen beside the page: nobody farther off is aimed at or struck. (Everybody in his place stands nearer.)</summary>
         const double YardSees = 560;
         /// <summary>And Ram runs no farther, his herd aside: he would be gone behind the right board. Everybody who has come stands nearer.</summary>
         const double YardRuns = 290;
         /// <summary>And the hyena's box comes down no farther: a good part of it would lie behind the right board.</summary>
         const double YardBox = 283;
-        /// <summary>Nor does the middle of the hare's stamp, for the same reason.</summary>
-        const double YardStamp = 300;
+        /// <summary>Nor does the middle of the hare's stamp: here the biggest one is seen whole between the boards. But onto a head he goes wherever that is. With his bell he
+        /// comes down nearer still, and it tips over 60 px beyond this: between the two it needs some way to run.</summary>
+        double YardStamp => Stands.Leap?.on != null ? 230 : Stands.Arm != 1 ? 120 : Bells.Exists(b => !b.Over) ? 190 : 90;
+        /// <summary>Where the four of his round block come down, one after the other along what is seen of the road: the first ones on those who stand there, the last ones on whoever runs up.
+        /// And the two little ones, a little nearer to us than he does: his great stamp alone is as wide as the road is seen here, and beside it they would be behind the boards.</summary>
+        const double FourFrom = 30, FourApart = 66, LittleLeft = 20, LittleRight = 225, LittleNearer = 34;
+        /// <summary>So far behind him Ranger's arrows come from (Partner): beyond the left edge of the picture.</summary>
+        const double ArrowsFrom = 470;
         double room, cast = -9;
 
         public static RoadFight ForYard(int seed = 12)
@@ -81,7 +91,8 @@ namespace Drakepg.Rules
             // All of them stand near: he is seen from near, between two boards (2026-12-25). Stone's wall is about whoever stands right before him.
             // Into the flames of the lantern they have walked already: those lie right before him.
             // The hyena's box comes down behind the one who draws back: there has to be some road left there.
-            room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : kind == Hyena && arm == 1 ? 0 : 60;
+            // The hare comes down in their middle: the nearer they stand, the more of his stamp is seen.
+            room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : kind == Hyena && arm == 1 ? 0 : kind == Hare ? 30 : 60;
             return Stands;
         }
 
@@ -104,6 +115,37 @@ namespace Drakepg.Rules
             // Pressed again and again, the next ones still come: they count from the first press of a series.
             if (Time >= cast + Next) cast = Time;
             Skill(Stands, size);
+            // (The hare's round block goes from place to place along what is seen of the road.)
+            var leap = Stands.Leap;
+            if (size != Round || leap?.all == null) return;
+            for (int i = 0; i < leap.all.Length; i++) leap.all[i].x = Line + FourFrom + FourApart * i;
+            leap.X1 = leap.all[0].x;
+        }
+
+        /// <summary>So many joined blocks of Ranger's go off, for the hare, whom they wake. Ranger is not to be seen: for this one moment he stands where the other one does, and
+        /// it is a press like any in a fight (Play), whom it is about and whom it wakes with it. Only his arrows come from farther off.</summary>
+        public void Partner(int size)
+        {
+            var h = Heroes.Find(o => o.Kind == Bow);
+            if (Stands == null || Stands == h) return;
+            if (Time >= cast + Next) cast = Time;
+            h.Down = false;
+            h.X = Stands.X;
+            h.Arm = h.Pick = h.Fork = h.Steps = 0;
+            h.Might = h.Kit.Might * RoadGains.Power(Stands.Steps);
+            int were = Shots.Count;
+            Row.Clear();
+            for (int i = 0; i < size; i++) Row.Add(new RoadBlock { Id = ids++, Seat = h.Seat });
+            Play(Row[0].Id);
+            for (int i = were; i < Shots.Count; i++)
+            {
+                var s = Shots[i];
+                double from = Stands.X - ArrowsFrom;
+                s.Time += (s.X0 - from) / 3400;
+                s.X0 = s.X = from;
+            }
+            h.Down = true;
+            h.Doing = RoadAct.None;
         }
 
         /// <summary>The big one draws back and its ring closes. False: nobody is there to do it.</summary>
@@ -111,6 +153,8 @@ namespace Drakepg.Rules
         {
             var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None && !Busy(o) && o.Fooled <= 0 && o.Hooded <= 0);
             if (f == null || Closing != null) return false;
+            // (Ranger's arrow that breaks this ring is not to fell it: the hare is to come down on its head.)
+            if (Stands.Kind == Hare) f.Hp = Math.Max(f.Hp, f.MaxHp * .3);
             Rear(f, f.Of.HeavyWind);
             f.HeavyIn = 1e9;
             return true;
@@ -121,12 +165,14 @@ namespace Drakepg.Rules
         {
             cast = Time;
             int small = Foes.FindAll(f => !f.Down && f.Of.Small).Count + aloft.FindAll(o => !o.doomed).Count + Belled;
-            Calls(RoadKits.Sprout, Math.Min(many, Math.Max(0, 2 * Crowd - small)), false);
+            Calls(RoadKits.Sprout, Math.Min(many, Math.Max(0, 2 * Fills - small)), false);
         }
 
-        /// <summary>How many small ones stand before him, and whether a big one does, all in their places: he can show something.</summary>
+        /// <summary>How many small ones stand before him, and whether a big one does, all in their places: he can show something. The hare has to be home and asleep again, and
+        /// nothing of his about any more.</summary>
         public bool Ready(int small)
         {
+            if (Stands?.Kind == Hare && (Stands.Ears > 0 || Bells.Count > 0 || Littles.Count > 0 || Shots.Count > 0)) return false;
             bool big = false;
             foreach (var f in Foes)
             {
@@ -137,7 +183,7 @@ namespace Drakepg.Rules
             return big && small <= 0;
         }
 
-        /// <summary>All of them stand there at once: the page opens.</summary>
+        /// <summary>All of them stand there at once: the page opens. (The others before the hare come running then.)</summary>
         public void Full()
         {
             Brawls.Clear();
@@ -156,6 +202,15 @@ namespace Drakepg.Rules
         void StepYard(double dt)
         {
             Foes.RemoveAll(f => f.Down && Time > f.fell + 3);
+            // The hare's two little ones, as soon as they have set out; and his bell, which would run on the spot where it may go no farther.
+            bool second = false;
+            foreach (var l in Littles)
+            {
+                if (l.Landed || l.Z1 > 0) continue;
+                (l.X1, l.Z1) = (Line + (second ? LittleRight : LittleLeft), LittleNearer);
+                second = true;
+            }
+            foreach (var b in Bells) if (!b.Over && b.Under.Count > 0 && b.X >= Line + YardStamp + 60 - 1e-6) b.Time = Math.Min(b.Time, b.T);
             // (Nor while Fire's dead still set off the next ones: with new ones all the time that would never end.)
             if (Stands == null || Time < cast + Next || pops.Count > 0) return;
             int small = aloft.FindAll(o => !o.doomed).Count + Belled;
@@ -165,8 +220,8 @@ namespace Drakepg.Rules
                 if (f.Down) continue;
                 if (f.Of.Small) small++; else big = true;
             }
-            // (The pan takes some of them away with every block: before it there are always all of them.)
-            if (small <= (Stands.Kind == Stone && Stands.Arm == 2 ? Crowd - 1 : Left)) Calls(RoadKits.Sprout, Crowd - small, false);
+            // (The pan takes some of them away with every block: before it there are always all of them. And before the hare.)
+            if (small <= (Stands.Kind == Hare || Stands.Kind == Stone && Stands.Arm == 2 ? Fills - 1 : Left)) Calls(RoadKits.Sprout, Fills - small, false);
             if (!big) Calls(RoadKits.Mossling, 1, false);
         }
 
