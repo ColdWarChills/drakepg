@@ -5,7 +5,7 @@
 2. **Why we build them:** because you love the Toad. Reviews say nothing for or against it.
 3. **What players call satisfying:** most often, something they set up themselves works. So a joke must also be a move you time.
 4. **What disliked games get wrong:** first broken or left unfinished, then slow growth and too little new. Hardly anyone wishes for more humour.
-5. **What our teams lack:** choosing who leads, a fight one wins by holding out, and monsters that turn on each other (the chaos mask).
+5. **What our teams lack:** choosing who leads, a fight one wins by holding out, and monsters that turn on each other (the chaos mask; built on 2026-12-26, the hyena).
 
 ## Funny things monsters do
 "Late" = while the ring is gold, its last half second. "Three" = three joined blocks. For all: one new trick a fight, no monster heals by it, all paper stays yours.
@@ -39,7 +39,7 @@
 |  | Quick single blocks, or saving for three | Fury, Twins, Quills; or Once more, Rolls on, Rain |
 | **Missing** | Choose who leads | One press before a fight. The leader has half the blocks, so 20 possible teams become 60 |
 |  | Show two hidden helps | Ice doubles every hit, and nothing says so; the hook with the lantern's flames would be the second, if it holds in play |
-|  | Make them fight each other, bait | The chaos mask, below |
+|  | Make them fight each other, bait | The chaos mask, below (built 2026-12-26) |
 |  | A fight one wins by holding out | One big one with many quick small blows that hurts itself on spikes and ice; felling it fast works too |
 |  | A giant with two blows in turn | One light, one terrible, always in that order: a reason to keep the round block |
 |  | Someone at the back worth reaching | A drummer who makes them faster; fell him and they stumble |
@@ -92,6 +92,7 @@ The numbers are counted. The last column is our own reading.
 - One at a time. A third weapon has its place in the shop and on the heroes' screen now.
 
 ## The chaos mask
+(Built on 2026-12-26 after the designer's "Build it now"; what he does now is in `docs/IMPROVEMENTS_2026-10.md`, "The hyena". Below: as it was worked out before.)
 - **Who:** a hyena who throws his own laughing face on a monster. The others take that one for the hero and beat him up.
 - **While a blow is coming:** the striker turns round and hits his own. A giant only with three joined.
 - **Never by luck:** a press always does what it says, and it never turns on you.
