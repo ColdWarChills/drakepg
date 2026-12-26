@@ -104,8 +104,7 @@ namespace Drakepg
                 }
                 if (goes)
                 {
-                    if (Grow <= 0) wide = (float)l.Wide;
-                    Bell = l.Bell;
+                    if (Grow <= 0) { wide = (float)l.Wide; Bell = l.Bell; }
                     Left = false;
                 }
                 leap = l;
@@ -113,7 +112,13 @@ namespace Drakepg
             if (goes)
             {
                 float up = Smooth(0, .5f, u);
-                Grow = Mathf.Max(Grow, up);
+                // (From his round block's stamp to the bell, or back: the one is small again before the other grows.)
+                if (Bell != l.Bell)
+                {
+                    Grow = Mathf.MoveTowards(Grow, 0, dt / .07f);
+                    if (Grow <= 0) { wide = (float)l.Wide; Bell = l.Bell; }
+                }
+                else Grow = Mathf.Max(Grow, Mathf.MoveTowards(Grow, up, dt / .08f));
                 On = Mathf.Max(On, up);
                 wide = Mathf.Lerp((float)l.Wide, wide, Mathf.Exp(-dt * 26));
                 // As he begins to fall it is known whose head it is. If somebody else is wanted there after all, or that one falls under him, he goes over to where he is to be.
