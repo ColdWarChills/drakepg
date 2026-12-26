@@ -286,7 +286,13 @@ namespace Drakepg.Tests
         [Test]
         public void TheHareIsWokenAgainAndAgainUntilSomethingIsPointedAt([Values(0, 1)] int arm)
         {
-            object Bare(Type t) => System.Runtime.Serialization.FormatterServices.GetUninitializedObject(t);
+            // (Never made whole, so nothing is to clear it away either: outside Unity that ends the whole run.)
+            object Bare(Type t)
+            {
+                object o = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(t);
+                GC.SuppressFinalize(o);
+                return o;
+            }
             void Set(object of, string name, object value) => of.GetType().GetField(name, Any).SetValue(of, value);
             var page = (RoadHeroes)Bare(typeof(RoadHeroes));
             var f = RoadFight.ForYard();
