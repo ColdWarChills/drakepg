@@ -98,8 +98,8 @@ namespace Drakepg.Rules
         const double LeapHigh = 330, NextHigh = 210, HomeHigh = 110;
         /// <summary>In the air he still gets so far to one side, px a second.</summary>
         const double Veers = 2400;
-        /// <summary>If all those are gone whom the other one's blocks were about, he goes for whoever has come so near, px.</summary>
-        const double Eager = 640;
+        /// <summary>If all those are gone whom the other one's blocks were about, he goes for whoever has come so near, px, and is so near to where they were.</summary>
+        const double Eager = 640, About = 420;
         /// <summary>So many calls wait for him at most; the newest takes the place of the one before it.</summary>
         const int CallsMost = 2;
         /// <summary>"Paper planes": so many of a landing at most, how hard each.</summary>
@@ -323,13 +323,16 @@ namespace Drakepg.Rules
         /// <summary>It is still at what the broken ring makes it do, or has not come down again.</summary>
         static bool Engaged(RoadUnit f) => f.Rolls > 0 || f.Wrong > 0 || f.Fooled > 0 || f.foolLeft > 0 || f.Topples > 0 || f.line != null || f.Air > 0;
 
-        /// <summary>The blocks that called him have done what they do: nothing of them is in the air any more, and he who cast them is half through.</summary>
+        /// <summary>The blocks that called him have done what they do, so that he comes down on whoever is left: nothing of them is in the air any more, and he who cast them is
+        /// half through.</summary>
         bool Settled(Call c)
         {
             var by = Heroes[c.By];
             if (by.Doing == RoadAct.Skill && by.T < by.Tail * .5) return false;
             foreach (var s in Shots) if (s.By == c.By && s.Size == c.Size && s.Look != RoadLook.Seed) return false;
-            return true;
+            // Flames that are not lit yet, the fallen who still set off the next ones, a chain on its way back, one who is swung over, a wall that rolls along, what comes once more.
+            if (by.Kind == Fire && pops.Count > 0 || Waiting.Exists(o => o.By == c.By && o.Wait > 0)) return false;
+            return !Hooks.Exists(o => o.By == c.By) && !Lines.Exists(o => o.By == c.By) && !Rolling.Exists(o => o.By == c.By) && !again.Exists(o => o.seat == c.By);
         }
 
         /// <summary>He goes for this call now, if it is time and somebody is there.</summary>
@@ -358,15 +361,15 @@ namespace Drakepg.Rules
             }
             else
             {
-                // Those they were about and who still stand; if none of them does, whoever is nearest to there.
+                // Those they were about and who still stand; if none of them does, whoever is about there, else the nearest one.
                 var some = all.FindAll(f => c.Aimed.Contains(f.Id));
                 if (some.Count == 0)
                 {
                     // (Not for the first ones at the edge of the picture: he waits until they are near.)
-                    RoadUnit near = null;
-                    foreach (var f in all) if (f.X - f.Wide - Line <= Eager && (near == null || Between(f, c.X, c.Z) < Between(near, c.X, c.Z))) near = f;
-                    if (near == null) return false;
-                    some.Add(near);
+                    var near = all.FindAll(f => f.X - f.Wide - Line <= Eager);
+                    if (near.Count == 0) return false;
+                    some = near.FindAll(f => Between(f, c.X, c.Z) <= About);
+                    if (some.Count == 0) { near.Sort((a, b) => Between(a, c.X, c.Z).CompareTo(Between(b, c.X, c.Z))); some.Add(near[0]); }
                 }
                 (l.X1, l.Z1) = Crowded(some, all, l.Wide, ChaseTime);
             }
