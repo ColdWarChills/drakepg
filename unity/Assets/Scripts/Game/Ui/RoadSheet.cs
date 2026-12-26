@@ -127,7 +127,8 @@ namespace Drakepg
         void Away()
         {
             var board = Head(body, kind, 196);
-            bool open = gains.Open;
+            // (The hyena only once two others have joined.)
+            bool open = gains.Open && gains.Offered.Contains(kind);
             RoadKit.Line(board, In, 84, Wide);
             RoadKit.Icon(board, open ? "check" : "lock", In, 99, 18);
             RoadKit.Say(board, In + 26, 98, open ? "He can join you now" : "The great tree brings him", 17, RoadKit.Text);

@@ -7,17 +7,19 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// All six heroes in one row under the strip of their screen (2026-12-25), in three groups with a word over each: who is in the team (the one in front first),
+    /// All seven heroes in one row under the strip of their screen (2026-12-25), in three groups with a word over each: who is in the team (the one in front first),
     /// who is at home, who is locked. Each is a small plate of slate (that evening, his "still very mobiley"): his face on his ground, his name, his level under it;
     /// a green arrow behind the level says that he can be made stronger now or has a talent to choose, a lock and a dark shape that he is not his yet. The one the
     /// page is about has a gold line. When the three change, the two leap past each other, and a green word under each says what has become of him.
     /// </summary>
     internal sealed class RoadRoster
     {
-        const float Left = 20, Y = 82, Words = 58, W = 125, H = 108, Gap = 8, Apart = 20, LeapTime = .6f, FieldW = W - 8, FieldH = 60, FaceS = 56;
+        const float Left = 20, Y = 82, Words = 58, W = 109, H = 108, Gap = 6, Apart = 15, LeapTime = .6f, FieldW = W - 8, FieldH = 60, FaceS = 56;
         /// <summary>The lower edge of all of it.</summary>
         public const float Foot = Y + H;
-        const int N = 6;
+        const int N = 7;
+        /// <summary>While the tree is in blossom its green label hangs from the strip between these two (RoadDock): a word over a group that would run into it stands behind it.</summary>
+        const float LabelFrom = 334, LabelTo = 426;
         static readonly Color Edge = Design.Hex(0x453d55), On = Design.Hex(0x2f2939);
 
         sealed class Card
@@ -53,7 +55,9 @@ namespace Drakepg
                 if (group != was)
                 {
                     if (was >= 0) x += Apart;
-                    RoadKit.Hard(RoadKit.Say(heads, x + 1, Words, group == 0 ? "In the team" : group == 1 ? "At home" : "Locked", 16, RoadKit.Text));
+                    // (The longest that can come there, "At home", is 55 wide.)
+                    float word = gains.Open && x + 56 > LabelFrom && x < LabelTo ? LabelTo : x + 1;
+                    RoadKit.Hard(RoadKit.Say(heads, word, Words, group == 0 ? "In the team" : group == 1 ? "At home" : "Locked", 16, RoadKit.Text));
                     was = group;
                 }
                 xs[i] = x;

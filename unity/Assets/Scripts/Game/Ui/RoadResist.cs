@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// Who takes next to nothing from whom (2026-12-25, RoadStop.Dull): from the eighth fight on the big one resists two of the six heroes. Said with one word
+    /// Who takes next to nothing from whom (2026-12-25, RoadStop.Dull): from the eighth fight on the big one resists two of the heroes. Said with one word
     /// and the faces of those it resists: on the map, on the Fight banner and over the monster itself, there only of those who go.
     /// </summary>
     internal static class RoadResist

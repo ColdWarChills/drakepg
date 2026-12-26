@@ -6,15 +6,15 @@ namespace Drakepg
     /// <summary>A hero as he is shown on a card, as he stands at ease with what he holds, and the one thing to know of him or of his other weapon.</summary>
     internal static class RoadTownThing
     {
-        const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8;
+        const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8, Hyena = 10;
 
         /// <summary>What his block does with his first weapon, or what another one makes of it (`arm` from 1 on), by which one chooses.</summary>
         public static string Does(int kind, int arm) => arm > 0
-            ? kind == Ram ? "Pulls them into a heap" : kind == Frost ? "Throws a monster at them" : kind == Thorn ? "Flowers that shoot" : kind == Stone ? arm == 2 ? "Tosses them like pancakes" : "Lightning from his wall" : kind == Fire ? "Leaves fire on the road" : "Shoots through many"
-            : kind == Ram ? "Storms through them" : kind == Frost ? "Freezes the crowd" : kind == Thorn ? "Heals the others" : kind == Stone ? "A wall that holds them back" : kind == Fire ? "Burns a crowd" : "Arrows that stop a blow";
+            ? kind == Hyena ? "A box they all fall for" : kind == Ram ? "Pulls them into a heap" : kind == Frost ? "Throws a monster at them" : kind == Thorn ? "Flowers that shoot" : kind == Stone ? arm == 2 ? "Tosses them like pancakes" : "Lightning from his wall" : kind == Fire ? "Leaves fire on the road" : "Shoots through many"
+            : kind == Hyena ? "Makes them beat up one of their own" : kind == Ram ? "Storms through them" : kind == Frost ? "Freezes the crowd" : kind == Thorn ? "Heals the others" : kind == Stone ? "A wall that holds them back" : kind == Fire ? "Burns a crowd" : "Arrows that stop a blow";
 
-        /// <summary>What one of the three who come from the tree brings along: what his blocks do.</summary>
-        public static string Brings(int kind) => kind == Ram ? "His blocks charge through the crowd" : kind == Frost ? "His blocks freeze the crowd" : "His blocks heal the whole team";
+        /// <summary>What one of those who come from the tree brings along: what his blocks do.</summary>
+        public static string Brings(int kind) => kind == Ram ? "His blocks charge through the crowd" : kind == Frost ? "His blocks freeze the crowd" : kind == Hyena ? "They beat up whoever wears his face" : "His blocks heal the whole team";
 
         /// <summary>He is only a dark shape at first (RoadShape): `wait` seconds from now he turns over.</summary>
         public static void Turns(VisualElement parent, float x, float foot, float w, float h, int kind, int arm, float wait, float pitch)
