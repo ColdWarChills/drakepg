@@ -1651,6 +1651,7 @@ namespace Drakepg.Rules
                     s.Time = .03 + Between(next, s.X, s.Z) / 2400;
                     s.High = 0;
                 }
+                if (s.Look == RoadLook.Plane && s.aim != null && (s.aim.Down || s.aim.doomed || s.aim.Aloft)) Flutters(s);
                 if (s.aim != null && !s.aim.Down && !s.aim.Aloft)
                 {
                     s.X1 = s.aim.Gx;

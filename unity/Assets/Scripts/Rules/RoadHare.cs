@@ -114,13 +114,13 @@ namespace Drakepg.Rules
         public int Woken { get; private set; }
         public int Chased { get; private set; }
 
-        /// <summary>Somebody's blocks call him: whose, how many joined, when; whom they were about and where that was; onto whose head.</summary>
+        /// <summary>Somebody's blocks call him: whose, how many joined, when; whom they were about and where that was; onto whose head; after whose blow on their wall.</summary>
         sealed class Call
         {
             public int By, Size;
             public double At, X, Z;
             public List<int> Aimed;
-            public RoadUnit On;
+            public RoadUnit On, After;
             public bool Well;
         }
         readonly List<Call> calls = new List<Call>();
@@ -339,8 +339,9 @@ namespace Drakepg.Rules
                 else if (Engaged(c.On)) { if (since < WellMost) return false; c.On = null; }
             }
             if (c.On == null && since < WakeMost && !Settled(c)) return false;
-            // A blow is about to fall on the wall those blocks have put up: it throws them all about, so he waits for it and comes down on whoever is left.
-            if (c.On == null && Wall > 0 && c.By == wallSeat && Closing != null && !Closing.Down && Closing.Wind * (1 - Closing.Gather) <= Wall + 1e-9) return false;
+            // A blow is about to fall on the wall those blocks have put up, and it will throw them all about: he waits for it, and until the striker is through with its own.
+            if (c.On == null && Wall > 0 && c.By == wallSeat && Closing != null && !Closing.Down && Closing.Wind * (1 - Closing.Gather) <= Wall + 1e-9) { c.After = Closing; return false; }
+            if (c.After != null && !c.After.Down && Engaged(c.After) && since < WellMost) return false;
             var all = Seen().FindAll(f => Stampable(f, false));
             if (all.Count == 0) return false;
             var l = new RoadLeap { Size = c.Size, As = c.Size, By = c.By, Bell = h.Arm == 1, Wide = ChaseWide[c.Size - 1], power = h.Might * ChaseHits[c.Size - 1] };
@@ -576,6 +577,19 @@ namespace Drakepg.Rules
                 s.aim = to;
                 Events.Add(new RoadEvent(RoadCue.Folded, f.Id, f.Gx, n++, s.Id, h.Seat, z: f.Gz));
             }
+        }
+
+        /// <summary>The one a paper plane was meant for is gone: from where it is it turns to whoever stands nearest.</summary>
+        void Flutters(RoadShot s)
+        {
+            RoadUnit near = null;
+            foreach (var f in Seen()) if (Stampable(f, false) && f != Closing && (near == null || Between(f, s.X, s.Z) < Between(near, s.X, s.Z))) near = f;
+            if (near == null) return;
+            s.aim = near;
+            (s.X0, s.Y0, s.Z0) = (s.X, s.Y, s.Z);
+            s.T = 0;
+            s.Time = .08 + Between(near, s.X, s.Z) / 1700;
+            s.High = 24;
         }
 
         /// <summary>On whose head he comes down, for the picture: with the stamp a giant's, when that one stands in the middle of the place; with the bell the biggest one's, when nobody small is there

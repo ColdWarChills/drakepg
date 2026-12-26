@@ -666,6 +666,53 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void APlaneWhoseTargetIsGoneTurnsToTheNextOne()
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 30) });
+            He(f).Pick = 2;
+            var s = Small(f);
+            for (int i = 0; i < 30; i++) { Put(f, s[i], i < 10 ? 60 + 6 * i : 60 + 40 * i); if (i >= 10) s[i].Hp = s[i].MaxHp = 1e5; }
+            Use(f, 2);
+            bool gone = false;
+            var tossed = new HashSet<int>();
+            var all = Told(f, 1.8, () =>
+            {
+                if (gone || !f.Shots.Exists(o => o.Look == RoadLook.Plane)) return;
+                gone = true;
+                // The pan has them all up in the air but the last few.
+                foreach (var u in s.Skip(10).Take(14)) { u.Tossed = u.TossedOf = 1.7; tossed.Add(u.Id); }
+            });
+            var hurt = all.Where(e => e.Cue == RoadCue.Hurt && e.Size == 0 && e.By == He(f).Seat).ToList();
+            Assert.AreEqual(6, hurt.Count, "none of them is wasted");
+            Assert.IsFalse(hurt.Exists(e => tossed.Contains(e.Who)));
+        }
+
+        [Test]
+        public void HeWaitsForTheBlowThatIsAboutToFallOnTheWall([Values(0, 2)] int arm, [Values(2, 3)] int size)
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 12), (RoadKits.Mossling, 1) });
+            Who(f, Stone).Arm = arm;
+            var b = Put(f, Big(f), 60);
+            var s = Crowd(f, 160, 15);
+            Tough(s);
+            Tough(new[] { b });
+            Rears(f, b, .4);
+            f.Events.Clear();
+            Use(f, size, Stone);
+            var all = Told(f, 3);
+            int smash = all.FindIndex(e => e.Cue == RoadCue.Smash), leaps = all.FindIndex(e => e.Cue == RoadCue.Leaps && e.Size > 0);
+            Assert.IsTrue(smash >= 0 && leaps > smash, "first the blow, then he");
+            Assert.IsTrue(b.Rolls <= 0 && b.Air <= 0);
+            Assert.IsTrue(all.Exists(e => e.Cue == RoadCue.Hurt && e.By == He(f).Seat), "and he comes down on somebody");
+            // With no blow on its way he goes as he always does.
+            f = Against(who: new[] { (RoadKits.Tadpole, 12) });
+            Tough(Crowd(f, 160, 15));
+            Use(f, size, Stone);
+            all = Told(f, .5);
+            Assert.IsTrue(all.Exists(e => e.Cue == RoadCue.Leaps && e.Size > 0));
+        }
+
+        [Test]
         public void WellDoneWakesHimWithAnyBlockAndHeLandsOnItsHead([Values(1, 3)] int size, [Values(RoadKits.Mossling, RoadKits.Revenant, RoadKits.Lurker)] int big)
         {
             var f = Against(team: new[] { Stone, Bow, Hare }, who: new[] { (RoadKits.Tadpole, 6), (big, 1) });
