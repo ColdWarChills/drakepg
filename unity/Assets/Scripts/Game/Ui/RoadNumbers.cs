@@ -148,11 +148,12 @@ namespace Drakepg
             });
         }
 
-        /// <summary>What he strikes by himself. Where it would lie over one of the three there is none.</summary>
+        /// <summary>What he strikes by himself. Where it would lie over one of the three or over a sign there is none.</summary>
         void Blows(RoadFoe foe, double amount, int kind, bool dull, Vector2 at)
         {
             string text = Math.Max(1, (int)Math.Round(amount)).ToString();
-            if (Covers(at, new Vector2(Room(text, Own), Own / zoom))) return;
+            var room = new Vector2(Room(text, Own), Own / zoom);
+            if (Covers(at, room) || Hangs(at, room)) return;
             var n = Next(false);
             n.Sum = amount;
             n.Foe = foe.Of.Id;

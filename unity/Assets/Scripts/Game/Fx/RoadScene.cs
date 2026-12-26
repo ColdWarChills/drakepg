@@ -54,9 +54,9 @@ namespace Drakepg
             foreach (var h in Fight.Heroes) if (Fight.Stop.Shrugs(h.Kind)) dull.Add(h.Kind);
             Fx.First(new Vector2(Fight.Heroes.Count > 0 ? (float)Fight.Heroes[0].X : 0, RoadStage.Floor - 60));
             if (dull.Count == 0) return;
-            // The signs have a layer of their own over the numbers: every new number comes to the front of its own.
+            // The signs have a layer of their own under the numbers: a sign says what holds for the whole fight, a number what happens now.
             above = RoadCut.Part(layer.parent, 0, 0, 1280, 720);
-            above.PlaceInFront(layer);
+            above.PlaceBehind(layer);
             for (int i = 0; i < 4; i++) Rest(Tag());
         }
 
