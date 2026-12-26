@@ -201,6 +201,8 @@ namespace Drakepg
         const float Bars = 52;
         /// <summary>Where the heads of the three are and the bars over them: no sign hangs there.</summary>
         Rect heads;
+        /// <summary>Where the hare comes down, his stamp and all: what hangs over a big one there is gone before he is, until he is off again.</summary>
+        Rect lands;
         /// <summary>The numbers are as big as what they say is against a blow of theirs, and keep clear of the heads of those who stand together.</summary>
         void Clears()
         {
@@ -221,11 +223,13 @@ namespace Drakepg
             Numbers.Out = default;
             if (Rider is RoadHero rider && rider.Of.Leap is RoadLeap leap && !leap.Home && (leap.Landed || leap.T > .6 * leap.Time))
             {
-                float soles = rider.Floor - rider.Ride.Rests;
-                Numbers.Out = Rect.MinMaxRect(rider.At.x - 54, soles - rider.Side - rider.Ears, rider.At.x + 54, soles);
+                // (With the paw he holds on with.)
+                float soles = rider.Floor - rider.Ride.Rests, paw = 28 * rider.Way;
+                Numbers.Out = Rect.MinMaxRect(rider.At.x - 54 + Mathf.Min(0, paw), soles - rider.Side - rider.Ears, rider.At.x + 54 + Mathf.Max(0, paw), soles);
                 Numbers.Rides = rider.Ride.Half;
                 Numbers.Leaper = rider.Of.Kind;
             }
+            lands = Numbers.Out.width > 0 ? Rect.MinMaxRect(Numbers.Out.xMin - 8, Numbers.Out.yMin, Numbers.Out.xMax + 8, Numbers.Out.yMax + 150) : default;
             Numbers.Heads = top + Bars;
             heads = right > left ? Rect.MinMaxRect(left, top + Bars - 22, right, chin) : default;
             // (On the heroes' page all eight are in it, and one stands there.)
@@ -323,7 +327,7 @@ namespace Drakepg
                         if (by == Hare && e.Look == RoadLook.Stamp) foe.Stamped();
                         Fx.Hit(foe, e);
                         // A block's number counts everybody it hit. What they strike by themselves is written on those that still stand: whoever falls is seen to fall.
-                        if (e.By >= 0 && (e.Size > 0 || !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
+                        if (e.By >= 0 && (e.Size > 0 || !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst && !(by == Hare && e.Look == RoadLook.Stamp), e.Dull);
                     }
                     break;
                 case RoadCue.Land: Fx.Land(e.Look, e.X, e.Z, e.Size); break;
@@ -580,8 +584,6 @@ namespace Drakepg
         {
             if (dull.Count == 0) return;
             float half = (47 + 13.5f * (dull.Count - 1)) / Stage.Zoom;
-            // Where the hare comes down, his stamp and all: a sign that hangs there is gone before he is, until he is off again.
-            var lands = Numbers != null && Numbers.Out.width > 0 ? Rect.MinMaxRect(Numbers.Out.xMin - 16, Numbers.Out.yMin, Numbers.Out.xMax + 16, Numbers.Out.yMax + 150) : default;
             Numbers?.Plates.Clear();
             gone.Clear();
             foreach (var kv in tags) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
@@ -634,7 +636,10 @@ namespace Drakepg
                     b.On = true;
                     bars[u.Id] = b;
                 }
-                b.Set((float)(u.Hp / u.MaxHp), RoadBar.Foe, dt);
+                // (Under him it waits, and what he took is seen to go as he leaps off.)
+                bool under = lands.width > 0 && lands.Overlaps(new Rect(f.Crown.x - 32 / Stage.Zoom, f.Crown.y - 14, 64 / Stage.Zoom, 11));
+                b.On = !under;
+                b.Set((float)(u.Hp / u.MaxHp), RoadBar.Foe, under ? 0 : dt);
                 b.At(Stage.Hud(f.Crown.x, f.Crown.y - 14));
             }
         }

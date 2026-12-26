@@ -69,6 +69,15 @@ namespace Drakepg
         }
 
         /// <summary>Seen or not. (Not display None: with that it would be laid out and drawn anew each time it comes back.)</summary>
-        public bool On { set => Box.style.opacity = value ? 1 : 0; }
+        public bool On
+        {
+            set
+            {
+                if (value == on) return;
+                on = value;
+                Box.style.opacity = value ? 1 : 0;
+            }
+        }
+        bool on = true;
     }
 }
