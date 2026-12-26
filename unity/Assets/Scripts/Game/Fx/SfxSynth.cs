@@ -633,11 +633,11 @@ namespace Drakepg
                     double[] yelps = { 1, 0.90, 0.80, 0.66 };
                     for (int i = 0; i < yelps.Length; i++)
                     {
-                        double yelp = 610 * yelps[i] * v, from = 0.125 * i + (i == 3 ? 0.02 : 0), loud = i == 3 ? 0.13 : 0.15;
+                        double yelp = 610 * yelps[i] * v, from = 0.125 * i + (i == 3 ? 0.02 : 0), loud = i == 3 ? 0.17 : 0.20;
                         m.Tone(from, Wave.Triangle, yelp * 0.82, yelp * 1.22, 0.032, loud);
                         m.Tone(from + 0.028, Wave.Triangle, yelp * 1.22, yelp * 0.74, i == 3 ? 0.13 : 0.066, loud);
-                        m.Tone(from + 0.028, Wave.Sine, yelp * 2.30, yelp * 1.48, i == 3 ? 0.10 : 0.055, 0.035);
-                        m.Hiss(from, 0.035, 0.05, Pass.Bandpass, 1300 * v, 900, 1.3);
+                        m.Tone(from + 0.028, Wave.Sine, yelp * 2.30, yelp * 1.48, i == 3 ? 0.10 : 0.055, 0.047);
+                        m.Hiss(from, 0.035, 0.065, Pass.Bandpass, 1300 * v, 900, 1.3);
                     }
                     return true;
                 case "bonk":

@@ -56,7 +56,7 @@ namespace Drakepg
         /// <summary>Fooled: it turns round in so many seconds; its blow comes down after so many, with Turncoat again after so many more, and it stands there so long afterwards
         /// (as the rules have it: FoolIn, FoolNext, FoolTail in RoadFace.cs); how long it stays down and when it is up again; how far it lunges, px.</summary>
         const float FoolTurns = .12f, FoolStrikes = .34f, FoolAgain = .42f, FoolTail = .3f, FoolStays = .13f, FoolRises = .27f;
-        static readonly Vector2 FoolReach = new Vector2(70, 210);
+        static readonly Vector2 FoolReach = new Vector2(16, 210);
 
         // --- The poster ---
 

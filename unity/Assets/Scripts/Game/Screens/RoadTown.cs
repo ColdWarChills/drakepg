@@ -309,7 +309,7 @@ namespace Drakepg
                 });
             }
             Sfx.Play("page");
-            choice = new RoadChoice(Root, cards.Count > 1 ? "Choose a new hero" : "A new hero", cards.Count > 1 ? "The tree brings the others later" : null, cards, Shut, 0, null, "tree");
+            choice = new RoadChoice(Root, cards.Count > 1 ? "Choose a new hero" : "A new hero", cards.Count > 2 ? "The tree brings the others later" : cards.Count > 1 ? "The tree brings the other one later" : null, cards, Shut, 0, null, "tree");
         }
 
         /// <summary>"Back" on a choice: nothing changes.</summary>

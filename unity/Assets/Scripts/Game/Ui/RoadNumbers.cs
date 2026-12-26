@@ -112,10 +112,11 @@ namespace Drakepg
             Grows(n, text);
             if (fresh)
             {
-                bool boss = foe.Of.Of.Boss;
+                // (A giant that wears the hyena's face has its numbers over its head: nothing covers that face.)
+                bool boss = foe.Of.Of.Boss, faced = boss && foe.Of.Faced > 0;
                 // One great arrow, one great number; the sun writes on a whole crowd.
                 float letters = (dull ? .78f : 1) * (burst ? 36 : Letters[size]) * (size == Drakepg.Rules.RoadFight.Round && kind == 0 ? 1.3f : 1) * (boss ? 1.15f : foe.Tall < 100 && size > 0 ? .82f : 1);
-                Stand(n, text, letters, dull ? Dulls : Color.white, boss
+                Stand(n, text, letters, dull ? Dulls : Color.white, boss && !faced
                     ? new Vector2(foe.Heart.x + Random.Range(-90f, 10f), foe.Heart.y + (size > 0 ? -60 : Random.Range(0f, 60f)))
                     : foe.Crown + new Vector2(Random.Range(-8f, 8f), -(size > 0 ? 30 : 14) - foe.Sign / zoom));
             }
@@ -155,7 +156,8 @@ namespace Drakepg
             n.Over = foe;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, 44, Design.Hex(Inks[kind]), foe.Of.Of.Boss ? new Vector2(foe.Heart.x - 60, foe.Heart.y - 110) : foe.Crown - new Vector2(0, 62 + foe.Sign * .5f / zoom));
+            Stand(n, text, 44, Design.Hex(Inks[kind]), !foe.Of.Of.Boss ? foe.Crown - new Vector2(0, 62 + foe.Sign * .5f / zoom)
+                : foe.Of.Faced > 0 ? foe.Crown - new Vector2(0, 96) : new Vector2(foe.Heart.x - 60, foe.Heart.y - 110));
             Front(n);
         }
 

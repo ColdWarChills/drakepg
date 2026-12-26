@@ -36,7 +36,9 @@ namespace Drakepg
 
         /// <summary>The box, in px of its own picture (from the middle of the box's foot, up is less): how big it is thrown by one, two, three joined; half its front, how high
         /// its opening is and how far to the right, how high its head is above that at rest.</summary>
-        static readonly float[] BoxBig = { .34f, .42f, .52f, .52f };
+        static readonly float[] BoxBig = { .34f, .42f, .52f, .52f }, BoxLow = { .30f, .34f, .38f, .38f };
+        // (On the heroes' page the view is so near that the big one would laugh behind the cards up there.)
+        float BoxSize(int size) => (fight.Yard ? BoxLow : BoxBig)[Mathf.Clamp(size, 1, 4) - 1];
         const float BoxPicture = 364, BoxFootX = 23, BoxFootY = 180, BoxHalf = 112, BoxOpenY = 196, BoxOpenX = 25, BoxTall = 350;
         /// <summary>Its spring (as drawn, px of that same measure) and his head on it: how wide the pictures are, how long the spring is drawn, how far the head's middle is over
         /// its neck.</summary>
@@ -176,7 +178,7 @@ namespace Drakepg
                 return;
             }
             // (The rules say where its foot comes down; in his hand its middle is meant.)
-            float big = BoxBig[n] * Mathf.Lerp(BoxFrom, 1, grown);
+            float big = BoxSize(n + 1) * Mathf.Lerp(BoxFrom, 1, grown);
             Fit(v.Sheet, at + new Vector2(BoxFootX, -BoxFootY) * (u * big), -360 * (1 - u), BoxPicture * big);
         }
 
@@ -488,7 +490,7 @@ namespace Drakepg
             b.Id = id;
             b.Foot = Lies(x, z);
             b.Order = Design.Depth(b.Foot.y + (Around ? 0 : 60));
-            b.Big = BoxBig[Mathf.Clamp(size, 1, 4) - 1];
+            b.Big = BoxSize(size);
             b.Lasts = lasts;
             b.T = b.Missed = 0;
             b.Up = b.Gone = b.LastKnock = -1;
