@@ -390,7 +390,8 @@ namespace Drakepg
             bool his = clear && There(n.Kind, n.Size, n.Burst, at);
             if (his || clear && Hides(at, n.Box))
             {
-                float half = (Out.width + n.Box.x) * .5f, side = !his ? at.x < Out.center.x ? -1 : 1 : Middle != float.MinValue && Out.center.x < Middle ? -1 : 1;
+                // (His own clear of his paw and the handle he holds on to.)
+                float half = (Out.width + n.Box.x) * .5f + (his ? 28 : 0), side = !his ? at.x < Out.center.x ? -1 : 1 : Middle != float.MinValue && Out.center.x < Middle ? -1 : 1;
                 if (his && side > 0 && Out.center.x + half + n.Box.x * .5f > Ends) side = -1;
                 at = new Vector2(Out.center.x + side * half, his ? Out.yMin + .3f * Out.height : at.y);
                 // (Right before the three they are beside his head: there it stands lower, beside what he rides on.)
