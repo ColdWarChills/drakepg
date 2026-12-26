@@ -73,7 +73,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadPose
     {
-        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10, Hare = 11;
         /// <summary>px his hip goes on over a flat foot before the foot begins to roll.</summary>
         const float Flat = 3.5f;
 
@@ -149,16 +149,16 @@ namespace Drakepg
         static int Big(RoadAct act, int size) => act == RoadAct.Skill ? Mathf.Clamp(size, 1, 3) : 0;
 
         /// <summary>He stands (0) or walks (1).</summary>
-        Move Rest(float walks) => kind == Stone ? new Move(-7 + 4 * walks, 0, 0) : new Move(0, 0, 0);
+        Move Rest(float walks) => kind == Stone ? new Move(-7 + 4 * walks, 0, 0) : kind == Hare ? new Move(HareArm, 0, 0) : new Move(0, 0, 0);
 
         /// <summary>In the town and on a card he stands in a way of his own (2026-12-25; all six with one arm straight ahead looked like stickers in a row):
         /// Ranger's bow and Ram's axe low, Stone's hammer down on the ground, Frost's sword, Fire's torch and Thorn's staff up. Chest out and chin up, for with
         /// both hanging they looked beaten. 0 to 1; it goes while he walks.</summary>
         public float Resting;
         /// <summary>So far down he holds it then, with this weapon (less than 0: up); his body leans back a little, his head more.</summary>
-        static float Holds(int kind, int arm) => kind == Stone ? arm > 0 ? 60 : 62 : kind == Ram ? arm == 1 ? 22 : 46 : kind == Frost ? arm == 1 ? -18 : -22 : kind == Fire ? arm == 1 ? -8 : -18 : kind == Thorn ? arm == 1 ? 22 : -16 : kind == Hyena ? arm == 1 ? 4 : 12 : arm == 1 ? 42 : 46;
+        static float Holds(int kind, int arm) => kind == Stone ? arm > 0 ? 60 : 62 : kind == Ram ? arm == 1 ? 22 : 46 : kind == Frost ? arm == 1 ? -18 : -22 : kind == Fire ? arm == 1 ? -8 : -18 : kind == Thorn ? arm == 1 ? 22 : -16 : kind == Hyena ? arm == 1 ? 4 : 12 : kind == Hare ? HareArm : arm == 1 ? 42 : 46;
         static float Proud(int kind) => kind == Ram || kind == Fire ? -5 : kind == Stone ? -1 : -3;
-        static float Chin(int kind) => kind == Stone ? 0 : kind == Fire ? -6 : -5;
+        static float Chin(int kind) => kind == Stone || kind == Hare ? 0 : kind == Fire ? -6 : -5;
 
         /// <summary>The weapon raised for a blow of this size (0: his own, 1 to 3 the skill).</summary>
         Move High(int n)
@@ -270,7 +270,8 @@ namespace Drakepg
                 hop *= hop;
                 m = Move.Mix(m, new Move(Mathf.Lerp(kind == Stone ? -10 : 0, kind == Stone ? -72 : kind == Fire ? -42 : -20, hop), -4 * hop, 0, 0, 1 + .06f * hop), Smooth(0, .4f, cheer));
             }
-            if (of.Doing != RoadAct.None)
+            // (The hare goes by his leap.)
+            if (of.Doing != RoadAct.None && kind != Hare)
             {
                 // He raises it, and the last third of that is the blow: it lands as the rules count it, then he comes back.
                 float g = (float)of.Gather, s = (float)of.Strike, q = Mathf.Clamp01((g - .64f) / .36f), hit = of.Struck ? s * s * (3 - 2 * s) : q * q, raise = Smooth(0, .56f, g) * (1 - hit);
@@ -313,6 +314,7 @@ namespace Drakepg
             anew = put || raised || leap > 0 || anew && Up > 0;
 
             var m = Now(dt, of, lit, cheer, walks);
+            up = of.Ears > 0 || of.Leap != null;
             Laughing(dt, cheer, walks, ref m, out float shakes, out float nods);
             float lean = m.Lean + (4 + 5 * run) * walks + 1.4f * swing - tilt + .4f * breath;
             // Lowest when a foot comes down, highest when the other goes past it.
@@ -347,6 +349,7 @@ namespace Drakepg
         void Laughing(float dt, float cheer, float walks, ref Move m, out float shakes, out float nods)
         {
             shakes = nods = 0;
+            if (kind == Hare) { Dozing(dt, cheer, walks, ref m, out nods); return; }
             if (kind != Hyena) return;
             laugh = Mathf.Max(0, laugh - dt);
             laughs = Mathf.MoveTowards(laughs, laugh > 0 ? 1 : 0, dt * 8);
@@ -364,6 +367,34 @@ namespace Drakepg
             float t = Mathf.Repeat(time + phase * .7f, GiggleEvery), g = (1 - l) * Smooth(0, .10f, t) * (1 - Smooth(GiggleLasts - .25f, GiggleLasts, t)), beat = Mathf.Sin(t * GiggleShakes * Mathf.PI * 2);
             shakes += g * GigglePx * beat * (1 - .5f * walks);
             nods += g * (GiggleNod * beat - 2);
+        }
+
+        // --- He dozes (the hare) ---
+
+        /// <summary>His arm at rest: a little up, or the wet stamp would be in the road. On the stamp it is as high as its knob.</summary>
+        const float HareArm = -4, RideArm = -19;
+        /// <summary>His head sinks and comes up with a start every so many seconds, so many degrees; so long he takes to be awake, and to be asleep again.</summary>
+        const float NodEvery = 3.1f, NodDeep = 11, WakesIn = .06f, DozesIn = .3f;
+        float awake;
+        bool up;
+        MaskClimbScreen.Spring start;
+        /// <summary>The hare: how far he stands up on his stamp, 0 to 1; whether he goes up with it (-1) or comes down (1).</summary>
+        public float Rides, Falls;
+
+        /// <summary>He sleeps on his feet, and walks so. Called, his ears are up at once: that is his other head (Laughs).</summary>
+        void Dozing(float dt, float cheer, float walks, ref Move m, out float nods)
+        {
+            bool wakes = up || cheer > 0;
+            awake = Mathf.MoveTowards(awake, wakes ? 1 : 0, dt / (wakes ? WakesIn : DozesIn));
+            bool was = Laughs;
+            Laughs = awake > .4f;
+            if (Laughs && !was) start.Speed -= 620;
+            float asleep = 1 - awake, t = Mathf.Repeat(time + phase, NodEvery) / NodEvery, sinks = t < .86f ? Smooth(0, .86f, t) : 1 - Smooth(.86f, 1, t);
+            nods = start.Step(dt, 0, 26, .34f) + asleep * (2 + NodDeep * sinks);
+            // Going along he sways like one who walks in his sleep.
+            m.Lean += asleep * (1.5f * Mathf.Sin(time * 1.15f + phase) + 2 * walks);
+            // Up he leans back, down he leans over it.
+            if (Rides > 0) m = Move.Mix(m, new Move(RideArm, 7 * Falls, 0), Rides);
         }
 
         void Set(int part, Vector2 where, float turned, float big) { at[part] = where; turn[part] = turned; size[part] = big; }

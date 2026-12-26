@@ -198,8 +198,67 @@ def ball(x, y, r, c):
 IC["turncoat"] = (ball(9, 39.5, 7.5, BALL[0]) + hulk(33, 34, .72, 2.8) + P("M47 19C44 3 24 -4 13.500 10L5.500 6L6 28.500L25 21.500L19.500 16.500C26 8.500 35 10 38 21Z", "#d3432f", 2.8) + F("M45 17C42 5.500 26 0 15.500 12C26 4 37 7 41 19Z", "#f08a6a"))
 IC["bigtoo"] = hulk(25, 26, .98, 3, ("#3fa89a", "#2a7068")) + ball(10, 39, 8, BALL[0]) + ball(38.5, 40, 7, BALL[1])
 
+# The hare's: the stamp, the old bell that runs off, his ears, what becomes of those he hits.
+JADE, SEA, CREAM = "#22d6a0", "#12806a", "#f3e2bd"
+WOOD = ("#8a5a34", "#5f3a24")
+
+
+def hare(x, y, s=1.0, line=3.0):
+    """His head from in front, wide awake: the ears straight up, one of them torn, round eyes, two long teeth. The middle of the skull at (x, y); 48 high at 1."""
+    ear = lambda d, dark: P(d, JADE, line / s) + F(dark, "#0c4f48")
+    return (f'<g transform="translate({x} {y}) scale({s})">' +
+            ear("M-11 -6C-13 -12 -14.500 -16 -14.800 -20L-10 -22L-14.500 -25.500C-14 -29 -13 -31.500 -11.500 -33.500C-6 -29 -2.500 -18 -2 -8Z", "M-9 -10C-10 -14 -10 -17 -9.300 -20C-9 -24 -10.500 -26 -10.800 -28.500C-7 -24 -5.200 -17 -4.800 -10Z") +
+            ear("M11 -6C14 -14 15.500 -25 11.500 -33.500C6 -29 2.500 -18 2 -8Z", "M9 -10C11 -16 11.600 -23 10.800 -28.500C7 -24 5.200 -17 4.800 -10Z") +
+            P("M0 -11C7 -11 11.500 -8.500 12.500 -4C13.200 -1 14 2.500 17 5L12.500 5.800L14 9.800C9 10.500 5 13 0 13C-5 13 -9 10.500 -14 9.800L-12.500 5.800L-17 5C-14 2.500 -13.200 -1 -12.500 -4C-11.500 -8.500 -7 -11 0 -11Z", JADE, line / s) +
+            F("M-4 -9.500C-8 -8.500 -10.500 -7 -11 -3.500C-11.500 0 -12.500 2.500 -13.500 3.900L-10.600 4.700L-12 8.600C-8 9 -5 11.300 0 11.500C-7 6 -8.500 -3 -4 -9.500Z", SEA) +
+            F("M0 2C5 2 8 3.500 8 6C8 9 4 10.500 0 10.500C-4 10.500 -8 9 -8 6C-8 3.500 -5 2 0 2Z", CREAM) +
+            P("M-4.200 8.500H-.3V16L-3.600 15.300Z", "#fffbe6", 1.7) + P("M.5 8.500H4.300L3.800 13.600L.5 14.200Z", "#fffbe6", 1.7) +
+            P("M-5.800 -7.200A4.900 4.900 0 1 1 -5.900 -7.200Z", "#fffbe6", 2.2) + P("M5.800 -7.200A4.900 4.900 0 1 1 5.700 -7.200Z", "#fffbe6", 2.2) +
+            F("M-4.800 -3.700A1.600 1.600 0 1 1 -4.900 -3.700Z", INK) + F("M5.800 -3.700A1.600 1.600 0 1 1 5.700 -3.700Z", INK) + F("M-2.800 2.500H2.800C2.800 5 -2.800 5 -2.800 2.500Z", INK) + "</g>")
+
+
+def press(x, y, s=1.0, line=3.0, turn=0):
+    """His stamp, the middle of its lower edge at (x, y); 36 wide and 37 high at 1."""
+    return (f'<g transform="translate({x} {y}) rotate({turn}) scale({s})">' +
+            P("M-14 -13H14L18 -2C18 1.500 -18 1.500 -18 -2Z", JADE, line / s) + F("M-13 -11.800H-6L-8.500 -.600C-13 -.900 -16.300 -1.300 -16.500 -2.200Z", SEA) + F("M7 -11.800H10L13 -1C12 -.800 11 -.700 10 -.600Z", "#8df0cf") +
+            P("M-14 -17.500H14V-12.500H-14Z", CREAM, 2.5 / s) + F("M-12.800 -16.300H-6V-13.700H-12.800Z", "#c3ab86") +
+            P("M-8.500 -17.500C-4.500 -20 -3.800 -22.500 -3.800 -27H3.800C3.800 -22.500 4.500 -20 8.500 -17.500Z", WOOD[0], 2.6 / s) + F("M-6 -18.600C-3 -20.500 -2.600 -23 -2.500 -26H-.8V-18.600Z", WOOD[1]) +
+            P("M0 -37C5 -37 8.500 -35 8.500 -31.500C8.500 -28 5 -25.500 0 -25.500C-5 -25.500 -8.500 -28 -8.500 -31.500C-8.500 -35 -5 -37 0 -37Z", WOOD[0], line / s) + F("M-2 -35.500C-5.500 -35 -7.200 -33.600 -7.200 -31.500C-7.200 -28.800 -4.500 -27 -.5 -26.800C-4 -29 -4.500 -33 -2 -35.500Z", WOOD[1]) + "</g>")
+
+
+def flat(x, y, wide, c, high=6.5):
+    """One of the small ones, flat as a sheet, its eyes to the left and to the right of what lies on it."""
+    w, h = wide / 2, high * 1.33
+    eye = lambda q, k: P(f"M{x + q - 4 * k} {y - 3}L{x + q + 4.200 * k} {y - .600}C{x + q + 3.500 * k} {y + 4.400} {x + q - 4 * k} {y + 3.600} {x + q - 4 * k} {y - 3}Z", "#ffd25e", 1.9)
+    return (P(f"M{x - w} {y}C{x - w} {y - h} {x + w} {y - h} {x + w} {y}C{x + w} {y + h} {x - w} {y + h} {x - w} {y}Z", c[0], 2.8) +
+            F(f"M{x - w + 1.500} {y + .500}C{x - w + 2} {y + h - 1.600} {x + w - 2} {y + h - 1.600} {x + w - 1.500} {y + .500}C{x + w - 5} {y + 4} {x - w + 5} {y + 4} {x - w + 1.500} {y + .500}Z", c[1]) + eye(6.400 - w, 1) + eye(w - 6.400, -1))
+
+
+def lid(x, y, w, h, turn, look):
+    """An angry eye under its straight lid; `look`: how far to one side it looks."""
+    return (f'<g transform="translate({x} {y}) rotate({turn})">' + P(f"M{-w / 2} {-h * .3}H{w / 2}C{w * .46} {h * .75} {-w * .46} {h * .75} {-w / 2} {-h * .3}Z", "#ffd25e", 1.8) +
+            F(f"M{w * look - h * .24} {-h * .2}H{w * look + h * .24}V{h * .1}A{h * .24} {h * .24} 0 0 1 {w * look - h * .24} {h * .1}Z", INK) + L(f"M{-w * .56} {-h * .36}H{w * .56}", INK, 2.2) + "</g>")
+
+
+IC["stamp"] = flat(24, 40, 47, BALL[1], 7) + press(24, 37.5, .90)
+IC["bell"] = ("".join(L(d, INK, 7) + L(d, c, 3) for d, c in (("M12 34L8.500 40L12 45.500H15.500", BALL[0][0]), ("M20 36L22.500 41.500L19 46H23", BALL[1][0]), ("M28.500 36L26.500 41.500L30 46H34", BALL[0][0]), ("M37 34L40.500 40L37 45H41", BALL[1][0]))) +
+              '<g transform="rotate(7 24 24) translate(0 -.500)">' + L("M18.500 11C17 1.800 31 1.800 29.500 11", INK, 6.4) + L("M18.500 11C17 1.800 31 1.800 29.500 11", "#a8934a", 2.4) +
+              P("M24 7.500C33 7.500 35 12 35.500 19C36 26 38 30 43 33.500L42.500 37.500C32 40.500 16 40.500 5.500 37.500L5 33.500C10 30 12 26 12.500 19C13 12 15 7.500 24 7.500Z", "#4fa588") +
+              F("M19 9C15 10 14.300 14 14 19C13.600 26 11.500 31 7.500 34L13 35.500C18 30 16 16 19 9Z", "#2f8f78") + F("M28 9.500C31 11 31 17 31.500 22C32 28 34 32 36 35.500L32.500 36C30 31 29.500 18 28 9.500Z", "#9adcc0") +
+              P("M4.700 32.500C16 36 32 36 43.300 32.500L42.700 38C32 41.300 16 41.300 5.300 38Z", "#c0a552", 2.6) + L("M20 34L22 28L18.500 24", INK, 1.9) + "</g>")
+IC["earsup"] = hare(24, 32.8, .94) + "".join(L(d, INK, 5.4) + L(d, "#ffd25e", 2.6) for d in ("M3.500 5L6.500 10M1.500 15.500L5.500 17", "M44.500 5L41.500 10M46.500 15.500L42.500 17"))
+IC["plane"] = (P("M45.500 4L16 27L17.500 42.500L24 32Z", "#5f9120", 2.8) + P("M45.500 4L2.500 18L16 27Z", "#c9ef6e", 2.8) + P("M45.500 4L24 32L34 44.500Z", BALL[0][0], 2.8) +
+               lid(18.4, 17.6, 11.5, 8.4, 16, .16) + lid(31.8, 20.8, 11.5, 8.4, -14, -.1))
+IC["onhead"] = ("".join(L(d, INK, 6.8) + L(d, "#f5c65a", 3.3) for d in ("M6.43 35.09A20 20 0 0 1 31.97 6.22", "M41.67 14.31A20 20 0 0 1 16.77 43.47")) +
+                P("M36.500 2.500L42.500 4L39.500 9Z", "#f5c65a", 2) + P("M3.500 40L9 42.500L4.500 46.500Z", "#f5c65a", 2) +
+                P("M12 30C6 31 3.500 28 2.500 24.500C7 26 10 25 13.500 26.500ZM36 30C42 31 44.500 28 45.500 24.500C41 26 38 25 34.500 26.500Z", "#f3e9d2", 2.4) + P("M24 23C35 23 39 28 39 34.500C39 42 33 46 24 46C15 46 9 42 9 34.500C9 28 13 23 24 23Z", "#6f8fc4", 2.8) +
+                F("M20 24.500C13 25.500 10.500 29 10.500 34.500C10.500 41 16 44.500 25 44.500C17 40 15 31 20 24.500Z", "#47618f") + P("M13.500 31.500L22 34C21.500 38 14 37.500 13.500 31.500ZM34.500 31.500L26 34C26.500 38 34 37.500 34.500 31.500Z", "#ffd25e", 1.8) +
+                P("M18 43.500L19.500 39L22.500 43.500ZM30 43.500L28.500 39L25.500 43.500Z", "#fffbe6", 1.6) + press(24, 25.5, .66, 2.7))
+IC["little"] = hare(16.5, 32.6, .94) + hare(38, 38.4, .60, 2.6)
+
 # These reach over their field: a little smaller, so that no line is cut.
-for _n, _k, _x, _y in (("coldskin", .94, -.3, .8), ("nailed", .93, 0, 1.4), ("resist", .96, -.4, 0), ("sap", .96, 0, -.4), ("secondwall", .96, 0, .4), ("wildfire", .92, .2, -.3)):
+for _n, _k, _x, _y in (("coldskin", .94, -.3, .8), ("nailed", .93, 0, 1.4), ("resist", .96, -.4, 0), ("sap", .96, 0, -.4), ("secondwall", .96, 0, .4), ("wildfire", .92, .2, -.3),
+                       ("bell", .95, .4, -.8), ("earsup", .95, 0, 0), ("little", .95, -.2, 0)):
     IC[_n] = f'<g transform="translate({24 - 24 * _k + _x:.2f} {24 - 24 * _k + _y:.2f}) scale({_k})">{IC[_n]}</g>'
 # The menus' own.
 IC["left"] = P("M22 6V16H44V32H22V42L3 24Z", "#f5c65a") + F("M20.500 38L5 24H42.500V30.500H20.500Z", "#c17c22")
@@ -259,14 +318,16 @@ def whole(im):
 
 
 def face():
-    """His head alone, as big and with the same line round it as the six have theirs."""
+    """The heads of the two drawn by hand alone, as big and with the same line round them as the six have theirs; the hare's is the one awake."""
     from climb_flat import face as head
-    whole(head(Image.open(ART / "hero_hyena@2x.webp").convert("RGBA"), "hyena")).save(ART / "ui_face_hyena@2x.webp", lossless=True, quality=80, method=6)
+    from climb_hare import menus
+    for key, im in (("hyena", head(Image.open(ART / "hero_hyena@2x.webp").convert("RGBA"), "hyena")), ("hare", menus())):
+        whole(im).save(ART / f"ui_face_{key}@2x.webp", lossless=True, quality=80, method=6)
 
 
 def shapes(names=()):
     """A head as a dark shape with a thin lighter edge."""
-    for key in names or ("stone", "fire", "ranger", "ram", "frost", "thorn", "hyena"):
+    for key in names or ("stone", "fire", "ranger", "ram", "frost", "thorn", "hyena", "hare"):
         out = Image.open(ART / f"ui_face_{key}@2x.webp").convert("RGBA").getchannel("A")
         deep = out.filter(ImageFilter.MinFilter(7))
         im = Image.new("RGBA", out.size, (92, 84, 110, 0))

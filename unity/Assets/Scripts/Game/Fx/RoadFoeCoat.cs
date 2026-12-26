@@ -159,17 +159,16 @@ namespace Drakepg
         public void Presses() => pressed = true;
 
         /// <summary>As flat as a pancake, and it stays so for a moment.</summary>
-        void Flatten()
+        void Flatten(float life = 1.05f)
         {
             UnderHer();
             var art = Fig.ArtRoot;
             Vector3 rest = art.localPosition, from = art.localScale;
             float lean = Mathf.DeltaAngle(0, art.localEulerAngles.z);
-            const float life = 1.05f;
             Anim.Float(0, 1, life, u =>
             {
                 if (Fig == null) return;
-                float s = u * life, down = Mathf.Clamp01(s / .05f), rings = Mathf.Clamp01((s - .05f) / .3f), gone = Smooth(.86f, 1, u);
+                float s = u * life, down = Mathf.Clamp01(s / .05f), rings = Mathf.Clamp01((s - .05f) / .3f), gone = Folds ? 1 : Smooth(.86f, 1, u);
                 float flat = .17f + .06f * (1 - rings) * Mathf.Sin(rings * 3 * Mathf.PI);
                 art.localPosition = Vector3.Lerp(rest, Vector3.zero, down);
                 art.localRotation = Quaternion.Euler(0, 0, lean * (1 - down));

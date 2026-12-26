@@ -14,7 +14,7 @@ namespace Drakepg
         const int Bow = 0, Fire = 1, Frost = 5, Stone = 6, Ram = 8, MostFlung = 34;
 
         /// <summary>It is out of the fight. `by`: whose blow it was (the mask's number, -1 nobody's); `size`: the skill, 0 his own blow;
-        /// `bursts`: in Fire's ball it goes off, in the flames of his lantern it only burns.</summary>
+        /// `bursts`: it was the first weapon (in Fire's ball it goes off, in the flames of his lantern it only burns; the hare's stamp presses it flat, his bell does not).</summary>
         public void Fall(int by, int size, bool bursts = true)
         {
             if (!Made) return;
@@ -31,6 +31,9 @@ namespace Drakepg
             else if (pressed) Flatten();
             else if (slid && by == Frost) SlipOut();
             else if (frost > .2f) Shatter();
+            // Out of the hare's bell it flies head over heels; under his stamp it stays where it is, flat (RoadFoeFlat.cs).
+            else if (spilled) Fling(.8f);
+            else if (by == RoadFight.Hare && size > 0 && bursts) Flatten(FlatStays);
             // Sneezed off the road: far, low, over and over, and it honks (RoadFoeSneeze.cs).
             else if (Swept && blown) { Honk(); Fling(1.15f, new Vector2(sweptTo * Random.Range(700f, 1500f), -Random.Range(260f, 820f)), .35f, sweptIn); }
             // By one of its own (RoadFoeHelmet.cs, RoadFoeSpikes.cs).

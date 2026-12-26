@@ -144,22 +144,22 @@ namespace Drakepg.Tests
         }
 
         [Test]
-        public void WhereHeAloneCanBreakTheGiantsRingTheSignShowsHisThree()
+        public void WhereHeAloneCanBreakTheGiantsRingTheSignShowsHisThree([Values(Hyena, RoadFight.Hare)] int who)
         {
-            var team = new[] { RoadKits.Thorn, RoadKits.Fire, RoadKits.Hyena };
+            var team = new[] { RoadKits.Thorn, RoadKits.Fire, System.Array.Find(RoadKits.All, k => k.Kind == who) };
             var f = new RoadFight(team, new RoadStop { Waves = new[] { new[] { (RoadKits.Tadpole, 9), (RoadKits.Thornheart, 1) } } }, 3) { Safe = true };
             void Go(double seconds) { for (int i = 0; i < seconds * 60; i++) { foreach (var h in f.Heroes) h.Cool = 999; f.Step(1 / 60.0); } }
             for (int i = 0; i < 40 && f.Closing == null; i++) Go(.5);
             Assert.IsTrue(f.Closing != null && f.Closing.Of.Boss);
             f.Row.Clear();
-            for (int i = 0; i < 3; i++) f.Row.Add(new RoadBlock { Id = 9000 + i, Seat = f.Heroes.Find(h => h.Kind == Hyena).Seat });
-            Assert.IsTrue(RoadNeed.Lies(f, Hyena));
+            for (int i = 0; i < 3; i++) f.Row.Add(new RoadBlock { Id = 9000 + i, Seat = f.Heroes.Find(h => h.Kind == who).Seat });
+            Assert.IsTrue(RoadNeed.Lies(f, who));
             f.Play(9000);
             Go(.6);
             Assert.AreEqual(1, f.Broken);
             var may = (int[])typeof(RoadScreen).GetField("Holders", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
-            // He comes last: with one of the others there nothing changes.
-            CollectionAssert.AreEqual(new[] { 6, 8, 5, 0, Hyena }, may);
+            // These two come last: with one of the others there nothing changes.
+            CollectionAssert.AreEqual(new[] { 6, 8, 5, 0, Hyena, RoadFight.Hare }, may);
         }
     }
 }

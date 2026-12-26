@@ -651,6 +651,41 @@ namespace Drakepg
                         m.Hiss(from, 0.035, 0.065, Pass.Bandpass, 1300 * v, 900, 1.3);
                     }
                     return true;
+                case "wakes":
+                    // The hare's ears shoot up: two quick notes, the second one higher, and a flick of paper.
+                    m.Hiss(0, 0.035, 0.12, Pass.Bandpass, 2300 * v, 4300, 1.5);
+                    m.Tone(0, Wave.Triangle, 520 * v, 780 * v, 0.045, 0.17);
+                    m.Tone(0.062, Wave.Triangle, 980 * v, 1240 * v, 0.075, 0.17);
+                    m.Tone(0.062, Wave.Sine, 1960 * v, 2460 * v, 0.050, 0.04);
+                    return true;
+                case "springs":
+                    // He is off: a soft spring and the air.
+                    m.Tone(0, Wave.Triangle, 128 * v, 404 * v, 0.095, 0.24);
+                    m.Tone(0.080, Wave.Triangle, 404 * v, 300 * v, 0.050, 0.10);
+                    m.Hiss(0.010, 0.13, 0.17, Pass.Bandpass, 760 * v, 2700, 1.4);
+                    return true;
+                case "stamps":
+                    // The great stamp: a heavy knock, the wet pad under it, and it comes off the paper again.
+                    m.Tone(0, Wave.Sine, 158 * v, 46, 0.19, 0.88);
+                    m.Tone(0, Wave.Triangle, 316 * v, 118 * v, 0.050, 0.24);
+                    m.Hiss(0, 0.055, 0.50, Pass.Lowpass, 2700 * v, 420);
+                    m.Hiss(0.012, 0.075, 0.22, Pass.Bandpass, 1450 * v, 560, 0.9);
+                    m.Hiss(0.150, 0.055, 0.075, Pass.Bandpass, 820 * v, 2300, 1.7);
+                    return true;
+                case "folds":
+                    // A sheet folded twice, and off it goes.
+                    m.Hiss(0, 0.026, 0.20, Pass.Bandpass, 3500 * v, 2700, 2.1);
+                    m.Hiss(0.036, 0.026, 0.17, Pass.Bandpass, 4500 * v, 3700, 2.4);
+                    m.Hiss(0.070, 0.110, 0.06, Pass.Bandpass, 1700 * v, 3600, 1.7);
+                    return true;
+                case "oldbell":
+                    // The hare's cracked bell: two notes that do not agree, dull, and soon gone.
+                    m.Hiss(0, 0.030, 0.20, Pass.Bandpass, 1650 * v, 900, 1.2);
+                    m.Tone(0, Wave.Sine, 318 * v, 311 * v, 0.44, 0.27);
+                    m.Tone(0, Wave.Sine, 343 * v, 338 * v, 0.36, 0.16);
+                    m.Tone(0.002, Wave.Triangle, 746 * v, 729 * v, 0.19, 0.10);
+                    m.Tone(0, Wave.Square, 1210 * v, 1160 * v, 0.045, 0.035);
+                    return true;
                 case "bonk":
                     // One hops at the one with the face: small and dull, there are many of them.
                     m.Tone(0, Wave.Sine, 188 * v, 78 * v, 0.07, 0.21);

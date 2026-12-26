@@ -24,9 +24,11 @@ namespace Drakepg.Rules
         const double YardRuns = 290;
         /// <summary>And the hyena's box comes down no farther: a good part of it would lie behind the right board.</summary>
         const double YardBox = 283;
+        /// <summary>Nor does the middle of the hare's stamp, for the same reason.</summary>
+        const double YardStamp = 300;
         double room, cast = -9;
 
-        public static RoadFight ForYard(int seed = 5)
+        public static RoadFight ForYard(int seed = 12)
         {
             var f = new RoadFight(RoadKits.All, new RoadStop { Waves = new (int, int)[0][] }, seed) { Yard = true, Safe = true };
             f.Row.Clear();
@@ -58,6 +60,7 @@ namespace Drakepg.Rules
             Waiting.Clear();
             pops.Clear();
             ClearPicks();
+            ClearHare();
             Sheets.Clear();
             wall = Wall = 0;
             waits = null;
@@ -106,7 +109,7 @@ namespace Drakepg.Rules
         /// <summary>The big one draws back and its ring closes. False: nobody is there to do it.</summary>
         public bool Rears()
         {
-            var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None && !Busy(o) && o.Fooled <= 0);
+            var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None && !Busy(o) && o.Fooled <= 0 && o.Hooded <= 0);
             if (f == null || Closing != null) return false;
             Rear(f, f.Of.HeavyWind);
             f.HeavyIn = 1e9;
@@ -117,7 +120,7 @@ namespace Drakepg.Rules
         public void Come(int many)
         {
             cast = Time;
-            int small = Foes.FindAll(f => !f.Down && f.Of.Small).Count + aloft.FindAll(o => !o.doomed).Count;
+            int small = Foes.FindAll(f => !f.Down && f.Of.Small).Count + aloft.FindAll(o => !o.doomed).Count + Belled;
             Calls(RoadKits.Sprout, Math.Min(many, Math.Max(0, 2 * Crowd - small)), false);
         }
 
@@ -127,7 +130,7 @@ namespace Drakepg.Rules
             bool big = false;
             foreach (var f in Foes)
             {
-                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0 || Busy(f) || f.Fooled > 0) continue;
+                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0 || Busy(f) || f.Fooled > 0 || f.Flat > 0 || f.Hooded > 0) continue;
                 if (f.Of.Small) { if (!f.Walking) small--; }
                 else big |= !f.Walking && f.Ice <= 0;
             }
@@ -138,6 +141,7 @@ namespace Drakepg.Rules
         public void Full()
         {
             Brawls.Clear();
+            ClearBells();
             Foes.Clear();
             aloft.Clear();
             outs.Clear();
@@ -154,7 +158,7 @@ namespace Drakepg.Rules
             Foes.RemoveAll(f => f.Down && Time > f.fell + 3);
             // (Nor while Fire's dead still set off the next ones: with new ones all the time that would never end.)
             if (Stands == null || Time < cast + Next || pops.Count > 0) return;
-            int small = aloft.FindAll(o => !o.doomed).Count;
+            int small = aloft.FindAll(o => !o.doomed).Count + Belled;
             bool big = false;
             foreach (var f in Foes)
             {

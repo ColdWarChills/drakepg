@@ -57,7 +57,7 @@ namespace Drakepg.Rules
         /// <summary>So far the burst of one with so many in it reaches, px.</summary>
         public static double Bang(int many) => BurstFar + BurstMore * many;
 
-        static bool Tasty(RoadUnit f) => !f.Down && !f.doomed && !f.Aloft && f.Of.Small && f.Eaten == null && f.Rolls <= 0 && f.Ice <= 0 && f.hook == null && f.line == null;
+        static bool Tasty(RoadUnit f) => !f.Down && !f.doomed && !f.Aloft && f.Of.Small && f.Eaten == null && f.Rolls <= 0 && f.Ice <= 0 && f.Flat <= 0 && f.hook == null && f.line == null;
 
         void StepToads(double dt)
         {

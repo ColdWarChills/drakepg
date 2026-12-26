@@ -11,8 +11,8 @@ namespace Drakepg.Rules
         public int On = -1;
         /// <summary>Its place in the pile on that head, from below (0 the lowest; -1: it lies in none).</summary>
         public int Pile = -1;
-        /// <summary>It is in the air or lies on a head: not on the road's own list, and nothing reaches it there.</summary>
-        public bool Aloft => Tossed > 0 || Pile >= 0;
+        /// <summary>It is in the air or lies on a head, or runs under the hare's bell (RoadBell.cs): not on the road's own list, and nothing reaches it there.</summary>
+        public bool Aloft => Tossed > 0 || Pile >= 0 || Belled;
         // Whose head that is; seconds it still lies there; whose block tossed it, how big that was, and as which of them.
         internal RoadUnit onto;
         internal double lies;
@@ -94,7 +94,7 @@ namespace Drakepg.Rules
                 Foes.Remove(o);
                 o.Doing = RoadAct.None;
                 o.Walking = false;
-                o.Air = o.Shove = o.Ice = o.Daze = o.Nailed = o.meant = 0;
+                o.Air = o.Shove = o.Ice = o.Daze = o.Nailed = o.Flat = o.meant = 0;
                 o.hook = null;
                 o.home = double.NaN;
                 o.Tossed = o.TossedOf = TossIn + TossNext * i;

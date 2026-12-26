@@ -2,8 +2,8 @@
 """The row's blocks: small inlaid tiles (since 2026-12-25, evening, his "still very mobiley, maybe slightly too childish"; before that the same
 blocks had rays, bright fields and round corners). A thin ink frame with cut corners, in it a thin edge in the mask's darker colour with a lit line
 along its top, then a calm flat field of two tones with one hard slanting edge, and on it the mask's inked face with a hard shadow: the face is the
-brightest thing on its tile. Drawn here line by line, nothing generated. The seven heroes' faces are the heads of their sheets (climb_flat.py makes those
-first; the hyena's is climb_hyena.py's), the other four are taken from climb_mask_*.
+brightest thing on its tile. Drawn here line by line, nothing generated. The eight heroes' faces are the heads of their sheets (climb_flat.py makes those
+first; the hyena's is climb_hyena.py's, the hare's climb_hare.py's, the one awake), the other four are taken from climb_mask_*.
 
 Two or three of a mask side by side are one long block: one frame, and one field with one slant across the whole. Every picture is cut out
 of that long block, so there is no seam: ui_block_<mask> alone, _l2 and _r2 the two halves of two, _l, _m and _r the three of three. Two have a fine
@@ -48,13 +48,14 @@ FILL = {
     "ram": ("472a1b", "8a5e2f", "dcba7c"),
     "fang": ("22364f", "476c90", "a9c4dc"),
     "hyena": ("3e1a52", "753790", "d8a0ea"),
+    "hare": ("0e3b3c", "15706c", "7fe3cb"),
 }
 BRONZE = ("7a5024", "b27f3e", "e6b552")     # in the shade, as it is, lit
 CUT = 6.4       # px cut off each corner; the game's own mesh cuts 5.7 (PaperPiece.Lit)
 # Which piece of how many joined ones a picture shows.
 ENDS = {"": (0, 1), "_l2": (0, 2), "_r2": (1, 2), "_l": (0, 3), "_m": (1, 3), "_r": (2, 3)}
 BARE = ("", "_l", "_m", "_r")
-ALONE = ("hyena",)      # no mask of the older climb: he is never worn as one with another
+ALONE = ("hyena", "hare")      # no masks of the older climb: they are never worn as one with another
 
 
 def rgb(c):
@@ -63,15 +64,21 @@ def rgb(c):
 
 # Horns, a hood and a mane touch the frame: these a little smaller.
 LESS = {"ram": .92, "ranger": .92, "hyena": .95}
+# The box a face is fitted into, px of the block, and how far under the middle it stands: on a tile and in the round one. The hare's ears take all of the
+# tile's height; in the round one they stay inside the ring, over which the game draws another one while it is pointed at.
+BOX, HIGH = ((86, 88, .5), (80, 76, .5)), {"hare": ((86, 108, .5), (80, 82, 0))}
 
 
 @lru_cache(None)
-def face(name):
-    """The mask's head, inked, with a dark line all round it."""
+def face(name, ring=False):
+    """The mask's head, inked, with a dark line all round it. `ring`: for the round one."""
     from climb_ink import rim
     heroes = json.loads(BOOK.read_text(encoding="utf-8"))
-    if name in heroes:
-        x, y, w, h = heroes[name]["head"]["rect"]
+    if name == "hare" and ring:
+        from climb_hare import whole as piece
+        im = piece("menus")      # his ears shorter and wider apart
+    elif name in heroes:
+        x, y, w, h = heroes[name]["laugh" if name == "hare" else "head"]["rect"]
         im = Image.open(ART / f"hero_{name}@2x.webp").convert("RGBA").crop((x, y, x + w, y + h))
     else:
         im = stripped(Image.open(ART / f"climb_mask_{name}@2x.webp").convert("RGBA"))
@@ -190,8 +197,8 @@ def block(name, end="", bare=False):
                 c = lay(c, cover(wide - q, soft) * cover(d - 2.0, soft), rgb(BRONZE[1]))
                 c = lay(c, cover(wide - q, soft) * band(2.0, 3.4), rgb(BRONZE[2 if sy == 0 else 0]))
     if not bare:
-        k = LESS.get(name, 1)
-        sh, f, a = stand(c, face(name), (left + W / 2, top + H / 2 + .5), 86 * k, 88 * k, ux, uy)
+        k, (wide, high, down) = LESS.get(name, 1), HIGH.get(name, BOX)[0]
+        sh, f, a = stand(c, face(name), (left + W / 2, top + H / 2 + down), wide * k, high * k, ux, uy)
         c = c * (1 - sh * (1 - rgb("140c1e")))
         c = c * (1 - a) + f * a
     out = Image.fromarray((np.dstack([np.clip(c, 0, 1), np.clip(alpha, 0, 1)]) * 255 + .5).astype(np.uint8), "RGBA")
@@ -222,7 +229,8 @@ def disc(name):
     deep = cover(np.hypot(x - mid_ + 1.2, y - mid_ - 1.9) - inner, 1 / u)
     f = f * (1 - .34 * deep)
     c = c * (1 - m) + f * m
-    sh, f, a = stand(c, face(name), (mid_, mid_ + .5), 80, 76, u, u)
+    wide, high, down = HIGH.get(name, BOX)[1]
+    sh, f, a = stand(c, face(name, True), (mid_, mid_ + down), wide, high, u, u)
     c = c * (1 - sh * (1 - rgb("140c1e")) * cover(mid_ - r, 1 / u))
     c = c * (1 - a) + f * a
     alpha = np.maximum(cover(mid_ - .4 - r, 1 / u), a)

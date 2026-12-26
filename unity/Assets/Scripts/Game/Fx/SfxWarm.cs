@@ -13,6 +13,7 @@ namespace Drakepg
             "crinkle", "rip", "paper_light", "paper_crush", "paper_land", "dash", "shatter",
             "stamp", "join", "deal", "tick", "cue", "tap", "boss_charge", "boss_call", "boss_freeze", "ring", "pluck", "gulp", "squeak", "klonk", "tok", "timber", "whoops", "heave", "clang", "gong", "flip", "sizzle", "snap", "wheel", "boing",
             "slap", "cackle", "bonk", "sproing", "gasp_1", "gasp_2", "gasp_3", "sneeze", "deflate", "honk", "slither",
+            "wakes", "springs", "stamps", "folds", "oldbell",
         };
 
         static int warmName, warmClip;

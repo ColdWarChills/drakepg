@@ -32,7 +32,7 @@ namespace Drakepg.Rules
         public int[] Picks = new int[RoadKits.Kinds];
         /// <summary>The three who go, by their masks' numbers; and the others, each at his place on the heroes' screen: who stays at home, and
         /// who is not his yet.</summary>
-        public int[] Team = { 6, 1, 0 }, Rest = { 8, 5, 3, 10 };
+        public int[] Team = { 6, 1, 0 }, Rest = { 8, 5, 3, 10, 11 };
         /// <summary>Who is new, or has something new, and has not been in a fight with it yet, by the masks' numbers: 0 nothing, else the higher the
         /// later. The next fight begins with three joined blocks of the last one who goes, so that what is new is what he sees first.</summary>
         public int[] News = new int[RoadKits.Kinds];

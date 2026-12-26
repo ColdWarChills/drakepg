@@ -276,7 +276,7 @@ namespace Drakepg
             }
         }
 
-        static readonly int[] Holders = { Stone, 8, 5, 0, 10 };
+        static readonly int[] Holders = { Stone, 8, 5, 0, 10, 11 };
         /// <summary>Who of those who still stand can stop the giant's heavy blow: Stone holds it, else one who breaks his ring; null: nobody.</summary>
         RoadHero Holder()
         {
@@ -311,7 +311,7 @@ namespace Drakepg
                 float part = (float)(h.Of.Hp / h.Of.MaxHp);
                 b.Set(part, part > .5f ? Well : part > .25f ? Hurt : Weak, dt);
                 b.On = !h.Of.Down;
-                var top = Stage.Hud(h.At.x, h.At.y - h.Side * .5f - 22);
+                var top = Stage.Hud(h.At.x, h.At.y - h.Side * .5f - 22 - h.Ears);
                 // Where they stand in a ring the bars of the two in front would lie over the face of the one behind them.
                 if (Fight.Around) top.x += 16 * Math.Sign(h.Of.SpotX);
                 b.At(top);

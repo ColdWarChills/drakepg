@@ -7,6 +7,7 @@ of monsters, the shop's table and the map. Drawn here as SVG round our own inked
   python scripts/climb_cards.py take                fetch the monsters and the blocks again from src/assets/art, after climb_foes.py and climb_paperblocks.py
   python scripts/climb_cards.py take <folder>       or whatever lies in a folder of hero_*.png, foe_*.png, block_*.png
   python scripts/climb_cards.py take hyena          the hyena, his poster, his box and the reared Boar, after climb_hyena.py and its sheets
+  python scripts/climb_cards.py take hare           the hare, his stamp, his seal, his bell, the paper planes and his block, after climb_hare.py and climb_hare_things.py
   (to try something: CARDS_INK = another folder of inked pictures, CARDS_OUT = where the pictures go)
 
 A picture is a flat field in the hero's calm colour, one pool of light with a hard edge behind who matters, a floor with a little of its place, big
@@ -15,6 +16,7 @@ figures and one thing that happens. No rays and one cream for every arrow and si
 import math
 import os
 import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,7 +42,7 @@ Z = 4       # drawn at four times, kept at two
 # a hero's ground: the pool of light, the field, the floor
 GROUND = {'stone': ('#6f6b80', '#45414f', '#2c2936'), 'ram': ('#9c7142', '#5d3d28', '#38241d'), 'frost': ('#4f8fb8', '#28557a', '#1a3550'),
           'fire': ('#9c3a2a', '#5a2026', '#35151d'), 'thorn': ('#4f7a42', '#28493a', '#183028'), 'ranger': ('#3f6fb0', '#233f70', '#16284a'),
-          'hyena': ('#8a4474', '#4e2648', '#2f1730')}
+          'hyena': ('#8a4474', '#4e2648', '#2f1730'), 'hare': ('#3f9c8b', '#1d5a55', '#0f3436')}
 SIGN = (CREAM, '#b39a6c', '#f8ecca')      # the same cream as a solid thing
 HOT = ('#cc5228', '#e9a63c', '#f8e6a8')   # a bang, from outside in
 HIT = ('#d99a3c', '#f6e9c6')              # and a blow
@@ -247,7 +249,19 @@ def behind_hyena(p, r, y, c):
         X += b + r.uniform(16, 46)
 
 
-BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger, 'hyena': behind_hyena}
+def behind_hare(p, r, y, c):
+    """Old papers in leaning piles, as high as the picture: somebody has to put a seal on all of them."""
+    X = -r.uniform(6, 40)
+    while X < p.w:
+        b, n, a, Y = r.uniform(38, 60), r.randint(7, 15), r.uniform(-1.6, 1.6), y
+        for i in range(n):
+            t, o, l = r.uniform(5, 9.5), a * i + r.uniform(-3.5, 3.5), r.uniform(-1.2, 1.2)
+            p.path(poly([(X + o, Y + 1), (X + o + 1, Y - t + l), (X + o + b, Y - t - l), (X + o + b - 1, Y + 1)]), c)
+            Y -= t + 1.1
+        X += b + r.uniform(10, 40)
+
+
+BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger, 'hyena': behind_hyena, 'hare': behind_hare}
 
 
 # what lies on the floor: p, chance, where it begins, a lit tone, a dark tone
@@ -322,7 +336,15 @@ def lying_hyena(p, r, floor, lit, dark):
     crack(p, r, p.w * r.uniform(.2, .6), p.h - 10, 46, dark)
 
 
-LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger, 'hyena': lying_hyena}
+def lying_hare(p, r, floor, lit, dark):
+    # sheets that slid off a pile, one of them sealed
+    for i in range(4):
+        X, Y, s = p.w * (i + r.uniform(.15, .85)) / 4, r.uniform(floor + 14, p.h - 6), r.uniform(8, 12)
+        p.path(poly([(X - s, Y), (X - s * .3, Y - s * .42), (X + s, Y - s * .3), (X + s * .4, Y + s * .2)]), lit, 1.2)
+        if i % 3 == 1: p.oval(X + s * .05, Y - s * .12, s * .32, s * .13, dark)
+
+
+LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger, 'hyena': lying_hyena, 'hare': lying_hare}
 
 
 def foot(p, x, y, w): p.oval(x, y, w / 2, w * .075 + 1, '#170d20', op=.62)
@@ -384,11 +406,17 @@ def sprout(p, x, y, h=56, rot=0, mood='angry', oval=True, flip=False, sx=1, sy=1
         p.oval(296, 494, 17, 40, INK)
         p.path('M72 420L98 384L176 474L166 512Z', c, t)
         p.path('M206 506L212 466L404 372L424 428L300 478Z', c, t)
+    elif mood == 'startled':
+        for X, Y, u in ((120, 440, 62), (322, 452, 92)):
+            p.oval(X, Y, u, u * 1.16, '#ffe9a6', t)
+            p.oval(X - u * .10, Y - u * .46, u * .26, u * .32, INK)
     else:
         shut(p, 84, 440, 172, 510, s * 1.15)
         shut(p, 226, 512, 392, 436, s * 1.15)
-    p.path('M100 662L132 584Q180 560 236 574L292 676Q196 636 100 662Z', INK, t)
-    for X in (142, 220): p.path(f'M{X} 578L{X + 22} 632L{X + 42} 574Z', '#efe4cc')
+    if mood == 'startled': p.oval(186, 668, 54, 66, INK, t)
+    else:
+        p.path('M100 662L132 584Q180 560 236 574L292 676Q196 636 100 662Z', INK, t)
+        for X in (142, 220): p.path(f'M{X} 578L{X + 22} 632L{X + 42} 574Z', '#efe4cc')
     p.raw('</g>')
 
 
@@ -412,11 +440,17 @@ def tadpole(p, x, y, h=56, rot=0, mood='angry', oval=True, flip=False, sx=1, sy=
         p.oval(490, 456, 25, 62, INK)
         p.path('M108 340L160 264L292 420L276 468L206 392Z', c, t)
         p.path('M370 474L384 404L632 300L656 372L508 420Z', c, t)
+    elif mood == 'startled':
+        for X, Y, u in ((190, 380, 84), (512, 404, 122)):
+            p.oval(X, Y, u, u * 1.14, '#ffe9a6', t)
+            p.oval(X - u * .10, Y - u * .46, u * .26, u * .32, INK)
     else:
         shut(p, 106, 336, 252, 444, s * 1.2)
         shut(p, 372, 470, 636, 352, s * 1.2)
-    p.path('M156 628Q190 530 262 520Q370 512 420 552L484 676Q330 606 156 628Z', INK, t)
-    for X, Y, L in ((214, 536, 66), (300, 518, 58), (384, 536, 74)): p.path(f'M{X} {Y}L{X + 28} {Y + L}L{X + 56} {Y - 2}Z', '#efe4cc')
+    if mood == 'startled': p.oval(286, 650, 74, 88, INK, t)
+    else:
+        p.path('M156 628Q190 530 262 520Q370 512 420 552L484 676Q330 606 156 628Z', INK, t)
+        for X, Y, L in ((214, 536, 66), (300, 518, 58), (384, 536, 74)): p.path(f'M{X} {Y}L{X + 28} {Y + L}L{X + 56} {Y - 2}Z', '#efe4cc')
     p.raw('</g>')
 
 
@@ -1184,7 +1218,152 @@ def hyena_4(p):
     tadpole(p, 176, 66, 40, -22, 'angry', False, short=True)
 
 
-# ---------------------------------------------------------------- the twelve deeds, 352 x 214
+# the hare's pictures are kept as they are, so that a spot on them can be laid on a spot of the card
+RIDES = -15                                                             # how far his arm is raised as he stands on the great stamp with his hand on its knob, degrees
+
+
+def thing(p, name, x, y, at, k, rot=0, flip=False, line=10, sx=1, sy=1, wide=2.6):
+    """One of them at `k` px to one of its own, its spot `at` on x, y. `line`: how wide a line it brings along; it gets as thick a one as every other thing here has (`wide` 0: none)."""
+    TMP.mkdir(exist_ok=True)
+    src = FROM / f'{name}.webp'
+    im = Image.open(src).convert('RGBA')
+    b = im.getbbox()
+    im = im.crop(b)
+    s = im.convert('RGBa').resize((max(1, round(im.width * k * Z)), max(1, round(im.height * k * Z))), Image.LANCZOS).convert('RGBA')
+    if (wide - line * k) * Z > 1: s = rim(s, (wide - line * k) * Z)
+    f = TMP / f'{name}_{k:.4f}_{wide}.png'
+    g = f.with_suffix(f'.{os.getpid()}.png')
+    s.save(g)
+    try: os.replace(g, f)
+    except OSError: pass
+    w, h = s.width / Z, s.height / Z
+    X, Y = (at[0] - (b[0] + b[2]) / 2) * k, (at[1] - (b[1] + b[3]) / 2) * k
+    p.raw(f'<image href="{f.as_uri()}" x="{-w / 2 - X:.2f}" y="{-h / 2 - Y:.2f}" width="{w:.2f}" height="{h:.2f}" transform="translate({x:.2f} {y:.2f}) rotate({rot}) scale({-sx if flip else sx} {sy})"/>')
+
+
+def of_hare(x, y):
+    """A place in the frame he is drawn in, on his pictures here."""
+    return (x + 60) * .6, (y + 300) * .6
+
+
+def stamp(p, x, y, w, rot=0, high=0, sx=1.0, handle=0):
+    """The great stamp, `w` px wide, its lowest edge at x, y; `sx`: so much wider than it is high. `high`: he stands on it, so high without his ears; else `handle`: how high its handle is."""
+    k = w / 762 / sx
+    p.raw(f'<g transform="translate({x} {y}) rotate({rot})">')
+    thing(p, 'stamp_base', 0, 0, (400, 284), k, sx=sx)
+    top = -238 * k
+    a = math.radians(RIDES)
+    X, Y = 398 + 382 * math.cos(a) - 130 * math.sin(a), 640 + 382 * math.sin(a) + 130 * math.cos(a)        # the middle of the knob in his hand
+    g = (high * (1000 - Y) / 1000 or handle * .86) / 296
+    q = 8 * high / 100
+    thing(p, 'stamp_grip', q, top, (100, 358), g, wide=2.4)
+    if high: thing(p, 'hare_rides', q, top - 296 * g, of_hare(X, Y), high / 600, line=8.4)
+    p.raw('</g>')
+
+
+def flat(p, kind, x, y, w, rot=0, flip=False, mood='hurt'):
+    """One of the small ones, flat as a sheet on the ground: squeezed, but the ink on it as thick as before."""
+    n = len(p.o)
+    q = w / {sprout: .80, tadpole: 1.62}[kind]
+    kind(p, 0, 0, q, 0, mood, False, flip, 1.0, .30)
+    out = re.sub(r'stroke-width="[\d.]+"', 'vector-effect="non-scaling-stroke" stroke-width="2.3"', ''.join(p.o[n:]))
+    del p.o[n:]
+    p.oval(x, y - 1, w * .56, w * .10 + 2, '#0a2022', op=.5)
+    p.raw(f'<g transform="translate({x} {y}) rotate({rot})">{out}</g>')
+
+
+def seal(p, x, y, w, sy=.40, rot=0): thing(p, 'stamp_print', x, y, (280, 280), w / 530, rot, wide=0, sy=sy)
+
+
+def trail(p, pts, c=CREAM, w=3.4, dash=9, gap=7):
+    """A dashed way without a head: along it something flew."""
+    ln = curve(pts, 24)
+    at = [0]
+    for a, b in zip(ln, ln[1:]): at.append(at[-1] + math.dist(a, b))
+    q = 0
+    while q < at[-1] - 2:
+        d = [ln[i] for i in range(len(ln)) if q <= at[i] <= q + dash]
+        if len(d) > 1:
+            p.path(poly(d, False), 'none', w + 3.2)
+            p.path(poly(d, False), 'none', w, c)
+        q += dash + gap
+
+
+def ring(p, x, y, r, a0, a1, w=8.5, line=2.6, c=('#f0b93c', '#b87a24', '#ffe08a')):
+    """A piece of the closing ring, gold: from a0 to a1 degrees, both ends broken off."""
+    n = 40
+    P = lambda q, g: (x + q * math.cos(math.radians(g)), y + q * math.sin(math.radians(g)))
+    g = [a0 + (a1 - a0) * i / n for i in range(n + 1)]
+    out, in_ = [P(r + w / 2, v) for v in g], [P(r - w / 2, v) for v in g[::-1]]
+    e = 360 * w / (2 * math.pi * r)
+    p.solid(poly([*out, P(r + w * .10, a1 + e * .7), P(r, a1 - e * .1), *in_, P(r - w * .10, a0 - e * .7), P(r, a0 + e * .1)]), *c, line, 2.2, 1.2)
+
+
+def ticks(p, x, y, r, angles, l=9, w=3.4):
+    """Short cream strokes that stand off from something that has just woken up."""
+    for a in angles:
+        q = math.cos(math.radians(a)), math.sin(math.radians(a))
+        d = f'M{x + r * q[0]:.1f} {y + r * q[1]:.1f}L{x + (r + l) * q[0]:.1f} {y + (r + l) * q[1]:.1f}'
+        p.path(d, 'none', w + 3.2)
+        p.path(d, 'none', w, CREAM)
+
+
+def hare_1(p):
+    """While his ears are up one single block is as good as three."""
+    ground(p, 'hare', .2, .5)
+    foot(p, 50, 187, 60)
+    thing(p, 'hare_stands', 46, 188, of_hare(470, 1000), .2, line=8.4)
+    ticks(p, 43, 69, 41, (-168, -90, -12))
+    ticks(p, 43, 69, 47, (-140, -40))
+    block(p, 'hare_1', 124, 113, 74, 4)
+    arrow(p, [(151, 86), (166, 66), (191, 68), (205, 88)], 3, 6.5, 18)
+    foot(p, 236, 180, 150)
+    flat(p, tadpole, 184, 186, 84)
+    flat(p, sprout, 286, 186, 56, flip=True)
+    stamp(p, 234, 176, 142, 0, 0, 1.45, 40)
+
+
+def hare_2(p):
+    """Who lies there flat folds himself up and flies into another one."""
+    ground(p, 'hare', .74, .5)
+    seal(p, 66, 172, 118)
+    flat(p, sprout, 66, 180, 84)
+    trail(p, [(72, 152), (62, 108), (92, 66), (142, 62)])
+    foot(p, 258, 187, 78)
+    tadpole(p, 258, 188, 76, 9, 'hurt', False)
+    burst(p, 232, 114, 27, 10)
+    thing(p, 'plane_sprout', 186, 84, (160, 95), .29, 20)
+
+
+def hare_3(p):
+    """A ring broken while it was gold: he sits on that one's head."""
+    ground(p, 'hare', .53, .5)
+    foot(p, 172, 189, 150)
+    ring(p, 158, 112, 80, 128, 268)
+    ring(p, 176, 108, 80, -58, 82)
+    fig(p, 'foe_thornback_boar', 176, 190, 98, 0, True, False, sx=1.03, sy=.95)
+    p.oval(132.5, 143, 8, 8.6, '#ffe9a6', 2.4)
+    p.oval(131, 139.5, 2.4, 2.8, INK)
+    for x, y, q, a in ((182, 22, 8, 20), (200, 34, 6, 70), (172, 40, 5, 10), (232, 188, 7, 30)):
+        p.solid(poly([(x + X, y + Y) for X, Y in (turn(u, v, a) for u, v in ((-q, q * .6), (0, -q), (q, q * .7)))]), '#f0b93c', '#b87a24', '#ffe08a', 2.0, 1.4, .8)
+    stamp(p, 134, 124, 74, -9, 58)
+
+
+def hare_4(p):
+    """Two little hares leap along with him."""
+    ground(p, 'hare', .5, .5)
+    for x, y in ((104, 70), (206, 70), (13, 86), (292, 86)): dashes(p, x, y, 90, 2, 20, 9)
+    stamp(p, 155, 138, 106, 0, 74)
+    stamp(p, 56, 128, 58, -7, 40)
+    stamp(p, 254, 128, 58, 7, 40)
+    tadpole(p, 160, 189, 46, 0, 'startled', short=True)
+    sprout(p, 60, 188, 48, 0, 'startled')
+    sprout(p, 256, 188, 48, 0, 'startled')
+    sprout(p, 110, 192, 34, 0, 'startled')
+    sprout(p, 208, 192, 34, 0, 'startled')
+
+
+# ---------------------------------------------------------------- the deeds, 352 x 214
 def thunder(p):
     ground(p, 'stone', .5, .4)
     fig(p, 'hero_stone_thunder', 60, 204, 158)
@@ -1348,6 +1527,38 @@ def boxed(p):
     sprout(p, 164, 80, 56, -34, 'hurt', False)
     tadpole(p, 316, 62, 50, 24, 'hurt', False, short=True)
     sprout(p, 326, 154, 54, 40, 'hurt', False)
+
+
+def sealed(p):
+    """He rides down on the great stamp, two are flat already, and one more sees it coming."""
+    ground(p, 'hare', .4, .5)
+    seal(p, 300, 188, 92)
+    flat(p, sprout, 88, 200, 78)
+    flat(p, tadpole, 186, 205, 104)
+    for x in (50, 222): dashes(p, x, 92, 85, 3, 30, 11)
+    stamp(p, 138, 166, 146, -5, 88)
+    sprout(p, 252, 178, 58, 0, 'startled')
+
+
+def runaway(p):
+    """The old bell with all those under it: a dozen little legs, and nobody sees where they run."""
+    ground(p, 'hare', .34, .5)
+    dashes(p, 128, 150, 4, 3, 26, 15)
+    foot(p, 52, 206, 80)
+    thing(p, 'hare_runs', 48, 204, of_hare(470, 1000), .225, 3, line=8.4)
+    r, k = random.Random(3), .2
+    foot(p, 206, 206, 130)
+    p.raw('<g transform="translate(204 201) rotate(9)">')
+    legs = [(180 * (i + .5) / 12, r.choice(('sprout', 'tadpole', 'brown')), r.uniform(-36, 36)) for i in range(12)]
+    for g, c, a in sorted(legs, key=lambda q: math.sin(math.radians(q[0]))):
+        thing(p, 'bell_leg_' + c, 282 * k * math.cos(math.radians(g)), (-150 + 44 * math.sin(math.radians(g))) * k, (31, 0), k, a, line=9, wide=2.2)
+    thing(p, 'bell', 0, -100 * k, (320, 666), k)
+    p.raw('</g>')
+    hit(p, 276, 130, 22)
+    sprout(p, 296, 96, 54, 34, 'hurt', False)
+    tadpole(p, 268, 50, 38, -20, 'startled', False, short=True)
+    tadpole(p, 316, 196, 50, 28, 'hurt', False, short=True)
+    sprout(p, 332, 54, 32, 40, 'startled', False)
 
 
 # ---------------------------------------------------------------- the two pages, 1280 x 720
@@ -1810,9 +2021,10 @@ def head(name):
 
 
 # ---------------------------------------------------------------- made into files
-CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger', 'hyena') for n in (1, 2, 3, 4)}
+CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger', 'hyena', 'hare') for n in (1, 2, 3, 4)}
 CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('pan', 'pancakes'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
-                                                        ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'), ('hyena', 'pasted'), ('box', 'boxed'))})
+                                                        ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'), ('hyena', 'pasted'), ('box', 'boxed'),
+                                                        ('hare', 'sealed'), ('bell', 'runaway'))})
 FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother', 'long_coat')
 PAGES = {'bg_road_shop': shop_table, 'bg_road_map': map_table}
 
@@ -1885,6 +2097,30 @@ def hyena():
     keep(on, 'foe_boar_reared')
 
 
+def hare():
+    """He is drawn in climb_hare.py, awake on all of these: on his feet, his hand on the great stamp's knob, behind his bell. What lies and flies round him: climb_hare_things.py."""
+    import climb_hare as H
+    import climb_hare_things as T
+    save = lambda im, name: im.save(FROM / f'{name}.webp', quality=94, method=5)
+
+    def whole(im, name):
+        # on the table he is drawn on, .6 px to one of its own, with the line the game lays round him
+        b, on = im.getbbox(), Image.new('RGBA', im.size)
+        r = H.rimmed(im, 14 * .6)
+        q = int(14 * .6 + 6)
+        on.alpha_composite(r, (max(0, b[0] - q), max(0, b[1] - q)), (max(0, q - b[0]), max(0, q - b[1])))
+        save(on, name)
+    whole(H.hero(.6), 'hare_stands')
+    whole(H.hero(.6, arm=None, pose={'arm': RIDES, 'leg': 5, 'farLeg': -7}), 'hare_rides')
+    whole(H.hero(.6, arm=None, pose={'arm': -9, 'leg': 26, 'farLeg': -30, 'body': 3, 'head': -4}), 'hare_runs')
+    for n in ('road_stamp_base', 'road_stamp_grip', 'road_stamp_print', 'road_bell'): save(T.picture(n), n[5:])
+    for n, c in (('sprout', '8fb03c'), ('tadpole', '8a64cc'), ('brown', 'b08a5c')):
+        save(T.sized('road_bell_leg', 90, tint=c), f'bell_leg_{n}')
+        if n != 'brown': save(T.sized('road_plane', 320, tint=c, over='road_plane_eyes'), f'plane_{n}')
+    im = Image.open(ART / 'ui_block_hare@2x.webp').convert('RGBA')
+    im.crop(im.getbbox()).save(FROM / 'block_hare_1.webp', quality=94, method=5)
+
+
 def take(folder=None):
     """The inked pictures small enough to be kept with the script: the monsters and blocks as the game has them now, or whatever a folder has."""
     FROM.mkdir(exist_ok=True)
@@ -1901,7 +2137,7 @@ def take(folder=None):
             im = Image.open(ART / f'ui_block_{n}@2x.webp').convert('RGBA')
             im.crop(im.getbbox()).save(FROM / f'block_{n}_1.webp', quality=94, method=5)
         return
-    if folder == 'hyena': return hyena()
+    if folder in ('hyena', 'hare'): return globals()[folder]()
     f = Path(folder)
     for n in sorted([*f.glob('hero_*.png'), *f.glob('foe_*.png'), *f.glob('block_*_1.png')]):
         im = Image.open(n).convert('RGBA')

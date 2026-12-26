@@ -296,6 +296,20 @@ namespace Drakepg
             Front(n);
         }
 
+        /// <summary>What one of them says himself, over his head.</summary>
+        public void Hey(RoadHero hero, string text)
+        {
+            var n = Next(true);
+            n.Sum = 0;
+            n.Foe = hero.Of.Id;
+            n.Kind = -1;
+            n.Size = 2;
+            n.Age = 0;
+            n.Text.Says = text;
+            Stand(n, text, Told, RoadHue.Of(hero.Of.Kind), new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46 - hero.Ears));
+            Front(n);
+        }
+
         /// <summary>What a heavy blow took from a hero, red, over him.</summary>
         public void Lose(RoadHero hero, double amount)
         {
@@ -307,7 +321,7 @@ namespace Drakepg
             n.Age = 0;
             string text = "-" + (int)Math.Round(amount);
             n.Text.Says = text;
-            Stand(n, text, Lost, Loss, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
+            Stand(n, text, Lost, Loss, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46 - hero.Ears));
             Front(n);
         }
 
@@ -322,7 +336,7 @@ namespace Drakepg
             n.Age = 0;
             string text = "+" + Math.Max(1, (int)Math.Round(amount));
             n.Text.Says = text;
-            Stand(n, text, Given, Gain, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46));
+            Stand(n, text, Given, Gain, new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46 - hero.Ears));
             Front(n);
         }
 
@@ -412,7 +426,7 @@ namespace Drakepg
 
         // Every size of letters there is, and what is said with them.
         static readonly float[] Sizes = { Own, Laid, Told, Lost, Given };
-        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Ice guard!", "Stopped!", "Wrong way!" };
+        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Ice guard!", "Stopped!", "Wrong way!", "My turn!" };
 
         /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
         public void Ahead(int n)

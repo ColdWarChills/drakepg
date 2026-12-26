@@ -181,6 +181,8 @@ namespace Drakepg
             // (Whom the pan has tossed: RoadFoePan.cs. Licked up before it was on its feet again, it hangs on the tongue.)
             if (cake != Cake.None && Of.Eaten != null) UpAgain();
             if (cake != Cake.None) { StepCake(dt); return; }
+            // (Under the hare's bell: RoadFoeFlat.cs.)
+            if (Under(Of.Belled)) return;
             if (Of.Eaten != null) { StepEaten(dt); return; }
             StepBelly(dt);
             // In ice nothing of it moves, and it is as blue as the ice.
@@ -243,6 +245,7 @@ namespace Drakepg
             StepFace(dt, ref x, ref angle, ref up, ref crouch, ref grow, ref raise, ref hit);
             StepSneeze(dt, ref x, ref angle, ref crouch, ref grow, ref raise, ref hit);
             StepGang(dt, travel, ref x, ref angle, ref up);
+            StepFlat(dt, ref angle, ref up, ref crouch, ref raise, ref hit);
 
             Lift = (float)Of.High;
             if (hoop != null) StepHoop(dt, stands, ref x, ref angle, ref up, ref crouch, ref grow, ref hit);

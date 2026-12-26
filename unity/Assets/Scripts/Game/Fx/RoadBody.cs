@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Drakepg.Rules;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -39,8 +40,8 @@ namespace Drakepg
         readonly int w, h;
         bool still;
 
-        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena; then with the other weapon in his hand (RoadGains.Holds).
-        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null, "hyena" }, Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null, "hyena_box" };
+        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare; then with the other weapon in his hand (RoadGains.Holds).
+        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null, "hyena", "hare" }, Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null, "hyena_box", "hare_bell" };
 
         /// <summary>The name of his sheet with this weapon in his hand; null: he has no body.</summary>
         public static string Name(int kind, int arm)
@@ -209,6 +210,7 @@ namespace Drakepg
         {
             this.doll = doll;
             this.sheet = sheet;
+            this.kind = kind;
             Pose = new RoadPose(doll, kind, seat);
             w = Mathf.CeilToInt((Left + Right) * fine);
             h = Mathf.CeilToInt((Above + Below) * fine);
@@ -277,6 +279,7 @@ namespace Drakepg
 
         /// <summary>What hangs from the end of his weapon is out on the road right now (Ram's hook on its chain): it is not in his hand as well. The hyena's box the same.</summary>
         public bool Thrown;
+        readonly int kind;
 
         System.Action draw;
         // Where the piece is laid, px beside its own place: its shadow.
@@ -347,6 +350,12 @@ namespace Drakepg
         {
             var b = Now(part).Box;
             float x0 = b.xMin - Air, x1 = b.xMax + Air, y0 = b.yMin - Air, y1 = b.yMax + Air;
+            if (Thrown && part == RoadDoll.Arm && kind == RoadFight.Hare)
+            {
+                // Only his arm and his fist: what he holds is under him, or out there (RoadFxHare.cs).
+                Box(part, x0, y0, x1, doll.Of[part].Tip.y + doll.Of[part].Pin.y - HareFist);
+                return;
+            }
             if (Thrown && part == RoadDoll.Arm && doll.Laugh != null)
             {
                 // The hyena's box hangs under his fist: the arm as far as the elbow, what is over the box up to the wrist, and the fist.
@@ -366,6 +375,9 @@ namespace Drakepg
             }
             Box(part, x0, y0, x1, y1);
         }
+
+        /// <summary>From the lower edge of what the hare holds up to right under his fingers, px of the sheet.</summary>
+        const float HareFist = 186;
 
         void Box(int part, float x0, float y0, float x1, float y1)
         {

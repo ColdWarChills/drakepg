@@ -14,7 +14,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadScene
     {
-        const int Thorn = 3, Frost = 5, Stone = 6, Hyena = 10;
+        const int Thorn = 3, Frost = 5, Stone = 6, Hyena = 10, Hare = RoadFight.Hare;
         public readonly RoadFight Fight;
         public readonly RoadStage Stage;
         public readonly RoadFx Fx;
@@ -154,6 +154,7 @@ namespace Drakepg
             foreach (var h in Heroes)
             {
                 h.Fine = 1 / Stage.Zoom;
+                if (h.Ride != null) Finds(h);
                 h.Step(dt, h.Of.Seat == seat);
                 if (h.Of.Seat == AimedBy) aims = h.Of.Kind;
             }
@@ -209,7 +210,7 @@ namespace Drakepg
                 left = Mathf.Min(left, h.At.x - 46);
                 right = Mathf.Max(right, h.At.x + 46);
                 // (With his health over him: a number right above a head was taken for that hero's.)
-                top = Mathf.Min(top, h.At.y - h.Side * .5f - Bars);
+                top = Mathf.Min(top, h.At.y - h.Side * .5f - h.Ears - Bars);
                 foot = Mathf.Max(foot, h.Floor - 8);
                 chin = Mathf.Max(chin, h.At.y + h.Side * .1f);
             }
@@ -308,6 +309,7 @@ namespace Drakepg
                     else if (foe != null && foe.Made)
                     {
                         foe.Struck(e.Amount, e.Size, by);
+                        if (by == Hare && e.Size > 0 && Fight.Heroes[e.By].Arm == 0) foe.Stamped();
                         Fx.Hit(foe, e);
                         // A block's number counts everybody it hit. What they strike by themselves is written on those that still stand: whoever falls is seen to fall.
                         if (e.By >= 0 && (e.Size > 0 || !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
@@ -441,8 +443,55 @@ namespace Drakepg
                 // The second weapons of Ram and Frost (RoadFxArms.cs).
                 case RoadCue.Heaped: Fx.Heaped(e.X, e.Z, e.Size, (int)e.Amount); break;
                 case RoadCue.Slammed: Fx.Slammed(e.X, e.Z, e.Size, (float)e.Amount); break;
+                // The hare, who goes off when another one's joined blocks do (RoadFxHare.cs, RoadFxBell.cs).
+                case RoadCue.Woken:
+                    if (hero == null) break;
+                    hero.Wakes(by);
+                    Sfx.Play("wakes");
+                    if (turns++ < FirstTurns) Numbers?.Hey(hero, "My turn!");
+                    break;
+                case RoadCue.Leaps: if (hero != null) Fx.Leaps(hero, e); break;
+                case RoadCue.Stamped: if (hero != null) Fx.Stamped(hero, e); break;
+                case RoadCue.Folded: if (foe != null && foe.Made) { foe.Fold(); Fx.Folded(foe, (int)e.Amount, e.Size); } break;
+                case RoadCue.Rung: if (Rider is RoadHero ringer) Fx.Rung(ringer, e); break;
+                case RoadCue.Tipsover:
+                    foreach (var f in Foes) if (f.Made && f.Freed) f.Spills();
+                    Fx.Tipsover(e);
+                    break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
+        }
+
+        /// <summary>So often in a fight he says that it is his turn: by then one knows him.</summary>
+        const int FirstTurns = 3;
+        int turns;
+
+        RoadHero Rider
+        {
+            get
+            {
+                foreach (var h in Heroes) if (h.Ride != null) return h;
+                return null;
+            }
+        }
+
+        // On whose head he comes down: asked once in a leap, as he begins to fall. From then on he keeps to that head, wherever it goes.
+        RoadLeap leaps;
+        RoadFoe under;
+        bool asked;
+        void Finds(RoadHero h)
+        {
+            var l = h.Of.Leap;
+            if (l != leaps) { leaps = l; under = null; asked = false; }
+            if (l != null && !l.Home && !asked && l.T >= .45 * l.Time)
+            {
+                asked = true;
+                under = Fight.HeadUnder(l) is RoadUnit on ? FoeOf(on.Id) : null;
+            }
+            if (under != null && (!under.Made || under.Of.Down)) under = null;
+            if (under == null) { h.Ride.Head = null; return; }
+            var off = under.Crest - RoadStage.At(l.X1, l.Z1);
+            h.Ride.Head = new Vector2(off.x, -off.y);
         }
 
         /// <summary>Over so many of those who run to a heap stands an "!".</summary>

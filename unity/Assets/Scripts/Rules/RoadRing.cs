@@ -26,8 +26,8 @@ namespace Drakepg.Rules
         double Home => Math.Max(0, 1 - Math.Abs(Out) / 160);
         /// <summary>Where it stands on the ground: px along as the road goes, and px towards us from the line of the road (on the road 0: the lanes are drawing
         /// only).</summary>
-        public double Gx => !ring ? X + Out : Foe ? RoadFight.Start + Math.Cos(Turn) * (X - RoadFight.Start) : RoadFight.Start + SpotX * Home + Math.Cos(Turn) * Out;
-        public double Gz => !ring ? 0 : Foe ? Math.Sin(Turn) * (X - RoadFight.Start) : SpotZ * Home + Math.Sin(Turn) * Out;
+        public double Gx => Leap != null ? Leap.X : !ring ? X + Out : Foe ? RoadFight.Start + Math.Cos(Turn) * (X - RoadFight.Start) : RoadFight.Start + SpotX * Home + Math.Cos(Turn) * Out;
+        public double Gz => Leap != null ? Leap.Z : !ring ? 0 : Foe ? Math.Sin(Turn) * (X - RoadFight.Start) : SpotZ * Home + Math.Sin(Turn) * Out;
     }
 
     /// <summary>
@@ -79,6 +79,8 @@ namespace Drakepg.Rules
                 case Ram: return own ? (RoadSwath.Through, all, RamLane[n]) : Other(h, size) ? (RoadSwath.Lane, Hold + Math.Min(Sight, Math.Max(HookFar[n], off + HookOn)), HookLane[n])
                     : (RoadSwath.Lane, Hold + h.outHits - Own(h), RamLane[n]);
                 case Fire: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
+                // (Where he comes down is seen there: RoadLeap.Wide round it.)
+                case Hare: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
                 case Bow: return own ? (RoadSwath.None, 0, 0) : h.Arm == 1 ? (RoadSwath.Lane, BoltEnds(h), BoltLane) : h.Pick == 2 ? (RoadSwath.All, RainEnds(h), 0) : (RoadSwath.Arc, all, ArrowArc);
                 default: return (RoadSwath.None, 0, 0);
             }

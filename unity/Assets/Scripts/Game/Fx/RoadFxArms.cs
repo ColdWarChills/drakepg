@@ -213,6 +213,7 @@ namespace Drakepg
             if (kind == Bow) { _ = ShaftArt; RoadHero.Spot(); }
             else if (kind == Stone) { Block(); if (arm == 2) PanArt(); }
             else if (kind == Hyena) PaintFace();
+            else if (kind == Hare) PaintHare();
             else if (arm != 1) return;
             else if (kind == Ram) { _ = Link; _ = LinkSide; _ = HookArt; }
             else if (kind == Frost) { _ = HookArt; _ = Cord; _ = Floater; }
@@ -236,6 +237,7 @@ namespace Drakepg
             while (bow && spare.Count < 60) Spare(NewShaft());
             AheadPan();
             AheadFaces();
+            AheadHare();
             AheadToads();
             AheadColds();
         }

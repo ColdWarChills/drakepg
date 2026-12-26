@@ -180,8 +180,9 @@ namespace Drakepg
             foreach (int k in RoadFight.YardFoes) RoadFoe.Preload(k);
             Art.Preload("bg_road_shop");
             Art.Preload("bg_road_map");
-            // Stone's third weapon and both of the hyena's put things of their own on the road, on the heroes' page too.
-            foreach (string thing in new[] { "road_pan", "road_face", "road_box", "road_box_open", "road_box_spring", "road_box_head" }) Art.Preload(thing);
+            // Stone's third weapon and both of the hyena's and of the hare's put things of their own on the road, on the heroes' page too.
+            foreach (string thing in new[] { "road_pan", "road_face", "road_box", "road_box_open", "road_box_spring", "road_box_head",
+                "road_stamp_base", "road_stamp_grip", "road_stamp_print", "road_bell", "road_bell_leg", "road_plane", "road_plane_eyes" }) Art.Preload(thing);
             // The first time Unity looks for what is under the pointer takes .15 to .3 s in the editor: it is had here, before the picture is there.
             if (ran) return;
             ran = true;

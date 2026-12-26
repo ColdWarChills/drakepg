@@ -10,7 +10,7 @@ namespace Drakepg.Rules
         /// <summary>Half of the blocks are the one's who leads: the highest of the three.</summary>
         public int Leads;
         public double Hp, Might;
-        /// <summary>Seconds between the blows he strikes by himself; how far they reach, px before the one in front; half his width.</summary>
+        /// <summary>Seconds between the blows he strikes by himself (0: he strikes none); how far they reach, px before the one in front; half his width.</summary>
         public double Every, Reach, Wide = 44;
         /// <summary>Strikes from behind the one in front.</summary>
         public bool Shoots;
@@ -105,11 +105,15 @@ namespace Drakepg.Rules
         /// <summary>The one who sows madness (2026-12-26, RoadFace.cs): he is no mask of the older climb, his number comes after theirs.</summary>
         public static readonly RoadKit Hyena = new RoadKit { Kind = 10, Place = 3, Leads = 6, Hp = 240, Might = 8, Every = .9, Reach = 330, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70, After = 2 };
 
+        /// <summary>The one who joins in (2026-12-26, the designer's "Build the chaser", RoadHare.cs): asleep on his feet, he strikes nobody by himself; another one's joined blocks
+        /// wake him, and he leaps to where they struck. He never leads: without the others' blocks he is nothing.</summary>
+        public static readonly RoadKit Hare = new RoadKit { Kind = 11, Place = 7, Leads = -1, Hp = 220, Might = 9, Every = 0, Reach = 330, Shoots = true, Calls = 4, Arms = 2, ArmPrice = 70, After = 3 };
+
         /// <summary>So many numbers there are for masks on the road (the older climb has the first ten of them, MaskClimb.Kinds): all that is kept by a mask's number is as long.</summary>
-        public const int Kinds = MaskClimb.Kinds + 1;
+        public const int Kinds = MaskClimb.Kinds + 2;
 
         /// <summary>The first team; the ones he can take in; all of them.</summary>
-        public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn, Hyena }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn, Hyena };
+        public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn, Hyena, Hare }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn, Hyena, Hare };
 
         /// <summary>The hero with this mask, or null: it walks no road yet.</summary>
         public static RoadKit Of(int kind)

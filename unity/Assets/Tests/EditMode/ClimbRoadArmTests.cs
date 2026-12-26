@@ -427,7 +427,8 @@ namespace Drakepg.Tests
         [Test]
         public void TheAttackOnHisBoardIsWhatHisOwnBlowTakes()
         {
-            foreach (var kit in RoadKits.All)
+            // (The hare's is his leap after somebody else's block: ClimbRoadHareTests.)
+            foreach (var kit in RoadKits.All.Where(k => k.Every > 0))
                 foreach (int arm in new[] { 0, 1 })
                     foreach (int steps in new[] { 0, 1, 9 })
                     {
