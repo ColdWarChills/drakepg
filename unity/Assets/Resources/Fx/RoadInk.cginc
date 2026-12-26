@@ -404,6 +404,43 @@ void Puff(float2 q)
     Lay(_Ink[3].rgb, min(d, PuffAt(q - LAMP * t * 2.6)));
 }
 
+// The Mammoth's sneeze: a cloud of lumps that tumble over each other along +x, SIZE px far, COUNT of them. _More: how far its front has come and its end after it (0 to 1),
+// half its height where it comes out and out there.
+void Gale(float2 q)
+{
+    float n = clamp(floor(COUNT + 0.5), 6.0, 20.0), W = _More.w, end = min(_More.y, _More.x), fast = saturate((_More.x - end) * 1.6 - 0.1);
+    float2 one = LAMP * 0.22, two = LAMP * 0.60;
+    // What holds them together while they are still in a hurry: one blast, thin where it comes out.
+    float along = q.x / SIZE, wide = lerp(_More.z, W * 0.62, sqrt(saturate(along))) * fast * saturate(OPEN * 2.0 - 1.0);
+    wide *= smoothstep(end - 0.02, end + 0.20, along) * (0.86 + 0.14 * sin(along * 38.0 - AGE * 30.0 + SEED));
+    // (Where it is thinner than its own line there is nothing of it.)
+    float d = min(wide - abs(q.y) - 2.0 * LINE * (1.0 - saturate(wide / (2.0 * LINE))), (_More.x * SIZE - W * 1.05 - q.x) * 0.8);
+    float dc = min(d, wide * 0.84 - abs(q.y - LAMP.y * wide * 0.22)), dl = min(d, wide * 0.42 - abs(q.y - LAMP.y * wide * 0.40)), fold = -1000.0;
+    for (int i = 0; i < 20; i++)
+    {
+        if (float(i) >= n) break;
+        float h = hash1(float2(float(i), SEED)), g = hash1(float2(float(i) + 31.0, SEED)), k = (float(i) + 0.5) / n;
+        // The front is one round brow; behind it they lie to both sides, smaller and smaller.
+        float f = lerp(end, _More.x, k), w = lerp(_More.z, W, sqrt(saturate(f))), roll = AGE * (10.0 + 6.0 * g) + float(i) * 2.4;
+        float r = w * (0.36 + 0.20 * h + 0.14 * k) * lerp(0.5, 1.0, smoothstep(0.0, 0.45, k)) * saturate(OPEN * 1.7 - 0.7 * h);
+        if (r < 3.0) continue;
+        float2 at = float2(f * SIZE - r, w * 0.60 * sin(float(i) * 2.4 + SEED) * (1.0 - 0.55 * k * k * k)) + float2(cos(roll), sin(roll)) * w * 0.10;
+        float2 p = q - at;
+        float l = length(p), in_ = r - l;
+        d = max(d, in_);
+        dc = max(dc, min(in_, r - length(p - one * r)));
+        dl = max(dl, min(in_, r * 0.90 - length(p - two * r)));
+        // A stroke along some of them, on the side they roll to.
+        if (g > 0.45) fold = max(fold, min(1.9 - abs(l - r * 0.70), r * 0.55 * (dot(p, float2(cos(roll), sin(roll))) / max(l, 0.001) - 0.30)));
+    }
+    if (d < -LINE - 2.0) return;
+    Lay(_Ink[0].rgb, d + LINE);
+    Lay(_Ink[1].rgb, d);
+    Lay(_Ink[2].rgb, min(d, dc));
+    Lay(_Ink[3].rgb, min(d, dl));
+    Lay(_Ink[1].rgb, min(d - 9.0, fold));
+}
+
 // Burnt road: dark, a few embers in it that go out.
 void Scorch(float2 q)
 {
@@ -475,7 +512,8 @@ void Solid(float2 q)
     else if (SHAPE < 52.5) Puff(q);
     else if (SHAPE < 53.5) Scorch(q);
     else if (SHAPE < 54.5) Patch(q);
-    else Torn(q);
+    else if (SHAPE < 55.5) Torn(q);
+    else Gale(q);
 }
 
 #else

@@ -315,6 +315,8 @@ namespace Drakepg
                 // The Revenant's (RoadFxHelmet.cs).
                 case RoadCue.Wrong: if (foe != null && foe.Made) Fx.Wrong(foe); break;
                 case RoadCue.Blunder: if (foe != null && foe.Made) Fx.Blunder(foe, (float)e.Amount); break;
+                // The Mammoth's sneeze comes back from the wall (RoadFxSneeze.cs).
+                case RoadCue.Blown: if (foe != null && foe.Made) Fx.Blown(foe, (float)e.Amount); break;
                 // The raccoons in one coat (RoadFxCoat.cs).
                 case RoadCue.Knocked:
                     if (foe == null || !foe.Made) break;

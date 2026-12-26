@@ -238,6 +238,13 @@ namespace Drakepg
             tilt.Speed += 90 + Mathf.Min(300, (float)amount * 9);
         }
 
+        /// <summary>A gust goes over him: he is bent back by it and stands again.</summary>
+        public void Reel()
+        {
+            push.Speed -= 560;
+            tilt.Speed += 330;
+        }
+
         public void Fall()
         {
             body?.Pose.Fall();

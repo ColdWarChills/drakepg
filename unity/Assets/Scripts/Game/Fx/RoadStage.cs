@@ -122,7 +122,7 @@ namespace Drakepg
         public bool Sees(float x, float room = 0) => Mathf.Abs(x - cam) < Half + room;
 
         /// <summary>The colours of a place (RoadStop.Place: 0 the wood, 1 the fen, 2 the mountain in snow, which has the wood's).</summary>
-        public static FieldLook Look(int place) => place == 1 ? PaperField.Fen : PaperField.Wood;
+        public static FieldLook Look(int place) => place == 1 ? PaperField.Fen : place == 2 ? PaperField.Snow : PaperField.Wood;
 
         /// <summary>One lamp for everything on the road and in the town, far up on the right: every figure shows the very colours it is drawn in, only what a
         /// spell burns lights it, and every shadow falls the same way. Where one px of height falls on the floor (MaskClimbScreen.LayShade), and how soft its edge is.</summary>

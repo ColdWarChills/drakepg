@@ -34,6 +34,8 @@ namespace Drakepg
         /// <summary>How full of air its trunk is (0 to 1); how much it blows, stretched out like a horn; how much it whizzes about like a balloon somebody has let go; how much
         /// it is curled up, its tip asking what that was.</summary>
         public float Air, Blow, Loose, Curl;
+        /// <summary>As a horn it is only so much of its length: there is not always room for all of it before its face.</summary>
+        public float Room = 1;
 
         // How this one's hangs now: the direction and the thickness at each joint, with how fast they change.
         sealed class Swinging
@@ -73,6 +75,7 @@ namespace Drakepg
         void Unhang()
         {
             Air = Blow = Loose = Curl = 0;
+            Room = 1;
             if (swing != null) swing.Hung = false;
         }
 
@@ -87,7 +90,7 @@ namespace Drakepg
             Held a = air < .4f ? Hangs : Lifts, b = air < .4f ? Lifts : Full;
             float Mix(float hangs, float lifts, float curled, float horn) => Mathf.Lerp(Mathf.Lerp(Mathf.Lerp(hangs, lifts, up), curled, Curl), horn, Blow);
             float way = Mix(a.Way, b.Way, Curled.Way, Horn.Way) + of.Way - Hangs.Way + 38 * Loose * Mathf.Sin(s.Time * 21), k = of.Long / Hangs.Long;
-            float to = Mix(a.Long, b.Long, Curled.Long, Horn.Long) * k, soft = 1 - Mathf.Exp(-22 * dt), quick = 1 - Mathf.Exp(-45 * dt);
+            float to = Mix(a.Long, b.Long, Curled.Long, Horn.Long * Room) * k, soft = 1 - Mathf.Exp(-22 * dt), quick = 1 - Mathf.Exp(-45 * dt);
             // Turned round it points the other way.
             bool back = Nod < 0;
             float root = back ? turn - 180 - way : turn + way;

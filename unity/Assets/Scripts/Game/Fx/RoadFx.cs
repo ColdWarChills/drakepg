@@ -40,10 +40,10 @@ namespace Drakepg
         {
             this.world = world;
             this.fight = fight;
-            bool fen = look == PaperField.Fen;
-            dustInk = fen ? Inks(Line, 0x5d8a70, 0x8fbf9c, 0xc4e2bd) : Inks(Line, 0xa87048, 0xe0b080, 0xf6d9b0);
-            earth = fen ? Inks(Line, 0x2f5a4c, 0x4c8468, 0x7db78c) : Inks(Line, 0x6b3d2a, 0xa0623c, 0xd08e56);
-            clods = fen ? new long[] { 0x3f7a62, 0x2f5a4c } : new long[] { 0x8a4f2e, 0x6b3a24 };
+            bool fen = look == PaperField.Fen, snow = look == PaperField.Snow;
+            dustInk = snow ? Inks(Line, 0x86a6cf, 0xc3d8ec, 0xffffff) : fen ? Inks(Line, 0x5d8a70, 0x8fbf9c, 0xc4e2bd) : Inks(Line, 0xa87048, 0xe0b080, 0xf6d9b0);
+            earth = snow ? Inks(Line, 0x5a7fae, 0x9dbbdd, 0xe6f0f9) : fen ? Inks(Line, 0x2f5a4c, 0x4c8468, 0x7db78c) : Inks(Line, 0x6b3d2a, 0xa0623c, 0xd08e56);
+            clods = snow ? new long[] { 0xe6eff8, 0xa9c3e0 } : fen ? new long[] { 0x3f7a62, 0x2f5a4c } : new long[] { 0x8a4f2e, 0x6b3a24 };
             // All of it is got ready behind the black: nothing is painted or made in the frame of a blow.
             Paint();
             if (PaperStack.Ready) cuts = new PaperStack(world, PaperStack.Most);
@@ -369,7 +369,7 @@ namespace Drakepg
         {
             new long[] { 0x7b983c, 0x4c7432 }, new long[] { 0x82993e, 0x356a3c }, new long[] { 0xa04e2b, 0x5e3897 }, new long[] { 0x5f7294, 0xa8413f }, new long[] { 0x3f6b3a, 0x28563f },
             new long[] { 0x7650bd, 0x4b3090 }, new long[] { 0x2f8a7d, 0xbb7f40 }, new long[] { 0x5f4694, 0xbb7f40 }, new long[] { 0x3f8472, 0x246464 }, new long[] { 0x857ca3, 0xb48745 },
-            new long[] { 0xd9a03a, 0x8d2f3f }
+            new long[] { 0xd9a03a, 0x8d2f3f }, new long[] { 0x3d4a68, 0xf0ede6 }, new long[] { 0x7a5038, 0x4c3030 }
         };
 
         // --- What flies ---
@@ -672,12 +672,14 @@ namespace Drakepg
         /// <summary>So many knocks climb while a ring closes, faster and faster; he hears it while he looks at his blocks.</summary>
         const int Ladder = 9;
 
-        static float RingWide(RoadFoe f) => f.Of.Of.Boss ? 205 : f.Of.Of.Gulps > 0 ? Mathf.Clamp(f.Tall * .56f, 88, 140) : Mathf.Clamp((float)f.Of.Of.Tall * .56f, 84, 118);
+        static float RingWide(RoadFoe f) => f.Of.Of.Boss ? 205 : f.Of.Of.Sneezes ? 178 : f.Of.Of.Gulps > 0 ? Mathf.Clamp(f.Tall * .56f, 88, 140) : Mathf.Clamp((float)f.Of.Of.Tall * .56f, 84, 118);
 
         /// <summary>A big one draws back.</summary>
         public void Rear(RoadFoe f)
         {
-            Sfx.Play("boss_charge", f.Of.Of.Boss ? .85f : 1.25f);
+            // (Three breaths: RoadFxSneeze.cs.)
+            if (f.Of.Of.Sneezes) Breathes(f);
+            else Sfx.Play("boss_charge", f.Of.Of.Boss ? .85f : 1.25f);
             // It stands out from the crowd round it for as long as its ring closes.
             if (rings.TryGetValue(f.Of.Id, out var old)) { old.Far.Drop(.05f); old.Shut.Drop(.05f); }
             CutPiece Made(float half)
@@ -767,6 +769,7 @@ namespace Drakepg
         /// <summary>It falls: on the wall, or the road breaks up under all of them. The giant's shakes the whole picture.</summary>
         public void Smash(RoadFoe f, float line, bool stopped)
         {
+            if (f != null && f.Of.Of.Sneezes && !Around) { Sneezes(f, stopped); return; }
             if (Around) { SmashRound(f, stopped); return; }
             var at = new Vector2(line + 50, RoadStage.Floor);
             if (f == null || !f.Of.Of.Boss)
@@ -828,6 +831,8 @@ namespace Drakepg
             StepWall(dt);
             StepPan(dt);
             StepFaces(dt);
+            StepColds(dt);
+            StepCaps(dt, heroes);
             StepDread();
             StepRings();
             StepPicks(dt);

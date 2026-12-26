@@ -236,6 +236,7 @@ namespace Drakepg
             AheadPan();
             AheadFaces();
             AheadToads();
+            AheadColds();
         }
 
         SpriteRenderer NewSnip()

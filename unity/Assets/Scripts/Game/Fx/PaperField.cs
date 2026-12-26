@@ -92,6 +92,15 @@ namespace Drakepg
                 new PaperStand("stand_fen_gate", 800, -84, 214),
                 new PaperStand("stand_fen_reeds", -206, 660, 380, near: true, dark: .5f), new PaperStand("stand_fen_reeds", 1832, 660, 360, true, near: true, dark: .5f)
             }
+        }, Snow = new FieldLook
+        {
+            // The mountain in snow (RoadStage.Snow): cold and pale far off, the sun low behind it.
+            Road = 0xb9cfe6,
+            Deep = new long[] { 0xfdf3e2, 0xc6d9ec, 0x93b1d4, 0x6d8dba, 0x54739f },
+            Drop = new long[] { 0x101a34, 0x18264a, 0x233663, 0x34507f, 0x53749f, 0x86a4c8 },
+            Hill = new long[] { 0x8ba9cc, 0x5f7fac, 0x415f90, 0x2b4270 },
+            Edge = 0xffffff, Sun = 0xfff0d8, Dark = 0x33446e, Under = 0xfff6e2,
+            Figure = new Color(1.08f, 1.05f, 1.01f), Dusk = new Color(.72f, .79f, .94f)
         }, Storm = new FieldLook
         {
             Road = 0x8079a0,

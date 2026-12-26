@@ -48,7 +48,8 @@ namespace Drakepg
             Tall = (float)of.Of.Tall;
             Feet = Ground(0);
             if (of.Of.Boss) return;
-            skin = Skins[of.Id * 7 % Skins.Length];
+            var skins = Penguin ? GangSkins : Skins;
+            skin = skins[of.Id * 7 % skins.Length];
             if (small) grown = .92f + .16f * (of.Id * 13 % 7) / 6f;
         }
 
@@ -65,6 +66,7 @@ namespace Drakepg
                 Art.Preload(EmptyArt);
             }
             if (RoadKits.Foes[kind].Hoops > 0) Art.Preload(HoopArt(RoadKits.Foes[kind]));
+            if (kind == RoadKits.Penguin) foreach (string one in gangArt) Art.Preload(one);
             if (RoadKits.Foes[kind].Gulps <= 0) return;
             Art.Preload(FullArt(RoadKits.Foes[kind]));
             Art.Preload(FullArt(RoadKits.Foes[kind]) + "_parts");
@@ -84,6 +86,7 @@ namespace Drakepg
             MakeFull();
             MakeTwo();
             MakeHoop();
+            MakeGang();
             if (!small) cakes ??= new List<RoadFoe>(RoadFight.PileMost);
             Step(0, true);
         }
@@ -137,7 +140,7 @@ namespace Drakepg
             float travel = Mathf.Max((float)(Of.Walked - walked), Went());
             walked = Of.Walked;
             walk = Mathf.MoveTowards(walk, Of.Walking ? 1 : 0, dt * 6);
-            float w = (float)Of.Walked, bob = small ? Mathf.Abs(Mathf.Sin(w * .038f + Of.Id)) * 22 : Mathf.Abs(Mathf.Sin(w * .026f + Of.Id)) * 9;
+            float w = (float)Of.Walked, bob = Penguin ? 0 : small ? Mathf.Abs(Mathf.Sin(w * .038f + Of.Id)) * 22 : Mathf.Abs(Mathf.Sin(w * .026f + Of.Id)) * 9;
             bob *= Smooth(0, 1, walk) * (1 - .6f * wet);
             bool rams = Of.Rams && !Of.Struck;
 
@@ -161,6 +164,8 @@ namespace Drakepg
                 // Its hooves tear up the road.
                 if ((dusty += travel) > 74) { dusty = 0; Puff(x - (float)Of.X + (float)Of.Wide, 3); }
             }
+            // (The Mammoth does not rear up for it: RoadFoeSneeze.cs.)
+            else if (Of.Of.Sneezes) raise = hit = drawn = 0;
             else if (Of.Big || drawn > 0 && Of.Doing == RoadAct.None)
             {
                 if (!Of.Big) raise = drawn;
@@ -185,6 +190,8 @@ namespace Drakepg
             StepCoat(dt, ref angle, ref up, ref raise);
             StepMother(dt, ref x, ref angle, ref up, ref crouch);
             StepFace(dt, ref x, ref angle, ref up, ref crouch, ref grow, ref raise, ref hit);
+            StepSneeze(dt, ref x, ref angle, ref crouch, ref grow, ref raise, ref hit);
+            StepGang(dt, travel, ref x, ref angle, ref up);
 
             Lift = (float)Of.High;
             if (hoop != null) StepHoop(dt, stands, ref x, ref angle, ref up, ref crouch, ref grow, ref hit);
@@ -309,7 +316,7 @@ namespace Drakepg
                 // Whom the block under the pointer will hit: they glow and swell in one beat.
                 var tint = Color.white * (1 + (.34f + .26f * Mathf.Sin(Time.unscaledTime * 9)) * lit + .55f * bright);
                 // While its ring closes it stands out white-hot, faster and faster.
-                if (Of.Big) tint = Color.Lerp(tint, new Color(1.9f, 1.55f, 1.2f, 1), (rams ? 1 : raise) * (.35f + .25f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
+                if (Of.Big) tint = Color.Lerp(tint, new Color(1.9f, 1.55f, 1.2f, 1), (rams ? 1 : raise) * (Of.Of.Sneezes ? .4f : 1) * (.35f + .25f * g + .25f * Mathf.Sin(time * (13 + 12 * g))));
                 if (frost > 0) tint = Color.Lerp(tint, new Color(.60f, .88f, 1.32f, 1) * (1 + .5f * bright), .8f * frost);
                 Tint(tint);
                 foreach (var r in Fig.Renderers) if (r != null && r != round) MaskClimbScreen.CardOn(r, x, floor, 0, 0);

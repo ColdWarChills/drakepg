@@ -332,6 +332,17 @@ namespace Drakepg.EditorTools
                                 fed[u.Id] = u.Spiked;
                             }
                             if (u.Wrong > 0) Start("wrong", u);
+                            if (u.Of.Sneezes)
+                            {
+                                bool draws = u.Big && !u.Struck;
+                                if (u.Wrong > 0) Start("sneezeown", u);
+                                else if (u.Fooled > 0) Start("sneezefooled", u);
+                                else if (u.Rolls > 0) Start("sneezewall", u);
+                                else if (draws && u.Gather > .86) Start("sneeze", u);
+                                else if (draws) Start("inhale", u);
+                                else if (had > 0 && !u.Struck && !u.Down) Start("deflate", u);
+                                fed[u.Id] = draws ? 1 : 0;
+                            }
                             if (u.Hoop) Start("hoop", u);
                             if (u.Hoop && u.Quills > 0) Start("hoopquills", u);
                             if (u.Swung) Start("swung" + u.Kind, u);

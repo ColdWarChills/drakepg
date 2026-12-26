@@ -442,6 +442,12 @@ namespace Drakepg
                 return;
             }
             var at = Lies(x, z);
+            if (f.Of.Of.Sneezes)
+            {
+                float side = at.x < f.Feet.x ? -1 : 1;
+                SneezesOnIts(f, at + new Vector2(side * far, -70), 110);
+                return;
+            }
             // As heavy as it would have been on the three (Smash).
             Shock(at, Fire, 1);
             Dust(at.x + 40, at.y, 7);

@@ -346,12 +346,13 @@ namespace Drakepg
                 raise = hit = 0;
                 if ((dusty += went) > 66) { dusty = 0; Puff(-40, 4); }
             }
-            else if (!foolRan)
+            // (The Mammoth draws its breath instead: RoadFoeSneeze.cs.)
+            else if (!foolRan && !Of.Of.Sneezes)
             {
                 // Up it rears the wrong way round, and down on them; on itself it slaps where the poster is.
-                int blows = Mathf.Max(1, 1 + Mathf.RoundToInt(((float)Of.FooledOf - FoolStrikes - FoolTail) / FoolAgain)), next = t < FoolStrikes ? 0 : 1 + (int)((t - FoolStrikes) / FoolAgain);
-                float at = FoolStrikes + FoolAgain * next, last = at - FoolAgain, high = 0, down = next > 0 ? 1 - Smooth(FoolStays, FoolRises, t - last) : 0;
-                if (next < blows)
+                bool more = Beats(t, out int next, out float at);
+                float last = at - FoolAgain, high = 0, down = next > 0 ? 1 - Smooth(FoolStays, FoolRises, t - last) : 0;
+                if (more)
                 {
                     float falls = Smooth(at - .05f, at, t);
                     high = Smooth(next > 0 ? last + FoolStays : FoolTurns * .6f, at - .07f, t) * (1 - falls);
@@ -370,6 +371,14 @@ namespace Drakepg
         }
 
         // (One whose helmet turns by itself: it goes with the rest.)
+        /// <summary>`t` seconds after it was fooled: which of its blows comes next (0 the first), and when it falls. False: there is none any more.</summary>
+        bool Beats(float t, out int next, out float at)
+        {
+            next = t < FoolStrikes ? 0 : 1 + (int)((t - FoolStrikes) / FoolAgain);
+            at = FoolStrikes + FoolAgain * next;
+            return next < Mathf.Max(1, 1 + Mathf.RoundToInt(((float)Of.FooledOf - FoolStrikes - FoolTail) / FoolAgain));
+        }
+
         void Nods() { if (Of.Of.Blunder > 0 && Fig.Monster != null) Fig.Monster.Nod = looks * (about < 0 ? -1 : 1); }
 
         /// <summary>It has slapped itself: its head flies back and the poster rings.</summary>

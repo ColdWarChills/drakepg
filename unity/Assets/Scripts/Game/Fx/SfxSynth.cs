@@ -89,6 +89,8 @@ namespace Drakepg
         static GameObject host;
         static AudioSource[] pool;
         static float[] started;
+        /// <summary>The sound each of them plays or played last.</summary>
+        static string[] playing;
         static int next;
 
         /// <summary>Finds a recorded file by its name under Resources/Sfx (crit, crit_2 ...), or null; each is looked up once. Tests swap it out.</summary>
@@ -175,6 +177,7 @@ namespace Drakepg
             var clip = ClipFor(name, out float gain, out float pitch);
             if (clip == null) return;
             var source = FreeSource();
+            playing[System.Array.IndexOf(pool, source)] = name;
             source.clip = clip;
             source.volume = level * gain;
             source.pitch = pitch * nextPitch; // pooled sources: a synth clip always resets it to 1
@@ -371,12 +374,20 @@ namespace Drakepg
             return pool[pick];
         }
 
+        /// <summary>Whatever of this sound still plays stops now (a breath that is knocked out of somebody).</summary>
+        public static void Hush(string name)
+        {
+            if (host == null) return;
+            for (int i = 0; i < Voices; i++) if (playing[i] == name && pool[i].isPlaying) pool[i].Stop();
+        }
+
         static void MakeHost()
         {
             host = new GameObject("Sfx") { hideFlags = HideFlags.HideInHierarchy };
             UnityEngine.Object.DontDestroyOnLoad(host);
             pool = new AudioSource[Voices];
             started = new float[Voices];
+            playing = new string[Voices];
             next = 0;
             for (int i = 0; i < Voices; i++)
             {
@@ -655,19 +666,19 @@ namespace Drakepg
                         m.Tone(0.080 + 0.058 * i, Wave.Triangle, i % 2 == 0 ? high : low, i % 2 == 0 ? low : high, 0.060, fades);
                     }
                     return true;
-                case "inhale":
+                case "gasp_1": case "gasp_2": case "gasp_3":
+                {
                     // The mammoth has a cold and it is coming: ah, aah, aaaah, each longer and higher, and the last breaks off at the top.
-                    double[] gasps = { 0, 0.36, 0.86 }, lasts = { 0.24, 0.39, 0.72 }, sings = { 158, 192, 236 }, climbs = { 1.30, 1.45, 1.80 };
-                    for (int i = 0; i < gasps.Length; i++)
-                    {
-                        double low = sings[i] * v, high = low * climbs[i], loud = 0.75 + 0.125 * i;
-                        // The air drawn in, the voice (two that are not quite one: it quivers), the nose.
-                        m.Hiss(gasps[i], lasts[i], 0.035 * loud, Pass.Bandpass, (800 + 250 * i) * v, (2000 + 800 * i) * v, 1.5, 0.20 * loud);
-                        m.Tone(gasps[i] + 0.02, Wave.Sawtooth, low, high, lasts[i] - 0.02, 0.020 * loud, 0.050 * loud);
-                        m.Tone(gasps[i] + 0.02, Wave.Sawtooth, low * 1.022, high * 1.022, lasts[i] - 0.02, 0.014 * loud, 0.038 * loud);
-                        m.Tone(gasps[i] + 0.02, Wave.Sine, low * 5, high * 5, lasts[i] - 0.02, 0.014 * loud, 0.055 * loud);
-                    }
+                    int gasp = name[5] - '1';
+                    double[] lasts = { 0.24, 0.39, 0.72 }, sings = { 158, 192, 236 }, climbs = { 1.30, 1.45, 1.80 };
+                    double sung = sings[gasp] * v, top = sung * climbs[gasp], breath = lasts[gasp], much = 0.75 + 0.125 * gasp;
+                    // The air drawn in, the voice (two that are not quite one: it quivers), the nose.
+                    m.Hiss(0, breath, 0.035 * much, Pass.Bandpass, (800 + 250 * gasp) * v, (2000 + 800 * gasp) * v, 1.5, 0.20 * much);
+                    m.Tone(0.02, Wave.Sawtooth, sung, top, breath - 0.02, 0.020 * much, 0.050 * much);
+                    m.Tone(0.02, Wave.Sawtooth, sung * 1.022, top * 1.022, breath - 0.02, 0.014 * much, 0.038 * much);
+                    m.Tone(0.02, Wave.Sine, sung * 5, top * 5, breath - 0.02, 0.014 * much, 0.055 * much);
                     return true;
+                }
                 case "sneeze":
                     // Out with it: a small "t", then the blast with a trumpet in it that jumps up and falls away, and what is wet comes down last.
                     m.Hiss(0, 0.022, 0.30, Pass.Highpass, 4200 * v, 5200);

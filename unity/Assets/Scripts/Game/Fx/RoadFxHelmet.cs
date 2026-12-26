@@ -13,6 +13,7 @@ namespace Drakepg
         /// <summary>Its helmet has been knocked back to front.</summary>
         public void Wrong(RoadFoe f)
         {
+            if (f.Of.Of.Sneezes) { KnockedRound(f); return; }
             var crown = f.Bare;
             Raise(PaperShape.Pow, crown.x - 6 * Away(f), crown.y + 34, 74, SteelInk, .24f, Over + 6, 9, Random.Range(0, 40f), more: new Vector4(.3f, .5f), up: .03f, down: 0);
             Sfx.Play("klonk");
@@ -21,6 +22,7 @@ namespace Drakepg
         /// <summary>Down comes its blade, on its own: the sweep runs out through all of them, so far.</summary>
         public void Blunder(RoadFoe f, float far)
         {
+            if (f.Of.Of.Sneezes) { SneezesOnIts(f, f.Spot((float)f.Of.Wide + far) - new Vector2(0, 92), 146); return; }
             Vector2 from = f.Spot((float)f.Of.Wide * .5f), to = f.Spot((float)f.Of.Wide + far), way = (to - from).normalized;
             float turn = Points(way);
             var wave = Raise(PaperShape.Brow, from.x, from.y - 74, 150, SteelInk, .26f, Over - 4, turn: turn, up: .03f, down: .10f);

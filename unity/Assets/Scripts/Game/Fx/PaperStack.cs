@@ -13,7 +13,7 @@ namespace Drakepg
         Zap = 13, Streamers = 14, Sight = 15, Cloud = 16, Briar = 17,
         Slit = 20, Trail = 21, Burn = 22, Lace = 23, Tear = 24, Flake = 25, Wings = 26, Dots = 27, Shafts = 30,
         Spikes = 40, Rocks = 41, Horns = 42, Bramble = 43, Boulder = 44, Shards = 45, Card = 46, Sheet = 47, IceBlock = 48, Ring = 49, Dart = 50, Wreath = 51,
-        Puff = 52, Scorch = 53, Patch = 54, Torn = 55,
+        Puff = 52, Scorch = 53, Patch = 54, Torn = 55, Gale = 56,
         Blast = 60, Tongue = 61, Ball = 62, Streak = 63, Pow = 64, Zigzag = 65, Wave = 66, Brow = 67, Slash = 68
     }
 
@@ -255,6 +255,7 @@ namespace Drakepg
                 case PaperShape.Wreath: w = h = S * 2.9f + 24; break;
                 case PaperShape.Puff: w = S * 2.6f + 20; h = S * 1.5f + 20; oy = S * .15f; break;
                 case PaperShape.Torn: Lying(S * .5f, p.Count * 2.5f, 0, out w, out h, out ox, out oy); break;
+                case PaperShape.Gale: w = S * 1.04f + p.More.w * .5f + 40; h = p.More.w * 3 + 40; ox = S * .5f; break;
                 case PaperShape.Blast: w = h = S * 2.7f + 16; oy = S * .1f; break;
                 case PaperShape.Tongue: w = S * 1.8f + 16; h = S * 1.2f + 24; oy = S * .52f; break;
                 case PaperShape.Ball: w = S * 6; h = S * 4; ox = -S * 1.5f; break;

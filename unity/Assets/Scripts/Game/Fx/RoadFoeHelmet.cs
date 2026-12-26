@@ -11,8 +11,8 @@ namespace Drakepg
         // How it stands: 1 as always, -1 turned round (in between it is as narrow as a card seen from the side); which way its helmet looks.
         float about = 1, looks = 1;
         int sweptAt = -9;
-        float sweptTo;
-        bool skittled;
+        float sweptTo, sweptIn;
+        bool skittled, blown;
 
         /// <summary>One of its own knocks it out of the way: if it falls to that now, it flies clean out of the picture, away from `by`.</summary>
         public void Sweep(RoadFoe by)
@@ -21,6 +21,9 @@ namespace Drakepg
             sweptTo = by == null ? Aside : Feet.x >= by.Feet.x ? 1 : -1;
             // (In its first moment it does not look like a wheel yet, in its last it is none any more.)
             skittled = by != null && (by.Wheels || by.Of.Hoop);
+            // (The Mammoth's sneeze gets there a moment after it: RoadFxSneeze.cs.)
+            blown = by != null && by.Of.Of.Sneezes;
+            sweptIn = blown ? RoadFx.Arrives(Mathf.Abs(Feet.x - by.Feet.x), (float)by.Of.Of.Blunder) : 0;
         }
         bool Swept => Time.frameCount - sweptAt <= 1;
         /// <summary>A wheel has just run into it.</summary>
@@ -32,7 +35,8 @@ namespace Drakepg
         void StepWrong(float dt, ref float x, ref float angle, ref float up, ref float crouch, ref float grow, ref float raise, ref float hit)
         {
             var m = Fig.Monster;
-            if (m == null || Of.Of.Blunder <= 0) return;
+            // (The Mammoth's head turns round, not all of it: RoadFoeSneeze.cs.)
+            if (m == null || Of.Of.Blunder <= 0 || Of.Of.Sneezes) return;
             if (Of.Wrong <= 0)
             {
                 // Over, or it was called off in the middle of it.

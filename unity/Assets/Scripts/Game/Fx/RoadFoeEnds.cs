@@ -30,6 +30,8 @@ namespace Drakepg
             else if (pressed) Flatten();
             else if (slid && by == Frost) SlipOut();
             else if (frost > .2f) Shatter();
+            // Sneezed off the road: far, low, over and over, and it honks (RoadFoeSneeze.cs).
+            else if (Swept && blown) { Honk(); Fling(1.15f, new Vector2(sweptTo * Random.Range(700f, 1500f), -Random.Range(260f, 820f)), .35f, sweptIn); }
             // By one of its own (RoadFoeHelmet.cs, RoadFoeSpikes.cs).
             else if (Swept && !Skittled) Fling(1.1f, new Vector2(sweptTo * Random.Range(420f, 980f), -Random.Range(420f, 900f)));
             // (Up, and behind the wheel: going its way they would hide it.)
@@ -398,8 +400,8 @@ namespace Drakepg
             });
         }
 
-        /// <summary>Knocked out of the picture: up and away, over and over, some of them right past the eye.</summary>
-        void Fling(float hard, Vector2? way = null, float past = .5f)
+        /// <summary>Knocked out of the picture: up and away, over and over, some of them right past the eye. `wait`: so many seconds it still stands there.</summary>
+        void Fling(float hard, Vector2? way = null, float past = .5f, float wait = 0)
         {
             var body = Fig.Body;
             if (fx.Flung > MostFlung || body == null) { Drop(); return; }
@@ -418,10 +420,14 @@ namespace Drakepg
             // On the road it falls out of the light over the edge in front. Where they stand in the middle there is deck and water on every side: it comes down on
             // them and is gone, and only who flies past the eye falls out of the picture.
             bool ring = Of.InRing, lands = ring && !near;
-            Anim.Float(0, 1, life, u =>
+            bool flies = false;
+            Anim.Float(0, 1, life + wait, all =>
             {
                 // (Taken off the road before it is over, its body is somebody else's.)
                 if (pivot == null || Fig == null) return;
+                float u = (all * (life + wait) - wait) / life;
+                if (u < 0) return;
+                if (!flies) { flies = true; Does(Gang.Flies); }
                 float dt = (u - last) * life;
                 last = u;
                 speed.y += 1750 * dt;
