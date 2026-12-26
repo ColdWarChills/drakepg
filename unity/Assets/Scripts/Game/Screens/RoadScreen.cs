@@ -275,7 +275,7 @@ namespace Drakepg
             }
         }
 
-        static readonly int[] Holders = { Stone, 8, 5, 0 };
+        static readonly int[] Holders = { Stone, 8, 5, 0, 10 };
         /// <summary>Who of those who still stand can stop the giant's heavy blow: Stone holds it, else one who breaks his ring; null: nobody.</summary>
         RoadHero Holder()
         {

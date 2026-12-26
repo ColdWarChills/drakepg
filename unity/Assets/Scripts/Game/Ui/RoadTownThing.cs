@@ -28,8 +28,22 @@ namespace Drakepg
         public static float Light(int kind, int arm, float w, float h)
         {
             var still = RoadBody.Portrait(kind, arm, h);
-            return still == null ? 0 : .4f * (still.Feet.x - still.Wide * .5f) * Mathf.Min(1, w / still.Wide, h / (still.Feet.y + 2));
+            if (still == null) return 0;
+            var (k, left) = Fits(kind, still.Wide, still.Feet.y, w, h);
+            return .4f * (still.Feet.x * k + left);
         }
+
+        /// <summary>How big a figure so `wide`, with so much of it over his `feet`, is in a place `w` wide and `h` high, and how far to the right of the place's middle its left
+        /// side is. The hyena is as wide as he is high, from his tail to his brush: in a narrow place he would be by far the smallest of all, so there he stays about as
+        /// tall as the others and the frame cuts a little of his tail.</summary>
+        internal static (float k, float left) Fits(int kind, float wide, float feet, float w, float h)
+        {
+            float tall = Mathf.Min(1, h / (feet + 2)), k = Mathf.Min(tall, w / wide);
+            if (kind == Hyena) k = Mathf.Max(k, Mathf.Min(tall, .88f));
+            return (k, wide * k > w + 2 * Beside ? w * .5f + Beside - wide * k : -wide * k * .5f);
+        }
+        /// <summary>px beside such a place that still lie within its frame.</summary>
+        const float Beside = 4;
 
         /// <summary>He stands with his feet at (x, foot), as big as he can be in a place `w` wide and `h` high. `dark`: only his shape.</summary>
         public static VisualElement Picture(VisualElement parent, float x, float foot, float w, float h, int kind, int arm, bool dark = false)
@@ -37,11 +51,13 @@ namespace Drakepg
             var still = RoadBody.Portrait(kind, arm, h, dark);
             if (still == null) return new ClimbMask(parent, x, foot - h * .5f, Mathf.Min(w, h) * .8f, kind);
             // His feet are not the middle of the picture: a long weapon reaches far to one side.
-            float k = Mathf.Min(1, w / still.Wide, h / (still.Feet.y + 2)), wide = still.Wide * k, high = still.High * k;
-            var box = RoadCut.Part(parent, x - wide * .5f, foot - still.Feet.y * k, wide, high);
+            var (k, left) = Fits(kind, still.Wide, still.Feet.y, w, h);
+            float wide = still.Wide * k, high = still.High * k, cut = Mathf.Max(0, -w * .5f - Beside - left);
+            var box = RoadCut.Part(parent, x + left + cut, foot - still.Feet.y * k, wide - cut, high);
+            if (cut > 0) box.style.overflow = Overflow.Hidden;
             // The shade under him is flat and as wide as he is, as in the town.
-            RoadCut.Part(box, 0, 0, wide, high, ctx => RoadCut.Oval(ctx, new Vector2(still.Feet.x * k - 4 * k * h / 200, still.Feet.y * k), 62 * k * h / 200, 9 * k * h / 200, RoadKit.Shade));
-            RoadCut.Part(box, 0, 0, wide, high).style.backgroundImage = still.Picture;
+            RoadCut.Part(box, -cut, 0, wide, high, ctx => RoadCut.Oval(ctx, new Vector2(still.Feet.x * k - 4 * k * h / 200, still.Feet.y * k), 62 * k * h / 200, 9 * k * h / 200, RoadKit.Shade));
+            RoadCut.Part(box, -cut, 0, wide, high).style.backgroundImage = still.Picture;
             return box;
         }
     }
