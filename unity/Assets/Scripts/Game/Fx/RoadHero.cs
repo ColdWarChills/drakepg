@@ -261,6 +261,9 @@ namespace Drakepg
             push = tilt = default;
         }
 
+        /// <summary>The hyena bends over with laughter for so long.</summary>
+        public void Laugh(float seconds) => body?.Pose.Laugh(seconds);
+
         /// <summary>The road is theirs: they hop.</summary>
         public void Cheer() => cheer = .001f;
 
@@ -274,7 +277,8 @@ namespace Drakepg
             if (face.sprite == null)
             {
                 face.sprite = MaskClimbScreen.MaskPicture(Of.Kind);
-                if (face.sprite == null) return;
+                // (Without any picture he is still somewhere: what he throws starts there.)
+                if (face.sprite == null) { Floor = Ground; At = new Vector2(X, Floor - High); return; }
                 Fx.BindTexture(face);
             }
             time += dt;

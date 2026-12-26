@@ -76,8 +76,8 @@ namespace Drakepg
 
         // For a hero's own blow, one, two, three and a round block: letters, seconds, how far it jumps up in size.
         static readonly float[] Letters = { 28, 40, 52, 68, 72 }, Life = { .55f, .8f, .95f, 1.15f, 1.35f }, Jump = { 1.2f, 1.3f, 1.35f, 1.4f, 1.5f };
-        // Each mask's ink for them, light enough to stand on its own fire (Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang).
-        static readonly long[] Inks = { 0x74e0ff, 0xffd257, 0xd9bfff, 0xbdf27f, 0xfff08c, 0xe2f6ff, 0xfbeac6, 0x9ff0d6, 0xffc49a, 0xcfe3fa };
+        // Each mask's ink for them, light enough to stand on its own fire (Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena).
+        static readonly long[] Inks = { 0x74e0ff, 0xffd257, 0xd9bfff, 0xbdf27f, 0xfff08c, 0xe2f6ff, 0xfbeac6, 0x9ff0d6, 0xffc49a, 0xcfe3fa, 0xffa8d2 };
         static readonly Color Edge = Design.Hex(0x1a1322), Dulls = Design.Hex(0xa39cb4), Loss = Design.Hex(0xff5a42), Kept = Design.Hex(0xfff2d2), Gain = Design.Hex(0x9df06a);
 
         readonly VisualElement layer;

@@ -621,6 +621,40 @@ namespace Drakepg
                     m.Tone(0.115, Wave.Triangle, 230 * v, 345 * v, 0.07, 0.13);
                     m.Tone(0.18, Wave.Triangle, 345 * v, 250 * v, 0.09, 0.08);
                     return true;
+                case "slap":
+                    // The hyena's poster, wet with paste, on somebody's face: a flat smack, and the paste gives after it.
+                    m.Hiss(0, 0.030, 0.46, Pass.Bandpass, 2300 * v, 1100, 0.8);
+                    m.Tone(0, Wave.Sine, 250 * v, 84 * v, 0.085, 0.40);
+                    m.Hiss(0.022, 0.11, 0.20, Pass.Lowpass, 1500 * v, 260, 1.4);
+                    m.Tone(0.055, Wave.Sine, 150 * v, 235 * v, 0.05, 0.09);
+                    return true;
+                case "cackle":
+                    // The hyena laughs: four yelps, each jumps up and falls, the whole of it going down.
+                    double[] yelps = { 1, 0.90, 0.80, 0.66 };
+                    for (int i = 0; i < yelps.Length; i++)
+                    {
+                        double yelp = 610 * yelps[i] * v, from = 0.125 * i + (i == 3 ? 0.02 : 0), loud = i == 3 ? 0.13 : 0.15;
+                        m.Tone(from, Wave.Triangle, yelp * 0.82, yelp * 1.22, 0.032, loud);
+                        m.Tone(from + 0.028, Wave.Triangle, yelp * 1.22, yelp * 0.74, i == 3 ? 0.13 : 0.066, loud);
+                        m.Tone(from + 0.028, Wave.Sine, yelp * 2.30, yelp * 1.48, i == 3 ? 0.10 : 0.055, 0.035);
+                        m.Hiss(from, 0.035, 0.05, Pass.Bandpass, 1300 * v, 900, 1.3);
+                    }
+                    return true;
+                case "bonk":
+                    // One hops at the one with the face: small and dull, there are many of them.
+                    m.Tone(0, Wave.Sine, 188 * v, 78 * v, 0.07, 0.21);
+                    m.Hiss(0, 0.022, 0.08, Pass.Lowpass, 900 * v, 240, 1);
+                    return true;
+                case "sproing":
+                    // The spring of his box shoots up and shivers: long, and lower than the crocodile's.
+                    m.Hiss(0, 0.03, 0.16, Pass.Bandpass, 1200 * v, 700, 1.1);
+                    m.Tone(0, Wave.Triangle, 96 * v, 372 * v, 0.085, 0.26);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        double fades = 0.17 * Math.Pow(0.72, i), low = (210 + 6 * i) * v, high = (330 - 14 * i) * v;
+                        m.Tone(0.080 + 0.058 * i, Wave.Triangle, i % 2 == 0 ? high : low, i % 2 == 0 ? low : high, 0.060, fades);
+                    }
+                    return true;
                 case "clang":
                     // The huge pan comes down on its rim: iron on the road, short and bright, a thump below it.
                     m.Tone(0, Wave.Sine, 170 * v, 76, 0.12, 0.42);

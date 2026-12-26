@@ -42,7 +42,9 @@ namespace Drakepg.EditorTools
         /// "h1_3" (mask 1's three), "f4_Blow" (monster 4 strikes), "ring1" (its ring closes), "fall0_1" (monster 0 falls by mask 1, -1
         /// nobody's), "sent", "pop", a Toad's "lick" (its tongue goes out), "full", "burst", "spat" and "spilt", a Boar's "spiked", "bowl" and "shed", a Revenant's "wrong", a Lurker's "hoop" ("hoopquills": arrows stick in it), "swung10" (Frost's rod has the raccoons' coat on its hook; any kind), the Bogmother's
         /// "mother" (she tips over), "motherice" (ice on her while she is rocked) and "motherfalls" (felled on her back), the raccoons' coat "knock" (the lowest goes), "coatice", "timber" (all of them go over) and "steps" (the last one comes out by himself),
-        /// "toss" (Stone's pan has five or more up in the air; "tossgiant": three or more over a giant). Each comes once as a sheet of 5 by 4 small pictures,
+        /// "toss" (Stone's pan has five or more up in the air; "tossgiant": three or more over a giant), the hyena's face "face1", "face2", "face3", "faceround" (from the moment the poster flies;
+        /// on a giant "facegiant", attacked from all sides "faceall"), "fooled" (one that stands takes its own for the hero), "fooledrun" (one that charges), "faceself" (it wears the face itself),
+        /// his box "box1", "box2", "box3", "boxsprung" (from the moment it ducks), "passedon" (the face or the box goes on to the next ones). Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
         public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null, int wide = 480)
@@ -285,6 +287,7 @@ namespace Drakepg.EditorTools
                 float next = 1.2f;
                 int sent = 0, bursts = 0, bowled = 0;
                 RoadUnit about = null;
+                Vector2? place = null;
                 var from = cut.x < 0 ? new Rect(400, 210, cut.width, cut.height) : cut;
                 var last = new Dictionary<int, RoadAct>();
                 var fed = new Dictionary<int, int>();
@@ -348,24 +351,51 @@ namespace Drakepg.EditorTools
                             fed[u.Id] = u.Belly;
                         }
                         if (f.Tongues.Count > 0) Start("lick");
+                        foreach (var u in f.Foes)
+                        {
+                            if (u.Fooled <= 0 || u.Down) continue;
+                            Start(u.RunsBack ? "fooledrun" : u.Faced > 0 ? "faceself" : "fooled", u);
+                        }
+                        foreach (var shot in f.Shots)
+                        {
+                            if (shot.Look != RoadLook.Face && shot.Look != RoadLook.Box || shot.Wait > 0) continue;
+                            // (One of a press on its way: whoever stands where it goes.)
+                            RoadUnit whom = null;
+                            double best = 1e9;
+                            foreach (var u in f.Foes)
+                            {
+                                double way = System.Math.Abs(u.Gx - shot.X1) + System.Math.Abs(u.Gz - shot.Z1);
+                                if (!u.Down && way < best) { best = way; whom = u; }
+                            }
+                            var to = RoadStage.At(shot.X1, shot.Z1);
+                            if (shot.Y0 < 90) Start("passedon", whom, to);
+                            if (shot.Look == RoadLook.Box) { Start("box" + shot.Size, null, to); continue; }
+                            if (whom == null) continue;
+                            if (whom.InRing) Start("faceall", null, to);
+                            if (whom.Of.Boss) Start("facegiant", whom);
+                            else Start(shot.Size >= RoadFight.Round ? "faceround" : "face" + shot.Size, null, to);
+                        }
+                        foreach (var b in f.Brawls) if (b.Box && b.Time - b.T < .2) Start("boxsprung", null, RoadStage.At(b.X, b.Z));
                         // (Whom the pan has is not on the road's list.)
                         foreach (var u in f.Foes) if (u.Of.Small && !crowd.Contains(u)) crowd.Add(u);
                         var up = crowd.FindAll(u => u.Aloft && u.On >= 0);
                         if (up.Count >= 3 && f.Unit(up[0].On) is RoadUnit head && (head.Of.Boss || up.Count >= 5)) Start(head.Of.Boss ? "tossgiant" : "toss", head);
                     }
-                    void Start(string name, RoadUnit of = null)
+                    void Start(string name, RoadUnit of = null, Vector2? where = null)
                     {
                         if (now != null || !what.Remove(name)) return;
                         now = name;
                         about = of;
+                        place = where;
                         count = tick = 0;
                         sheet = new Texture2D(w * across, h * down, TextureFormat.RGB24, false);
                     }
                     if (now != null && tick++ % step == 0)
                     {
-                        if (cut.x < 0 && about != null)
+                        if (cut.x < 0 && (about != null || place != null))
                         {
-                            var at = s.Stage.Hud((float)about.X, RoadStage.Y(about.Lane));
+                            var ground = place ?? (about.InRing ? RoadStage.At(about.Gx, about.Gz) : new Vector2((float)about.X, RoadStage.Y(about.Lane)));
+                            var at = s.Stage.Hud(ground.x, ground.y);
                             from = new Rect(at.x - cut.width * .5f, Mathf.Min(at.y + 46, 640) - cut.height, cut.width, cut.height);
                         }
                         Shrink(rt, small, from);
@@ -454,7 +484,7 @@ namespace Drakepg.EditorTools
                 {
                     int kind = f.Heroes[f.Row[i].Seat].Kind;
                     if (f.Row[i].Round) continue;
-                    if (kind != 0 && kind != 5 && kind != 8) { if (other < 0) other = i; continue; }
+                    if (kind != 0 && kind != 5 && kind != 8 && kind != RoadFight.Hyena) { if (other < 0) other = i; continue; }
                     had++;
                     if (breaks < 0 && (c == null || !c.Of.Boss || f.PieceAt(i).size == 3)) breaks = i;
                 }
@@ -482,7 +512,7 @@ namespace Drakepg.EditorTools
                 bool round = f.Row[i].Round;
                 if (hand != 1 && !round && c != null && f.Wall <= 0 && kind == 6 && left < .42 && (!c.Of.Boss || size == 3)) return i;
                 if (!round) continue;
-                if (kind == 6 ? c != null && left < 1 && f.Wall <= 0 : kind == 1 ? crowd >= 6 : c != null && c.Of.Boss || f.Boss == null && crowd > 0) return i;
+                if (kind == 6 ? c != null && left < 1 && f.Wall <= 0 : kind == 1 || kind == RoadFight.Hyena ? crowd >= 6 : c != null && c.Of.Boss || f.Boss == null && crowd > 0) return i;
             }
             if (hand == 1) { for (int i = 0; i < f.Row.Count; i++) if (!f.Row[i].Round) return i; return -1; }
             int best = -1, bestSize = 0;
