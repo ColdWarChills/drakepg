@@ -168,7 +168,7 @@ namespace Drakepg
             Dust(at.x, at.y, 7);
             Sfx.Play("quake", 1.1f);
             GameRoot.I.Kick((stopped ? 5 : -7) * way.x, (stopped ? 5 : -7) * way.y + 3);
-            if (stopped) { Shed(at.x, at.y - 70, 7, 220, 380, Rubble, Form.Chip); return; }
+            if (stopped) { Shed(at.x, at.y - 70, 4, 220, 380, Rubble, Form.Chip); return; }
             Shed(at.x, at.y - 10, 7, 60, 520, clods, Form.Chip);
             Lay(PaperShape.Torn, Heart + new Vector2(0, 6), 400, Riven, .7f, 17, up: .06f, down: .4f);
             Lay(PaperShape.Torn, Heart + new Vector2(0, 2), 330, Riven, .7f, 13, 74, .06f, .4f);

@@ -87,8 +87,9 @@ namespace Drakepg
         const float Own = 17, Laid = 34, Told = 31, Lost = 44, Given = 32;
         /// <summary>So long it takes to go: it shrinks. What pales instead lies grey on the crowd and says nothing any more.</summary>
         const float Goes = .18f;
-        /// <summary>What was hit at most so far apart (px of the road) by one press is one number.</summary>
-        const float Near = 210;
+        /// <summary>What was hit at most so far apart (px of the road) by one press is one number. Attacked from all sides everybody on the same side of the three belongs together.</summary>
+        const float Near = 330;
+        float Apart => Middle == float.MinValue ? Near : float.MaxValue * .25f;
         static readonly Color Edge = Design.Hex(0x1a1322), Dulls = Design.Hex(0xa39cb4), Loss = Design.Hex(0xff3a30), Gain = Design.Hex(0x58d86a);
 
         readonly VisualElement layer;
@@ -104,6 +105,13 @@ namespace Drakepg
 
         /// <summary>Where the heads of the three are, px of the stage: nothing is written there but what is said of themselves.</summary>
         public Rect Faces;
+        /// <summary>Where the signs over the big ones hang (RoadScene.StepTags): a number makes room for them.</summary>
+        public readonly List<Rect> Plates = new List<Rect>();
+        bool Hangs(Vector2 at, Vector2 box)
+        {
+            foreach (var r in Plates) if (Mathf.Abs(at.x - r.center.x) < (r.width + box.x) * .5f && Mathf.Abs(at.y - r.center.y) < (r.height + box.y) * .5f) return true;
+            return false;
+        }
         bool Covers(Vector2 at, Vector2 box) => Faces.width > 0 && Mathf.Abs(at.x - Faces.center.x) < (Faces.width + box.x) * .5f && Mathf.Abs(at.y - Faces.center.y) < (Faces.height + box.y) * .5f;
 
         // Which press of his it is by now, by the mask's number.
@@ -171,7 +179,7 @@ namespace Drakepg
                 for (int i = hits.Count - 1; i >= 0; i--)
                 {
                     var h = hits[i];
-                    if (!h.With(a) || h.At.x < left - Near || h.At.x > right + Near) continue;
+                    if (!h.With(a) || h.At.x < left - Apart || h.At.x > right + Apart) continue;
                     group.Add(h);
                     hits.RemoveAt(i);
                     // It reaches farther now: whoever was too far off may belong to it after all.
@@ -183,7 +191,7 @@ namespace Drakepg
                 var mid = Vector2.zero;
                 foreach (var h in group) { sum += h.Amount; mid += h.At / group.Count; }
                 One n = null;
-                foreach (var o in all) if (o.Live && o.Age < .4f && a.With(o) && left <= o.Right + Near && right >= o.Left - Near) { n = o; break; }
+                foreach (var o in all) if (o.Live && o.Age < .4f && a.With(o) && left <= o.Right + Apart && right >= o.Left - Apart) { n = o; break; }
                 bool fresh = n == null;
                 if (fresh)
                 {
@@ -409,7 +417,7 @@ namespace Drakepg
                 {
                     var p = at + new Vector2((i < 4 ? i : 3 - i) * side * box.x * .34f, (row <= up ? -row : row - up) * box.y);
                     if (i > 0 && i < 4 && (side > 0 ? p.x + box.x * .5f > ends : p.x - box.x * .5f < begins)) continue;
-                    if (clear && (row > 0 || i > 0) && Covers(p, box)) continue;
+                    if (clear && (row > 0 || i > 0) && Covers(p, box) || Hangs(p, box)) continue;
                     bool free = true;
                     foreach (var o in all)
                     {

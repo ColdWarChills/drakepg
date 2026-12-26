@@ -313,7 +313,7 @@ namespace Drakepg
                 case RoadCue.Healed: if (hero != null) { Fx.Healed(hero, e.Size); Numbers.Heal(hero, e.Amount); } break;
                 case RoadCue.Risen: if (hero != null) { hero.Rise(); Fx.Risen(hero); } break;
                 case RoadCue.Frozen: if (foe != null) Fx.Iced(foe); break;
-                case RoadCue.Thunder: Fx.Thunder(); break;
+                case RoadCue.Thunder: Fx.Thunder(); Answers(Stone); break;
                 case RoadCue.Caught: Fx.Caught((float)e.X, (float)e.Z, (float)e.Amount); break;
                 case RoadCue.Pop: Fx.Pop(e.X, e.Z, e.Size); break;
                 case RoadCue.Fall:
@@ -337,7 +337,7 @@ namespace Drakepg
                 // Stone's frying pan (RoadFxPan.cs, RoadFoePan.cs).
                 case RoadCue.Toss: Fx.Toss(e.Size, (int)e.Amount); break;
                 case RoadCue.Tossed: foe?.Toss(FoeOf((int)e.Amount)); break;
-                case RoadCue.Splat: if (foe != null && foe.Made) { foe.Lands(FoeOf((int)e.Amount), e.Size); Fx.Splat(foe, e.Size); } break;
+                case RoadCue.Splat: if (foe != null && foe.Made) { foe.Lands(FoeOf((int)e.Amount), e.Size); Fx.Splat(foe, e.Size); Answers(Stone); } break;
                 case RoadCue.Slides: foe?.Off(); break;
                 // The hyena's silly face and his box (RoadFxFace.cs, RoadFoeFace.cs).
                 case RoadCue.Faced:
@@ -497,6 +497,7 @@ namespace Drakepg
         void StepTags()
         {
             if (dull.Count == 0) return;
+            Numbers?.Plates.Clear();
             gone.Clear();
             foreach (var kv in tags) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
             foreach (int id in gone) { Rest(tags[id]); tags.Remove(id); }
@@ -512,6 +513,7 @@ namespace Drakepg
                 var plate = new Rect(f.Crown.x - 110, f.Crown.y - 74, 220, 60);
                 if (at.x <= -60 || at.x >= 1340 || u.Wrong > 0 || Beside(at.x) || Numbers != null && Numbers.Faces.Overlaps(plate)) { Hide(t); f.Sign = 0; continue; }
                 told.Add(at.x);
+                Numbers?.Plates.Add(plate);
                 t.style.opacity = 1;
                 t.style.translate = new Translate(at.x - 180, at.y - 40);
             }

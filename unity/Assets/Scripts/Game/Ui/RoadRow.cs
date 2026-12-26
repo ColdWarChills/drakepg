@@ -468,7 +468,7 @@ namespace Drakepg
             for (int i = leaving.Count - 1; i >= 0; i--)
             {
                 var t = leaving[i];
-                t.Gone += dt / (t.Cast ? .11f : .5f);
+                t.Gone += dt / (t.Cast ? .09f : .5f);
                 float u = Mathf.Clamp01(t.Gone);
                 if (t.Gone >= 1)
                 {

@@ -190,8 +190,9 @@ namespace Drakepg
 
         /// <summary>One px of the screen as the view is now, in px of the stage: the band is as wide from far off as from near.</summary>
         public float Fine = 1;
-        // Seconds the band still stands, how wide it is; how much of the other's band is there, and whose.
+        // Seconds the band still stands, how wide it is; how much of the other's band is there, and whose. How many pictures it has been in.
         float band, bandWide, lent;
+        int drawn;
         int lender = -1;
         const float BandOut = .12f, LentWide = 2.6f;
 
@@ -220,6 +221,8 @@ namespace Drakepg
         {
             band = Mathf.Max(0, band - dt);
             if (edge == null) return;
+            // Drawn once behind the black, all but unseen: its drawing program is a new one, and the first press would wait for it.
+            if (drawn < 3) { drawn++; body.Shine(edge, 1, .012f, 1); return; }
             float stands = 1 - Mathf.Clamp01(fallen * 3), own = Mathf.Clamp01(band / BandOut);
             var ink = Gold;
             float wide = 3.2f, much = gold, rim = 0;

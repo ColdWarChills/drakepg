@@ -49,9 +49,9 @@ namespace Drakepg
                 int ring = i / arms;
                 double a = (i % arms + first + .5 * ring) * 2 * System.Math.PI / arms;
                 var at = Out(ring == 0 ? 245 : 425, a);
-                Raise(PaperShape.Torn, at.x, at.y, ring == 0 ? 210 : 230, Split, 1.0f, MaskClimbScreen.CutOrder, 8, TurnOf(a) + Random.Range(-14f, 14f), .10f * ring, default, .05f, .35f, PaperLight.Squash, 3);
+                Raise(PaperShape.Torn, at.x, at.y, ring == 0 ? 210 : 230, Split, .7f, MaskClimbScreen.CutOrder, 8, TurnOf(a) + Random.Range(-14f, 14f), .10f * ring, default, .05f, .35f, PaperLight.Squash, 3);
                 if (i % 2 == 0) Dust(at.x, at.y + 8, 6);
-                Shed(at.x, at.y - 10, 1, 60, 460, Rubble, Form.Chip, 1.2f);
+                if (i % 2 == 0) Shed(at.x, at.y - 10, 1, 60, 460, Rubble, Form.Chip, 1.2f);
             }
             Shock(Heart, Stone, 3);
             Raise(PaperShape.Wave, Heart.x, Heart.y + 4, (float)RoadFight.Rim, RockInk, .55f, MaskClimbScreen.CutOrder + 1, 11, more: new Vector4(.12f, 0), up: 0, down: 0, flat: Low);

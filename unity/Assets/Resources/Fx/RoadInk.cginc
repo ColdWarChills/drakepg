@@ -508,7 +508,7 @@ void Reach(float2 q)
     float from = _More.z > 0.5 ? q.x - _More.y : r - _More.y, d = min(far, side), inside = min(far - 11.0, side - 6.0);
     float soft = clamp(fwidth(d) * 0.8, PX * 0.7, PX * 2.4), begins = saturate(0.5 + from / soft) * go;
     float line_ = saturate(0.5 + (d + LINE) / soft), all = saturate(0.5 + d / soft), fill = saturate(0.5 + inside / soft);
-    C = float4(_Ink[0].rgb, 1.0) * (line_ - all) * 0.8 + float4(_Ink[2].rgb, 1.0) * ((all - fill) * 0.95 + fill * 0.24);
+    C = float4(_Ink[0].rgb, 1.0) * (line_ - all) * 0.8 + float4(_Ink[2].rgb, 1.0) * ((all - fill) * 0.95 + fill * 0.16);
     C *= begins;
 }
 
