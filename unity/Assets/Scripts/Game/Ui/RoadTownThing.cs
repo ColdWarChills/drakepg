@@ -11,7 +11,7 @@ namespace Drakepg
         /// <summary>What his block does with his first weapon, or what another one makes of it (`arm` from 1 on), by which one chooses.</summary>
         public static string Does(int kind, int arm) => arm > 0
             ? kind == Hare ? "They run off under it" : kind == Hyena ? "A box they all fall for" : kind == Ram ? "Pulls them into a heap" : kind == Frost ? "Throws a monster at them" : kind == Thorn ? "Flowers that shoot" : kind == Stone ? arm == 2 ? "Tosses them like pancakes" : "Lightning from his wall" : kind == Fire ? "Leaves fire on the road" : "Shoots through many"
-            : kind == Hare ? "Leaps in when others join blocks" : kind == Hyena ? "Makes them beat up one of their own" : kind == Ram ? "Storms through them" : kind == Frost ? "Freezes the crowd" : kind == Thorn ? "Heals the others" : kind == Stone ? "A wall that holds them back" : kind == Fire ? "Burns a crowd" : "Arrows that stop a blow";
+            : kind == Hare ? "Stamps them flat" : kind == Hyena ? "Makes them beat up one of their own" : kind == Ram ? "Storms through them" : kind == Frost ? "Freezes the crowd" : kind == Thorn ? "Heals the others" : kind == Stone ? "A wall that holds them back" : kind == Fire ? "Burns a crowd" : "Arrows that stop a blow";
 
         /// <summary>What one of those who come from the tree brings along: what his blocks do.</summary>
         public static string Brings(int kind) => kind == Ram ? "His blocks charge through the crowd" : kind == Frost ? "His blocks freeze the crowd" : kind == Hyena ? "They beat up whoever wears his face" :
