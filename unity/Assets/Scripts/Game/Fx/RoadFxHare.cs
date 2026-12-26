@@ -19,8 +19,8 @@ namespace Drakepg
         const float BaseWide = 800, BaseTall = 330, BaseHalf = 381, BaseMid = 238, GripWide = 200, GripTall = 380, GripFoot = 358, SealSide = 560, SealHalf = 262;
         /// <summary>The handle in his fist: so big he stands beside it on the stamp, so big it was in his hand.</summary>
         const float GripRides = .247f, GripRests = .10f;
-        /// <summary>Seconds his seal stays on the ground, and to be gone.</summary>
-        const float SealStays = .75f, SealGoes = .35f, SealInk = .72f;
+        /// <summary>Seconds his seal stays on the ground, and to be gone: it dries at once. (Four of them lay on the round deck for a second, louder than everybody on it.)</summary>
+        const float SealStays = .22f, SealGoes = .75f, SealInk = .72f;
         /// <summary>A little one of the two that leap along: so big, half as wide as its stamp, px.</summary>
         const float LittleBig = .5f, LittleHalf = 74;
         const float PlaneWide = 76;
@@ -215,7 +215,7 @@ namespace Drakepg
                     continue;
                 }
                 // (It dries where it is; and it stays calmer than whoever stands on it.)
-                s.R.color = new Color(1, 1, 1, SealInk * (1 - u));
+                s.R.color = new Color(1, 1, 1, SealInk * (1 - u) * (1 - u));
                 Fit(s.R, s.At, 0, s.Wide, s.Tall);
             }
         }

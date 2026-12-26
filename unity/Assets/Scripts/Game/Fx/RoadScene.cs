@@ -215,6 +215,14 @@ namespace Drakepg
                 chin = Mathf.Max(chin, h.At.y + h.Side * .1f);
             }
             Numbers.Faces = right > left ? Rect.MinMaxRect(left, top, right, foot) : default;
+            // Whoever leaps down among them has his own place there as well, from the moment he is over it.
+            Numbers.Out = default;
+            if (Rider is RoadHero rider && rider.Of.Leap is RoadLeap leap && !leap.Home && (leap.Landed || leap.T > .6 * leap.Time))
+            {
+                float soles = rider.Floor - rider.Ride.Rests;
+                Numbers.Out = Rect.MinMaxRect(rider.At.x - 54, soles - rider.Side - rider.Ears, rider.At.x + 54, soles);
+                Numbers.Leaper = rider.Of.Kind;
+            }
             Numbers.Heads = top + Bars;
             heads = right > left ? Rect.MinMaxRect(left, top + Bars - 22, right, chin) : default;
             // (On the heroes' page all seven are in it, and one stands there.)
@@ -482,6 +490,8 @@ namespace Drakepg
         void Finds(RoadHero h)
         {
             var l = h.Of.Leap;
+            // (His ears stay in the picture, wherever he leaps.)
+            h.Ride.Room = h.Floor - (Stage.Middle - 360 / Stage.Zoom) - h.Side - h.Ears - 12;
             if (l != leaps) { leaps = l; under = null; asked = false; }
             if (l != null && !l.Home && !asked && l.T >= .45 * l.Time)
             {

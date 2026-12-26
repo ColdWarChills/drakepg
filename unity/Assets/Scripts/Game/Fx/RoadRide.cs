@@ -47,6 +47,17 @@ namespace Drakepg
 
         /// <summary>Somebody's head is where he comes down: its middle, px beside the spot and over the ground. RoadScene says so before the picture.</summary>
         public Vector2? Head;
+        /// <summary>So high over the ground his soles may go before the edge of the picture takes his ears; that too it says.</summary>
+        public float Room = 10000;
+        /// <summary>px his soles will be over the ground once he is down.</summary>
+        public float Rests { get; private set; }
+
+        /// <summary>As high as he leaps by the rules, and flatter the less room there is over him. What he leaps from and what he comes down on stays where it is.</summary>
+        float Flatter(float high, float face)
+        {
+            float whole = Mathf.Max(.6f * (Room - face), Mathf.Max(from.y, to.y)), most = Mathf.Max(Room - face, whole + 40);
+            return high <= whole ? high : whole + (most - whole) * (1 - Mathf.Exp((whole - high) / (most - whole)));
+        }
 
         /// <summary>px he stands behind the middle of it, on the side he looks to; px that middle is ahead of where the rules have him.</summary>
         public float Behind => (Bell ? Hangs : Stands) * On;
@@ -105,10 +116,11 @@ namespace Drakepg
             perch = from * (1 - Smooth(0, goes ? .6f : .9f, u)) + to * Smooth(.5f, 1, u);
             Half = Mathf.Lerp(Held, wide, Grow);
             Squash = Mathf.Clamp(give.Step(dt, 0, 40, .36f), -.16f, .4f);
-            Foot = (l != null ? (float)l.High : 0) + perch.y;
             Falls = !goes || l.Landed ? 0 : Mathf.Lerp(-1, 1, Smooth(.2f, .7f, u));
-            float face = Bell ? Mathf.Max(0, Half * Loop * (1 - Squash) - Mathf.Lerp(FistRests, FistRides, On)) : Half * Face * (1 - Squash);
-            Soles = Foot + (Left ? 0 : face * Smooth(0, .6f, Grow));
+            float face = (Bell ? Mathf.Max(0, Half * Loop * (1 - Squash) - Mathf.Lerp(FistRests, FistRides, On)) : Half * Face * (1 - Squash)) * (Left ? 0 : Smooth(0, .6f, Grow));
+            Foot = Flatter((l != null ? (float)l.High : 0) + perch.y, face);
+            Soles = Foot + face;
+            Rests = to.y + face;
         }
     }
 }
