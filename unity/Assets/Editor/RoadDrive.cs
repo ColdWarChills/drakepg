@@ -44,7 +44,9 @@ namespace Drakepg.EditorTools
         /// "mother" (she tips over), "motherice" (ice on her while she is rocked) and "motherfalls" (felled on her back), the raccoons' coat "knock" (the lowest goes), "coatice", "timber" (all of them go over) and "steps" (the last one comes out by himself),
         /// "toss" (Stone's pan has five or more up in the air; "tossgiant": three or more over a giant), the hyena's face "face1", "face2", "face3", "faceround" (from the moment the poster flies;
         /// on a giant "facegiant", attacked from all sides "faceall"), "fooled" (one that stands takes its own for the hero), "fooledrun" (one that charges), "faceself" (it wears the face itself),
-        /// his box "box1", "box2", "box3", "boxsprung" (from the moment it ducks), "passedon" (the face or the box goes on to the next ones), "creeps" (a big one that waits for its turn). Each comes once as a sheet of 5 by 4 small pictures,
+        /// his box "box1", "box2", "box3", "boxsprung" (from the moment it ducks), "passedon" (the face or the box goes on to the next ones), "creeps" (a big one that waits for its turn),
+        /// the Mammoth's "inhale" (its ring begins), "sneeze" (over the three; hand 0), "sneezeown" (its head is knocked round; hand 4), "sneezewall" (the wall sends it back; hand 3 with a team without
+        /// Ranger), "sneezefooled" (it wears or seeks the hyena's face) and "deflate" (only the air goes out; hand 1); number 10 = the mountain. Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
         public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null, int wide = 480)
