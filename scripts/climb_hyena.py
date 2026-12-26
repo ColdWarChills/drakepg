@@ -994,8 +994,8 @@ def trick():
     stand(b, laughing(), 140, 690, 214, wide=3.8)
     W.paste(b, (800, 0))
     ImageDraw.Draw(W).rectangle([796, 0, 803, 800], fill=INK + (255,))
-    words(W, "He pastes his face on", 400, 26)
-    words(W, "They mob the wrong one", 1200, 26)
+    words(W, "He pastes his face on a monster", 400, 26)
+    words(W, "The others beat it up", 1200, 26)
     return W.convert("RGB")
 
 
