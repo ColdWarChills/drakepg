@@ -226,9 +226,10 @@ namespace Drakepg
         {
             // (A little beyond its edge, so that the edge itself can be soft.)
             float r = half[i] + more, px = r * pixels, v = side * (1 + 1.2f / Mathf.Max(1, px));
-            GL.MultiTexCoord3(0, i / (float)Sections, v, px);
+            GL.MultiTexCoord3(0, i / (float)Sections, v * px, px);
             GL.MultiTexCoord3(1, lit[i], 0, ink);
-            Vertex(mid[i] + across[i] * (v * r) + off);
+            // (Its shadow comes out from under it: at the root there is none.)
+            Vertex(mid[i] + across[i] * (v * r) + off * Mathf.Clamp01((i / (float)Sections - .04f) / .16f));
         }
 
         // Something round: `x` and `y` are its two half axes, `r` how big it is for its edge; `from` 0: only its half towards `x`.

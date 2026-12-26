@@ -8,7 +8,8 @@ float4 _Trunk;                  // x: its length in px; y: where its red end beg
 struct V { float4 pos : POSITION; float3 uv : TEXCOORD0; float3 ex : TEXCOORD1; };
 struct F { float4 pos : SV_POSITION; float3 uv : TEXCOORD0; float3 ex : TEXCOORD1; };
 
-// uv: along it (0 to 1; in its round end and its hole: how far out), across it (-1 to 1), its radius there in px.
+// uv: along it (0 to 1; in its round end and its hole: how far out), across it (px from its middle; in the round things -1 to 1), its radius there in px.
+// (In px it goes evenly over both triangles of a piece whose two ends are not equally thick; as a part of the radius its light would have teeth.)
 // ex: how much the side over 0 looks to the light (-1 to 1); what it is (0 the tube, 1 its round end, 2 the hole in that, 3 the disc under its root, 4 a drop); 1 = in ink.
 F trunkVert(V a)
 {
@@ -19,9 +20,11 @@ F trunkVert(V a)
     return o;
 }
 
+float across(F i) { return i.ex.y < .5 ? i.uv.y / max(i.uv.z, .01) : i.uv.y; }
+
 float covered(F i)
 {
-    float far = i.ex.y < .5 ? abs(i.uv.y) : length(i.uv.xy);
+    float far = i.ex.y < .5 ? abs(across(i)) : length(i.uv.xy);
     // A drop is pointed at its upper end.
     if (i.ex.y > 3.5) far = length(float2(i.uv.x, i.uv.y / max(.02, 1 - .62 * saturate(-i.uv.x) - .38 * saturate(-i.uv.x) * saturate(-i.uv.x))));
     return saturate((1 - far) * i.uv.z + .5);
@@ -32,7 +35,7 @@ float over(float x, float px) { return saturate(x * px + .5); }
 
 float3 skinned(F i)
 {
-    float what = i.ex.y, r = i.uv.z, v = clamp(i.uv.y, -1, 1), g = i.ex.x;
+    float what = i.ex.y, r = i.uv.z, v = clamp(across(i), -1, 1), g = i.ex.x;
     if (what > 3.5) return lerp(float3(.66, .84, .90), float3(.93, .98, 1), over(-.30 - length(float2(i.uv.x - .15, i.uv.y + .30)) + .52, r));
     if (what > 2.5) return _SkinBase.rgb;
     if (what > 1.5) return float3(.23, .08, .14);

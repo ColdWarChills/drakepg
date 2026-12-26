@@ -930,7 +930,8 @@ def barrel():
 
 
 # --- The road ---
-# Colours: the road is a middle grey with a little brown in it, never snow: brown, teal and blue figures must stand out on it.
+# Colours: a middle grey with a little brown in it, and on nearly half of it snow that was trodden flat, dusk blue and never white: brown, teal and blue
+# figures must stand out on both.
 STONY = ["5a5864", "615d66", "53535f", "5e5a60"]
 TRODDEN = ["6b7588", "78839a", "8d95a5"]
 DEPTH = [(640, "1f2a3e"), (690, "1a2436"), (742, "161f2f"), (794, "131a28"), (842, "111722")]
@@ -986,6 +987,7 @@ def road():
         tone = STONY[1 + i % 3]
         t.each(x, 5000 + i, lambda X, r: t.put(curve([(X - w / 2, y - TOP), (X - w * .2, y - TOP - r.uniform(2, 6)), (X + w * .25, y - TOP - r.uniform(1, 5)), (X + w / 2, y - TOP + 1), (X + w * .1, y - TOP + r.uniform(2, 6))], 8), tone, line=0))
     flags(t, rnd)
+    trodden(t, np.random.default_rng(41))
     tracks(t, rnd)
     # Snow that was trodden flat: at both edges, a few tongues of it into the road.
     for i in range(46):
@@ -1010,6 +1012,28 @@ def road():
         t.each(x, 7000 + i, lambda X, r: t.stroke([(X - 8, y - TOP), (X, y - TOP - 1.4), (X + 10, y - TOP + .6)], 1.2, "484856"))
     lip(t, rnd, near, snow)
     return sheet(t, under(lay))
+
+
+def trodden(t, rnd):
+    """Snow that has stayed on the road: broad flat patches with a wavering edge, and the paving looks out between them."""
+    for i in range(15):
+        mid, y, parts = (i + rnd.uniform(.15, .85)) * ROAD / 15, rnd.uniform(FAR + 27, NEAR - 27), []
+        for part in range(int(rnd.integers(1, 4))):
+            w = rnd.uniform(150, 390) * (1 if part == 0 else .6)
+            v = float(np.clip(y + part * rnd.uniform(-26, 26), FAR + 20, NEAR - 20))
+            parts.append((part * rnd.uniform(-150, 150), v, w, min(rnd.uniform(9, 19) * (.75 + .5 * (v - FAR) / (NEAR - FAR)), v - FAR - 7, NEAR - 9 - v)))
+
+        def patch(X, r, parts=parts):
+            def lobe(x, v, w, h):
+                a = np.linspace(0, 2 * math.pi, 15)[:-1]
+                return curve([(X + x + math.cos(k) * w / 2 * r.uniform(.80, 1.10), v - TOP + math.sin(k) * h * r.uniform(.62, 1.12)) for k in a], 7)
+            t.put([lobe(*p) for p in parts], TRODDEN[0], line=1.0, edge="474b5e", side=2.4, dark="5d6679", lit=1.5, bright=TRODDEN[2])
+            # Where it lies thickest it takes more of the light.
+            for x, v, w, h in parts:
+                for _ in range(2):
+                    u, wide = X + x + r.uniform(-.24, .24) * w, w * r.uniform(.18, .34)
+                    t.put(curve([(u - wide / 2, v - TOP), (u - wide * .1, v - TOP - h * r.uniform(.16, .30)), (u + wide / 2, v - TOP - 1), (u + wide * .1, v - TOP + h * r.uniform(.08, .20))], 8), TRODDEN[1], line=0)
+        t.each(mid, 5250 + i, patch)
 
 
 def flags(t, rnd):

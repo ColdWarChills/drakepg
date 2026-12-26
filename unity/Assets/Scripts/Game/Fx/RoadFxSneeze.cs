@@ -16,7 +16,7 @@ namespace Drakepg
 
         /// <summary>One flake or feather on its way into the trunk.</summary>
         sealed class Speck { public SpriteRenderer R; public RoadFoe Into; public Vector2 From, Over; public float Age, Life, Size, Spin; public bool Behind; }
-        const int SpecksABlow = 26;
+        const int SpecksABlow = 34;
         readonly List<Speck> specks = new List<Speck>(2 * SpecksABlow);
         readonly Stack<Speck> specksReady = new Stack<Speck>();
 
@@ -129,7 +129,7 @@ namespace Drakepg
             s.Behind = behind;
             s.Age = 0;
             s.Life = Random.Range(.36f, .52f);
-            s.Size = (plume ? 1 : .62f) * Random.Range(.55f, .9f);
+            s.Size = (plume ? 1.5f : 1.15f) * Random.Range(.75f, 1.2f);
             s.Spin = Random.Range(300f, 700f) * (Random.value < .5f ? 1 : -1);
             s.R = Put(Of(plume ? Form.Feather : Form.Lump), Over + 6);
             var hues = plume ? Plumes : Flakes;
@@ -172,18 +172,18 @@ namespace Drakepg
         internal static float Arrives(float off, float all) => Rushes * (1 - Mathf.Sqrt(1 - Mathf.Clamp01(off / Mathf.Max(1, all))));
 
         /// <summary>The cloud: out of the end of `f`'s trunk, or (null) from the wall back; `half` px high to both sides out there.</summary>
-        void Cloud(RoadFoe f, Vector2 from, Vector2 to, float half, int order)
+        void Cloud(RoadFoe f, Vector2 from, Vector2 to, float half, int order, float life = .68f)
         {
-            var c = Raise(PaperShape.Gale, from.x, from.y, (to - from).magnitude, GaleInk, .68f, order, 20, Points(to - from), more: new Vector4(.02f, 0, 24, half), up: 0, down: .26f);
+            var c = Raise(PaperShape.Gale, from.x, from.y, (to - from).magnitude, GaleInk, life, order, 20, Points(to - from), more: new Vector4(.02f, 0, 24, half), up: 0, down: .26f);
             c.Move = (p, dt) =>
             {
                 // As long as it still blows its beginning is where the trunk is.
-                if (f != null && f.Fig != null && p.Age < .15f) from = f.TrunkTip;
+                if (f != null && f.Fig != null && p.Age < .15f && f.Of.Rolls <= 0) from = f.TrunkTip;
                 p.At = from;
                 p.Size = (to - from).magnitude;
                 p.Turn = Points(to - from);
                 float u = Mathf.Clamp01(p.Age / Rushes);
-                p.More = new Vector4(1 - (1 - u) * (1 - u), .72f * MaskClimbScreen.Smooth(.13f, .62f, p.Age), 24 + 30 * u, half * (.78f + .22f * u));
+                p.More = new Vector4(1 - (1 - u) * (1 - u), .72f * MaskClimbScreen.Smooth(.13f, life - .06f, p.Age), 24 + 30 * u, half * (.78f + .22f * u));
             };
             // Its light, and the loose snow it takes along on the ground.
             Vector2 mid = Vector2.Lerp(from, to, .5f);
@@ -215,7 +215,7 @@ namespace Drakepg
             Sfx.Play("sneeze");
             if (stopped)
             {
-                Cloud(f, tip, new Vector2(wallAt + 44, RoadStage.Floor - 118), 96, Behind + 1);
+                Cloud(f, tip, new Vector2(wallAt + 44, RoadStage.Floor - 118), 96, Behind + 1, .36f);
                 Shed(wallAt + 40, RoadStage.Floor - 120, 6, 200, 360, Crumbles, Form.Chip);
                 GameRoot.I.Kick(5, 5);
                 return;
