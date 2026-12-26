@@ -219,12 +219,13 @@ namespace Drakepg
                 chin = Mathf.Max(chin, h.At.y + h.Side * .1f);
             }
             Numbers.Faces = right > left ? Rect.MinMaxRect(left, top, right, foot) : default;
-            // Whoever leaps down among them has his own place there as well, from the moment he is over it.
+            // Whoever leaps down among them has his own place there as well, from the moment he is over it. If he goes on at once, also until he is up: what he has just done there
+            // comes up in that moment, and it stood right across his face.
             Numbers.Out = default;
-            if (Rider is RoadHero rider && rider.Of.Leap is RoadLeap leap && !leap.Home && (leap.Landed || leap.T > .6 * leap.Time))
+            if (Rider is RoadHero rider && rider.Of.Leap is RoadLeap leap && !leap.Home && (leap.Landed || leap.T > .6 * leap.Time || Leaves(leap)))
             {
                 // (With the paw he holds on with.)
-                float soles = rider.Floor - rider.Ride.Rests, paw = 28 * rider.Way;
+                float soles = rider.Floor - (Leaves(leap) ? rider.Ride.Soles : rider.Ride.Rests), paw = 28 * rider.Way;
                 Numbers.Out = Rect.MinMaxRect(rider.At.x - 54 + Mathf.Min(0, paw), soles - rider.Side - rider.Ears, rider.At.x + 54 + Mathf.Max(0, paw), soles);
                 Numbers.Rides = rider.Ride.Half;
                 Numbers.Leaper = rider.Of.Kind;
@@ -497,13 +498,16 @@ namespace Drakepg
         // On whose head he comes down: asked from the moment he begins to fall until he is there (small ones may still get under the bell). Then he keeps to that head, wherever it goes.
         RoadLeap leaps;
         RoadFoe under;
+        // He has begun it from where he had just come down, not from his place.
+        bool onward;
+        bool Leaves(RoadLeap l) => onward && l == leaps && l.T < .3 * l.Time;
         void Finds(RoadHero h)
         {
             var l = h.Of.Leap;
             // (His ears stay in the picture, wherever he leaps; on the heroes' page at least his eyes: his face ends 153 px over his soles.)
             h.Ride.Room = h.Floor - (Stage.Middle - (360 - Top) / Stage.Zoom) - h.Side - h.Ears - 12;
             h.Ride.Eyes = Top > 0 ? h.Ride.Room + h.Side + h.Ears + 12 - 153 : 10000;
-            if (l != leaps) { leaps = l; under = null; }
+            if (l != leaps) { onward = leaps != null && leaps.Landed; leaps = l; under = null; }
             if (l != null && !l.Home && !l.Landed && l.T >= .45 * l.Time) under = Fight.HeadUnder(l) is RoadUnit on ? FoeOf(on.Id) : null;
             if (under != null && (!under.Made || under.Of.Down)) under = null;
             if (under == null) { h.Ride.Head = null; return; }
