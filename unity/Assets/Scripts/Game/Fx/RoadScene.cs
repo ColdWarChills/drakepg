@@ -230,6 +230,8 @@ namespace Drakepg
                 Numbers.Leaper = rider.Of.Kind;
             }
             lands = Numbers.Out.width > 0 ? Rect.MinMaxRect(Numbers.Out.xMin - 8, Numbers.Out.yMin, Numbers.Out.xMax + 8, Numbers.Out.yMax + 150) : default;
+            if (Rider is RoadHero leaves && leaves.Of.Leap is RoadLeap off && off.Home && off.T < .45 * off.Time)
+                lands = Rect.MinMaxRect(leaves.At.x - 90, leaves.At.y - leaves.Side * .5f - leaves.Ears, leaves.At.x + 90, leaves.At.y + leaves.Side * .5f + 150);
             Numbers.Heads = top + Bars;
             heads = right > left ? Rect.MinMaxRect(left, top + Bars - 22, right, chin) : default;
             // (On the heroes' page all eight are in it, and one stands there.)
