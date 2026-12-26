@@ -2947,3 +2947,36 @@ One page, `docs/roadmap/index.html` and the same on claude.ai: a map in the pen 
 **Found on the way.** The designer's left screen runs at 240 Hz, the main one at 75: with Unity's window on the left one a picture sometimes waits 17 ms in place of 13. It is not the game's own work, so it is left alone.
 
 **Where:** `Ui/RoadHue.cs`, `Ui/RoadNumbers.cs`, `Fx/RoadHero.cs` (`Skill`, `Given`, `Yields`), `Fx/RoadFoe.cs` (`Struck`, `StepHue`), `Fx/RoadFxRound.cs` (`Sweeps`), `Rules/RoadRing.cs` (`Swath`: only read by the drawing), `Fx/RoadScene.cs` (`Gives`, `StepTags`), `Ui/RoadRow.cs`, `Resources/Fx/PaperCard.shader`, `PaperGold.shader`, `RoadInk.cginc` (`Reach`); test `ClimbRoadRingTests.WhoeverStandsInTheLineTheDeckShowsIsStruck`.
+
+## The chaser, a sleeping hare: the eighth hero (2026-12-26, night; the designer's "Build the chaser")
+
+The designer's own idea of that evening, after playing: "If we have a chaser mask - it could glow when it was activated by some ones 2 block chain or something like so." So here is one hero whose nature it is: he answers what the others do. **To play him:** Play, Tree, "Take Hare".
+
+- **He sleeps on his feet, even while walking, and has no blow of his own.** When another hero's two or three joined blocks go off, his ears shoot up, his eyes open, he glows in that hero's colour until he goes, "Me too!" stands over him the first three times of a fight, and he leaps to where the other one struck: down on a giant stamp, one landing, one number. Whoever is under it lies flat as paper for a second, with his face printed on the ground. On a giant he lands on the head. Then he leaps home and dozes off. This costs no block and no press, and it is told in one line: "Leaps in when others join blocks".
+- **What he does not do by himself:** no ring breaks by it, no trick is set off, nobody who draws back is felled. Those stay the player's own presses. Round blocks, blocks that come once more by themselves, and his own blocks do not wake him.
+- **His blocks:** the same stamp, wider with two and three joined; they stop a blow like everybody's who can. His round block leaps four times, each time where the most of them stand. Pressed in the middle of a chase, his own block goes off at once and the chase comes after it.
+- **His second weapon, a cracked bell** (70 paper). It drops over a handful of them, they run off under it in a fright (2, 4 and 7, one sees only their feet), knock over whoever stands in the way, and spill out farther off.
+- **Four talents.** Level 3: awake, one block of his lands like three; or whoever his joined blocks fell flies on as a paper plane into another one. Level 7: a blow stopped at gold wakes him too, with any block, and he lands on that very head; or any three joined send two little hares along.
+- **He waits for the right moment.** Until flames, arrows, chains and pancakes of the others have done their work, and until a blow turned back by Stone's wall is over; then he goes where the most of them stand, about where the other one struck, and turns in the air after those who are pushed away.
+- **How he joins:** a fifth blossom of the tree at 2,000 paper brought home, once three others have joined. The designer's own tree has 3,663, so it is in blossom at once. Five at home have their places in the street, eight stand on the heroes' page, in the shop and at the end of the climb. "All fights open" has him too.
+- **Drawn like the others** and made by programs (`scripts/climb_hare.py`, `climb_hare_things.py`): a lean, scruffy jade hare with a notch in one ear, two crooked teeth and huge bare feet. Five sounds of his own.
+
+**Who he is** was chosen from three drafts by three judges (AI helpers): a hare with a stamp, a cat in a cannon, an echo with a gong. All three liked one big landing best, and a hare's ears show best that he has been woken.
+
+**Shown to six viewers** (AI helpers who had the project's notes, so not quite fresh eyes), three and then three others, in sheets of pictures. All six named the other hero's joined blocks as what sets him off; most liked it best how he wakes up, and five of them called him funny. For how well one understands it they gave the road 5 to 8 of 10, the round deck only 4 and 5. What they stumbled over is mended, and has not been shown to anybody again:
+
+- He had called "My turn!" and then stood about until somebody was near; the next press looked like the cause, and two of three heard the words as "press me now". Now he goes for whoever has come into the picture, he glows in the waker's colour until he is off, and it is "Me too!".
+- His word stayed behind over somebody else, his number lay on his face, the big one's bar, its sign and "Stopped!" lay across him. All of that gives way where he comes down.
+- On his page it is "Attack" and "Leaps in when others join blocks", as on his card, in place of "Chase" and "Wakes when ...". The arrows that wake him there write no numbers of their own.
+
+**Found on the way:**
+
+- In the first count one chase in six came down on fewer than half of those it could have had: he aimed only at whoever was left of the ones struck. Now he goes where the most are, about where the other one struck, and turns in the air after those who are pushed away: about one in fifteen.
+- Three readers of the code who had not built him, each checked by a second one: five flaws in the rules (a fight could be won while small frogs out of a Toad he had felled still stood there; "Well done" gave up a head that Frost's ice held; a Toad under the bell went on catching; the first of two bells on one head let it see again; a paper plane felled whoever drew back), eight in the drawing (among them: his round block with the bell threw people off, the bell fell off the head it sat on, a block pressed in the air let him jump 200 px in one picture), four in words and bell. All mended, the five of the rules with tests.
+- His feet were measured picture by picture: right after his four stamps the stamp turned into the bell in one picture. The one is small again now before the other grows.
+
+**Checked:** 1,995 tests in Unity, none failed (3 skipped as always); 353 of them are new, 327 for the hare alone. The other seven play as before: 385 fights with them, played by script before and after, end with the same numbers to the last one. Smooth as before him: fight 6, one of the two fast ones, with him, Stone and the hyena, 13.34 ms a picture on average, none over 20.
+
+**Left as it is:** his free leap and one of his own blocks pressed at the same moment look alike; on the round deck his ears leave the picture for a blink at the top of a leap to the back; the little hares are not explained; tongues of a Toad that are already out when the bell lands still finish; after Stone's wall, or when nobody at all is in the picture, he still waits.
+
+**Where:** rules `Rules/RoadHare.cs` (leaps, waking, the chase, talents) and `RoadBell.cs`; drawing `Fx/RoadRide.cs` (how he stands on what he rides), `Fx/RoadFxHare.cs`, `Fx/RoadFxBell.cs`, `Fx/RoadFoeFlat.cs`, `Fx/RoadScene.cs` (`Clears`, `Finds`); his helper on the training road `Rules/RoadYard.cs` (`Partner`); words `Ui/RoadTold.cs`, `Ui/RoadTownThing.cs`, `Ui/RoadSheet.cs`; art `scripts/climb_hare.py`, `scripts/climb_hare_things.py`; tests `ClimbRoadHareTests.cs`, `ClimbRoadYardTests.cs`.
