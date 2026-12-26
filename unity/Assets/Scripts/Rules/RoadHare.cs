@@ -69,6 +69,8 @@ namespace Drakepg.Rules
     {
         /// <summary>The hare: so many seconds more his ears stand up (0: he sleeps on his feet).</summary>
         public double Ears;
+        /// <summary>Somebody has called him, and he has not gone yet.</summary>
+        public bool Called { get; internal set; }
         /// <summary>His leap, as long as he is away from his place (null: he is there).</summary>
         public RoadLeap Leap { get; internal set; }
         /// <summary>A monster: pressed flat it lies there for so many seconds more, of.</summary>
@@ -105,8 +107,9 @@ namespace Drakepg.Rules
         const double Veers = 2400;
         /// <summary>And he does as soon as another place is worth so many times as much.</summary>
         const double Better = 1.4;
-        /// <summary>If all those are gone whom the other one's blocks were about, he goes for whoever has come so near, px, and is so near to where they were.</summary>
-        const double Eager = 640, About = 420;
+        /// <summary>If all those are gone whom the other one's blocks were about, he goes for whoever has come so near, px (not for the first ones at the edge of the picture),
+        /// and is so near to where they were. (It was 640: then he had called out that he comes and stood there for a second, until somebody was near.)</summary>
+        const double Eager = 1000, About = 420;
         /// <summary>So many calls wait for him at most; the newest takes the place of the one before it.</summary>
         const int CallsMost = 2;
         /// <summary>"Paper planes": so many of a landing at most, how hard each.</summary>
@@ -114,7 +117,7 @@ namespace Drakepg.Rules
         const double PlaneHits = 3;
         /// <summary>"Well done": how hard on that one's head; so long he waits at most until it has done what it does to its own (Frost's ice holds it up for a while first).
         /// `AfterMost`: so long for one the wall has thrown back.</summary>
-        const double WellHits = 12, WellMost = 5, AfterMost = 2;
+        const double WellHits = 12, WellMost = 5.5, AfterMost = 2;
         /// <summary>"Little ones": half as wide, how hard, so long after his own.</summary>
         const double LittleWide = 80, LittleHits = 2.5, LittleAfter = 5 / 60.0;
 
@@ -330,6 +333,7 @@ namespace Drakepg.Rules
             if (calls.Count >= CallsMost) calls.RemoveAt(calls.Count - 1);
             calls.Add(c);
             hare.Ears = Dozes;
+            hare.Called = true;
             Woken++;
             Events.Add(new RoadEvent(RoadCue.Woken, hare.Id, hare.Gx, c.Size, by: c.By, z: hare.Gz));
         }
@@ -385,13 +389,17 @@ namespace Drakepg.Rules
             }
             else
             {
-                // Those they were about and who still stand, and whoever is about there: among them where the most are. If there is nobody, the nearest one.
-                // (Not for the first ones at the edge of the picture: he waits until they are near.)
+                // Those they were about and who still stand, and whoever is about there: among them where the most are. If there is nobody, the nearest one and those with it.
                 var near = all.FindAll(f => f.X - f.Wide - Line <= Eager);
                 var some = all.FindAll(f => c.Aimed.Contains(f.Id));
                 if (some.Count == 0 && near.Count == 0) return false;
                 foreach (var f in near) if (Between(f, c.X, c.Z) <= About && !some.Contains(f)) some.Add(f);
-                if (some.Count == 0) { near.Sort((a, b) => Between(a, c.X, c.Z).CompareTo(Between(b, c.X, c.Z))); some.Add(near[0]); }
+                if (some.Count == 0)
+                {
+                    near.Sort((a, b) => Between(a, c.X, c.Z).CompareTo(Between(b, c.X, c.Z)));
+                    var first = near[0];
+                    some = near.FindAll(f => Between(f, first.Gx, first.Gz) <= About);
+                }
                 (l.X1, l.Z1) = Crowded(some, all, l.Wide, ChaseTime);
             }
             calls.Remove(c);
@@ -480,6 +488,7 @@ namespace Drakepg.Rules
                 calls.Clear();
                 Littles.Clear();
                 h.Ears = 0;
+                h.Called = false;
                 if (h.Leap == null) return;
                 // He falls where he is and slides back to his place (StepHero).
                 double x = h.Gx, z = h.Gz;
@@ -525,7 +534,8 @@ namespace Drakepg.Rules
                 bool on = l != null && l.Landed && Onward(h) || calls.Count > 0 && Answered(h, calls[0]) || calls.Count > 1 && calls[0].On != null && Answered(h, calls[1]);
                 if (!on && l != null && l.Landed && l.T >= l.Time + (calls.Count > 0 ? Waits_ : Stays_) - 1e-9) Homes(h);
             }
-            h.Ears = calls.Count > 0 || h.Leap != null ? Dozes : Math.Max(0, h.Ears - dt);
+            h.Called = calls.Count > 0;
+            h.Ears = h.Called || h.Leap != null ? Dozes : Math.Max(0, h.Ears - dt);
             h.Out = h.Leap == null ? 0 : Around ? Length(h.Gx - Start - h.SpotX, h.Gz - h.SpotZ) : h.Gx - h.X;
         }
 

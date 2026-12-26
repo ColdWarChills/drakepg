@@ -226,7 +226,7 @@ namespace Drakepg
         /// <summary>The joined blocks of `kind` have just made him stronger: he lights up in that one's colour.</summary>
         public void Given(int kind) { if (kind != Of.Kind) Band(4.4f, .55f, kind); }
 
-        /// <summary>Another one's joined blocks have woken him (the hare): a hop, and for a blink he glows in that one's colour. Then he leaps in his own.</summary>
+        /// <summary>Another one's joined blocks have woken him (the hare): a hop, and until he goes he glows in that one's colour. Then he leaps in his own.</summary>
         public void Wakes(int kind)
         {
             Band(6, .5f, kind);
@@ -239,6 +239,8 @@ namespace Drakepg
         {
             band = Mathf.Max(0, band - dt);
             last = Mathf.Max(0, last - dt);
+            // (Whose blocks he goes for one sees until he goes, also if another one is pressed meanwhile.)
+            if (Of.Called && Of.Leap == null && bandOf != Of.Kind) band = Mathf.Max(band, BandOut);
             if (edge == null) return;
             // Drawn once behind the black, all but unseen: its drawing program is a new one, and the first press would wait for it.
             if (drawn < 3) { drawn++; body.Shine(edge, 1, .012f, 1); return; }

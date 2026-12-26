@@ -221,13 +221,16 @@ namespace Drakepg.Tests
             Assert.AreEqual((1, 0), (f.Woken, f.Chased));
             Assert.Greater(He(f).Ears, 0, "his ears stay up");
             Assert.IsNull(He(f).Leap);
+            Assert.IsTrue(He(f).Called, "and one sees whose blocks he waits for");
             // At the edge of the picture they are not worth it yet.
-            foreach (var u in s.Skip(4)) Put(f, u, 900);
-            Run(f, .5);
+            foreach (var u in s.Skip(4)) Put(f, u, 1160);
+            f.Step(1 / 60.0);
             Assert.AreEqual(0, f.Chased);
-            foreach (var u in s.Skip(4)) Put(f, u, 500);
+            // Nearer than that he does not wait for them to come.
+            foreach (var u in s.Skip(4)) Put(f, u, 940);
+            f.Step(1 / 60.0);
+            Assert.AreEqual((1, false), (f.Chased, He(f).Called));
             Run(f, .5);
-            Assert.AreEqual(1, f.Chased);
             Assert.IsTrue(s.All(u => u.Down));
         }
 
@@ -251,7 +254,7 @@ namespace Drakepg.Tests
             Assert.Less(wide[2], wide[3]);
         }
 
-        /// <summary>"Chase" on his board is what he takes from each after two joined of another one's, with either weapon, at every level.</summary>
+        /// <summary>"Attack" on his board is what he takes from each after two joined of another one's, with either weapon, at every level.</summary>
         [Test]
         public void TheChaseOnHisBoardIsWhatItTakes([Values(0, 1)] int arm, [Values(1, 2, 10)] int level)
         {
@@ -961,9 +964,10 @@ namespace Drakepg.Tests
             Assert.AreEqual((1, 0), (f.Broken, f.Woken));
         }
 
-        /// <summary>Frost's ice holds that one up before it strikes its own: he waits until it is through with it, however long that takes, and then comes down on its head.</summary>
+        /// <summary>Frost's ice holds that one up before it strikes its own (the longest is his round block's): he waits until it is through with it, however long that takes, and
+        /// then comes down on its head.</summary>
         [Test]
-        public void WellDoneHeWaitsUntilTheIceIsGone([Values(1, 2, 3)] int size, [Values(RoadKits.Mossling, RoadKits.Revenant, RoadKits.Mammoth)] int big, [Values(0, 1)] int arm)
+        public void WellDoneHeWaitsUntilTheIceIsGone([Values(1, 2, 3, 4)] int size, [Values(RoadKits.Mossling, RoadKits.Revenant, RoadKits.Mammoth)] int big, [Values(0, 1)] int arm)
         {
             var f = Against(team: new[] { Stone, Frost, Hare }, who: new[] { (RoadKits.Tadpole, 6), (big, 1) });
             (He(f).Fork, He(f).Arm) = (1, arm);
@@ -973,7 +977,7 @@ namespace Drakepg.Tests
             Rears(f, b, .42);
             f.Events.Clear();
             Use(f, size, Frost);
-            var all = Told(f, 6);
+            var all = Told(f, 7);
             Assert.AreEqual((1, 1, 1), (f.Broken, f.Woken, f.Chased));
             // (Whoever does nothing to its own is still in the ice when he comes: twice as hard.)
             Assert.GreaterOrEqual(all.First(e => e.Cue == RoadCue.Hurt && e.Who == b.Id && e.By == He(f).Seat).Amount, 12 * Might(f) - 1e-6);

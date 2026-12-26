@@ -329,7 +329,8 @@ namespace Drakepg
                         if (by == Hare && e.Look == RoadLook.Stamp) foe.Stamped();
                         Fx.Hit(foe, e);
                         // A block's number counts everybody it hit. What they strike by themselves is written on those that still stand: whoever falls is seen to fall.
-                        if (e.By >= 0 && (e.Size > 0 || !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst && !(by == Hare && e.Look == RoadLook.Stamp), e.Dull);
+                        // (On the training road only his own numbers: the arrows that wake the hare there are not what the page is about.)
+                        if (e.By >= 0 && (Fight.Stands == null || Fight.Stands.Seat == e.By) && (e.Size > 0 || !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst && !(by == Hare && e.Look == RoadLook.Stamp), e.Dull);
                     }
                     break;
                 case RoadCue.Land: Fx.Land(e.Look, e.X, e.Z, e.Size); break;
@@ -465,7 +466,8 @@ namespace Drakepg
                     if (hero == null) break;
                     hero.Wakes(by);
                     Sfx.Play("wakes");
-                    if (turns++ < FirstTurns) Numbers?.Hey(hero, "My turn!");
+                    // (It was "My turn!": two of three who saw it took that for "press me now".)
+                    if (turns++ < FirstTurns) Numbers?.Hey(hero, "Me too!");
                     break;
                 case RoadCue.Leaps: if (hero != null) Fx.Leaps(hero, e); break;
                 case RoadCue.Stamped: if (hero != null) Fx.Stamped(hero, e); break;
@@ -479,7 +481,7 @@ namespace Drakepg
             }
         }
 
-        /// <summary>So often in a fight he says that it is his turn: by then one knows him.</summary>
+        /// <summary>So often in a fight he says that he comes along: by then one knows him.</summary>
         const int FirstTurns = 3;
         int turns;
 

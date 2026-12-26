@@ -47,8 +47,9 @@ namespace Drakepg
             var board = RoadKit.Frame(on, X, Y, W, high);
             RoadKit.Name(board, In, 14, ClimbBook.MaskNames[kind], 32, RoadKit.Text);
             RoadKit.Icon(board, RoadKit.RoleSign(kind), In, 54, 18);
-            // (The hare's one word would tell nobody what to do with him. This line is 209 px wide, its room 215.)
-            RoadKit.Say(board, In + 25, 53, kind == RoadFight.Hare ? "Wakes when others join blocks" : RoadKit.Role(kind), 17, RoadKit.Dim);
+            // (The hare's one word would tell nobody what to do with him. This line is 200 px wide, its room 215.)
+            bool hare = kind == RoadFight.Hare;
+            RoadKit.Say(board, In + 25, 53, hare ? "Leaps in when others join blocks" : RoadKit.Role(kind), hare ? 16 : 17, RoadKit.Dim);
             return board;
         }
 
@@ -62,7 +63,7 @@ namespace Drakepg
 
             public Figures(VisualElement on, int kind, int steps)
             {
-                // The hare has no blow of his own: his number is what he comes down with after two joined blocks of another one's.
+                // The hare has no other blow of his own: his number is what he comes down with after two joined blocks of another one's.
                 bool chases = kind == RoadFight.Hare;
                 var row = RoadKit.Row(on, In, 84, Wide, 28, Justify.FlexStart);
                 row.Add(level = RoadKit.In("", 20, RoadKit.Text, true));
@@ -73,7 +74,7 @@ namespace Drakepg
                     // Four figures (1483) have their room at this size too.
                     float y = 134 + 34 * i;
                     RoadKit.Icon(on, i == 0 ? "heart" : chases ? "earsup" : "sword", In, y + 5, 22);
-                    RoadKit.Say(on, In + 32, y + 5, i == 0 ? "Health" : chases ? "Chase" : "Attack", 17, RoadKit.Dim);
+                    RoadKit.Say(on, In + 32, y + 5, i == 0 ? "Health" : "Attack", 17, RoadKit.Dim);
                     now[i] = RoadKit.Say(on, In + 98, y, "", 24, RoadKit.Text, true);
                     ups[i] = RoadKit.Icon(on, "up", In + 164, y + 8, 15);
                     then[i] = RoadKit.Say(on, In + 187, y, "", 24, RoadKit.Green, true);

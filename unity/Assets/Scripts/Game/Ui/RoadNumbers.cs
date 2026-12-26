@@ -459,7 +459,7 @@ namespace Drakepg
 
         // Every size of letters there is, and what is said with them.
         static readonly float[] Sizes = { Own, Laid, Told, Lost, Given };
-        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Ice guard!", "Stopped!", "Wrong way!", "My turn!" };
+        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Ice guard!", "Stopped!", "Wrong way!", "Me too!" };
 
         /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
         public void Ahead(int n)
@@ -587,9 +587,12 @@ namespace Drakepg
                     if (off) n.Life = Mathf.Min(n.Life, n.Age + (tight ? .06f : Leaves));
                     n.At = off ? Vector2.Lerp(n.At, over, 1 - Mathf.Exp(-14 * dt)) : over;
                 }
-                // Where he comes down a number steps aside for him.
+                // Where he comes down a number steps aside for him. What was called out there is over: he would leap right through it on his way home.
                 else if (Theirs(n) && Hides(n.At, n.Box))
-                    n.At.x = Mathf.MoveTowards(n.At.x, n.At.x < Out.center.x ? Out.xMin - n.Box.x * .5f : Out.xMax + n.Box.x * .5f, 900 * dt);
+                {
+                    if (n.Kind == -3) n.Life = Mathf.Min(n.Life, n.Age + Goes);
+                    else n.At.x = Mathf.MoveTowards(n.At.x, n.At.x < Out.center.x ? Out.xMin - n.Box.x * .5f : Out.xMax + n.Box.x * .5f, 900 * dt);
+                }
                 // On the road the three walk on: over their heads it would be taken for one of theirs, so it goes along before them.
                 // (Not with one who stands somewhere else all of a sudden: the next one on the heroes' page.)
                 float under = Faces.xMax + n.Box.x * .5f - n.At.x;
