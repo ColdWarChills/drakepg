@@ -339,6 +339,8 @@ namespace Drakepg.Rules
                 else if (Engaged(c.On)) { if (since < WellMost) return false; c.On = null; }
             }
             if (c.On == null && since < WakeMost && !Settled(c)) return false;
+            // A blow is about to fall on the wall those blocks have put up: it throws them all about, so he waits for it and comes down on whoever is left.
+            if (c.On == null && Wall > 0 && c.By == wallSeat && Closing != null && !Closing.Down && Closing.Wind * (1 - Closing.Gather) <= Wall + 1e-9) return false;
             var all = Seen().FindAll(f => Stampable(f, false));
             if (all.Count == 0) return false;
             var l = new RoadLeap { Size = c.Size, As = c.Size, By = c.By, Bell = h.Arm == 1, Wide = ChaseWide[c.Size - 1], power = h.Might * ChaseHits[c.Size - 1] };

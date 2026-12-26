@@ -545,6 +545,9 @@ namespace Drakepg
                 // (Not with one who stands somewhere else all of a sudden: the next one on the heroes' page.)
                 float under = Faces.xMax + n.Box.x * .5f - n.At.x;
                 if (Middle == float.MinValue && Faces.width > 0 && under > 0 && under < 200 && Theirs(n)) n.At.x += Mathf.Min(under, 900 * dt);
+                // Attacked from all sides one of them comes home again (Ram, the hare) to where a number has come up in the meantime: that steps aside for him.
+                else if (Middle != float.MinValue && Theirs(n) && Covers(n.At, n.Box))
+                    n.At.x = Mathf.MoveTowards(n.At.x, n.At.x < Middle ? Faces.xMin - n.Box.x * .5f : Faces.xMax + n.Box.x * .5f, 900 * dt);
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
                 n.Now.y -= n.Way;
