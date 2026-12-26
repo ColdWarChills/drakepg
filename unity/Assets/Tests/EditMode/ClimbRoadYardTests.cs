@@ -335,6 +335,20 @@ namespace Drakepg.Tests
             points.Invoke(page, new object[] { 0, 0 });
             Go(8);
             Assert.Greater(f.Woken, were);
+            // "Who goes home?" lies over it, just as the next two are about to come: nothing goes off under it, and once it is shut he goes on.
+            for (int i = 0; i < 600 && mate.Size == 0; i++) Go(1 / 60.0);
+            for (int i = 0; i < 600 && mate.Size > 0; i++) Go(1 / 60.0);
+            Go(3);
+            were = f.Woken;
+            // (On the page they are gone by now: Mate.Step.)
+            mate.Hide();
+            Set(page, "panel", Bare(typeof(RoadChoice)));
+            Go(8);
+            Assert.AreEqual(were, f.Woken);
+            Assert.AreEqual(0, mate.Size);
+            Set(page, "panel", null);
+            Go(4);
+            Assert.AreEqual(were + 1, f.Woken);
         }
 
         /// <summary>Ranger's blocks are there for the hare alone.</summary>
