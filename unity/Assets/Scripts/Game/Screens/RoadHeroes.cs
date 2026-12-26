@@ -207,8 +207,8 @@ namespace Drakepg
         // --- He shows it ---
 
         /// <summary>One moment of what he shows, `At` seconds after its beginning: the big one draws back, health is taken from him, he does his block of
-        /// this size, so many come running.</summary>
-        struct Beat { public float At; public bool Ring, Low; public int Hurt, Cast, Come; }
+        /// this size, so many come running. `Stand`: so many small ones have to stand there first.</summary>
+        struct Beat { public float At; public bool Ring, Low; public int Hurt, Cast, Come, Stand; }
         Beat[] script;
         int beat;
         float clock, idle;
@@ -216,7 +216,7 @@ namespace Drakepg
         /// <summary>What he shows, and what the pointer is on.</summary>
         (int block, int card) shown, on;
 
-        static Beat Ring(float at = 0) => new Beat { At = at, Ring = true };
+        static Beat Ring(float at = 0, int stand = 4) => new Beat { At = at, Ring = true, Stand = stand };
         static Beat Hurts(int size, float at = 0) => new Beat { At = at, Hurt = size };
         /// <summary>He is nearly down.</summary>
         static Beat Low() => new Beat { Low = true };
@@ -232,8 +232,9 @@ namespace Drakepg
             if (kind == Fire) return one ? new[] { Do(1), Come(3, 1.2f) } : arm == 1 ? new[] { Do(3), Come(6, .2f) } : new[] { Do(3) };
             if (kind == Thorn) return one ? new[] { Low(), Do(2, .5f) } : new[] { Do(2), Come(6, .4f), Come(4, 2f) };
             // The big one draws back and is fooled well before its ring is gold. Its first blow takes all who stand there: the next come in time for the
-            // second, beside the right board, and for the third. And with the other card there is one big one among those who beat.
-            if (kind == Hyena && one) return arm == 1 ? new[] { Ring(), Come(5, .05f), Do(1, .5f), Come(3, .95f) } : new[] { Ring(), Come(5, .02f), Do(1, .4f), Come(5, .72f) };
+            // second, beside the right board, and for the third. (With the box: the first those round it, the second those who stand before the big one, the
+            // third the next ones.) And with the other card there is one big one among those who beat.
+            if (kind == Hyena && one) return arm == 1 ? new[] { Ring(0, 8), Do(1, .5f), Come(5, 1.35f) } : new[] { Ring(), Come(5, .02f), Do(1, .4f), Come(5, .72f) };
             if (kind == Hyena) return new[] { Do(2), Come(6, .5f) };
             return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(5, .5f) };
         }
@@ -327,7 +328,7 @@ namespace Drakepg
             {
                 // Until enough of them stand there; the pointer may only be passing.
                 idle += dt;
-                if (idle < .14f || !Fight.Ready(4) && idle < 4.5f) return;
+                if (idle < .14f || !Fight.Ready(Math.Max(4, script[0].Stand)) && idle < 4.5f) return;
                 // A ring that closes already is this script's: his wall comes up in time for it, not for the next one. And without a ring there is
                 // nothing to stop: right after a blow the big one needs a breath first.
                 bool ring = script[0].Ring;

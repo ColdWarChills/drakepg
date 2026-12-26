@@ -346,6 +346,8 @@ namespace Drakepg
             public int Order;
             internal RoadFoe On;
             internal Box Box;
+            /// <summary>Where it is on the ground, by the rules.</summary>
+            public double Gx, Gz;
             /// <summary>One of them has hopped at it, from this side (-1: from the left).</summary>
             public void Hit(float from)
             {
@@ -361,7 +363,9 @@ namespace Drakepg
             foreach (var b in fight.Brawls)
             {
                 if (b.Id != id) continue;
-                return HeapAt(b, out spot);
+                bool there = HeapAt(b, out spot);
+                (spot.Gx, spot.Gz) = (b.X, b.Z);
+                return there;
             }
             return false;
         }

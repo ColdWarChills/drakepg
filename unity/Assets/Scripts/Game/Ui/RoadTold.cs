@@ -165,7 +165,7 @@ namespace Drakepg
                 case Frost: return one ? "Whoever falls\nfrozen bursts" : arm == 1 ? "The slam leaves\nslippery ice" : "The ice stays,\nthey slip on it";
                 case Fire: return one ? "A single block\ngoes off twice" : "Joined blocks\ngo off again";
                 case Thorn: return arm == 1 ? one ? "Roots grow too\nand slow them" : "Dying flowers\nburst into seeds" : one ? "The roots stay\nand slow them" : "Spare healing\nturns to spikes";
-                case Hyena: return one ? arm == 1 ? "A single block\nthrows two boxes" : "A single block\nfools two of them" : arm == 1 ? "Joined blocks:\nthe box hops on" : "Joined blocks:\nthe face jumps on";
+                case Hyena: return one ? arm == 1 ? "A single block\nthrows two boxes" : "A single block\npastes two faces" : arm == 1 ? "Joined blocks:\nthe box hops on" : "Joined blocks:\nthe face jumps on";
                 default: return one ? "Five arrows in\none: it explodes" : arm == 1 ? "Two bolts\ninstead of one" : "Twice the arrows,\nall over them";
             }
         }
@@ -208,7 +208,7 @@ namespace Drakepg
                 case Frost: return one ? "Stop a heavy blow:\nit stays frozen long" : "After joined blocks\nwhoever bites freezes";
                 case Fire: return one ? "A single block sets\nthe big ones on fire" : "Joined blocks: the\ndead burst far wider";
                 case Thorn: return one ? arm == 1 ? "Also heals\none nearly down" : "Triple healing for\none nearly down" : "After joined blocks\nall strike faster";
-                case Hyena: return one ? "Whoever he fools\nstrikes 3 times" : "Joined blocks: big\nones join in too";
+                case Hyena: return one ? "A stopped one hits\nits own 3 times" : "Joined blocks: big\nones join in too";
                 default: return one ? "A stopped one falls on\nothers, not giants" : "Joined blocks nail\nthem, not giants";
             }
         }

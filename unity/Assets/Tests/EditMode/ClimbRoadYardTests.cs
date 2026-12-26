@@ -44,7 +44,7 @@ namespace Drakepg.Tests
                 {
                     idle += dt;
                     bool ring = Of<bool>(0, "Ring");
-                    if (idle >= .14f && (f.Ready(4) || idle >= 4.5f) && (!ring || f.Closing != null || f.Rears()))
+                    if (idle >= .14f && (f.Ready(Math.Max(4, Of<int>(0, "Stand"))) || idle >= 4.5f) && (!ring || f.Closing != null || f.Rears()))
                     {
                         beat = ring ? 1 : 0;
                         clock = ring ? (float)f.Closing.T : 0;
@@ -58,6 +58,7 @@ namespace Drakepg.Tests
                     clock += dt;
                     for (; beat < script.Length && clock >= Of<float>(beat, "At"); beat++)
                     {
+                        if (Of<bool>(beat, "Ring")) f.Rears();
                         if (Of<int>(beat, "Cast") > 0) f.Cast(Of<int>(beat, "Cast"));
                         if (Of<int>(beat, "Come") > 0) f.Come(Of<int>(beat, "Come"));
                     }
@@ -114,9 +115,12 @@ namespace Drakepg.Tests
             foreach (var s in Play(arm, 0, 3, 14, worn))
             {
                 Assert.AreEqual(3, s.Blows.Count);
-                foreach (var (_, many) in s.Blows) Assert.GreaterOrEqual(many, 3);
-                // The second one is seen beside the right board. (The third may lie behind it: by then most of them only come.)
-                Assert.Less(s.Blows[1].x, Board);
+                // (With two boxes most of those who are left are at the second one.)
+                foreach (var (_, many) in s.Blows) Assert.GreaterOrEqual(many, arm == 1 && worn == 1 ? 1 : 3, string.Join(", ", s.Blows));
+                // His box, and the first two blows are seen beside the right board. (The third may lie behind it: by then most of them only come.)
+                Assert.Less(s.Lands[0], Board - 30);
+                Assert.Less(s.Blows[0].x, Board);
+                Assert.Less(s.Blows[1].x, Board, string.Join(", ", s.Blows));
             }
         }
 

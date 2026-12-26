@@ -295,7 +295,7 @@ namespace Drakepg.Rules
         /// <summary>They stand in ice for a moment. (Whoever still draws back is a giant, and it was not enough for him.)</summary>
         void Ice(RoadUnit f, int size)
         {
-            if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0) return;
+            if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0 || LastBlow(f)) return;
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
             f.Ice = f.IceOf = Math.Max(f.Ice, (f.deep ? DeepTime : ChillTime[size - 1]) * (f.Of.Boss ? IceGiant : 1));

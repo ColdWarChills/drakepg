@@ -45,6 +45,9 @@ namespace Drakepg.Rules
             return true;
         }
 
+        /// <summary>Its end is sure and only its own blow is still to come: nothing freezes or nails it any more, or ice upon ice would keep it standing there, untouchable.</summary>
+        static bool LastBlow(RoadUnit f) => f.doomed && f.Wrong > 0;
+
         /// <summary>It goes on being the wrong way round; true as long as it does.</summary>
         bool Wrongs(RoadUnit f, double dt)
         {

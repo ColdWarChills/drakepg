@@ -102,6 +102,22 @@ namespace Drakepg.Tests
             Assert.GreaterOrEqual(f.Fell - fell, 6);
         }
 
+        /// <summary>Its end is sure, only its own blow is still to come: however often they freeze it, it strikes and falls. (Ice upon ice kept it standing there for half a minute, untouchable.)</summary>
+        [Test]
+        public void NoIceHoldsUpItsLastBlow([Values(1, 2, 3)] int size, [Values(0, 1)] int arm)
+        {
+            var f = Against(new[] { Frost, Fire, Bow }, arms: new[] { arm, 0, 0 });
+            var k = Rears(f, .45, 0);
+            foreach (var u in f.Foes.Where(u => u != k)) u.X = k.X + 200;
+            k.Hp = 1;
+            Use(f, 2, 1);
+            for (int i = 0; i < 60 && k.Wrong <= 0; i++) Run(f, Tick);
+            Assert.IsTrue(k.Wrong > 0 && !k.Down, "its end is sure, its blow is still to come");
+            for (int i = 0; i < 6 && !k.Down; i++) { Use(f, 0, size); Run(f, .25); }
+            Assert.IsTrue(k.Down);
+            Assert.AreEqual(1, f.Blunders);
+        }
+
         [Test]
         public void TheTalentsOnABrokenRingStillWork()
         {

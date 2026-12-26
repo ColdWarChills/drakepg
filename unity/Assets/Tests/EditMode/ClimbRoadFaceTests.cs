@@ -371,6 +371,23 @@ namespace Drakepg.Tests
             Assert.AreEqual(.34, blow - from, .02);
         }
 
+        /// <summary>A hook or a rod has carried it off before its blow came down: it strikes whoever is near it then, not at the heap far away.</summary>
+        [Test]
+        public void CarriedOffItDoesNotStrikeAtTheOldHeap([Values(false, true)] bool somebody)
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 8), (RoadKits.Mossling, 1) });
+            var b = Put(f, Big(f), 200);
+            var small = Small(f);
+            for (int i = 0; i < small.Count; i++) Put(f, small[i], somebody && i > 5 ? 1000 : 240 + 12 * i);
+            Rears(f, b, 1);
+            Use(f, 1);
+            var told = Told(f, 1.6, () => { if (b.Fooled > 0 && !b.FoolStruck && b.X < Edge(f) + 700) b.X = Edge(f) + 900; });
+            Assert.AreEqual(1, told.Count(e => e.Cue == RoadCue.Fooled));
+            foreach (var e in told.Where(e => e.Cue == RoadCue.Slaps)) Assert.Greater(e.X, Edge(f) + 600);
+            Assert.AreEqual(somebody ? 1 : 0, told.Count(e => e.Cue == RoadCue.Slaps));
+            Assert.IsTrue(b.Fooled == 0 && !b.Down);
+        }
+
         [Test]
         public void TheChargingOneRunsBackThroughItsOwn([Values(RoadKits.Mossling, RoadKits.Boar, RoadKits.Lurker)] int big, [Values(false, true)] bool around, [Values(0, 1)] int arm)
         {

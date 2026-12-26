@@ -204,7 +204,7 @@ namespace Drakepg.Rules
                 Hurt(f, h.Might * IceHits[size - 1], h.Seat, size);
                 if (closes) Break(f, h.Seat, size);
                 // Whoever still draws back is a giant, and it was not enough for him. One whose blow has fallen already stands still like the others.
-                if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0) continue;
+                if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0 || LastBlow(f)) continue;
                 f.Doing = RoadAct.None;
                 f.Big = f.Rams = false;
                 f.Ice = f.IceOf = Math.Max(f.Ice, IceTime[size - 1] * (f.Of.Boss ? IceGiant : 1));

@@ -1213,6 +1213,7 @@ namespace Drakepg.Rules
             Slide(f, dt);
             if (Paddles(f, dt)) return;
             if (Beats(f, dt)) return;
+            if (LastBlow(f)) f.Ice = f.Nailed = 0;
             if (f.Air > 0) { f.Air = Math.Max(0, f.Air - dt); return; }
             if (f.Ice > 0) { f.Ice = Math.Max(0, f.Ice - dt); return; }
             if (f.Nailed > 0) { f.Nailed -= dt; return; }
@@ -1556,7 +1557,7 @@ namespace Drakepg.Rules
                 bool seed = s.Look == RoadLook.Seed, rain = s.Look == RoadLook.RainArrow, arrow = rain || s.Look == RoadLook.LongArrow, skill = arrow || s.Look == RoadLook.GreatArrow;
                 if (s.Look == RoadLook.Face && !Wearable(s.aim) && !Onward(s)) { Shots.RemoveAt(i--); continue; }
                 // (His box comes down behind the one who draws back, wherever that has got to.)
-                if (s.Look == RoadLook.Box && s.fools != null && s.fools == Closing) (s.X1, s.Z1) = Ground(s.fools.X + s.fools.Wide + BoxBehind, s.fools.Turn);
+                if (s.Look == RoadLook.Box && s.fools != null && s.fools == Closing) (s.X1, s.Z1) = Ground(BehindHim(s.fools, 0), s.fools.Turn);
                 if (s.aim?.Eaten is RoadUnit toad)
                 {
                     // Swallowed before it was there: it goes into the Toad.
@@ -1639,7 +1640,7 @@ namespace Drakepg.Rules
             Topple(f, by);
             if (f.Down) return;
             bool wrong = ripe && Turns(f, by), over = !lifting && Tips(f, by);
-            if (Heroes[by].Kind == Frost && Heroes[by].Fork == 1)
+            if (Heroes[by].Kind == Frost && Heroes[by].Fork == 1 && !LastBlow(f))
             {
                 f.deep = true;
                 f.Ice = f.IceOf = DeepTime * (f.Of.Boss ? IceGiant : 1);

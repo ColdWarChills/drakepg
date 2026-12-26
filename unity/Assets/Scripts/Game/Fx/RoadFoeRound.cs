@@ -72,6 +72,8 @@ namespace Drakepg
             var at = Ground(off);
             if (!Of.InRing) return at;
             double t = Of.Turn, gx = Of.Gx + System.Math.Cos(t) * off, gz = Of.Gz + System.Math.Sin(t) * off;
+            // (In a heap it is drawn where that is: at the deck's edge its own spot may lie in the water already. RoadFoeFace.cs.)
+            if (grip > .4f) (gx, gz) = (heapAt.Gx, heapAt.Gz);
             float was = wet, want = Of.Air > 0 || Of.Rolls > 0 && !Of.RunsBack ? 0 : RoadStage.Water(gx, gz);
             // Thrown out of the water or into it: in a few pictures, not from one to the next.
             wet = first || Mathf.Abs(want - wet) < .34f ? want : Mathf.MoveTowards(wet, want, dt * 10);

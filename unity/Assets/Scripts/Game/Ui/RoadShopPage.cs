@@ -279,10 +279,12 @@ namespace Drakepg
             RoadKit.Line(board, 20, 298, 352);
             RoadKit.Icon(board, "tree", 22, 316, 24);
             RoadKit.Say(board, 56, 317, "The tree brings new heroes", 18, RoadKit.Text);
-            RoadKit.Button(board, 20, 444, 352, 48, gains.Open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "To the tree", 22, "road-to-tree", tree);
-            if (gains.Open) { RoadKit.Say(board, 56, 348, "One can come now", 20, RoadKit.Green, true); return; }
-            // The same as on the tree's own page.
-            int ripe = RoadGains.Blossom(gains.Joined);
+            // (The hyena only once two others have joined.)
+            bool open = gains.Open && gains.Offered.Contains(kind);
+            RoadKit.Button(board, 20, 444, 352, 48, open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "To the tree", 22, "road-to-tree", tree);
+            if (open) { RoadKit.Say(board, 56, 348, "One can come now", 20, RoadKit.Green, true); return; }
+            // The same as on the tree's own page; for the hyena the first blossom that can bring him.
+            int ripe = RoadGains.Blossom(Mathf.Max(gains.Joined, RoadKits.Of(kind).After));
             new RoadKit.Meter(board, 56, 350, 316, 14, gains.Home / (float)ripe);
             var row = RoadKit.Row(board, 56, 374, 316, 24, Justify.FlexStart);
             row.Add(RoadKit.SignIn("tree", 20));

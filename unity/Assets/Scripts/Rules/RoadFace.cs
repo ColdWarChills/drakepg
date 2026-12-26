@@ -245,6 +245,13 @@ namespace Drakepg.Rules
         /// <summary>So many must be round a big one for three joined to go for it and not for the thickest crowd.</summary>
         const int BigFrom = 5;
 
+        /// <summary>Behind whoever draws back, so many seconds from now. (On the heroes' page not behind the right board.)</summary>
+        double BehindHim(RoadUnit f, double seconds)
+        {
+            double x = Lead(f, seconds) + f.Wide + BoxBehind;
+            return Yard ? Math.Min(x, Line + YardBox) : x;
+        }
+
         /// <summary>Where the box goes: behind a striker, else into the thickest crowd; with nobody there who would come, to the feet of the nearest big one.</summary>
         Mock Boxed(int size, List<RoadUnit> seen, List<RoadUnit> taken, List<RoadUnit> free, RoadUnit striker)
         {
@@ -254,7 +261,7 @@ namespace Drakepg.Rules
             if (striker != null)
             {
                 turn = striker.Turn;
-                (m.X, m.Z) = Ground(Lead(striker, BoxFly) + striker.Wide + BoxBehind, turn);
+                (m.X, m.Z) = Ground(BehindHim(striker, BoxFly), turn);
                 m.With = Company(free, striker, m.X, m.Z, turn, far, BoxMany[size - 1]);
             }
             else
@@ -275,6 +282,7 @@ namespace Drakepg.Rules
                 }
                 (m.X, m.Z) = Around ? Outside((m.X, m.Z), 60, turn) : (Math.Max(Line + 70, m.X), 0);
             }
+            if (Yard) m.X = Math.Min(m.X, Line + YardBox);
             m.Near = seen.FindAll(f => Heavy(f) && Wearable(f) && f != striker && !m.With.Contains(f) && Beside(f, m.X, m.Z, BoxNear));
             return m;
         }
@@ -718,10 +726,10 @@ namespace Drakepg.Rules
             if (f.foolSelf) Slaps(f);
             else
             {
-                // The first blow falls on the heap, the next ones on whoever of them is near then.
+                // The first blow falls on the heap, the next ones on whoever of them is near then. (So does the first one if a hook or a rod has carried it off from there.)
                 var on = f.foolOn;
                 f.foolOn = null;
-                if (on != null) Slaps(f, on.X, on.Z);
+                if (on != null && Beside(f, on.X, on.Z, FoolSeeks)) Slaps(f, on.X, on.Z);
                 else if (Victim(f) is RoadUnit o) Slaps(f, o.Gx, o.Gz);
                 else { f.foolLeft = 0; f.Fooled = Math.Min(f.Fooled, FoolTail); }
             }
