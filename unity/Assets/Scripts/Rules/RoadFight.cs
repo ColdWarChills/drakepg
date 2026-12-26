@@ -8,7 +8,7 @@ namespace Drakepg.Rules
     {
         /// <summary>Who strikes by himself, now (X: where it lands; a shooter's shot is in Shots).</summary>
         Blow,
-        /// <summary>Who does his skill of Size, in the moment of the press.</summary>
+        /// <summary>Who does his skill of Size, in the moment of the press. By: it comes once more by itself, nobody has pressed (else -1).</summary>
         Act,
         /// <summary>Who lost Amount at X. By: the hero's number in the team, -1 a monster. Size: 0 his own blow, 1 to 4 a skill; on a
         /// hero 1: a heavy blow.</summary>

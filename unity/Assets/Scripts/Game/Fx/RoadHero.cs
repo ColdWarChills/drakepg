@@ -277,14 +277,14 @@ namespace Drakepg
             return put;
         }
 
-        public void Skill(int size)
+        public void Skill(int size, bool again = false)
         {
             // His own round block (4) is as big as three.
             size = Mathf.Min(size, 3);
             // He swells at once, in the picture of the press, whatever his own movement does then.
             pop.Speed += body != null ? 9 + 2.5f * size : .9f + .5f * size;
             Band(size == 3 ? 7 : size == 2 ? 5 : 3.6f, .30f + .08f * size + BandOut, Of.Kind);
-            last = Stays;
+            if (!again) last = Stays;
             PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Of(Of.Kind), .55f + .25f * size, 190 + 70 * size, .45f, 110);
         }
 

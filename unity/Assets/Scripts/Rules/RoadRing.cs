@@ -79,13 +79,32 @@ namespace Drakepg.Rules
                 case Ram: return own ? (RoadSwath.Through, all, RamLane[n]) : Other(h, size) ? (RoadSwath.Lane, Hold + Math.Min(Sight, Math.Max(HookFar[n], off + HookOn)), HookLane[n])
                     : (RoadSwath.Lane, Hold + h.outHits - Own(h), RamLane[n]);
                 case Fire: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
-                case Bow: return own ? (RoadSwath.None, 0, 0) : h.Arm == 1 ? (RoadSwath.Lane, all, BoltLane) : h.Pick == 2 ? (RoadSwath.All, all, 0) : (RoadSwath.Arc, all, ArrowArc);
+                case Bow: return own ? (RoadSwath.None, 0, 0) : h.Arm == 1 ? (RoadSwath.Lane, BoltEnds(h), BoltLane) : h.Pick == 2 ? (RoadSwath.All, RainEnds(h), 0) : (RoadSwath.Arc, all, ArrowArc);
                 default: return (RoadSwath.None, 0, 0);
             }
         }
 
-        /// <summary>So far round the place where it comes down a thrown thing reaches, px: Fire's ball burns them, the hyena's face and his box call them. 0: only the one it hits.</summary>
-        public static double Covers(RoadLook look, int size) => size < 1 || size >= Round ? 0 : look == RoadLook.FireBall ? BallWide[size - 1] : look == RoadLook.Box ? BoxFar[size - 1] : look == RoadLook.Face ? FaceFar[size - 1] : 0;
+        /// <summary>So far round the place where it comes down a thrown thing burns them all, px: Fire's ball. 0: only the one it hits. (Whom the hyena's face or his box calls lights up himself.)</summary>
+        public static double Covers(RoadLook look, int size) => look == RoadLook.FireBall && size >= 1 && size < Round ? BallWide[size - 1] : 0;
+
+        /// <summary>Ranger's rain goes to the nearest ones first: as far off as the last who gets an arrow. (The first may be for the one whose ring closes.)</summary>
+        double RainEnds(RoadUnit h)
+        {
+            double far = 0;
+            foreach (var s in Shots) if (s.By == h.Seat && s.Look == RoadLook.RainArrow && s.aim != null && s.aim != Closing) far = Math.Max(far, s.aim.X - Start + s.aim.Wide);
+            return far;
+        }
+
+        /// <summary>His bolt gets as far as the last one it goes through.</summary>
+        double BoltEnds(RoadUnit h)
+        {
+            var s = Shots.FindLast(o => o.By == h.Seat && o.Look == RoadLook.Bolt);
+            if (s == null || s.left < 1) return 0;
+            var line = Foes.FindAll(f => !f.Down && !f.doomed && f.Rolls <= 0 && !s.hit.Contains(f.Id) && Along(f, s.Turn, BoltLane));
+            if (line.Count < s.left) return Hold + Sight;
+            line.Sort((a, b) => a.X.CompareTo(b.X));
+            return line[s.left - 1].X - Start + line[s.left - 1].Wide;
+        }
 
         /// <summary>So far before the three his wall throws them back, px.</summary>
         public static double Shoves(int size) => ShoveFar[Math.Min(size, Round) - 1];

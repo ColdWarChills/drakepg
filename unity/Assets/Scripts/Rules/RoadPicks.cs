@@ -107,7 +107,7 @@ namespace Drakepg.Rules
                 Begin(h, RoadAct.Skill, 0, size >= 3 ? .46 : .32);
                 h.Struck = true;
                 h.Size = size;
-                Events.Add(new RoadEvent(RoadCue.Act, h.Id, h.X + h.Wide, size, Off));
+                Events.Add(new RoadEvent(RoadCue.Act, h.Id, h.X + h.Wide, size, Off, h.Seat));
                 if (h.Kind == Bow) Bolt(h, size);
                 else if (h.Kind == Ram) { if (Other(h, size)) UseOther(h, size); else Charge(h, size, 0); }
                 else if (h.Arm == 1 && h.Pick == 1) Kindle(h, size, TwinFlames);

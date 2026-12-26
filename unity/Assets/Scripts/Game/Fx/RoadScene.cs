@@ -22,6 +22,8 @@ namespace Drakepg
         public readonly List<RoadFoe> Foes = new List<RoadFoe>();
         /// <summary>Whom the block under the pointer will hit, by their ids.</summary>
         public readonly HashSet<int> Aimed = new HashSet<int>();
+        /// <summary>Whose block that is, his seat.</summary>
+        public int AimedBy = -1;
         /// <summary>Everything that happens, right before it is drawn: the hero or the monster it happened to.</summary>
         public Action<RoadEvent, RoadHero, RoadFoe> Told;
         public RoadNumbers Numbers { get; private set; }
@@ -153,7 +155,7 @@ namespace Drakepg
             {
                 h.Fine = 1 / Stage.Zoom;
                 h.Step(dt, h.Of.Seat == seat);
-                if (h.Of.Seat == seat) aims = h.Of.Kind;
+                if (h.Of.Seat == AimedBy) aims = h.Of.Kind;
             }
             Profiler.EndSample();
             Profiler.BeginSample("road stage");
@@ -214,9 +216,11 @@ namespace Drakepg
             Numbers.Faces = right > left ? Rect.MinMaxRect(left, top, right, foot) : default;
             Numbers.Heads = top + Bars;
             heads = right > left ? Rect.MinMaxRect(left, top + Bars - 22, right, chin) : default;
+            // (On the heroes' page all seven are in it, and one stands there.)
             double blow = 0;
-            foreach (var u in Fight.Heroes) blow += u.Might;
-            if (Fight.Heroes.Count > 0) Numbers.Blow = blow / Fight.Heroes.Count;
+            int many = 0;
+            foreach (var u in Fight.Heroes) if (!Fight.Yard || !u.Down) { blow += u.Might; many++; }
+            if (many > 0) Numbers.Blow = blow / many;
         }
 
         /// <summary>His joined blocks make all three stronger: they light up in his colour, and a word says what it is.</summary>
@@ -286,9 +290,11 @@ namespace Drakepg
                 case RoadCue.Blow: if (hero != null) Fx.Blow(hero, Fight.Around ? Stands(FoeOf((int)e.Amount)) : Near((float)e.X)); else if (foe != null) Fx.Claw(foe, (float)e.X); break;
                 case RoadCue.Act:
                     if (hero == null) break;
-                    foreach (var h in Heroes) if (h != hero) h.Yields();
-                    hero.Skill(e.Size);
-                    Numbers?.Pressed(hero.Of.Kind);
+                    // (What comes once more by itself takes the light from nobody.)
+                    bool again = e.By >= 0;
+                    if (!again) foreach (var h in Heroes) if (h != hero) h.Yields();
+                    hero.Skill(e.Size, again);
+                    Numbers?.Pressed(hero.Of.Kind, again);
                     Fx.Act(hero, e.Size, (float)e.Amount);
                     break;
                 case RoadCue.Hurt:

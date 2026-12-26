@@ -303,6 +303,58 @@ namespace Drakepg.Tests
                 }
         }
 
+        /// <summary>The line the deck shows at the press (RoadFight.Swath, drawn by RoadFxRound.Sweeps) tells the truth: whoever stands well within it is struck, and whoever is
+        /// struck stands within it in that moment. (Ranger's arrows go to some of those in his arc: only the second holds there.)</summary>
+        [Test]
+        public void WhoeverStandsInTheLineTheDeckShowsIsStruck([Values(1, 2, 3, RoadFight.Round)] int size)
+        {
+            int lines = 0;
+            foreach (var (kind, arm, pick) in new[] { (Stone, 0, 0), (Stone, 1, 0), (Stone, 2, 0), (Thorn, 0, 0), (Thorn, 1, 0), (Frost, 0, 0), (Frost, 1, 0), (Ram, 0, 0), (Ram, 1, 0), (Fire, 0, 0), (Bow, 0, 0), (Bow, 0, 2), (Bow, 1, 0) })
+                foreach (double from in Rounds)
+                {
+                    var f = Amid(Three(kind), arm, pick, RoadKits.Bandit, Ring(9, 230, from).Concat(Ring(11, 380, from + .2)).Concat(Ring(13, 560, from + .3)).Concat(Ring(7, 690, from + .1)).ToArray());
+                    var h = Who(f, kind);
+                    int id = Lay(f, kind, size);
+                    f.Events.Clear();
+                    Assert.AreEqual(size, f.Play(id));
+                    var act = f.Events.Find(e => e.Cue == RoadCue.Act && e.Who == h.Id);
+                    var (how, far, wide) = f.Swath(h, size, act.Amount);
+                    if (how == RoadSwath.None) continue;
+                    lines++;
+                    // (Ram's herd runs from left to right, whichever way he looks.)
+                    double turn = how == RoadSwath.Through ? 0 : h.Turn;
+                    var stood = f.Foes.ToDictionary(m => m.Id, m => (m.Turn, off: m.X - Start, m.Wide));
+                    string shown = $"mask {kind}, weapon {arm}, talent {pick}, joined {size}: {how} to {far:0}, wide {wide:0.0}; one at ";
+                    var hit = new HashSet<int>();
+                    void Hit(RoadUnit m)
+                    {
+                        if (!hit.Add(m.Id)) return;
+                        // (Struck when its edge is touched, and flung on a little before it is asked here.)
+                        double d = RoadFight.Turned(m.Turn - turn), off = m.X - Start;
+                        bool within = off - m.Wide <= far + 20 && (how == RoadSwath.All || (how == RoadSwath.Arc ? Math.Abs(d) <= wide + .1
+                            : (how == RoadSwath.Through || Math.Abs(d) < Math.PI / 2) && Math.Abs(Math.Sin(d)) * off <= wide + m.Wide * .6 + 15));
+                        Assert.IsTrue(within, shown + $"{off:0}, {d:0.00} is struck");
+                    }
+                    void See()
+                    {
+                        foreach (var e in f.Events) if (e.Cue == RoadCue.Hurt && e.By == h.Seat && e.Size > 0) Hit(f.Unit(e.Who));
+                        if (kind == Stone) foreach (var m in f.Foes) if (m.Air > 0) Hit(m);
+                        f.Events.Clear();
+                    }
+                    See();
+                    Run(f, kind == Stone ? 0 : size == RoadFight.Round ? 1.3 : .8, See);
+                    if (how == RoadSwath.Arc) continue;
+                    foreach (var one in stood)
+                    {
+                        var (side, off, own) = one.Value;
+                        double d = RoadFight.Turned(side - turn);
+                        bool within = how == RoadSwath.All || (how == RoadSwath.Through || Math.Abs(d) < Math.PI / 2) && Math.Abs(Math.Sin(d)) * off < wide - own;
+                        if (within && off + own < far - 20) Assert.IsTrue(hit.Contains(one.Key), shown + $"{off:0}, {d:0.00} is not struck");
+                    }
+                }
+            Assert.Greater(lines, 20);
+        }
+
         [Test]
         public void HisBallNeverLandsOnTheThree([Values(1, 2, 3)] int size, [Values(0, 1, 2)] int pick)
         {

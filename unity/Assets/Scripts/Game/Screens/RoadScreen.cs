@@ -214,6 +214,7 @@ namespace Drakepg
             {
                 aimAge = 0;
                 aimFor = Row.Hovered;
+                scene.AimedBy = seat;
                 scene.Aimed.Clear();
                 if (aimFor != 0) foreach (int id in Fight.Aim(aimFor)) scene.Aimed.Add(id);
             }

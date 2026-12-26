@@ -97,8 +97,9 @@ namespace Drakepg
         public void Struck(double amount, int size, int by)
         {
             float hard = Mathf.Clamp01((float)(amount / Of.MaxHp) * 2.2f);
-            // Once for each press: a block that hits it again and again would paint it over for good. (The raccoons in their coat a little: it is their fall that is to be seen.)
-            if (size > 0 && by >= 0 && (sinceDyed > .3f || by != dyedBy))
+            // Not at every hit: a block that hits it again and again would paint it over for good, and two at once would make it flicker. (The raccoons in their coat a little:
+            // it is their fall that is to be seen.)
+            if (size > 0 && by >= 0 && sinceDyed > (by == dyedBy ? .3f : .15f))
             {
                 dyed = DyeStays + DyeGoes;
                 dyedBy = by;
@@ -115,7 +116,7 @@ namespace Drakepg
 
         const float DyeStays = .07f, DyeGoes = .13f;
         /// <summary>How long that colour still shows; since when; whose it is. How much of any is on it now, told to the drawing only while there is some.</summary>
-        float dyed, sinceDyed = 9;
+        float dyed, sinceDyed = 9, called;
         int dyedBy = -1;
         bool hued;
         static readonly int HueId = Shader.PropertyToID("_CardHue");
@@ -144,13 +145,16 @@ namespace Drakepg
             Hue(Color.white, 0);
         }
 
-        /// <summary>Hit just now it is in that hero's colour; whom the block under the pointer will hit beats softly in the colour of his.</summary>
+        /// <summary>Hit just now it is in that hero's colour; whoever runs to the hyena's face or box is in his, so that one sees whom he has called; whom the block under the
+        /// pointer will hit beats softly in the colour of his.</summary>
         void StepHue(float dt)
         {
             sinceDyed += dt;
             dyed = Mathf.Max(0, dyed - dt);
+            called = Mathf.MoveTowards(called, Runs ? 1 : 0, dt * 8);
             float much = Mathf.Clamp01(dyed / DyeGoes) * Dyes;
             if (much > 0) Hue(RoadHue.Of(dyedBy), much);
+            else if (called > 0) Hue(RoadHue.Of(RoadFight.Hyena), called * (small ? .55f : .36f));
             else Hue(RoadHue.Of(LitBy), lit * (.27f + .15f * Mathf.Sin(Time.unscaledTime * 9)) * (small ? 1 : .8f));
         }
 

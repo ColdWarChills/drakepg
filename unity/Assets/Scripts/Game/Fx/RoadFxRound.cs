@@ -41,7 +41,7 @@ namespace Drakepg
         void Sweeps(RoadHero h, int size, double off)
         {
             var (how, far, wide) = fight.Swath(h.Of, size, off);
-            if (how == RoadSwath.None) return;
+            if (how == RoadSwath.None || far <= RoadFight.Hold) return;
             const float rim = (float)RoadFight.Rim, from = (float)RoadFight.Hold - 24;
             float to = Mathf.Min((float)far, rim), life = .42f + .05f * Mathf.Min(size, 3);
             var at = Heart;

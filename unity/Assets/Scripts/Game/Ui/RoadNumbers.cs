@@ -119,9 +119,10 @@ namespace Drakepg
         // Which press of his it is by now, by the mask's number.
         readonly int[] presses = new int[16];
         /// <summary>A block of his was pressed: what it does is a number of its own, and what was before it goes sooner.</summary>
-        public void Pressed(int kind)
+        public void Pressed(int kind, bool again)
         {
             if (kind >= 0 && kind < presses.Length) presses[kind]++;
+            if (again) return;
             foreach (var n in all) if (n.Live && n.Size > 0 && n.Kind >= 0) n.Life = Mathf.Min(n.Life, n.Age + Older);
         }
         const float Older = .5f;
@@ -527,7 +528,9 @@ namespace Drakepg
                     if (!Covers(along, n.Box)) n.At = along;
                 }
                 // On the road the three walk on: over their heads it would be taken for one of theirs, so it goes along before them.
-                if (Middle == float.MinValue && Faces.width > 0 && Theirs(n)) n.At.x = Mathf.Max(n.At.x, Faces.xMax + n.Box.x * .5f);
+                // (Not with one who stands somewhere else all of a sudden: the next one on the heroes' page.)
+                float under = Faces.xMax + n.Box.x * .5f - n.At.x;
+                if (Middle == float.MinValue && Faces.width > 0 && under > 0 && under < 200 && Theirs(n)) n.At.x += Mathf.Min(under, 900 * dt);
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
                 n.Now.y -= n.Way;

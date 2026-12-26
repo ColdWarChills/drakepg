@@ -222,7 +222,6 @@ namespace Drakepg
             var at = f.FacePlace;
             float wide = f.FaceWide(size);
             int big = Mathf.Min(size, 3);
-            Sweeps(Hyena, f.Feet, RoadFight.Covers(RoadLook.Face, size));
             Raise(PaperShape.Pow, at.x, at.y, wide * .95f, PasteInk, .17f, Over - 12, 9, Random.Range(0, 40f), more: new Vector4(.45f, .42f), up: .03f, down: 0);
             Shed(at.x, at.y, 1 + big, 200, 380, PasteBits, Form.Lump, .8f, Mathf.Max(0, f.Feet.y - at.y - 50));
             Sfx.Once("slap", (f.Of.Of.Boss ? .8f : 1.18f - .1f * big) * Random.Range(.97f, 1.03f), .03f);
@@ -515,8 +514,6 @@ namespace Drakepg
             if (Drawn("road_box") is Sprite art) b.Case = Put(art, b.Order);
             boxes[id] = b;
             Shows(b, 0);
-            // From so far off he calls them.
-            Sweeps(Hyena, b.Foot, RoadFight.Covers(RoadLook.Box, size), .6f);
             Dust(b.Foot.x + 60 * b.Big, b.Foot.y + 4, 3 + size);
             Dust(b.Foot.x - 90 * b.Big, b.Foot.y + 4, 2 + size);
             PaperLight.Press(b.Foot, -1.6f, 120, .4f);

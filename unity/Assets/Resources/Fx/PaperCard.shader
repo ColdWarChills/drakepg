@@ -95,8 +95,8 @@ Shader "Drakepg/PaperCard"
                     a *= saturate(.5 + deep / fine);
                 }
                 float3 col = lerp(ink, PaperLit(ink, i.at, _CardAt.xy, n, _CardIn.z, _CardIn.w), _CardIn.x);
-                col = col * (1 - _CardIn.y) + glow;
                 [branch] if (_CardHue.w > 0) col = lerp(col, _CardHue.rgb * smoothstep(.09, .27, dot(tex.rgb, float3(.30, .59, .11))), _CardHue.w);
+                col = col * (1 - _CardIn.y) + glow;
                 a *= i.color.a;
                 return fixed4(saturate(PaperShoulder(col)) * a, a);
             }

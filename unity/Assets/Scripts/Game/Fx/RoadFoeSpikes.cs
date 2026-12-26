@@ -41,7 +41,8 @@ namespace Drakepg
             o.place = o.Of.Stuck % Places.Length;
             o.hop = 0;
             o.jolt = 1;
-            o.White(false);
+            o.Bared();
+            o.dyed = 0;
             o.Tint(Color.white);
             o.Inside = true;
             (stuck ??= new List<RoadFoe>(Places.Length)).Add(o);
