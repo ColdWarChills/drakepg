@@ -231,8 +231,10 @@ namespace Drakepg
             if (kind == Frost) return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(6, .4f), Come(4, 1.6f) };
             if (kind == Fire) return one ? new[] { Do(1), Come(3, 1.2f) } : arm == 1 ? new[] { Do(3), Come(6, .2f) } : new[] { Do(3) };
             if (kind == Thorn) return one ? new[] { Low(), Do(2, .5f) } : new[] { Do(2), Come(6, .4f), Come(4, 2f) };
-            // The big one draws back and is fooled well before its ring is gold; more come for the three blows. And there is one big one among those who beat.
-            if (kind == Hyena) return one ? new[] { Ring(), Do(1, .4f), Come(6, .9f) } : new[] { Do(2), Come(6, .5f) };
+            // The big one draws back and is fooled well before its ring is gold. Its first blow takes all who stand there: the next come in time for the
+            // second, beside the right board, and for the third. And with the other card there is one big one among those who beat.
+            if (kind == Hyena && one) return arm == 1 ? new[] { Ring(), Come(5, .05f), Do(1, .5f), Come(3, .95f) } : new[] { Ring(), Come(5, .02f), Do(1, .4f), Come(5, .72f) };
+            if (kind == Hyena) return new[] { Do(2), Come(6, .5f) };
             return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(5, .5f) };
         }
 
@@ -256,8 +258,8 @@ namespace Drakepg
             // The seed bag heals nobody: its flowers need some to shoot at as long as they stand, and with the second card they burst as they wither.
             if (kind == Thorn && arm == 1 && (card > 0 || block < RoadFight.Round)) return new[] { Do(card == 0 ? block : 2), Come(5, .6f), Come(5, (float)RoadFight.FlowerTime - (card == 2 ? .8f : 1.6f)) };
             if (kind == Thorn) return card == 0 ? new[] { Hurts(block), Do(block, .15f) } : one ? new[] { Do(2), Come(6, .5f) } : new[] { Do(2) };
-            // Three joined take the big one, less a small one: the others who stand there beat it up. Where his face jumps on to, or his box, new ones have to come by then.
-            if (kind == Hyena) return card == 0 ? new[] { Do(block) } : one ? new[] { Do(1) } : new[] { Do(2), Come(8, arm == 1 ? .5f : .05f) };
+            // Three joined take the big one, less a small one: the others who stand there beat it up. Where his face jumps on to, or his box, new ones have to stand by then, not behind the right board.
+            if (kind == Hyena) return card == 0 ? new[] { Do(block) } : one ? new[] { Do(1) } : arm == 1 ? new[] { Do(2), Come(8, .58f) } : new[] { Come(8, 0), Do(2, .35f) };
             // The crossbow has its five in somebody with the second one; an arrow of the bow stops the big one's blow.
             if (one && arm == 1) return new[] { Do(3), Do(3, .5f) };
             return card == 0 && arm == 0 && block < RoadFight.Round ? new[] { Ring(), Do(block, .75f) } : new[] { Do(card == 0 ? block : 3) };
