@@ -2,8 +2,8 @@
 """The row's blocks: small inlaid tiles (since 2026-12-25, evening, his "still very mobiley, maybe slightly too childish"; before that the same
 blocks had rays, bright fields and round corners). A thin ink frame with cut corners, in it a thin edge in the mask's darker colour with a lit line
 along its top, then a calm flat field of two tones with one hard slanting edge, and on it the mask's inked face with a hard shadow: the face is the
-brightest thing on its tile. Drawn here line by line, nothing generated. The six heroes' faces are the heads of their sheets (climb_flat.py makes those
-first), the other four are taken from climb_mask_*.
+brightest thing on its tile. Drawn here line by line, nothing generated. The seven heroes' faces are the heads of their sheets (climb_flat.py makes those
+first; the hyena's is climb_hyena.py's), the other four are taken from climb_mask_*.
 
 Two or three of a mask side by side are one long block: one frame, and one field with one slant across the whole. Every picture is cut out
 of that long block, so there is no seam: ui_block_<mask> alone, _l2 and _r2 the two halves of two, _l, _m and _r the three of three. Two have a fine
@@ -47,20 +47,22 @@ FILL = {
     "shell": ("124639", "2c7a69", "86c9b4"),
     "ram": ("472a1b", "8a5e2f", "dcba7c"),
     "fang": ("22364f", "476c90", "a9c4dc"),
+    "hyena": ("3e1a52", "753790", "d8a0ea"),
 }
 BRONZE = ("7a5024", "b27f3e", "e6b552")     # in the shade, as it is, lit
 CUT = 6.4       # px cut off each corner; the game's own mesh cuts 5.7 (PaperPiece.Lit)
 # Which piece of how many joined ones a picture shows.
 ENDS = {"": (0, 1), "_l2": (0, 2), "_r2": (1, 2), "_l": (0, 3), "_m": (1, 3), "_r": (2, 3)}
 BARE = ("", "_l", "_m", "_r")
+ALONE = ("hyena",)      # no mask of the older climb: he is never worn as one with another
 
 
 def rgb(c):
     return np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
 
 
-# Horns and a hood touch the frame: these two a little smaller.
-LESS = {"ram": .92, "ranger": .92}
+# Horns, a hood and a mane touch the frame: these a little smaller.
+LESS = {"ram": .92, "ranger": .92, "hyena": .95}
 
 
 @lru_cache(None)
@@ -77,7 +79,11 @@ def face(name):
         k = im.height / 380
         im = inky(im, 6 * k, 5.5 * k, 19 * k, lit=8 * k)
     im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
-    return rim(im, 2.9 * max(im.height / 88, im.width / 86))
+    im = rim(im, 2.9 * max(im.height / 88, im.width / 86))
+    if name == "hyena":
+        from climb_kit import whole
+        im = whole(im)
+    return im
 
 
 def stripped(im):
@@ -227,7 +233,7 @@ def disc(name):
 def make(name, to=ART):
     keys = []
     for end in ENDS:
-        for bare in ("", "_bare") if end in BARE else ("",):
+        for bare in ("", "_bare") if end in BARE and name not in ALONE else ("",):
             keys.append(f"ui_block_{name}{bare}{end}")
             block(name, end, bare != "").save(to / f"{keys[-1]}@2x.webp", lossless=True, quality=80, method=6)
     keys.append(f"ui_block_{name}_round")

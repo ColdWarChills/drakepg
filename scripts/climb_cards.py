@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The small illustrations for the road's cards and pages (2026-12-25): twenty-four talents, ten deeds of a weapon or a hero, eleven heads
+"""The small illustrations for the road's cards and pages (2026-12-25): twenty-eight talents, twelve deeds of a weapon or a hero, eleven heads
 of monsters, the shop's table and the map. Drawn here as SVG round our own inked pictures (scripts/climb_cards_ink), shot by Edge.
 
   python scripts/climb_cards.py                     all of them, six at a time
   python scripts/climb_cards.py ui_talent_ram_1 ... only these (the start of a name is enough)
   python scripts/climb_cards.py take                fetch the monsters and the blocks again from src/assets/art, after climb_foes.py and climb_paperblocks.py
   python scripts/climb_cards.py take <folder>       or whatever lies in a folder of hero_*.png, foe_*.png, block_*.png
+  python scripts/climb_cards.py take hyena          the hyena, his poster, his box and the reared Boar, after climb_hyena.py and its sheets
   (to try something: CARDS_INK = another folder of inked pictures, CARDS_OUT = where the pictures go)
 
 A picture is a flat field in the hero's calm colour, one pool of light with a hard edge behind who matters, a floor with a little of its place, big
@@ -38,7 +39,8 @@ CREAM = '#ead8ae'       # every arrow, sign and line of speed
 Z = 4       # drawn at four times, kept at two
 # a hero's ground: the pool of light, the field, the floor
 GROUND = {'stone': ('#6f6b80', '#45414f', '#2c2936'), 'ram': ('#9c7142', '#5d3d28', '#38241d'), 'frost': ('#4f8fb8', '#28557a', '#1a3550'),
-          'fire': ('#9c3a2a', '#5a2026', '#35151d'), 'thorn': ('#4f7a42', '#28493a', '#183028'), 'ranger': ('#3f6fb0', '#233f70', '#16284a')}
+          'fire': ('#9c3a2a', '#5a2026', '#35151d'), 'thorn': ('#4f7a42', '#28493a', '#183028'), 'ranger': ('#3f6fb0', '#233f70', '#16284a'),
+          'hyena': ('#8a4474', '#4e2648', '#2f1730')}
 SIGN = (CREAM, '#b39a6c', '#f8ecca')      # the same cream as a solid thing
 HOT = ('#cc5228', '#e9a63c', '#f8e6a8')   # a bang, from outside in
 HIT = ('#d99a3c', '#f6e9c6')              # and a blow
@@ -233,7 +235,19 @@ def behind_ranger(p, r, y, c):
         X += r.uniform(36, 72)
 
 
-BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger}
+def behind_hyena(p, r, y, c):
+    """An old hoarding, his papers in rags on it."""
+    q, X = p.h / 196, -r.uniform(4, 30)
+    while X < p.w:
+        b, t, a = r.uniform(62, 92), r.uniform(70, 98) * q, r.uniform(-5, 5)
+        for u in (.16, .8): p.path(f'M{X + b * u:.1f} {y}V{y - t * .5:.1f}h7V{y}Z', c)
+        p.path(poly([(X, y - t + a), (X + b * .5, y - t - 2), (X + b, y - t - a), (X + b + 1, y - t * .36), (X + b * .72, y - t * .33), (X + b * .62, y - t * .4), (X - 1, y - t * .34)]), c)
+        for u in (.2, .62):     # a corner of a sheet that stands off over the edge
+            p.path(poly([(X + b * u, y - t + 4), (X + b * u + 5, y - t - r.uniform(7, 13)), (X + b * u + r.uniform(14, 20), y - t + 3)]), c)
+        X += b + r.uniform(16, 46)
+
+
+BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger, 'hyena': behind_hyena}
 
 
 # what lies on the floor: p, chance, where it begins, a lit tone, a dark tone
@@ -300,7 +314,15 @@ def lying_ranger(p, r, floor, lit, dark):
     pebbles(p, r, floor, lit, dark, 2)
 
 
-LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger}
+def lying_hyena(p, r, floor, lit, dark):
+    # rags of paper
+    for i in range(4):
+        X, Y, s = p.w * (i + r.uniform(.15, .85)) / 4, r.uniform(floor + 14, p.h - 6), r.uniform(5, 9)
+        p.path(poly([(X - s, Y), (X - s * .3, Y - s * .5), (X + s, Y - s * .35), (X + s * .6, Y + s * .05), (X + s * .8, Y + s * .3), (X - s * .5, Y + s * .3)]), lit, 1.2)
+    crack(p, r, p.w * r.uniform(.2, .6), p.h - 10, 46, dark)
+
+
+LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger, 'hyena': lying_hyena}
 
 
 def foot(p, x, y, w): p.oval(x, y, w / 2, w * .075 + 1, '#170d20', op=.62)
@@ -1092,7 +1114,77 @@ def ranger_4(p):
         shaft(p, x + X, y + Y, 108, 74, True, z=1.7)
 
 
-# ---------------------------------------------------------------- the ten deeds, 352 x 214
+def poster(p, x, y, w, rot=0, flip=False):
+    """His silly face on a sheet of paper, its middle at x, y. It looks right, `flip`: left."""
+    f, W, H = picture('hyena_face' + ('_left' if flip else ''), w, .0145 * w)
+    p.raw(f'<image href="{f.as_uri()}" x="{x - W / 2:.2f}" y="{y - H / 2:.2f}" width="{W:.2f}" height="{H:.2f}" transform="rotate({rot} {x} {y})"/>')
+
+
+def hyena_1(p):
+    ground(p, 'hyena', .2, .5)
+    block(p, 'hyena_1', 58, 98, 124, -4)
+    for y in (52, 144): arrow(p, [(112, 98 + (y - 98) * .45), (140, y + 1), (180, y)], 3, 6.5, 19)
+    foot(p, 236, 187, 84)
+    # whoever wears it, and who turns on him
+    tadpole(p, 240, 90, 72, 4, 'hurt', False)
+    sprout(p, 238, 187, 82, -4, 'hurt', False)
+    poster(p, 226, 54, 54, -6, True)
+    poster(p, 230, 146, 58, 5, True)
+    hit(p, 274, 40, 15)
+    hit(p, 274, 142, 15)
+    sprout(p, 294, 50, 44, -30, 'angry', False)
+    tadpole(p, 298, 170, 40, 24, 'angry', False, short=True)
+
+
+def hyena_2(p):
+    ground(p, 'hyena', .74, .48)
+    # here it is over: the one with the face lies under it, those who beat him lie about
+    foot(p, 72, 183, 150)
+    tadpole(p, 118, 176, 40, 8, 'hurt', False)
+    sprout(p, 28, 178, 44, -24, 'hurt', False)
+    sprout(p, 78, 187, 74, -22, 'hurt', False)
+    poster(p, 64, 146, 74, -24, True)
+    stars(p, 62, 98, 40, 4)
+    arrow(p, [(94, 84), (120, 36), (172, 20), (214, 54)], 2.5, 7.5, 23)
+    # and there it begins again, a size smaller
+    foot(p, 238, 186, 84)
+    sprout(p, 238, 187, 84, 0, 'hurt', False)
+    poster(p, 230, 140, 58, 6, True)
+    hit(p, 196, 156, 15)
+    hit(p, 272, 112, 15)
+    tadpole(p, 172, 188, 46, -10, 'angry', False, flip=True, short=True)
+    sprout(p, 290, 116, 46, -26, 'angry', False)
+
+
+def hyena_3(p):
+    ground(p, 'hyena', .5, .5)
+    # he turns his back on the hero, and his knife goes three times among his own
+    foot(p, 270, 187, 76)
+    sprout(p, 272, 62, 52, 26, 'hurt', False)
+    tadpole(p, 278, 122, 48, 14, 'hurt', False, short=True)
+    sprout(p, 270, 188, 60, 8, 'hurt', False)
+    poster(p, 268, 160, 46, 8, True)
+    for x, y, q in ((236, 48, 22), (244, 98, 22), (230, 146, 20)): burst(p, x, y, q, 9, HOT)
+    fig(p, 'foe_sunken_revenant', 134, 186, 122, 4, oval=110)
+    fig(p, 'hero_hyena_laugh', 40, 190, 80)
+    arrow(p, [(62, 74), (84, 34), (132, 16), (186, 36)], 2.5, 7, 21)
+
+
+def hyena_4(p):
+    ground(p, 'hyena', .5, .5)
+    foot(p, 152, 187, 90)
+    fig(p, 'foe_mossling', 50, 186, 128, 9)
+    fig(p, 'foe_thornback_boar', 278, 188, 126, 7, True, wide=2.9)
+    sprout(p, 152, 189, 92, -4, 'hurt', False)
+    poster(p, 146, 138, 68, -4, True)
+    hit(p, 105, 124, 21)
+    hit(p, 196, 142, 23)
+    hit(p, 142, 90, 16)
+    sprout(p, 124, 78, 44, 20, 'angry', False, flip=True)
+    tadpole(p, 176, 66, 40, -22, 'angry', False, short=True)
+
+
+# ---------------------------------------------------------------- the twelve deeds, 352 x 214
 def thunder(p):
     ground(p, 'stone', .5, .4)
     fig(p, 'hero_stone_thunder', 60, 204, 158)
@@ -1230,6 +1322,34 @@ def thorn_heal(p):
     for x, y, s in ((28, 44, 13), (112, 44, 10), (262, 30, 11), (326, 46, 14), (120, 150, 9), (246, 146, 10)): plus(p, x, y, s, SIGN)
 
 
+def pasted(p):
+    """He has pasted his face on a big one, and its own are on it."""
+    ground(p, 'hyena', .7, .48)
+    foot(p, 246, 202, 150)
+    fig(p, 'hero_hyena', 60, 206, 160)
+    fig(p, 'foe_boar_reared', 244, 206, 152, oval=False)
+    poster(p, 246, 116, 70, 20, True)
+    hit(p, 212, 62, 17)
+    hit(p, 304, 104, 17)
+    sprout(p, 226, 52, 48, -14, 'angry', False)
+    tadpole(p, 324, 98, 46, -30, 'angry', False, short=True)
+    sprout(p, 322, 204, 50, 0, 'angry')
+
+
+def boxed(p):
+    """The box has sprung: his head on its spring, and all who fell for it fly."""
+    ground(p, 'hyena', .7, .5)
+    fig(p, 'hero_hyena_box', 58, 206, 158)
+    foot(p, 238, 205, 130)
+    fig(p, 'box_open', 240, 208, 88, oval=False)
+    fig(p, 'box_spring', 238, 158, 88, 3, oval=False, sx=1.25, wide=2.2)
+    fig(p, 'box_head', 246, 100, 84, 5, oval=False)
+    for x, y, a in ((172, 96, -104), (314, 88, -76), (322, 176, -62)): dashes(p, x, y, a, 3, 20, 11)
+    sprout(p, 164, 80, 56, -34, 'hurt', False)
+    tadpole(p, 316, 62, 50, 24, 'hurt', False, short=True)
+    sprout(p, 326, 154, 54, 40, 'hurt', False)
+
+
 # ---------------------------------------------------------------- the two pages, 1280 x 720
 def boards(p, seed=2):
     """The table from above: dark quiet planks. Their grain is nearly gone; the joints, one long crack and a few nails say what it is."""
@@ -1278,7 +1398,9 @@ def under(p, pts, d=9):
 
 
 def shop_table(p):
-    """One heavy cloth on the planks, a single woven line of bronze along its edge. Six cards lie on it, in cells of 262 x 300 from (40, 84): that field stays empty."""
+    """One heavy cloth on the planks, a single woven line of bronze along its edge. Seven cards of 180 x 246 lie on it, four above (their left edges at
+    52, 246, 440 and 634, top 92) and three below in the middle (149, 343, 537, top 392): the cloth is sewn from pieces as wide as a card and its gap, so
+    every seam runs between two cards."""
     boards(p, 2)
     r = random.Random(11)
     x0, y0, x1, y1 = 14, 62, 852, 704
@@ -1291,12 +1413,24 @@ def shop_table(p):
     p.path(poly(e), '#2c4358')
     c = p.clip(poly(e))
     p.raw(f'<g clip-path="url(#{c})">')
-    # it was folded: the creases lie in the gaps between the cards
-    for x in (302, 564):
-        p.path(f'M{x} 50Q{x + 2.5} 380 {x - 1} 716', 'none', 5, '#273c50')
-        p.path(f'M{x + 3.4} 50Q{x + 5.9} 380 {x + 2.4} 716', 'none', 1.6, '#365067')
-    p.path('M4 384Q430 387 864 383', 'none', 5, '#273c50')
-    p.path('M4 380.600Q430 383.600 864 379.600', 'none', 1.6, '#365067')
+    # its seams lie in the gaps between the cards, below the words under the upper row; small stitches on them
+    def seam(x0_, y0_, x1_, y1_, b):
+        along = x1_ - x0_ > y1_ - y0_
+        mx, my = (x0_ + x1_) / 2, (y0_ + y1_) / 2
+        for o, w, c_ in ((0, 5, '#273c50'), (3.4, 1.6, '#365067')):
+            X, Y = (0, -o) if along else (o, 0)
+            p.path(f'M{x0_ + X} {y0_ + Y}Q{mx + X + (0 if along else b)} {my + Y + (b if along else 0)} {x1_ + X} {y1_ + Y}', 'none', w, c_, cap='butt')
+        n = int((x1_ - x0_ if along else y1_ - y0_) / 16)
+        d = ''
+        for i in range(1, n):
+            t = i / n
+            q = 2 * t * (1 - t) * b
+            X, Y = x0_ + (x1_ - x0_) * t + (0 if along else q), y0_ + (y1_ - y0_) * t + (q if along else 0)
+            d += f'M{X:.1f} {Y - 3:.1f}v6' if along else f'M{X - 3:.1f} {Y:.1f}h6'
+        p.path(d, 'none', 1.3, '#1f3143')
+    for i, x in enumerate((239, 433, 627)): seam(x, 50, x, 384, (2.5, -2, 2)[i])
+    for i, x in enumerate((142, 336, 530, 724)): seam(x, 384, x, 716, (-2, 2, -2.5, 2)[i])
+    seam(4, 384, 864, 384, 2.5)
     # the weave, only here and there
     for _ in range(170):
         x, y = r.uniform(30, 840), r.uniform(74, 694)
@@ -1676,9 +1810,9 @@ def head(name):
 
 
 # ---------------------------------------------------------------- made into files
-CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger') for n in (1, 2, 3, 4)}
+CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger', 'hyena') for n in (1, 2, 3, 4)}
 CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('pan', 'pancakes'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
-                                                        ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'))})
+                                                        ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'), ('hyena', 'pasted'), ('box', 'boxed'))})
 FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother', 'long_coat')
 PAGES = {'bg_road_shop': shop_table, 'bg_road_map': map_table}
 
@@ -1724,6 +1858,33 @@ def framed(im):
     return on
 
 
+def hyena():
+    """He is drawn in climb_hyena.py: himself as he stands, bent with laughing, the face he pastes (it looks right, and left), and the Boar pulled off his feet by the others."""
+    import climb_heroes
+    import climb_hyena as H
+    climb_heroes.JSON = H.BOOK       # the game's own measures: he is only in those
+
+    def keep(im, name, high=800):
+        im = im.crop(im.getbbox())
+        im = H.rimmed(im, .0147 * im.height)
+        im = im.crop(im.getchannel('A').point(lambda v: 255 * (v > 128)).getbbox())
+        im = H.to_high(im, high - 8)
+        on = Image.new('RGBA', (im.width + 8, high))
+        on.paste(im, (4, 4))
+        on.save(FROM / f'{name}.webp', quality=94, method=5)
+    for k in ('hyena', 'hyena_box'): keep(H.other(k)[0], f'hero_{k}')
+    for k in ('open', 'spring', 'head'):
+        im = Image.open(ART / f'road_box_{k}@2x.webp').convert('RGBA')
+        im.crop(im.getbbox()).save(FROM / f'box_{k}.webp', quality=94, method=5)
+    keep(H.laughing(1.5), 'hero_hyena_laugh')
+    for f in (False, True):
+        im = H.face(480, f)
+        im.crop(im.getbbox()).save(FROM / f'hyena_face{"_left" if f else ""}.webp', quality=94, method=5)
+    on = Image.new('RGBA', (1500, 1300))
+    H.mobbed(on, 1240, 1150, 760, .001)
+    keep(on, 'foe_boar_reared')
+
+
 def take(folder=None):
     """The inked pictures small enough to be kept with the script: the monsters and blocks as the game has them now, or whatever a folder has."""
     FROM.mkdir(exist_ok=True)
@@ -1740,6 +1901,7 @@ def take(folder=None):
             im = Image.open(ART / f'ui_block_{n}@2x.webp').convert('RGBA')
             im.crop(im.getbbox()).save(FROM / f'block_{n}_1.webp', quality=94, method=5)
         return
+    if folder == 'hyena': return hyena()
     f = Path(folder)
     for n in sorted([*f.glob('hero_*.png'), *f.glob('foe_*.png'), *f.glob('block_*_1.png')]):
         im = Image.open(n).convert('RGBA')

@@ -18,6 +18,7 @@ The heroes' weapons (2026-12-24, "recruit, upgrade, equip, inspect"). Two jobs:
       any of them into that folder, to look at first: a hero's entry goes into <folder>/heroes_new.json, heroes.json stays as it is.
 
 The frying pan and the rake (2026-12-26) are drawn here (MADE), in flat shapes, by no machine: nothing of them is in art/raw.
+The Hyena's paste brush and jack-in-the-box, alone and in his hand, are drawn with him: climb_hyena.py game.
 
 Both begin with the painted pictures as they are in the repo (climb_flat.py, WAS) and end with the flat paper and the ink every figure has
 (climb_flat.py), so making one again gives the same picture and nothing is ever inked twice.
