@@ -1,0 +1,109 @@
+{
+  "id": "2026-12-26_0230_list-funny-things-monsters-do",
+  "at": "2026-12-26T02:30:26",
+  "job": "funny monsters",
+  "kind": "decision",
+  "title": "List: funny things monsters do",
+  "line": "Six are built, four could come later, five were left out.",
+  "state": "built",
+  "table": {
+    "columns": [
+      "What one sees",
+      "Who, which fight",
+      "How you turn it against them",
+      "State"
+    ],
+    "rows": [
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#swallows-the-small-ones-and-swells-up",
+        "cells": [
+          "Swallows the small ones and swells up",
+          "Toad, 7",
+          "Three burst it over the crowd",
+          "built"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#small-ones-stick-on-its-spines-it-rolls",
+        "cells": [
+          "Small ones stick on its spines, it rolls back over the crowd as a ball",
+          "Boar, 4",
+          "Stop it late, or with three",
+          "built"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#helmet-knocked-back-to-front-he-strikes",
+        "cells": [
+          "Helmet knocked back to front, he strikes his own",
+          "Drowned knight (Revenant), 9",
+          "Stop him late, or with three",
+          "built"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#three-raccoons-in-one-long-coat",
+        "cells": [
+          "Three raccoons in one long coat",
+          "Bandits, 6",
+          "Three topple them onto the crowd; one or two knock the lowest out",
+          "built"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#on-her-back-legs-in-the-air-her-tadpoles",
+        "cells": [
+          "On her back, legs in the air; her Tadpoles push her up and she rolls back over them",
+          "Giant frog (Bogmother), 10",
+          "Break her blow; while she lies there, hit her or the heap that pushes",
+          "built"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#bites-its-own-tail-and-rolls-right-round",
+        "cells": [
+          "Bites its own tail and rolls right round the three like a wheel, bowling its own over like skittles, then lies there dizzy",
+          "Crocodile (Lurker), 8 (and 9, 10 along the road)",
+          "Stop it late, or with three",
+          "built"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#rolls-back-with-sprouts-stuck-all-over-i",
+        "cells": [
+          "Rolls back with Sprouts stuck all over it",
+          "Mossling, 1 and 2",
+          "Wall at the last moment",
+          "later: the Boar's joke again"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#hops-on-one-leg-holding-its-toe-onto-its",
+        "cells": [
+          "Hops on one leg, holding its toe, onto its helpers",
+          "Giant (Thornheart), 5",
+          "Break its kick",
+          "later: leaves hide its feet"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#stuffs-loose-paper-into-a-sack-until-he",
+        "cells": [
+          "Stuffs loose paper into a sack until he staggers",
+          "Bandit, 3",
+          "Fell him, it all bursts out, and more (only loose paper, never yours)",
+          "later: thieves easily annoy players"
+        ]
+      },
+      {
+        "id": "2026-12-26_0230_list-funny-things-monsters-do#sneezes-its-own-army-away",
+        "cells": [
+          "Sneezes its own army away",
+          "Mossling, 6",
+          "Stop it late",
+          "later: it charges, never stands"
+        ]
+      }
+    ]
+  }
+}
