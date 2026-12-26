@@ -7,7 +7,8 @@ namespace Drakepg
     /// The road the heroes walk (2026-12-23, his "followed crusaders quest and build from it"), drawn in ink since 2026-12-25 (his "5 year old
     /// kindergarden project"): from the back to the front the light behind the wood (Resources/Fx/PaperFar.shader), rows of trees that go by slower the
     /// farther off they stand, leaves that hang in from above, the road (PaperRoad.shader, laid from cut_wood_road and cut_fen_road), and what grows and
-    /// stands at its edge; all pictures by scripts/climb_wood.py. Also the one lamp for everything, and the camera. Places on it are stage px: x along
+    /// stands at its edge; all pictures by scripts/climb_wood.py. On the mountain (2026-12-26) the sky is PaperPeaks.shader, the first two rows are mountains, and it
+    /// snows a little before the firs; its pictures by scripts/climb_snow.py. Also the one lamp for everything, and the camera. Places on it are stage px: x along
     /// the road as in the rules (RoadFight), y down. The first five fights are in the wood, the fen lies behind the thorn giant's gate. Where they are attacked
     /// from all sides there is a round deck instead of the road, and the view stands still: RoadStageRound.cs.
     /// </summary>
@@ -61,7 +62,7 @@ namespace Drakepg
         /// <summary>A px of these pictures in stage px: they are drawn at 3 px for one, and Art counts 2.</summary>
         const float Drawn = 2 / 3f;
         /// <summary>The road itself comes before the trees and what hangs from above, and behind what stands at its edge.</summary>
-        const int RoadOrder = -14230, HangOrder = -14236;
+        const int RoadOrder = -14230, HangOrder = -14236, SnowOrder = -14235;
 
         // The nearer a row stands, the darker it is, with more ink in it (scripts/climb_wood.py): the light lies far behind the trees, and the heroes are the
         // strongest colour there. No picture is turned round: the light comes from the right in all of them. One thing stands twice in the last list only half of it apart.
@@ -83,13 +84,26 @@ namespace Drakepg
             new Line { By = .72f, Y = -30, Every = 440, Low = 1.15f, High = 1.4f, Salt = 61, Keys = new[] { "cut_fen_top_1", "cut_fen_top_2" }, Loose = .2f, Own = true, Hangs = true },
             new Line { By = 1, Y = 449, Every = 186, Low = 1, High = 1.2f, Salt = 41, Miss = .2f, Own = true, Keys = new[] { "cut_fen_reeds_1", "cut_fen_tails_1", "cut_fen_post_1", "cut_fen_grass_1", "cut_fen_stump", "cut_fen_reeds_2", "cut_fen_tails_2", "cut_fen_log", "cut_fen_grass_1", "cut_fen_post_2" } }
         };
+        // The mountain: two rows of peaks that hardly move, woods on far slopes, then the firs, a crag, a hut and a frozen fall among them.
+        static Line[] Snow() => new[]
+        {
+            new Line { By = .05f, Y = 352, Every = 430, Low = 230, High = 330, Salt = 71, Keys = new[] { "cut_snow_peak_1", "cut_snow_peak_2", "cut_snow_peak_3", "cut_snow_peak_4" } },
+            new Line { By = .10f, Y = 370, Every = 470, Low = 135, High = 205, Salt = 43, Keys = new[] { "cut_snow_ridge_1", "cut_snow_ridge_2", "cut_snow_ridge_3" } },
+            new Line { By = .20f, Y = 392, Every = 330, Low = 235, High = 285, Salt = 53, Keys = new[] { "cut_snow_far_1", "cut_snow_far_2", "cut_snow_far_3", "cut_snow_far_4" }, Wide = true },
+            new Line { By = .36f, Y = 404, Every = 260, Low = 320, High = 400, Salt = 11, Keys = new[] { "cut_snow_mid_1", "cut_snow_mid_2", "cut_snow_mid_3", "cut_snow_mid_4", "cut_snow_mid_5", "cut_snow_mid_6" } },
+            new Line { By = .60f, Y = 432, Every = 480, Low = 370, High = 470, Salt = 23, Keys = new[] { "cut_snow_near_1", "cut_snow_near_2", "cut_snow_near_3", "cut_snow_near_4", "cut_snow_near_5", "cut_snow_near_6" }, Miss = .12f },
+            new Line { By = .72f, Y = -30, Every = 440, Low = 1.15f, High = 1.4f, Salt = 61, Keys = new[] { "cut_snow_top_1", "cut_snow_top_2", "cut_snow_top_3" }, Loose = .2f, Own = true, Hangs = true },
+            new Line { By = 1, Y = 449, Every = 186, Low = 1, High = 1.2f, Salt = 37, Miss = .2f, Own = true, Keys = new[] { "cut_snow_rocks_1", "cut_snow_grass", "cut_snow_sign", "cut_snow_drift_1", "cut_snow_fir", "cut_snow_skis", "cut_snow_rocks_2", "cut_snow_cairn",
+                "cut_snow_drift_2", "cut_snow_fish", "cut_snow_grass", "cut_snow_log", "cut_snow_lantern", "cut_snow_drift_1", "cut_snow_barrel", "cut_snow_sledge" } }
+        };
+        static Line[] Rows(int place) => place > 1 ? Snow() : place > 0 ? Fen() : Wood();
         readonly Line[] lines;
         readonly Stack<Stand> free = new Stack<Stand>();
         readonly Transform root;
-        /// <summary>What lies behind the trees, and the road.</summary>
-        readonly Material[] materials = new Material[2];
+        /// <summary>What lies behind the trees, the road, and on the mountain the snow that falls between them.</summary>
+        readonly Material[] materials = new Material[3];
         readonly Mesh[] sheets = new Mesh[3];
-        readonly Transform[] grounds = new Transform[2];
+        readonly Transform[] grounds = new Transform[3];
         readonly List<int> gone = new List<int>();
         static readonly int RoadId = Shader.PropertyToID("_Road");
         float cam;
@@ -107,8 +121,8 @@ namespace Drakepg
         }
         public bool Sees(float x, float room = 0) => Mathf.Abs(x - cam) < Half + room;
 
-        /// <summary>The colours of a place (RoadStop.Place: 0 the wood, 1 the fen).</summary>
-        public static FieldLook Look(int place) => place > 0 ? PaperField.Fen : PaperField.Wood;
+        /// <summary>The colours of a place (RoadStop.Place: 0 the wood, 1 the fen, 2 the mountain in snow, which has the wood's).</summary>
+        public static FieldLook Look(int place) => place == 1 ? PaperField.Fen : PaperField.Wood;
 
         /// <summary>One lamp for everything on the road and in the town, far up on the right: every figure shows the very colours it is drawn in, only what a
         /// spell burns lights it, and every shadow falls the same way. Where one px of height falls on the floor (MaskClimbScreen.LayShade), and how soft its edge is.</summary>
@@ -120,7 +134,8 @@ namespace Drakepg
             PaperLight.Place(new Vector2(x, Floor) + Lamp, 20000, flat, Design.Hex(0xfff0d2), .92f, new Color(.80f, .72f, .78f), true);
             PaperLight.Dark(Vector2.zero, 0, Color.white, 1, Vector4.zero);
         }
-        readonly bool fen;
+        /// <summary>0 the wood, 1 the fen, 2 the mountain; the round deck lies in the fen or nowhere.</summary>
+        readonly int place;
 
         /// <summary>The fight on the round deck is over: nearer to the three, not as quickly as by the wheel, which does nothing any more.</summary>
         public void Closer() => (goal, nears) = (Close, true);
@@ -141,9 +156,10 @@ namespace Drakepg
             this.around = around;
             if (around) floorAt = HeartAt;
             goal = Zoom = page ? Close : PlayLog.Driven ? Far : Mathf.Clamp(PlayerPrefs.GetFloat(Kept, Far), Least, Close);
-            fen = place > 0;
+            this.place = place = around ? Mathf.Min(place, 1) : place;
+            bool fen = place == 1;
             // Seen from farther off the wood stands higher: the three go small under its trees, and no empty sky is left over them.
-            lines = around ? new Line[0] : System.Array.FindAll(fen ? Fen() : Wood(), l => !page || !l.Wide);
+            lines = around ? new Line[0] : System.Array.FindAll(Rows(place), l => !page || !l.Wide);
             if (!page) foreach (var l in lines) if (!l.Own) { l.Low *= 1.45f; l.High *= 1.45f; l.Every *= 1.45f; }
             root = new GameObject("road").transform;
             root.SetParent(world, false);
@@ -151,7 +167,8 @@ namespace Drakepg
             // Here every figure has its own colours; the town has a warmer light.
             Shader.SetGlobalVector("_PaperFigure", Vector4.one);
             Vector4 Of(long hex, float a = 1) { Vector4 c = Design.Hex(hex); c.w = a; return c; }
-            var far = Lay(0, "Fx/PaperFar", Top, around ? 470 - Raised : 470, -32000);
+            if (place > 1) Peaks(Of);
+            var far = place > 1 ? null : Lay(0, "Fx/PaperFar", Top, around ? 470 - Raised : 470, -32000);
             if (far != null)
             {
                 far.SetVectorArray("_Sky", fen ? new[] { Of(0xc4b478, .10f), Of(0x688268, .04f), Of(0x355857, .07f), Of(0x1c3240, .11f) }
@@ -169,17 +186,35 @@ namespace Drakepg
             }
             cam = lead + Ahead;
             if (around) { Round(); Step(0, lead); return; }
-            var face = Art.Get(fen ? "cut_fen_road" : "cut_wood_road");
+            var face = Art.Get(RoadArt(place));
             var road = face == null ? null : Lay(1, "Fx/PaperRoad", RoadTop - 34, Floor + (720 - FloorAt) / Least + 60, RoadOrder);
             if (road != null)
             {
                 road.mainTexture = face.texture;
-                road.SetVector("_Bank", Of(0x263f3b, fen ? 0 : .60f));
+                road.SetVector("_Bank", Of(0x263f3b, place > 0 ? 0 : .60f));
                 road.SetVector("_BankInk", Of(0x15231f, 1.8f));
             }
             Step(0, lead);
             // As they go on, a line may have one more standing in it than now, and a giant has his gate.
             while (free.Count < lines.Length + 1) free.Push(Bare(new Stand()));
+        }
+
+        /// <summary>The mountain's sky, and before the firs a second sheet with nothing on it but a little snow that falls. The figures stand before both.</summary>
+        void Peaks(System.Func<long, float, Vector4> of)
+        {
+            var sky = Lay(0, "Fx/PaperPeaks", Top, 470, -32000);
+            if (sky == null) return;
+            // The bands of the dusk from the top down, each with the height of its upper edge; the warm gap from its widest ring to the light round the sun.
+            sky.SetVectorArray("_Sky", new[] { of(0x1f2a42, 0), of(0x2a3750, -150), of(0x3a465e, -30), of(0x535771, 80), of(0x716a80, 175) });
+            sky.SetVectorArray("_Glow", new[] { of(0x856f7f, 640), of(0xa67d79, 470), of(0xc79470, 320), of(0xdcb078, 200) });
+            sky.SetVector("_Sun", new Vector4(330, 150, 46, 220));
+            sky.SetVector("_SunInk", of(0xf0d9a0, 1));
+            sky.SetVectorArray("_Cloud", new[] { of(0x9a8b98, 1), of(0x5f647c, 1) });
+            sky.SetVectorArray("_Mist", new[] { of(0x7f7e92, 285), of(0x6d7690, 335) });
+            sky.SetVectorArray("_Ground", new[] { of(0x67768d, .20f), of(0x56667e, .36f) });
+            var snow = Lay(2, "Fx/PaperPeaks", Top, 470, SnowOrder);
+            snow.SetFloat("_Fall", 1);
+            snow.SetVector("_Flake", of(0xc9ced8, .8f));
         }
 
         /// <summary>It is left out of the list of objects that Unity's own window shows beside the game. Whatever is made, switched off, hung elsewhere or thrown away
@@ -241,7 +276,7 @@ namespace Drakepg
         {
             var s = free.Count > 0 ? free.Pop() : new Stand();
             (s.Home, s.Y, s.High) = (x, Back + 9, 660);
-            if (!Make(s, GateArt(fen ? 1 : 0))) return;
+            if (!Make(s, GateArt(place))) return;
             s.R.sortingOrder = GateOrder;
             s.R.enabled = false;
             gates.Add(s);
@@ -257,15 +292,17 @@ namespace Drakepg
             gates[gates.Count - 1].R.enabled = true;
         }
 
-        /// <summary>All pictures of a place (0 the wood, 1 the fen) are read in while he is still in the town: the fight or the heroes' page would stand still
+        /// <summary>All pictures of a place (0 the wood, 1 the fen, 2 the mountain) are read in while he is still in the town: the fight or the heroes' page would stand still
         /// for them as it opens. `around`: it is the round deck there.</summary>
         public static void ReadIn(int place, bool around = false)
         {
-            foreach (var l in place > 0 ? Fen() : Wood()) foreach (string key in l.Keys) Art.Preload(key);
+            foreach (var l in Rows(place)) foreach (string key in l.Keys) Art.Preload(key);
             if (around) { Art.Preload(DeckArt(0)); Art.Preload(DeckArt(1)); return; }
-            Art.Preload(place > 0 ? "cut_fen_road" : "cut_wood_road");
+            Art.Preload(RoadArt(place));
             Art.Preload(GateArt(place));
         }
+
+        static string RoadArt(int place) => place > 1 ? "cut_snow_road" : place > 0 ? "cut_fen_road" : "cut_wood_road";
 
         /// <summary>The picture of that place's gate: read in before the fight, or the picture stands still as he comes.</summary>
         public static string GateArt(int place) => place == 1 ? "cut_fen_gate" : "cut_wood_gate";

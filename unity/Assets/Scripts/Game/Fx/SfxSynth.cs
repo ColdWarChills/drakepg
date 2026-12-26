@@ -655,6 +655,72 @@ namespace Drakepg
                         m.Tone(0.080 + 0.058 * i, Wave.Triangle, i % 2 == 0 ? high : low, i % 2 == 0 ? low : high, 0.060, fades);
                     }
                     return true;
+                case "inhale":
+                    // The mammoth has a cold and it is coming: ah, aah, aaaah, each longer and higher, and the last breaks off at the top.
+                    double[] gasps = { 0, 0.36, 0.86 }, lasts = { 0.24, 0.39, 0.72 }, sings = { 158, 192, 236 }, climbs = { 1.30, 1.45, 1.80 };
+                    for (int i = 0; i < gasps.Length; i++)
+                    {
+                        double low = sings[i] * v, high = low * climbs[i], loud = 0.75 + 0.125 * i;
+                        // The air drawn in, the voice (two that are not quite one: it quivers), the nose.
+                        m.Hiss(gasps[i], lasts[i], 0.035 * loud, Pass.Bandpass, (800 + 250 * i) * v, (2000 + 800 * i) * v, 1.5, 0.20 * loud);
+                        m.Tone(gasps[i] + 0.02, Wave.Sawtooth, low, high, lasts[i] - 0.02, 0.020 * loud, 0.050 * loud);
+                        m.Tone(gasps[i] + 0.02, Wave.Sawtooth, low * 1.022, high * 1.022, lasts[i] - 0.02, 0.014 * loud, 0.038 * loud);
+                        m.Tone(gasps[i] + 0.02, Wave.Sine, low * 5, high * 5, lasts[i] - 0.02, 0.014 * loud, 0.055 * loud);
+                    }
+                    return true;
+                case "sneeze":
+                    // Out with it: a small "t", then the blast with a trumpet in it that jumps up and falls away, and what is wet comes down last.
+                    m.Hiss(0, 0.022, 0.30, Pass.Highpass, 4200 * v, 5200);
+                    m.Hiss(0.045, 0.55, 0.60, Pass.Lowpass, 5200 * v, 400);
+                    m.Hiss(0.045, 0.50, 0.50, Pass.Bandpass, 2300 * v, 700, 0.7, 0.08);
+                    m.Tone(0.045, Wave.Sine, 175 * v, 44, 0.36, 0.60);
+                    double[] horns = { 1, 1.007, 1.06 };
+                    for (int i = 0; i < horns.Length; i++)
+                    {
+                        // The third one is out of tune: that is the growl in it.
+                        double horn = horns[i] * v, loud = i == 2 ? 0.12 : 0.15;
+                        m.Tone(0.050, Wave.Sawtooth, 290 * horn, 660 * horn, 0.085, loud * 0.6, loud);
+                        m.Tone(0.118, Wave.Sawtooth, 660 * horn, 610 * horn, 0.16, loud, loud * 0.9);
+                        m.Tone(0.260, Wave.Sawtooth, 610 * horn, 185 * horn, 0.38, loud * 0.9, loud * 0.18);
+                    }
+                    m.Hiss(0.52, 0.42, 0.07, Pass.Bandpass, 3600 * v, 1700, 1, 0.012);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        double drop = 0.60 + 0.072 * i + 0.012 * (i % 2), wet = 0.24 * Math.Pow(0.78, i);
+                        m.Hiss(drop, 0.055, wet, Pass.Lowpass, 1900 * v, 380, 1.5);
+                        m.Tone(drop, Wave.Sine, (330 + 60 * (i % 3)) * v, 140 * v, 0.050, wet * 0.7);
+                    }
+                    return true;
+                case "deflate":
+                    // The air goes out of a balloon somebody has let go: it flutters and whizzes about, slower and slower, and ends in a little "pt".
+                    m.Hiss(0, 0.71, 0.09, Pass.Bandpass, 2600 * v, 1000, 1.2, 0.03);
+                    double[] whizz = { 780, 1330, 720, 1120, 380 };
+                    for (int i = 0; i < 4; i++) m.Tone(0.17 * i, Wave.Triangle, whizz[i] * v, whizz[i + 1] * v, 0.19, 0.075 - 0.012 * i, 0.066 - 0.013 * i);
+                    double flap = 0;
+                    while (flap < 0.70)
+                    {
+                        double gone = flap / 0.70, blows = (430 - 190 * gone) * (1 + 0.38 * Math.Sin(2 * Math.PI * 2.1 * gone)) * v;
+                        m.Tone(flap, Wave.Sawtooth, blows * 1.18, blows * 0.78, 0.030 + 0.012 * gone, 0.30 - 0.17 * gone);
+                        flap += 0.020 + 0.022 * gone * gone;
+                    }
+                    m.Hiss(0.775, 0.018, 0.22, Pass.Bandpass, 2100 * v, 1400, 1.2);
+                    m.Tone(0.775, Wave.Sine, 420 * v, 190 * v, 0.035, 0.16);
+                    return true;
+                case "honk":
+                    // A penguin loses its feet: a short cheeky "wak" through the nose, thin, for there are many of them.
+                    m.Tone(0, Wave.Sawtooth, 400 * v, 590 * v, 0.045, 0.045, 0.085);
+                    m.Tone(0.022, Wave.Sawtooth, 590 * v, 390 * v, 0.110, 0.085, 0.036);
+                    m.Tone(0, Wave.Triangle, 1200 * v, 1770 * v, 0.045, 0.036, 0.075);
+                    m.Tone(0.022, Wave.Triangle, 1770 * v, 1170 * v, 0.100, 0.075, 0.022);
+                    m.Hiss(0, 0.016, 0.06, Pass.Bandpass, 2400 * v, 1700, 1.4);
+                    return true;
+                case "slither":
+                    // A penguin on its belly over the ice: a soft swish past, a thin edge of glass on it.
+                    m.Hiss(0, 0.15, 0.025, Pass.Bandpass, 1500 * v, 3000 * v, 1.1, 0.11);
+                    m.Hiss(0.125, 0.22, 0.11, Pass.Bandpass, 3000 * v, 1500 * v, 1.1, 0.012);
+                    m.Hiss(0.02, 0.31, 0.06, Pass.Bandpass, 7400 * v, 5400 * v, 6, 0.02);
+                    m.Tone(0.05, Wave.Sine, 3300 * v, 2850 * v, 0.24, 0.012, 0.004);
+                    return true;
                 case "clang":
                     // The huge pan comes down on its rim: iron on the road, short and bright, a thump below it.
                     m.Tone(0, Wave.Sine, 170 * v, 76, 0.12, 0.42);
@@ -839,6 +905,8 @@ namespace Drakepg
         /// One sound's voices, rendered the way WebAudio plays them: tone() is an oscillator whose frequency glides
         /// exponentially from `from` to `to` over `dur`; hiss() is white noise through a biquad filter whose cutoff
         /// glides the same way. Both have an exponential gain envelope 0.0001 -> vol (8 ms / 6 ms) -> 0.0001 at `dur`.
+        /// With `last` a voice does not die away: it goes from vol to `last`, louder or softer, and is let go in its last 25 ms
+        /// (a breath that swells, a horn that is held).
         /// </summary>
         sealed class Mix
         {
@@ -847,12 +915,12 @@ namespace Drakepg
                 public bool Noise;
                 public Wave Wave;
                 public Pass Pass;
-                public double T, Dur, Vol, From, To, Q;
+                public double T, Dur, Vol, From, To, Q, Last;
             }
 
             /// <summary>Where the gain envelopes start and end (an exponential ramp can't reach 0).</summary>
             const double Floor = 0.0001;
-            const double ToneAttack = 0.008, HissAttack = 0.006;
+            const double ToneAttack = 0.008, HissAttack = 0.006, LetGo = 0.025;
             /// <summary>Sources stop 20 ms after their ramps end.</summary>
             const double Tail = 0.02;
             /// <summary>Noise runs out early: the web plays a 1 s buffer from a random offset of up to 0.5 s (0.25 on average).</summary>
@@ -862,11 +930,11 @@ namespace Drakepg
 
             readonly List<Voice> voices = new List<Voice>();
 
-            public void Tone(double t, Wave type, double from, double to, double dur, double vol) =>
-                voices.Add(new Voice { Wave = type, T = t, Dur = dur, Vol = vol, From = from, To = to });
+            public void Tone(double t, Wave type, double from, double to, double dur, double vol, double last = 0) =>
+                voices.Add(new Voice { Wave = type, T = t, Dur = dur, Vol = vol, From = from, To = to, Last = last });
 
-            public void Hiss(double t, double dur, double vol, Pass filter, double from, double to, double q = 1) =>
-                voices.Add(new Voice { Noise = true, Pass = filter, T = t, Dur = dur, Vol = vol, From = from, To = to, Q = q });
+            public void Hiss(double t, double dur, double vol, Pass filter, double from, double to, double q = 1, double last = 0) =>
+                voices.Add(new Voice { Noise = true, Pass = filter, T = t, Dur = dur, Vol = vol, From = from, To = to, Q = q, Last = last });
 
             public void Arpeggio(double t, double[] notes, double step, Wave type, double vol, double len = 0.25)
             {
@@ -880,7 +948,7 @@ namespace Drakepg
                 {
                     Voice a = voices[i], b = other.voices[i];
                     if (a.Noise != b.Noise || a.Wave != b.Wave || a.Pass != b.Pass || a.T != b.T || a.Dur != b.Dur ||
-                        a.Vol != b.Vol || a.From != b.From || a.To != b.To || a.Q != b.Q)
+                        a.Vol != b.Vol || a.From != b.From || a.To != b.To || a.Q != b.Q || a.Last != b.Last)
                         return false;
                 }
                 return true;
@@ -964,13 +1032,14 @@ namespace Drakepg
 
             /// <summary>
             /// The two automations per sample. Frequency: `from` -> max(20, `to`) exponentially over `dur`, then holds.
-            /// Gain: Floor -> vol over the attack, -> Floor at `dur`, then holds (all exponential).
+            /// Gain: Floor -> vol over the attack, -> Floor at `dur`, then holds (all exponential); with `last` vol -> last, and
+            /// from there to Floor in the last 25 ms.
             /// </summary>
             struct Envelope
             {
                 public double Freq, Gain;
-                readonly double to, glide, vol, up, down;
-                readonly int attack, ramp;
+                readonly double to, glide, vol, up, down, off;
+                readonly int attack, leave, ramp;
                 int i;
 
                 public Envelope(in Voice v, double attackSeconds)
@@ -983,7 +1052,9 @@ namespace Drakepg
                     glide = Math.Pow(to / v.From, 1.0 / ramp);
                     Gain = Floor;
                     up = Math.Pow(vol / Floor, 1.0 / attack);
-                    down = Math.Pow(Floor / vol, 1.0 / (ramp - attack));
+                    leave = v.Last > 0 ? Math.Max(attack + 1, ramp - (int)Math.Round(LetGo * Rate)) : ramp;
+                    down = Math.Pow((v.Last > 0 ? v.Last : Floor) / vol, 1.0 / (leave - attack));
+                    off = v.Last > 0 ? Math.Pow(Floor / v.Last, 1.0 / Math.Max(1, ramp - leave)) : 1;
                     i = 0;
                 }
 
@@ -993,7 +1064,7 @@ namespace Drakepg
                     Freq = i < ramp ? Freq * glide : to;
                     if (i < attack) Gain *= up;
                     else if (i == attack) Gain = vol;
-                    else if (i < ramp) Gain *= down;
+                    else if (i < ramp) Gain *= i <= leave ? down : off;
                     else Gain = Floor;
                 }
             }
