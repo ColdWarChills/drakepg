@@ -402,7 +402,8 @@ namespace Drakepg.EditorTools
                         {
                             var ground = place ?? (about.InRing ? RoadStage.At(about.Gx, about.Gz) : new Vector2((float)about.X, RoadStage.Y(about.Lane)));
                             var at = s.Stage.Hud(ground.x, ground.y);
-                            from = new Rect(at.x - cut.width * .5f, Mathf.Min(at.y + 46, 640) - cut.height, cut.width, cut.height);
+                            // (Never out over the picture's edge: there it would begin again from the other side.)
+                            from = new Rect(Mathf.Clamp(at.x - cut.width * .5f, 0, Design.Width - cut.width), Mathf.Max(0, Mathf.Min(at.y + 46, 640) - cut.height), cut.width, cut.height);
                         }
                         Shrink(rt, small, from);
                         sheet.SetPixels32(count % across * w, (down - 1 - count / across) * h, w, h, small.GetPixels32());
