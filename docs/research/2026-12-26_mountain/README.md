@@ -1,6 +1,6 @@
 # The mountain: a third place after the wood and the fen
 
-Proposed on 2026-12-26, to the designer's "all in all love the progress, whats' next?". Nothing of it is built. State and decision: `docs/PLANS.md`, "What next".
+Proposed on 2026-12-26, to the designer's "all in all love the progress, whats' next?". Its first fight was built the same day, after the designer's "Build it": `docs/IMPROVEMENTS_2026-10.md`, "The mammoth with a cold". State and decision: `docs/PLANS.md`, "What next".
 
 ![the first fight](scene.jpg)
 ![three moments](three.jpg)
