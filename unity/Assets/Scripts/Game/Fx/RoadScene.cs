@@ -221,6 +221,7 @@ namespace Drakepg
             {
                 float soles = rider.Floor - rider.Ride.Rests;
                 Numbers.Out = Rect.MinMaxRect(rider.At.x - 54, soles - rider.Side - rider.Ears, rider.At.x + 54, soles);
+                Numbers.Rides = rider.Ride.Half;
                 Numbers.Leaper = rider.Of.Kind;
             }
             Numbers.Heads = top + Bars;

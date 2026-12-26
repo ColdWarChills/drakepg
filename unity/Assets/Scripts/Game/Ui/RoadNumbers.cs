@@ -111,9 +111,10 @@ namespace Drakepg
         /// head.</summary>
         public Rect Faces;
         public float Heads;
-        /// <summary>Where the one stands who has leapt down among them (no width: nobody has), and which mask he is. Nothing is written on him, and what he does there stands
-        /// beside his head: over whom he hits, it lay on him and on what he rides (three viewers, 2026-12-26).</summary>
+        /// <summary>Where the one stands who has leapt down among them (no width: nobody has), half as wide as what he rides on, and which mask he is. Nothing is written on him,
+        /// and what he does there stands beside his head: over whom he hits, it lay on him and on what he rides (three viewers, 2026-12-26).</summary>
         public Rect Out;
+        public float Rides;
         public int Leaper = -1;
         bool Hides(Vector2 at, Vector2 box) => Out.width > 0 && Mathf.Abs(at.x - Out.center.x) < (Out.width + box.x) * .5f && Mathf.Abs(at.y - Out.center.y) < (Out.height + box.y) * .5f;
         /// <summary>Where the signs over the big ones hang (RoadScene.StepTags): a number makes room for them.</summary>
@@ -383,13 +384,17 @@ namespace Drakepg
             n.Life = Lives[n.Size];
             n.Box = new Vector2(Room(text, letters * loud), letters * loud * .8f / zoom);
             bool clear = Theirs(n);
-            // Not on whoever is out there among them. What he does himself stands beside his head, before him, and behind him only where the picture ends.
-            bool his = clear && Out.width > 0 && n.Kind == Leaper && n.Size > 0 && !n.Burst;
+            // Not on whoever is out there among them. What he does himself there (not to somebody at the other end) stands beside his head, before him, and behind him only where
+            // the picture ends.
+            bool his = clear && Out.width > 0 && n.Kind == Leaper && n.Size > 0 && !n.Burst && Mathf.Abs(at.x - Out.center.x) < Rides + 110 && Mathf.Abs(at.y - Out.yMax) < 230;
             if (his || clear && Hides(at, n.Box))
             {
                 float half = (Out.width + n.Box.x) * .5f, side = !his ? at.x < Out.center.x ? -1 : 1 : Middle != float.MinValue && Out.center.x < Middle ? -1 : 1;
                 if (his && side > 0 && Out.center.x + half + n.Box.x * .5f > Ends) side = -1;
                 at = new Vector2(Out.center.x + side * half, his ? Out.yMin + .3f * Out.height : at.y);
+                // (Right before the three they are beside his head: there it stands lower, beside what he rides on.)
+                if (his && Middle != float.MinValue && Covers(at, n.Box) && Out.yMax > Faces.center.y)
+                    at = new Vector2(Out.center.x + side * (Rides + 40 + n.Box.x * .5f), Mathf.Max(Out.yMax + 20, Faces.yMax + n.Box.y * .6f));
             }
             // Not over the three: on the road it stands before the first of them (whoever they hit is there), attacked from all sides it steps to its own side.
             if (clear && Middle == float.MinValue && Faces.width > 0) at.x = Mathf.Max(at.x, Faces.xMax + n.Box.x * .5f);
@@ -397,7 +402,8 @@ namespace Drakepg
             // At the edge of the picture it steps in, so that none is cut there; over one who stands farther beyond it there is nothing to be read.
             if (at.x - n.Box.x * .5f < Ends || Ends == Most) at.x = Mathf.Min(at.x, Ends - n.Box.x * .5f);
             if (at.x + n.Box.x * .5f > Begins || Middle == float.MinValue) at.x = Mathf.Max(at.x, Begins + n.Box.x * .5f);
-            n.At = n.Now = Free(at, n.Box, n.Foe, clear);
+            // (What he does there has the first place: the older ones make way for it, Crowded.)
+            n.At = n.Now = his && !Covers(at, n.Box) && !Hangs(at, n.Box) ? new Vector2(at.x, Mathf.Max(at.y, Highest)) : Free(at, n.Box, n.Foe, clear);
             n.Way = n.Beat = n.Up = 0;
             n.Pop = n.From = .7f;
             // Step, later in this same frame, puts it there and shows it.
@@ -469,12 +475,14 @@ namespace Drakepg
             }
         }
 
+        float Highest => stage == null ? float.MinValue : (Least - stage.Hud(0, 0).y) / stage.Zoom + Rise;
+
         // The nearest place where no other number stands: first to its right, then a row higher; with no more room under what is written up there
         // (Least), a row lower. To its left only where there is no more room at its right (Ends): in a fight the heroes are there. Two over the
         // same one rise one after the other: the second leaves the first its whole way.
         Vector2 Free(Vector2 at, Vector2 box, int foe, bool clear)
         {
-            float top = stage == null ? float.MinValue : (Least - stage.Hud(0, 0).y) / stage.Zoom + Rise;
+            float top = Highest;
             at.y = Mathf.Max(at.y, top);
             int up = (int)Mathf.Clamp((at.y - top) / box.y, 0, 9);
             float ends = Ends, begins = Begins;
