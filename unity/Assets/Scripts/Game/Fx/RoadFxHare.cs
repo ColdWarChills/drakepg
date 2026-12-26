@@ -147,7 +147,10 @@ namespace Drakepg
             Sfx.Once("springs", e.Size >= 3 ? .88f : e.Size == 2 ? 1 : 1.14f, .05f);
             Dust(h.Under.x, h.Floor, 3);
             var l = h.Of.Leap;
-            if (l != null) Sweeps(Hare, RoadStage.At(e.X, e.Z), l.Wide, (float)e.Amount + .1f);
+            if (l == null || !Around) return;
+            // (In the air he may turn to others: the line goes along.)
+            var p = Sweeps(Hare, RoadStage.At(e.X, e.Z), l.Wide, (float)e.Amount + .1f);
+            if (p != null) p.Move = (q, dt) => q.At = RoadStage.At(l.X1, l.Z1);
         }
 
         /// <summary>He has come down on them.</summary>

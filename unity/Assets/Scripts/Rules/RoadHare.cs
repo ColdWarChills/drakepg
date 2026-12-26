@@ -30,6 +30,8 @@ namespace Drakepg.Rules
         /// <summary>Whom this press has struck already; how many of them have flown on as planes.</summary>
         internal HashSet<int> had = new HashSet<int>();
         internal int folded;
+        /// <summary>Nobody was there any more: he goes for others (RoadFight.Steers).</summary>
+        internal bool turns;
 
         /// <summary>So much of the time, and he is over the place; so much of it, and he is as high as he gets. From there it falls on them from above.</summary>
         const double Over = .62, Top = .45;
@@ -94,6 +96,8 @@ namespace Drakepg.Rules
         const double Stays_ = .1, Waits_ = .5;
         public const double Dozes = 1.2;
         const double LeapHigh = 330, NextHigh = 210, HomeHigh = 110;
+        /// <summary>In the air he still gets so far to one side, px a second.</summary>
+        const double Veers = 2400;
         /// <summary>If all those are gone whom the other one's blocks were about, he goes for whoever has come so near, px.</summary>
         const double Eager = 640;
         /// <summary>So many calls wait for him at most; the newest takes the place of the one before it.</summary>
@@ -466,6 +470,7 @@ namespace Drakepg.Rules
                     else
                     {
                         if (l.on != null && Stampable(l.on, true)) (l.X1, l.Z1) = Clear((l.on.Gx, l.on.Gz), l.Wide, l.on.Turn);
+                        else Steers(l, dt);
                         if (l.T >= l.Time - 1e-9) Lands(h, l);
                     }
                 }
@@ -488,6 +493,34 @@ namespace Drakepg.Rules
             h.Ears = calls.Count > 0 || h.Leap != null ? Dozes : Math.Max(0, h.Ears - dt);
             h.Out = h.Leap == null ? 0 : Around ? Length(h.Gx - Start - h.SpotX, h.Gz - h.SpotZ) : h.Gx - h.X;
         }
+
+        /// <summary>Whoever he was coming down on is gone (the others strike too): in the air he turns to where the most of those stand whom he still gets to, and the little
+        /// ones go along.</summary>
+        void Steers(RoadLeap l, double dt)
+        {
+            if (l.all != null) return;
+            double left = Math.Max(0, l.Time - l.T);
+            bool own = l.By < 0;
+            if (!l.turns && Below(l, left, own).Count > 0) return;
+            var near = Seen().FindAll(f =>
+            {
+                if (!Stampable(f, own)) return false;
+                var (x, z) = Then(f, left);
+                return Length(x - l.X1, z - l.Z1) - f.Wide - l.Wide * .5 <= left * Veers;
+            });
+            if (near.Count == 0) return;
+            l.turns = true;
+            var to = Crowded(near, near, l.Wide, left);
+            double x0 = l.X1, z0 = l.Z1, far = Length(to.x - x0, to.z - z0);
+            if (far < 1e-6) return;
+            double part = Math.Min(1, Veers * dt / far);
+            (l.X1, l.Z1) = Past(x0 + (to.x - x0) * part, z0 + (to.z - z0) * part, l.Wide);
+            foreach (var s in Littles) if (!s.Landed && s.had == l.had) (s.X1, s.Z1) = Past(s.X1 + l.X1 - x0, s.Z1 + l.Z1 - z0, s.Wide);
+        }
+
+        /// <summary>There, but never on the three.</summary>
+        (double x, double z) Past(double x, double z, double wide) => Clear((x, z), wide, Around ? Math.Atan2(z, x - Start) : 0);
+
         /// <summary>So long a little one is still seen on its stamp.</summary>
         public const double LittleStays = .22;
 

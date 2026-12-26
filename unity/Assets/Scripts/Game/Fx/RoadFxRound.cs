@@ -56,10 +56,7 @@ namespace Drakepg
         }
 
         /// <summary>The same for what strikes round one spot of the deck.</summary>
-        void Sweeps(int kind, Vector2 at, double far, float life = .46f)
-        {
-            if (Around && far > 0) Swath(kind, at, (float)far, life, 0, new Vector4(4, -20, 0, 0));
-        }
+        CutPiece Sweeps(int kind, Vector2 at, double far, float life = .46f) => Around && far > 0 ? Swath(kind, at, (float)far, life, 0, new Vector4(4, -20, 0, 0)) : null;
 
         CutPiece Swath(int kind, Vector2 at, float far, float life, float turn, Vector4 more) =>
             Raise(PaperShape.Reach, at.x, at.y, far, Swept[kind], life, MaskClimbScreen.CutOrder + 1, 1, turn, 0, more, 0, 0, RoadStage.Lean, 3.5f);

@@ -688,6 +688,39 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void WhenTheyAreGoneBeforeHeIsThereHeTurnsToOthers([Values] bool around, [Values] bool own, [Values] bool bell)
+        {
+            var f = Against(around, who: new[] { (RoadKits.Tadpole, 24) });
+            He(f).Arm = bell ? 1 : 0;
+            He(f).Fork = 2;
+            // Twelve in a heap, twelve more beside them, all of them strong.
+            var s = Small(f);
+            for (int i = 0; i < 24; i++) Put(f, s[i], (i < 12 ? 90 : around ? 90 : 520) + 4 * (i % 12), around ? (i < 12 ? .1 : .9) + .01 * (i % 12) : 0);
+            Tough(s);
+            if (own) Use(f, 3);
+            else { Use(f, 2, Fire); for (int i = 0; i < 40 && f.Heroes.TrueForAll(h => h.Leap == null); i++) Run(f, Tick); }
+            Assert.IsNotNull(He(f).Leap);
+            Run(f, .07);
+            f.Events.Clear();
+            foreach (var u in s.Take(12)) { u.Tossed = u.TossedOf = 1.7; }
+            double most = 0, was = He(f).Leap.X, wasZ = He(f).Leap.Z;
+            var all = Told(f, .4, () =>
+            {
+                var l = He(f).Leap;
+                if (l == null || l.Home) return;
+                most = Math.Max(most, Math.Sqrt((l.X - was) * (l.X - was) + (l.Z - wasZ) * (l.Z - wasZ)));
+                (was, wasZ) = (l.X, l.Z);
+            });
+            var hit = all.Where(e => (e.Cue == RoadCue.Stamped || e.Cue == RoadCue.Rung) && e.Look != RoadLook.Little).ToList();
+            Assert.AreEqual(1, hit.Count);
+            var far = s.Skip(12).Select(u => u.Id).ToList();
+            Assert.IsTrue(bell ? hit[0].Amount > 0 : all.Exists(e => e.Cue == RoadCue.Hurt && e.By == He(f).Seat && far.Contains(e.Who)), "on the others");
+            // In one go, never a leap of the picture; and never on the three.
+            Assert.Less(most, 130);
+            if (around) Assert.GreaterOrEqual(Math.Sqrt((hit[0].X - Start) * (hit[0].X - Start) + hit[0].Z * hit[0].Z), RoadFight.Hold);
+        }
+
+        [Test]
         public void HeWaitsForTheBlowThatIsAboutToFallOnTheWall([Values(0, 2)] int arm, [Values(2, 3)] int size)
         {
             var f = Against(who: new[] { (RoadKits.Tadpole, 12), (RoadKits.Mossling, 1) });
