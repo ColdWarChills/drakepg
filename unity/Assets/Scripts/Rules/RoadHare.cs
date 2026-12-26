@@ -536,6 +536,10 @@ namespace Drakepg.Rules
 
         // --- It comes down ---
 
+        /// <summary>What comes down right now is a stamp: whoever it strikes is told so (RoadLook.Stamp) and lies there flat. With the bell in his hand his round block and his
+        /// little ones are stamps all the same.</summary>
+        bool stamps;
+
         void Lands(RoadUnit h, RoadLeap l)
         {
             l.T = Math.Max(l.T, l.Time);
@@ -545,12 +549,14 @@ namespace Drakepg.Rules
             var under = l.all != null ? Trampled(l) : Below(l, 0, l.By < 0 && !l.Little);
             if (l.on != null && Stampable(l.on, l.By < 0) && !under.Contains(l.on)) under.Add(l.on);
             var fallen = new List<RoadUnit>();
+            stamps = true;
             foreach (var f in under)
             {
                 if (f.Down || !l.had.Add(f.Id)) continue;
                 Presses(h, l, f, l.on == f && l.headPower > 0 ? l.headPower : l.power);
                 if (f.Down) fallen.Add(f);
             }
+            stamps = false;
             Folds(h, l, fallen);
         }
 
@@ -636,7 +642,7 @@ namespace Drakepg.Rules
             bool own = l.By < 0;
             var under = Below(l, 0, own);
             if (l.on != null && Stampable(l.on, own) && !under.Contains(l.on)) under.Add(l.on);
-            if (l.Bell && Caught(under, l, l.on, 0).Count > 0) return null;
+            if (l.Bell && !Sits(l) && Caught(under, l, l.on, 0).Count > 0) return null;
             RoadUnit head = null;
             foreach (var f in under)
                 if (l.Bell ? Heavy(f) : f.Of.Boss && Between(f, l.X1, l.Z1) <= l.Wide * .5 + 40)

@@ -173,7 +173,7 @@ namespace Drakepg
                 case Fire: return one ? "A single block\ngoes off twice" : "Joined blocks\ngo off again";
                 case Thorn: return arm == 1 ? one ? "Roots grow too\nand slow them" : "Dying flowers\nburst into seeds" : one ? "The roots stay\nand slow them" : "Spare healing\nturns to spikes";
                 case Hyena: return one ? arm == 1 ? "A single block\nthrows two boxes" : "A single block\npastes two faces" : arm == 1 ? "Joined blocks:\nthe box hops on" : "Joined blocks:\nthe face jumps on";
-                case Hare: return one ? "Awake, one block\nlands like three" : "Whoever he fells\nflies at another";
+                case Hare: return one ? "Awake, one block\nlands like three" : "Joined blocks:\nthe fallen fly on";
                 default: return one ? "Five arrows in\none: it explodes" : arm == 1 ? "Two bolts\ninstead of one" : "Twice the arrows,\nall over them";
             }
         }
@@ -228,8 +228,9 @@ namespace Drakepg
 
         /// <summary>His health, and his attack: what one blow of his own takes, the number over whoever he strikes by himself. What a block of his does stands under the
         /// block: as "attack" Stone's answer to a heavy blow (260) made the one in front look eight times as strong as Fire (32). (The hare has no blow of his own: his
-        /// is what his leap takes after somebody else's two joined.)</summary>
+        /// is what his leap takes after somebody else's two joined, with the stamp or with the bell.)</summary>
         public static int Health(int kind, int steps) => (int)Math.Round(RoadKits.Of(kind).Hp * RoadGains.Power(steps));
-        public static int Attack(int kind, int steps) => (int)Math.Round((kind == Hare ? RoadFight.Chases(2, 1) : 1) * RoadKits.Of(kind).Might * RoadGains.Power(steps));
+        public static int Attack(int kind, int steps, int arm = 0) =>
+            (int)Math.Round((kind != Hare ? 1 : arm == 1 ? RoadFight.Does(Hare, 1, 1, 1) : RoadFight.Chases(2, 1)) * RoadKits.Of(kind).Might * RoadGains.Power(steps));
     }
 }

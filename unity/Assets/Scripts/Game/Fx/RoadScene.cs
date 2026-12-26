@@ -320,7 +320,7 @@ namespace Drakepg
                     else if (foe != null && foe.Made)
                     {
                         foe.Struck(e.Amount, e.Size, by);
-                        if (by == Hare && e.Size > 0 && Fight.Heroes[e.By].Arm == 0) foe.Stamped();
+                        if (by == Hare && e.Look == RoadLook.Stamp) foe.Stamped();
                         Fx.Hit(foe, e);
                         // A block's number counts everybody it hit. What they strike by themselves is written on those that still stand: whoever falls is seen to fall.
                         if (e.By >= 0 && (e.Size > 0 || !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst, e.Dull);
@@ -363,7 +363,7 @@ namespace Drakepg
                         // Ram's second card: it flies into the big one, and that is its end.
                         var into = FoeOf(Fx.Into(e.Who));
                         if (into != null && into.Made) foe.FlyInto(into, Fx.Flight());
-                        else foe.Fall(by, e.Size, e.By < 0 || Fight.Heroes[e.By].Arm == 0);
+                        else foe.Fall(by, e.Size, e.By < 0 || (by == Hare ? e.Look == RoadLook.Stamp : Fight.Heroes[e.By].Arm == 0));
                     }
                     break;
                 // Stone's frying pan (RoadFxPan.cs, RoadFoePan.cs).

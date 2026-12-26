@@ -39,7 +39,7 @@ namespace Drakepg
         {
             var board = Head(on, kind, 212);
             int steps = gains.StepsOf(kind);
-            new Figures(board, kind, steps).Say(kind, steps, false);
+            new Figures(board, kind, steps).Say(kind, steps, gains.Holds[kind], false);
         }
 
         static VisualElement Head(VisualElement on, int kind, float high)
@@ -80,12 +80,12 @@ namespace Drakepg
                 }
             }
 
-            /// <summary>`next`: what one level more makes of him stands beside it.</summary>
-            public void Say(int kind, int steps, bool next)
+            /// <summary>`arm`: which weapon he holds; `next`: what one level more makes of him stands beside it.</summary>
+            public void Say(int kind, int steps, int arm, bool next)
             {
                 level.text = $"Level {steps + 1}";
                 pips.On = steps + 1;
-                int Of(int i, int s) => i == 0 ? RoadTold.Health(kind, s) : RoadTold.Attack(kind, s);
+                int Of(int i, int s) => i == 0 ? RoadTold.Health(kind, s) : RoadTold.Attack(kind, s, arm);
                 for (int i = 0; i < 2; i++)
                 {
                     now[i].text = Of(i, steps).ToString();
@@ -146,7 +146,7 @@ namespace Drakepg
             if (now > steps) lit = 1;
             steps = now;
             bool full = gains.Full(kind), can = gains.CanGive(kind);
-            figures.Say(kind, steps, !full);
+            figures.Say(kind, steps, gains.Holds[kind], !full);
             knob.style.display = full ? DisplayStyle.None : DisplayStyle.Flex;
             most.style.display = full ? DisplayStyle.Flex : DisplayStyle.None;
             // One gold thing at a time: a talent that waits comes first.

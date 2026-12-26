@@ -218,6 +218,20 @@ namespace Drakepg.Tests
             Assert.Less(wide[2], wide[3]);
         }
 
+        /// <summary>"Chase" on his board is what he takes from each after two joined of another one's, with either weapon, at every level.</summary>
+        [Test]
+        public void TheChaseOnHisBoardIsWhatItTakes([Values(0, 1)] int arm, [Values(1, 2, 10)] int level)
+        {
+            var f = Against(level: level, who: new[] { (RoadKits.Bandit, 8) });
+            He(f).Arm = arm;
+            for (int i = 0; i < 8; i++) Put(f, f.Foes[i], 100 + 60 * i);
+            Tough(f.Foes);
+            f.Events.Clear();
+            Use(f, 2, Stone);
+            var took = Told(f, 2).First(e => e.Cue == RoadCue.Hurt && e.By == He(f).Seat && e.Size > 0).Amount;
+            Assert.AreEqual(RoadTold.Attack(Hare, level - 1, arm), (int)Math.Round(took));
+        }
+
         [Test]
         public void AChaseBreaksNoRingAndFellsNobodyWhoDrawsBack([Values(2, 3)] int size, [Values(RoadKits.Mossling, RoadKits.Thornheart, RoadKits.Bogmother, RoadKits.Revenant, RoadKits.Lurker, RoadKits.Boar, RoadKits.Mammoth)] int big)
         {
@@ -432,6 +446,20 @@ namespace Drakepg.Tests
         }
 
         // --- Flat ---
+
+        /// <summary>It is told with the hit what came down, and whoever a stamp fells lies there flat (RoadScene): with the bell in his hand his round block is four stamps all the same.</summary>
+        [Test]
+        public void WhoeverAStampFellsIsToldSo([Values(0, 1)] int arm, [Values(1, 2, 3, 4)] int size)
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 14) });
+            He(f).Arm = arm;
+            foreach (var u in Crowd(f, 40, 12)) u.Hp = u.MaxHp = 1;
+            f.Events.Clear();
+            Use(f, size);
+            var fell = Told(f, 3).Where(e => e.Cue == RoadCue.Fall && e.By == He(f).Seat).ToList();
+            Assert.IsNotEmpty(fell);
+            foreach (var e in fell) Assert.AreEqual(arm == 0 || size == 4, e.Look == RoadLook.Stamp);
+        }
 
         [Test]
         public void WhoeverIsLeftLiesFlatForAWhile([Values(1, 2, 3, 4)] int size)
@@ -774,6 +802,31 @@ namespace Drakepg.Tests
             Assert.AreEqual((1, 0), (f.Broken, f.Woken));
         }
 
+        /// <summary>And with the bell: it sits on that head, however many small ones stand there who would run off with it.</summary>
+        [Test]
+        public void WellDoneTheBellSitsOnThatHead([Values(RoadKits.Mossling, RoadKits.Revenant, RoadKits.Lurker)] int big)
+        {
+            var f = Against(team: new[] { Stone, Bow, Hare }, who: new[] { (RoadKits.Tadpole, 6), (big, 1) });
+            (He(f).Fork, He(f).Arm) = (1, 1);
+            var b = Put(f, Big(f), 80);
+            foreach (var u in Small(f)) Put(f, u, 60 + 8 * u.Id % 40);
+            Tough(f.Foes);
+            Rears(f, b, .42);
+            f.Events.Clear();
+            Use(f, 1, Bow);
+            RoadUnit under = null;
+            bool sat = false, carried = false;
+            var all = Told(f, 4, () =>
+            {
+                if (He(f).Leap != null) under = f.HeadUnder(He(f).Leap) ?? under;
+                foreach (var o in f.Bells) { sat |= o.On == b.Id; carried |= o.Under.Count > 0; }
+            });
+            Assert.AreEqual((1, 1, 1), (f.Broken, f.Woken, f.Chased));
+            Assert.AreSame(b, under, "he is drawn coming down on its head");
+            Assert.AreEqual((true, false), (sat, carried));
+            Assert.AreEqual(12 * Might(f), all.Single(e => e.Cue == RoadCue.Hurt && e.Who == b.Id && e.By == He(f).Seat).Amount, 1e-6);
+        }
+
         [Test]
         public void AWallInTheLastMomentIsWellDoneToo()
         {
@@ -803,6 +856,7 @@ namespace Drakepg.Tests
                 Assert.AreEqual(size == 3 ? 2 : 0, all.Count(e => e.Cue == RoadCue.Stamped && e.Look == RoadLook.Little));
                 Assert.AreEqual(0, f.Littles.Count);
                 foreach (var g in all.Where(e => e.Cue == RoadCue.Hurt && e.By == He(f).Seat).GroupBy(e => e.Who)) Assert.AreEqual(1, g.Count(), "nobody twice");
+                if (size == 3 && !around) Assert.IsTrue(all.Exists(e => e.Cue == RoadCue.Hurt && e.By == He(f).Seat && e.Look == RoadLook.Stamp), "theirs are stamps with the bell too");
             }
         }
 

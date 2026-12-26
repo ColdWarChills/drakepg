@@ -1525,7 +1525,7 @@ namespace Drakepg.Rules
             if (dull) amount *= Dulled;
             if (by >= 0) Heroes[by].Dealt += Math.Min(amount, to.Hp);
             to.Hp -= amount;
-            Events.Add(new RoadEvent(RoadCue.Hurt, to.Id, to.X, size, shown > 0 ? shown : amount, by, burst: link > 0, dull: dull));
+            Events.Add(new RoadEvent(RoadCue.Hurt, to.Id, to.X, size, shown > 0 ? shown : amount, by, stamps ? RoadLook.Stamp : RoadLook.Arrow, link > 0, dull));
             if (to.Foe && Knocks(to, by, size, link == 0 && !shard && !seeds && by >= 0)) return;
             if (size >= 3 && link == 0 && !shard && !seeds && by >= 0 && to.Swollen) { Burst(to, by); return; }
             if (to.Hp <= 1e-6 && (to == lasts || to.Hoop || to.Wrong > 0 && !to.Blundered)) { to.Hp = .5; to.doomed = true; }
@@ -1555,7 +1555,7 @@ namespace Drakepg.Rules
                 Feeds(u, by);
                 Spills(u);
             }
-            Events.Add(new RoadEvent(RoadCue.Fall, u.Id, Around ? u.Gx : u.X, size, leaves, by, z: u.Gz));
+            Events.Add(new RoadEvent(RoadCue.Fall, u.Id, Around ? u.Gx : u.X, size, leaves, by, stamps ? RoadLook.Stamp : RoadLook.Arrow, z: u.Gz));
             if (u.Foe) return;
             // His blocks leave the row, and none of his comes any more.
             pack.RemoveAll(s => s == u.Seat);

@@ -66,13 +66,16 @@ namespace Drakepg.Rules
             return some;
         }
 
+        /// <summary>He was called onto the head of the one whose blow has just been stopped ("Well done"): there it sits, and nobody runs off with it.</summary>
+        bool Sits(RoadLeap l) => l.headPower > 0 && l.on != null && Stampable(l.on, l.By < 0);
+
         /// <summary>The bell comes down.</summary>
         void Rings(RoadUnit h, RoadLeap l)
         {
             bool own = l.By < 0;
             var under = Below(l, 0, own);
             if (l.on != null && Stampable(l.on, own) && !under.Contains(l.on)) under.Add(l.on);
-            var caught = Caught(under, l, l.on, 0);
+            var caught = Sits(l) ? new List<RoadUnit>() : Caught(under, l, l.on, 0);
             var b = new RoadBell { Id = ids++, By = h.Seat, Size = l.As, X = l.X1, Z = l.Z1, x0 = Around ? Start + Length(l.X1 - Start, l.Z1) : l.X1, turn0 = Around ? Math.Atan2(l.Z1, l.X1 - Start) : 0, power = l.power, of = l };
             b.Turn = Around ? b.turn0 + Math.PI / 2 : 0;
             Bells.Add(b);
