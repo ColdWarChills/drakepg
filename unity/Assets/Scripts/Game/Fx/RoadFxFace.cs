@@ -378,8 +378,9 @@ namespace Drakepg
                 return true;
             }
             var f = Find(b.On);
-            if (f == null || !f.Made || f.Of.Down || Mathf.Abs((float)(f.Of.Gx - b.X)) > 40) return true;
-            spot = new Spot { Foot = f.Feet - new Vector2(0, f.Lift), Half = (float)f.Of.Of.Wide, Tall = f.Tall, Order = f.Fig.Order, On = f };
+            // (Tossed or rolling off it does not take the heap along; thrown up it is still over the spot they stand on.)
+            if (f == null || !f.Made || f.Of.Down || f.Of.Faced <= 0 || Mathf.Abs((float)(f.Of.Gx - b.X)) > 40 || Mathf.Abs((float)(f.Of.Gz - b.Z)) > 40) return true;
+            spot = new Spot { Foot = f.Feet, Half = (float)f.Of.Of.Wide, Tall = f.Tall, Order = f.Fig.Order, On = f };
             return true;
         }
 
