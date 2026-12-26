@@ -24,7 +24,7 @@ namespace Drakepg
         }
 
         // What is the same for all of a kind, read once: nothing of it is ever changed, so all of them draw from the same list.
-        sealed class Cuts { public Sprite On; public float Ratio, Stride, Reach, Arm; public bool Floats; public Part[] Parts; }
+        sealed class Cuts { public Sprite On; public float Ratio, Stride, Reach, Arm, Over, Fine; public bool Floats; public Part[] Parts; }
         static readonly Dictionary<string, Cuts> read = new Dictionary<string, Cuts>();
 
         /// <summary>Its pieces from their own sheet. False: this one has none.</summary>
@@ -38,7 +38,9 @@ namespace Drakepg
                 reach = had.Reach;
                 ArmReach = had.Arm;
                 floating = had.Floats;
+                (over, fine) = (had.Over, had.Fine);
                 parts.AddRange(had.Parts);
+                Sorted();
                 return true;
             }
             string name = "mon_" + key + "_parts";
@@ -50,21 +52,43 @@ namespace Drakepg
             reach = (float)of["reach"];
             ArmReach = (float)of["armReach"];
             floating = (bool)of["floating"];
+            (over, fine) = ((float?)of["over"] ?? 0, (float?)of["fine"] ?? 1);
             foreach (var p in of["parts"])
             {
+                if ((string)p["joint"] == "Trunk")
+                {
+                    parts.Add(new Part { Joint = Joint.Trunk, Pivot = At((float)p["pivot"][0], (float)p["pivot"][1]), OnHead = true, Hose = ReadHose(p) });
+                    continue;
+                }
                 JToken at = p["at"], from = p["uv"], pin = p["pivot"];
                 float x0 = (float)at[0], y0 = (float)at[1], x1 = (float)at[2], y1 = (float)at[3];
                 float u0 = on.x + (float)from[0] * on.width, u1 = on.x + (float)from[2] * on.width, v0 = on.yMax - (float)from[1] * on.height, v1 = on.yMax - (float)from[3] * on.height;
                 parts.Add(new Part
                 {
                     Joint = (Joint)System.Enum.Parse(typeof(Joint), (string)p["joint"]), Pivot = At((float)pin[0], (float)pin[1]),
-                    Pull = (float)p["pull"], Strike = (float)p["strike"], Sway = (float)p["sway"],
+                    Pull = (float)p["pull"], Strike = (float)p["strike"], Sway = (float)p["sway"], OnHead = (string)p["on"] == "head", Face = (int?)p["face"] ?? -1,
                     Points = new[] { At(x0, y0), At(x1, y0), At(x1, y1), At(x0, y1) }, UV = new[] { V(u0, v0), V(u1, v0), V(u1, v1), V(u0, v1) },
                     Triangles = new[] { 0, 1, 2, 2, 3, 0 }
                 });
             }
-            read[key] = new Cuts { On = loose, Ratio = aspect, Stride = stride, Reach = reach, Arm = ArmReach, Floats = floating, Parts = parts.ToArray() };
+            read[key] = new Cuts { On = loose, Ratio = aspect, Stride = stride, Reach = reach, Arm = ArmReach, Over = over, Fine = fine, Floats = floating, Parts = parts.ToArray() };
+            Sorted();
             return true;
+        }
+
+        // Which of its pieces the others sit on, where its hips are, and whether it has a trunk.
+        void Sorted()
+        {
+            int legs = 0;
+            foreach (var p in parts)
+            {
+                if (p.Joint == Joint.Head && !p.OnHead) neck ??= p;
+                if (p.Hose != null) swing ??= new Swinging();
+                if (p.Joint != Joint.Claw || p.Pivot.x >= 50 * aspect) continue;
+                hips += p.Pivot;
+                legs++;
+            }
+            if (legs > 1) hips /= legs;
         }
     }
 }

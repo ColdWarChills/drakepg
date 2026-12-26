@@ -155,5 +155,34 @@ Shader "Hidden/Drakepg/MonsterPaper"
             }
             ENDCG
         }
+        // The Mammoth's trunk (PaperMonster.Trunk.cs), and the shadow it throws on what lies under it.
+        Pass
+        {
+            Blend One OneMinusSrcAlpha
+            CGPROGRAM
+            #pragma vertex trunkVert
+            #pragma fragment frag
+            #include "MonsterTrunk.cginc"
+            float4 frag(F i) : SV_Target
+            {
+                float a = covered(i);
+                return float4((i.ex.z > .5 ? _TrunkInk.rgb : skinned(i)) * a, a);
+            }
+            ENDCG
+        }
+        Pass
+        {
+            Blend DstAlpha OneMinusSrcAlpha, Zero One
+            CGPROGRAM
+            #pragma vertex trunkVert
+            #pragma fragment frag
+            #include "MonsterTrunk.cginc"
+            float4 frag(F i) : SV_Target
+            {
+                float a = covered(i) * .40;
+                return float4(float3(.10, .06, .16) * a, a);
+            }
+            ENDCG
+        }
     }
 }

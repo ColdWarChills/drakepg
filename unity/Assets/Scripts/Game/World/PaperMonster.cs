@@ -28,6 +28,8 @@ namespace Drakepg
         bool magic;
         float stride = 55, contact = .42f;
         bool floating;
+        // More room over its head, and how much finer than the others it is painted.
+        float over, fine = 1;
 
         public static PaperMonster Make(string art, Sprite original)
         {
@@ -71,9 +73,9 @@ namespace Drakepg
             texture = loose != null ? loose.texture : original.texture;
             PrintSize = original.rect.size / original.pixelsPerUnit;
             // The free margin holds the outstretched hand, raised club, and the back foot in flight.
-            pixels = (card ? 4.8f : 3.65f) / Mathf.Max(1, aspect);
+            pixels = (card ? 4.8f : 3.65f) * fine / Mathf.Max(1, aspect);
             w = Mathf.CeilToInt((100 * aspect + reach + 32) * pixels);
-            h = Mathf.CeilToInt(144 * pixels);
+            h = Mathf.CeilToInt((144 + over) * pixels);
             // The cut card is drawn finer than it is shown, with smaller copies of itself, so its edge never crawls.
             if (!Took(out live, out Picture))
             {
@@ -163,7 +165,9 @@ namespace Drakepg
             contact = .42f;
             magic = false;
             Tongue = Nod = 1;
-            Paddle = 0;
+            Paddle = Rear = Bow = 0;
+            Face = 0;
+            Unhang();
         }
 
         public void Dispose()
@@ -194,6 +198,7 @@ namespace Drakepg
             recoil = hurt;
             drawn = Mathf.Max(40, height);
             untilPaint -= dt;
+            if (swing != null) swing.Since += dt;
             bool busy = walking > .01f || load > 0 || hit > 0 || hurt > 0;
             if (untilPaint > 0 && !busy) return;
             // On the road one that only stands is painted every frame too: its breath and its tail went on in ten steps a second beside everything else.
@@ -271,7 +276,10 @@ namespace Drakepg
         public float Nod = 1;
         /// <summary>On its back its legs paddle in the air (0 not at all, 1 for dear life).</summary>
         public float Paddle;
-        enum Joint { Body, Head, Jaw, Wing, Weapon, Elbow, Arm, Claw, Tail, Flame, Lid, Tongue, Plume, Eye }
+        /// <summary>Up on its hind legs, degrees; its head down (over 0) or up by so many more; which of its faces it makes, where it has several.</summary>
+        public float Rear, Bow;
+        public int Face;
+        enum Joint { Body, Head, Jaw, Wing, Weapon, Elbow, Arm, Claw, Tail, Flame, Lid, Tongue, Plume, Eye, Ear, Trunk }
         sealed class Part
         {
             public Joint Joint;
@@ -279,7 +287,14 @@ namespace Drakepg
             public Vector2[] Points, UV;
             public int[] Triangles;
             public float Pull, Strike, Sway;
+            // It sits on the head and goes with it, also turned round; it belongs to this face alone (under 0: to all).
+            public bool OnHead;
+            public int Face = -1;
+            public Hose Hose;
         }
+        // The head the others sit on, and the hips it rears up on.
+        Part neck;
+        Vector2 hips;
 
         // Cut polygons once at spawn. Concave outlines keep the empty space inside an elbow or
         // between a mandible and its shell. UVs stay on the original sheet throughout the swing.
@@ -337,9 +352,10 @@ namespace Drakepg
             return result.ToArray();
         }
 
-        void Piece(Part p, Pin parent, float turn, float squeeze = 1)
+        void Piece(Part p, Pin parent, float turn, float squeeze = 1) => Piece(p, parent.Move(p.Pivot), turn, squeeze);
+
+        void Piece(Part p, Vector2 pivot, float turn, float squeeze)
         {
-            var pivot = parent.Move(p.Pivot);
             var pin = new Pin(p.Pivot, pivot, turn);
             if (inked && p.Joint != Joint.Body && p.Joint != Joint.Eye && p.Joint != Joint.Lid)
             {
@@ -495,7 +511,17 @@ namespace Drakepg
             float sway = .62f*breath + wave*1.25f;
             float pitch = sway - brace*4 + drive*6 - recoil*5;
             var root = At(50,66);
-            var body = new Pin(root, root+V(drive*(3 + ArmReach*18) - brace*2,sit + breath*.45f), pitch);
+            var stands = root+V(drive*(3 + ArmReach*18) - brace*2,sit + breath*.45f);
+            var body = new Pin(root, stands, pitch);
+            // Up on its hind legs: those stay on the ground, everything else turns about its hips.
+            var flat = body;
+            float upright = pitch;
+            if (Rear != 0)
+            {
+                pitch -= Rear;
+                body = new Pin(root, new Pin(hips, hips, -Rear).Move(stands), pitch);
+            }
+            float bow = neck == null ? 0 : pitch + neck.Pull*brace + neck.Strike*drive + neck.Sway*wave - 1.4f*beat - recoil*6 + Bow;
             foreach (var foot in feet) if (foot.Far) Walk(foot,body);
             foreach (var foot in feet) if (!foot.Far) Walk(foot,body);
             if (key == "ash_imp")
@@ -508,12 +534,28 @@ namespace Drakepg
             Pin arm = body;
             foreach (var p in parts)
             {
+                if (p.Face >= 0 && p.Face != Face) continue;
+                if (p.OnHead)
+                {
+                    // Where it sits on the head as that is turned now.
+                    var on = p.Pivot - neck.Pivot;
+                    on = new Pin(Vector2.zero, body.Move(neck.Pivot), bow).Move(V(on.x*Nod, on.y));
+                    if (p.Joint == Joint.Trunk) Trunk(p, on, bow);
+                    else Piece(p, on, p.Joint == Joint.Ear ? bow + (p.Pull*brace + p.Strike*drive + p.Sway*wave)*(Nod < 0 ? -1 : 1) : bow, Nod);
+                    continue;
+                }
                 float angle = pitch + p.Pull*brace + p.Strike*drive + p.Sway*wave;
                 var parent = body;
                 float scale = 1;
                 switch (p.Joint)
                 {
                     case Joint.Claw:
+                        if (Rear != 0)
+                        {
+                            if (p.Pivot.x < 50*aspect) (parent, angle) = (flat, angle - pitch + upright);
+                            // In the air its forelegs dangle.
+                            else angle -= Mathf.Min(1, Rear/18)*(18 + 9*Mathf.Sin(time*13 + p.Pivot.x*.3f));
+                        }
                         if (Paddle <= 0) break;
                         // Stretched out of the body as far as they go.
                         angle += Paddle*(27*Mathf.Sin(time*17 + p.Pivot.x*.19f) + 5*Mathf.Sin(time*41 + p.Pivot.x));
@@ -521,7 +563,7 @@ namespace Drakepg
                         break;
                     case Joint.Head:
                         scale = Nod;
-                        angle -= 1.4f*beat + recoil*6;
+                        angle -= 1.4f*beat + recoil*6 - Bow;
                         break;
                     case Joint.Wing:
                         float flap = Mathf.Sin(time*21 + p.Pivot.x*.04f);
