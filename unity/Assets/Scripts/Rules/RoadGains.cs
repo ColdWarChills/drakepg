@@ -27,7 +27,7 @@ namespace Drakepg.Rules
         /// <summary>Which of the two cards of his third level each wears, by the masks' numbers: 0 none yet, 1 or 2 (RoadPicks.cs). It costs nothing and
         /// may be changed on his page at any time.</summary>
         public int[] Picks = new int[RoadKits.Kinds];
-        /// <summary>The three who go, by their masks' numbers; and the other three, each at his place on the heroes' screen: who stays at home, and
+        /// <summary>The three who go, by their masks' numbers; and the others, each at his place on the heroes' screen: who stays at home, and
         /// who is not his yet.</summary>
         public int[] Team = { 6, 1, 0 }, Rest = { 8, 5, 3, 10 };
         /// <summary>Who is new, or has something new, and has not been in a fight with it yet, by the masks' numbers: 0 nothing, else the higher the
@@ -204,15 +204,11 @@ namespace Drakepg.Rules
             bool whole = Team != null && Team.Length == RoadKits.First.Length;
             for (int i = 0; whole && i < Team.Length; i++) whole = Team[i] >= 0 && Team[i] < Has.Length && Owns(Team[i]) && Array.IndexOf(Team, Team[i]) == i;
             if (!whole) Team = Array.ConvertAll(RoadKits.First, k => k.Kind);
-            // At home the other three.
-            whole = Rest != null && Rest.Length == RoadKits.Guests.Length;
-            for (int i = 0; whole && i < Rest.Length; i++) whole = RoadKits.Of(Rest[i]) != null && !Goes(Rest[i]) && Array.IndexOf(Rest, Rest[i]) == i;
-            if (!whole)
-            {
-                Rest = new int[RoadKits.Guests.Length];
-                int n = 0;
-                foreach (var some in new[] { RoadKits.Guests, RoadKits.First }) foreach (var k in some) if (!Goes(k.Kind)) Rest[n++] = k.Kind;
-            }
+            // At home all the others: each keeps his place, and whoever is missing (the hyena, in a file from before he came) stands behind them.
+            var home = new System.Collections.Generic.List<int>();
+            foreach (int k in Rest ?? Array.Empty<int>()) if (RoadKits.Of(k) != null && !Goes(k) && !home.Contains(k)) home.Add(k);
+            foreach (var some in new[] { RoadKits.Guests, RoadKits.First }) foreach (var k in some) if (!Goes(k.Kind) && !home.Contains(k.Kind)) home.Add(k.Kind);
+            Rest = home.ToArray();
             KeepUp();
             MendClimb();
             MendTree();

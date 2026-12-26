@@ -72,7 +72,7 @@ namespace Drakepg.Tests
             // One press every .8 seconds, the biggest that lies there: in any other fight the row is empty soon.
             int Missed(RoadStop stop)
             {
-                var f = new RoadFight(null, stop, 3, Enumerable.Repeat(stop.Level, MaskClimb.Kinds).ToArray()) { Safe = true };
+                var f = new RoadFight(null, stop, 3, Enumerable.Repeat(stop.Level, RoadKits.Kinds).ToArray()) { Safe = true };
                 int missed = 0;
                 for (int i = 1; i <= 20 * 60; i++)
                 {

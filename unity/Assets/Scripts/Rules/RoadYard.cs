@@ -103,7 +103,7 @@ namespace Drakepg.Rules
         /// <summary>The big one draws back and its ring closes. False: nobody is there to do it.</summary>
         public bool Rears()
         {
-            var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None);
+            var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None && !Busy(o) && o.Fooled <= 0);
             if (f == null || Closing != null) return false;
             Rear(f, f.Of.HeavyWind);
             f.HeavyIn = 1e9;
@@ -124,7 +124,7 @@ namespace Drakepg.Rules
             bool big = false;
             foreach (var f in Foes)
             {
-                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0) continue;
+                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0 || Busy(f) || f.Fooled > 0) continue;
                 if (f.Of.Small) { if (!f.Walking) small--; }
                 else big |= !f.Walking && f.Ice <= 0;
             }
@@ -134,6 +134,7 @@ namespace Drakepg.Rules
         /// <summary>All of them stand there at once: the page opens.</summary>
         public void Full()
         {
+            Brawls.Clear();
             Foes.Clear();
             aloft.Clear();
             outs.Clear();

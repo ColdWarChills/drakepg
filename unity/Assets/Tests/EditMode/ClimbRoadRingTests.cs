@@ -14,7 +14,7 @@ namespace Drakepg.Tests
         const double Tick = 1 / 60.0, Start = RoadFight.Start;
         static readonly RoadStop Eighth = RoadKits.Road[7];
 
-        static int[] Each(int value) => Enumerable.Repeat(value, MaskClimb.Kinds).ToArray();
+        static int[] Each(int value) => Enumerable.Repeat(value, RoadKits.Kinds).ToArray();
         static RoadUnit Who(RoadFight f, int kind) => f.Heroes.Find(h => h.Kind == kind);
         static int[] Three(int kind) => kind == Ram || kind == Frost || kind == Thorn ? new[] { Ram, Frost, Thorn } : new[] { Stone, Fire, Bow };
         static double Apart(double a, double b) => Math.Abs(RoadFight.Turned(a - b));

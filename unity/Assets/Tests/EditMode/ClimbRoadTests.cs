@@ -61,7 +61,7 @@ namespace Drakepg.Tests
 
         static int[] Made(int bow, int fire, int stone)
         {
-            var s = new int[MaskClimb.Kinds];
+            var s = new int[RoadKits.Kinds];
             s[Bow] = bow; s[Fire] = fire; s[Stone] = stone;
             return s;
         }

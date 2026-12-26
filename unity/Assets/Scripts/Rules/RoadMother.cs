@@ -71,14 +71,14 @@ namespace Drakepg.Rules
         /// <summary>Who would come to help her up: the small ones nearest to where they will push.</summary>
         List<RoadUnit> Helpers(RoadUnit f)
         {
-            var near = Foes.FindAll(o => o != f && Free_(o) && Math.Abs(o.X - f.X) <= HelpFar);
+            var near = Foes.FindAll(o => o != f && Free_(o) && (spoken == null || !spoken.Contains(o)) && Math.Abs(o.X - f.X) <= HelpFar);
             near.Sort((a, b) => Math.Abs(a.X - f.X + HeaveAt).CompareTo(Math.Abs(b.X - f.X + HeaveAt)));
             if (near.Count > f.Of.Helpers) near.RemoveRange(f.Of.Helpers, near.Count - f.Of.Helpers);
             return near;
         }
 
         /// <summary>A small one on its own feet, whom nobody has caught and who helps nobody yet.</summary>
-        static bool Free_(RoadUnit o) => o.Of.Small && !o.Down && !o.doomed && o.Eaten == null && o.Rolls <= 0 && o.line == null && o.hook == null && o.helps == null;
+        static bool Free_(RoadUnit o) => o.Of.Small && !o.Down && !o.doomed && o.Eaten == null && o.Rolls <= 0 && o.line == null && o.hook == null && o.helps == null && !Busy(o);
 
         /// <summary>She goes on lying there; true as long as she does. Blows count as ever.</summary>
         bool Paddles(RoadUnit f, double dt)

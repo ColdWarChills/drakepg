@@ -31,6 +31,7 @@ namespace Drakepg.Rules
     ///  - Fire: one block throws two balls / two and three joined go off twice.
     ///  - Thorn: the roots stay / health nobody needs flies off as spikes.
     ///  - Ranger: five arrows in one burst / twice the arrows, into the crowd.
+    ///  - The hyena: a single block marks two of them / after two and three joined the face jumps on, a size smaller (both in RoadFace.cs).
     /// </summary>
     public sealed partial class RoadFight
     {
@@ -77,7 +78,7 @@ namespace Drakepg.Rules
         bool Awaits => alone && Closing != null && !Closing.Of.Boss && (wall > 0 || Smashes == 0 && waits != null) && Heroes[wallSeat].Kind == Stone && Heroes[wallSeat].Pick == 1;
 
         /// <summary>His card is about blocks pressed one by one.</summary>
-        static bool Singles(RoadUnit h) => h.Pick == 1 && (h.Kind == Stone || h.Kind == Ram || h.Kind == Fire);
+        static bool Singles(RoadUnit h) => h.Pick == 1 && (h.Kind == Stone || h.Kind == Ram || h.Kind == Fire || h.Kind == Hyena);
 
         void ClearPicks()
         {
@@ -87,6 +88,7 @@ namespace Drakepg.Rules
             Rolling.Clear();
             Beds.Clear();
             ClearPan();
+            ClearFaces();
             ClearArms();
             ClearForks();
         }

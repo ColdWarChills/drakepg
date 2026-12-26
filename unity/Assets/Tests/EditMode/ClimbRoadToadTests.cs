@@ -16,7 +16,7 @@ namespace Drakepg.Tests
 
         static RoadFight Against(int[] team, int level, params (int kind, int many)[] who)
         {
-            var steps = new int[MaskClimb.Kinds];
+            var steps = new int[RoadKits.Kinds];
             for (int i = 0; i < steps.Length; i++) steps[i] = level - 1;
             var f = new RoadFight(team.Select(RoadKits.Of).ToArray(), new RoadStop { Waves = new[] { who } }, 3, steps) { Safe = true };
             foreach (var h in f.Heroes) h.Cool = 999;
@@ -162,7 +162,7 @@ namespace Drakepg.Tests
             // Nobody may be left in a belly: every fight with Toads in it can be won, and all have fallen then.
             for (int seed = 1; seed <= 3; seed++)
             {
-                var steps = Enumerable.Repeat(8, MaskClimb.Kinds).ToArray();
+                var steps = Enumerable.Repeat(8, RoadKits.Kinds).ToArray();
                 var f = new RoadFight(null, RoadKits.Road[6], seed, steps) { Safe = true };
                 for (int i = 0; i < 60 * 150 && !f.Won; i++)
                 {

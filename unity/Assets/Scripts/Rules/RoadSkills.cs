@@ -75,11 +75,12 @@ namespace Drakepg.Rules
         /// <summary>Seconds they stand in Frost's ice.</summary>
         public static double Ices(int size) => IceTime[Math.Min(size, Round) - 1];
 
-        /// <summary>How many a block of one to three joined sends: arrows, flames or flowers; into or through how many it goes: lightning, the bolt; how many the pan tosses.</summary>
+        /// <summary>How many a block of one to three joined sends: arrows, flames or flowers; into or through how many it goes: lightning, the bolt; how many the pan tosses; how many
+        /// beat one up for the hyena, or come to his box.</summary>
         public static int Count(int kind, int size, int arm)
         {
             int n = Math.Min(size, 3) - 1;
-            return kind == Stone ? arm == 1 ? StormInto[n] : arm == 2 ? TossMany[n] : 1 : kind == Fire ? arm == 1 ? Flames[n] : 1 : kind == Bow ? arm == 1 ? BoltThrough[n] : Arrows[n] : kind == Thorn && arm == 1 ? n + 1 : 1;
+            return kind == Stone ? arm == 1 ? StormInto[n] : arm == 2 ? TossMany[n] : 1 : kind == Fire ? arm == 1 ? Flames[n] : 1 : kind == Bow ? arm == 1 ? BoltThrough[n] : Arrows[n] : kind == Thorn && arm == 1 ? n + 1 : kind == Hyena ? arm == 1 ? BoxMany[n] : FaceMany[n] : 1;
         }
 
         // --- Ram ---
