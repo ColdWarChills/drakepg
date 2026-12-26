@@ -297,7 +297,7 @@ Prices are from the pool [db: `pool.py`, `tags.py`]:
   - the store page must be public;
   - a public demo when the fest starts;
   - **one Next Fest per game.**
-- **February 2027** runs 22 February to 1 March; registration closes 10 January 2027 [page: .../nextfest/feb_2027, read by Claude 2026-12-20; the first draft of this file said "cancelled", which the page does not say]. Too early for this game: it needs a public store page by then and a demo by 22 February.
+- **February 2027 is cancelled** (Valve, 30 November 2026, read again on 2026-12-26). What stood here before: it runs 22 February to 1 March; registration closes 10 January 2027 [page: .../nextfest/feb_2027, read by Claude 2026-12-20; the first draft of this file said "cancelled", which the page does not say]. Too early for this game: it needs a public store page by then and a demo by 22 February.
 - **June 2027** [page: .../nextfest/june_2027]:
   - The fest runs 14-21 June.
   - Registration closes 25 April.
@@ -307,9 +307,9 @@ Prices are from the pool [db: `pool.py`, `tags.py`]:
 ### The calendar
 
 With about half a year of work left:
-1. **Put the Coming Soon page up as soon as the capsule and the first four screenshots exist,** in January to February 2027. Valve's own advice: early wishlists buy just as well.
+1. **Put the Coming Soon page up as soon as the capsule and the first five screenshots exist** (Steam asks for at least five), in January to February 2027. Valve's own advice: early wishlists buy just as well.
 2. **Aim at Next Fest June 2027 with a demo.**
-3. **Release after the fest:** July to September 2027.
+3. **Release after the fest:** September 2027 (`docs/PLANS.md`, "The roadmap").
 
 If the demo is not ready by 10 May, use October 2027 instead (one fest only, so don't waste it).
 

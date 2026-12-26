@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mask Climb roadmap</title>
+<meta name="claude:search" content="Roadmap of the Windows game Mask Climb, from the first fight to the release. A map shows what is built and what is still to come. Below it: what waits for the designer now, the plan month by month with Steam's dates for 2027, whether there is enough to play, and what was built since 23 December 2026.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<!--
+  How to keep it up to date (any chat, after every finished job). The same fact stands in several places: go through all seven.
+  1. The map. In scripts/roadmap_map.py put the new fight's face at the end of FACES (its kind in RoadKits.Foes + 1, not the fight's number: foe_12 is
+     the penguin). No face drawn yet: leave FACES alone, the map writes the number. Then: python scripts/roadmap_map.py <how many fights are built>
+     [page] [demo] [festival] [release]. It also cuts the small faces into pics/. Words under the map: copy the whole <p class="when"> from a land in the
+     same state (the tick and the red plate are in it); "We are here" stands under the land with the flag.
+  2. The red box "You, now": only what the designer has not played, answered or done yet, the newest first, each with a verb. pics/now.jpg:
+     the newest fight, 1920 x 650, without the game's own bars.
+  3. The plan under it: what is finished goes, what is half finished says what is left, and no date that has gone by stays. A big thing
+     that is not a fight stands on the map too, as a word under the stop it comes before.
+  4. "Is there enough to play?": once strangers have played, their minutes take the place of the estimate (--h is hours, out of 12).
+  5. "What we did": one sentence for each day, never more than four cards: with a fifth the oldest two become one. pics/day_<date>.jpg, 1200 x 675.
+  6. The faces under it: as many as there are kinds, and the numbers of fights, weapons and talents in the line above.
+  7. The date at the top. Look at the page at 1240 and 400 px. Then the changed files go to the page on claude.ai (CLAUDE.md, "Roadmap", has its address).
+  "Steam's date" comes from Valve's pages. All other dates are proposals until the designer has said yes; the reasons stand in docs/PLANS.md, "The roadmap".
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root {
+  --low: #17131d; --panel: #1f1b26; --hair: #3c3549; --bronze: #a8794a; --lit: #dfb878;
+  --text: #f2e8d2; --dim: #bdb3a6; --gold: #cf9c42; --other: #8d84a3; --red: #a8332c;
+  --paper: #e2d2aa; --sepia: #33241a; --sepia2: #644a32;
+  --serif: Alegreya, Georgia, "Times New Roman", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--low); color: var(--text); font: 400 18px/1.45 "Alegreya Sans", "Segoe UI", system-ui, sans-serif; font-variant-numeric: lining-nums; }
+main { max-width: 1240px; margin: 0 auto; padding: 32px clamp(16px, 3vw, 32px) 72px; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 800; line-height: 1.15; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(34px, 5vw, 48px); }
+h2 { font-size: 32px; margin: 64px 0 4px; }
+h3 { font-size: 22px; }
+p { margin: 0; text-wrap: pretty; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+img { display: block; max-width: 100%; height: auto; }
+.lead { color: var(--dim); max-width: 88ch; margin: 4px 0 20px; }
+.lead b { color: var(--text); }
+
+/* a plate with cut corners and one line of bronze, as in the game */
+.plate { --cut: 12px; background: var(--bronze); padding: 2px; }
+.plate > * { --cut: 10.8px; }
+.plate, .plate > * { clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut)); }
+h2 + .plate { margin-top: 18px; }
+.red { display: inline-block; background: var(--red); color: #fff3dc; font-weight: 700; line-height: 1.3; padding: 2px 11px 3px; }
+
+/* ---- the map */
+.map { display: grid; grid-template-columns: 1fr 1fr; background: var(--paper); color: var(--sepia); padding-bottom: 6px; }
+.map img { width: 100%; }
+.map ul { display: grid; grid-template-columns: 1fr 1fr; text-align: center; }
+.map li { padding: 2px 10px 18px; line-height: 1.3; }
+.map .when { font-weight: 700; margin: 3px 0; }
+.map .more { color: var(--sepia2); font-size: 17px; font-weight: 500; text-wrap: balance; }
+.tick { width: 15px; height: 12px; margin-right: 5px; }
+
+/* ---- what waits for the designer */
+.now { background: var(--panel); scroll-margin-top: 16px; }
+.now img { width: 100%; }
+.now .text { padding: 20px 28px 22px; }
+.now h3 { font-size: 28px; }
+.now h3 .red { font: 700 18px/1.3 "Alegreya Sans", "Segoe UI", system-ui, sans-serif; vertical-align: 4px; margin-right: 10px; }
+.now ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 28px; margin: 14px 0 16px; }
+.now li { padding-top: 10px; border-top: 2px solid var(--bronze); }
+.now li b { display: block; line-height: 1.25; margin-bottom: 3px; }
+.now li span { color: var(--dim); }
+
+/* ---- the plan: a road of months */
+.plan { margin-top: 26px; position: relative; }
+.plan::before { content: ""; position: absolute; left: 9px; top: 18px; bottom: 40px; border-left: 2px dotted var(--bronze); }
+.plan > li { position: relative; display: grid; grid-template-columns: 170px 1fr; gap: 0 20px; padding: 0 0 26px 38px; }
+.plan > li::before { content: ""; position: absolute; left: 0; top: 5px; width: 20px; height: 20px; border: 2px dashed var(--bronze); border-radius: 50%; background: var(--low); }
+.plan .when { font: 700 22px/1.3 var(--serif); color: var(--lit); }
+.plan .when span { display: block; font: 400 17px/1.3 "Alegreya Sans", "Segoe UI", system-ui, sans-serif; color: var(--dim); }
+.plan .what { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 36px; }
+.plan .what.three { grid-template-columns: 1fr 1fr 1.25fr; gap: 18px 30px; }
+.plan .what.one { grid-template-columns: 1fr; }
+.plan h3 { font-size: 21px; line-height: 1.3; }
+.plan .what p { color: var(--dim); margin-top: 2px; }
+.plan .what .day { color: var(--lit); font-weight: 700; margin: 0; }
+.plan .what .you { color: var(--text); }
+.you b { color: var(--lit); }
+
+/* ---- is there enough to play */
+.bars { width: 100%; border-collapse: collapse; margin: 4px 0 14px; }
+.bars th, .bars td { text-align: left; font-weight: 400; padding: 8px 0; vertical-align: middle; }
+.bars th { width: 300px; padding-right: 20px; line-height: 1.25; }
+.bars th b { display: block; }
+.bars th span { color: var(--dim); font-size: 16px; }
+.bar { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.bar i { height: 20px; border-radius: 0 4px 4px 0; width: calc((100% - 150px) * var(--h) / 12); background: var(--other); }
+.ours i { background: var(--gold); }
+
+/* ---- what we did */
+.days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px 24px; }
+.days img { width: 100%; border: 1px solid var(--bronze); }
+.days .day { color: var(--lit); font-weight: 700; margin-top: 10px; }
+.days h3 { font-size: 20px; margin: 0 0 4px; }
+.days p:last-child { color: var(--dim); }
+.who { background: var(--panel); padding: 16px 24px 18px; display: grid; grid-template-columns: auto 1fr; gap: 10px 24px; align-items: center; }
+.days + .plate { margin-top: 32px; }
+.who strong { font: 800 21px/1.2 var(--serif); }
+.faces { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.faces img { width: 52px; height: 52px; }
+
+@media (max-width: 960px) {
+  .now ul { grid-template-columns: 1fr 1fr; }
+  .plan > li { grid-template-columns: 1fr; gap: 6px; }
+  .days { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 960px) and (min-width: 641px) {
+  .map h3 { font-size: 20px; }
+  .map li { padding: 2px 6px 16px; font-size: 17px; }
+  .faces { gap: 5px; }
+  .faces img { width: 38px; height: 38px; }
+}
+@media (max-width: 640px) {
+  h2 { font-size: 28px; margin-top: 48px; }
+  .map { grid-template-columns: 1fr; }
+  .now .text { padding: 16px 18px 20px; }
+  .now h3 { font-size: 25px; }
+  .plan > li { padding: 0 0 22px 32px; }
+  .now img { aspect-ratio: 2; object-fit: cover; object-position: 74% 50%; }
+  .now ul { grid-template-columns: 1fr; }
+  .now h3 .red { display: table; margin: 0 0 8px; }
+  .plan .what, .plan .what.three { grid-template-columns: 1fr; gap: 14px; }
+  .days { gap: 24px 14px; }
+  .days p, .days h3 { line-height: 1.25; }
+  .days p { font-size: 16px; }
+  .who { grid-template-columns: 1fr; padding: 14px 16px 16px; gap: 6px; }
+  .faces { gap: 5px; }
+  .faces img { width: 38px; height: 38px; }
+  .bars, .bars tbody, .bars tr, .bars th, .bars td { display: block; width: 100%; }
+  .bars th { padding: 8px 0 0; }
+  .bars td { padding: 3px 0 6px; }
+  .bar i { width: calc((100% - 140px) * var(--h) / 12); }
+}
+</style>
+</head>
+<body>
+<main>
+
+<h1>Mask Climb roadmap</h1>
+<p class="lead">26 December 2026. In colour: built. In pencil: my proposal, only Steam's dates are fixed.</p>
+
+<div class="plate"><div class="map">
+  <div>
+    <img src="pics/map_1.jpg" width="1360" height="680" alt="A map in colour: the town with its great tree and fights 1 to 5 in the wood, then a river and fights 6 to 10 in the swamp, each with the face of its monster">
+    <ul>
+      <li><h3>The wood</h3><p class="when"><svg class="tick" viewBox="0 0 15 12" aria-hidden="true"><path d="M1.5 6.5 5.5 10.5 13.5 1.5" fill="none" stroke="#3f6b2a" stroke-width="2.6"/></svg>Built</p><p class="more">Fights 1 to 5</p></li>
+      <li><h3>The swamp</h3><p class="when"><svg class="tick" viewBox="0 0 15 12" aria-hidden="true"><path d="M1.5 6.5 5.5 10.5 13.5 1.5" fill="none" stroke="#3f6b2a" stroke-width="2.6"/></svg>Built</p><p class="more">Fights 6 to 10</p></li>
+    </ul>
+  </div>
+  <div>
+    <img src="pics/map_2.jpg" width="1360" height="680" alt="Snowy mountains with a red flag as far as we have built; behind it the colour stops, and the empty places and a shop with a sign are only drawn in pencil">
+    <ul>
+      <li><h3>The mountain</h3><p class="when"><span class="red">We are here</span></p><p class="more">Fight 11 waits for you, 12 to 15 in January</p></li>
+      <li><h3>Steam page</h3><p class="when">End of February</p><p class="more">Before it: heroes to collect</p></li>
+    </ul>
+  </div>
+  <div>
+    <img src="pics/map_3.jpg" width="1360" height="680" alt="In pencil: five empty places under clouds, then a gate that stands open">
+    <ul>
+      <li><h3>A fourth place</h3><p class="when">March and April</p><p class="more">Fights 16 to 20</p></li>
+      <li><h3>Demo</h3><p class="when">10 May</p><p class="more">Steam's date</p></li>
+    </ul>
+  </div>
+  <div>
+    <img src="pics/map_4.jpg" width="1360" height="680" alt="In pencil: tents with flags, then a harbour with a ship ready to leave">
+    <ul>
+      <li><h3>Steam festival</h3><p class="when">14 to 21 June</p><p class="more">Steam's date</p></li>
+      <li><h3>Release</h3><p class="when">September 2027</p></li>
+    </ul>
+  </div>
+</div></div>
+
+<h2>What comes next</h2>
+
+<div class="plate"><div class="now" id="now">
+  <img src="pics/now.jpg" width="1920" height="650" alt="Fight 11: the mammoth sneezes the wrong way and blows its own penguins off the road">
+  <div class="text">
+    <h3><span class="red">You, now</span> Four things wait for you</h3>
+    <ul>
+      <li><b>Play the mammoth</b><span>Menu, "All fights open", then the red banner "Fight 11".</span></li>
+      <li><b>Take the hyena</b><span>Menu, "Back to your own game". Then Tree: take the hyena and send one of the others home.</span></li>
+      <li><b>Play fights 8, 9 and 10, then the ending</b><span>Level up first, 657 paper is waiting.</span></li>
+      <li><b>Open a Steam developer account, if you have none</b><span>Steam first checks who you are, often for a month or more. 100 dollars for each game.</span></li>
+    </ul>
+    <p class="last">Sound on, please. One word on each of the first three is enough, and until then I build nothing new.</p>
+  </div>
+</div></div>
+
+<ol class="plan">
+  <li>
+    <p class="when">January</p>
+    <div class="what">
+      <div><h3>Four more fights on the mountain</h3><p>If you like the mammoth: a yeti, sledges full of penguins, a walrus on a frozen lake, a snowman as the giant. If not, I change it first.</p></div>
+      <div><h3>Five strangers play it</h3><p>So far only you have. I make a copy that starts with a double click.</p><p class="you"><b>You:</b> find five people by the middle of January.</p></div>
+    </div>
+  </li>
+  <li>
+    <p class="when">February</p>
+    <div class="what">
+      <div><h3>Heroes to collect, worse and better ones</h3><p>Your one wish of 23 December that is not built yet, and a reason to play on.</p></div>
+      <div><h3>The Steam page goes up</h3><p>By the end of the month. I make the pictures, the trailer and the text.</p><p class="you"><b>You:</b> by 12 February the final name ("Mask Climb" is hard to find there) and a yes to the game's look.</p></div>
+    </div>
+  </li>
+  <li>
+    <p class="when">March and April</p>
+    <div class="what">
+      <div><h3>A fourth place</h3><p>Fights 16 to 20. After the last fight it all begins again, harder. What makes that feel new is still open.</p></div>
+      <div><h3>We show the game around</h3><p>In forums and on Discord. Goal: 2,000 wishlists by June, and 2,000 more in the two weeks before the festival. Last June 28&nbsp;of&nbsp;34 games with both had a strong week there, with neither 3&nbsp;of&nbsp;47.</p></div>
+    </div>
+  </li>
+  <li>
+    <p class="when">April to June <span>Steam's dates</span></p>
+    <div class="what three">
+      <div><p class="day">25 April</p><h3>Sign-up closes</h3><p>It needs our Steam page to be up.</p></div>
+      <div><p class="day">10 May</p><h3>The demo goes to Steam</h3><p>Fights 1 to 7, so it ends with the Toad. In time for the press; Steam takes it until 24 May.</p></div>
+      <div><p class="day">14 to 21 June</p><h3>Steam Next Fest</h3><p>A week in which players try demos. A game can join only once: if the five strangers don't want to play on, we wait for October and release later.</p></div>
+    </div>
+  </li>
+  <li>
+    <p class="when">September 2027</p>
+    <div class="what one">
+      <div><h3>Release</h3><p>July and August are for fixing what festival players run into. If there is time before: heroes at home who fish and garden, and one more funny weapon.</p></div>
+    </div>
+  </li>
+</ol>
+
+<h2>Is there enough to play?</h2>
+<p class="lead">Not yet. Violet: how long happy buyers had played when they wrote their review.</p>
+<table class="bars">
+  <tr class="ours"><th scope="row"><b>Our game today</b><span>until nothing new comes</span></th><td><div class="bar"><i style="--h:.5"></i>20 to 40 minutes</div></td></tr>
+  <tr class="ours"><th scope="row"><b>Our game with 20 fights</b><span>once through</span></th><td><div class="bar"><i style="--h:1"></i>40 to 80 minutes</div></td></tr>
+  <tr><th scope="row"><b>Games like ours that hardly sold</b><span>62 games, under 100 reviews</span></th><td><div class="bar"><i style="--h:3"></i>3 hours</div></td></tr>
+  <tr><th scope="row"><b>Games like ours that sold well</b><span>39 games, 500 reviews or more</span></th><td><div class="bar"><i style="--h:12.2"></i>12 hours</div></td></tr>
+</table>
+<p class="lead">The first two are my estimates. More fights alone don't get us there, people need a reason to play on. That is why heroes to collect come right after the mountain. How long the five strangers stay will show more. Until then I would leave the price open (it was 12.99 dollars).</p>
+
+<h2>What we did</h2>
+<p class="lead">Since the new start on 23 December: <b>11 fights, 15 weapons, 28 talents</b> and everybody below.</p>
+
+<div class="days">
+  <article>
+    <img src="pics/day_23.jpg" width="1200" height="675" alt="The first evening: Ranger, Fire and Stone on the road against raccoons, the blocks of their skills below">
+    <p class="day">23 December</p><h3>Three heroes on one road</h3>
+    <p>They fight by themselves, the blocks are their skills. Paper for every fight, won or lost.</p>
+  </article>
+  <article>
+    <img src="pics/day_24.jpg" width="1200" height="675" alt="The town at the end of that day: the great paper tree with its blossom, the shop, and a sign with fight 5">
+    <p class="day">24 December</p><h3>A town and three more heroes</h3>
+    <p>Ten fights, ten levels, a second weapon for everybody, the great tree and the shop.</p>
+  </article>
+  <article>
+    <img src="pics/day_25.jpg" width="1200" height="675" alt="The town today: daylight, timbered houses, the great tree in the middle">
+    <p class="day">25 December</p><h3>A new look and a whole climb</h3>
+    <p>The ending, a harder second climb, big skills made smooth, the Toad, fast fights, and one with monsters all around.</p>
+  </article>
+  <article>
+    <img src="pics/day_26.jpg" width="1200" height="675" alt="The hyena's face on every monster in the wood, and they beat each other up">
+    <p class="day">26 December</p><h3>Monsters doing silly things</h3>
+    <p>Five more tricks, the frying pan, the hyena and the mammoth. Big monsters no longer get stuck.</p>
+  </article>
+</div>
+
+<div class="plate"><div class="who">
+  <strong>7 heroes</strong>
+  <div class="faces"><img src="pics/face_stone.webp" width="128" height="128" alt="Stone"><img src="pics/face_fire.webp" width="128" height="128" alt="Fire"><img src="pics/face_ranger.webp" width="128" height="128" alt="Ranger"><img src="pics/face_ram.webp" width="128" height="128" alt="Ram"><img src="pics/face_frost.webp" width="128" height="128" alt="Frost"><img src="pics/face_thorn.webp" width="128" height="128" alt="Thorn"><img src="pics/face_hyena.webp" width="128" height="128" alt="Hyena"></div>
+  <strong>13 kinds of monsters</strong>
+  <div class="faces"><img src="pics/foe_1.webp" width="128" height="128" alt=""><img src="pics/foe_2.webp" width="128" height="128" alt=""><img src="pics/foe_3.webp" width="128" height="128" alt=""><img src="pics/foe_4.webp" width="128" height="128" alt=""><img src="pics/foe_5.webp" width="128" height="128" alt=""><img src="pics/foe_6.webp" width="128" height="128" alt=""><img src="pics/foe_7.webp" width="128" height="128" alt=""><img src="pics/foe_8.webp" width="128" height="128" alt=""><img src="pics/foe_9.webp" width="128" height="128" alt=""><img src="pics/foe_10.webp" width="128" height="128" alt=""><img src="pics/foe_11.webp" width="128" height="128" alt=""><img src="pics/foe_12.webp" width="128" height="128" alt=""><img src="pics/foe_13.webp" width="128" height="128" alt=""></div>
+</div></div>
+
+</main>
+</body>
+</html>
