@@ -228,7 +228,7 @@ namespace Drakepg
             }
             Numbers.Heads = top + Bars;
             heads = right > left ? Rect.MinMaxRect(left, top + Bars - 22, right, chin) : default;
-            // (On the heroes' page all seven are in it, and one stands there.)
+            // (On the heroes' page all eight are in it, and one stands there.)
             double blow = 0;
             int many = 0;
             foreach (var u in Fight.Heroes) if (!Fight.Yard || !u.Down) { blow += u.Might; many++; }
