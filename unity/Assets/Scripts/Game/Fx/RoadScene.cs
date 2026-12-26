@@ -194,10 +194,12 @@ namespace Drakepg
 
         /// <summary>So high over a head his health takes room, px.</summary>
         const float Bars = 52;
+        /// <summary>Where the heads of the three are and the bars over them: no sign hangs there.</summary>
+        Rect heads;
         /// <summary>The numbers are as big as what they say is against a blow of theirs, and keep clear of the heads of those who stand together.</summary>
         void Clears()
         {
-            float left = float.MaxValue, right = float.MinValue, top = float.MaxValue, foot = float.MinValue;
+            float left = float.MaxValue, right = float.MinValue, top = float.MaxValue, foot = float.MinValue, chin = float.MinValue;
             foreach (var h in Heroes)
             {
                 // (Ram out on the road is not where they stand.)
@@ -207,9 +209,11 @@ namespace Drakepg
                 // (With his health over him: a number right above a head was taken for that hero's.)
                 top = Mathf.Min(top, h.At.y - h.Side * .5f - Bars);
                 foot = Mathf.Max(foot, h.Floor - 8);
+                chin = Mathf.Max(chin, h.At.y + h.Side * .1f);
             }
             Numbers.Faces = right > left ? Rect.MinMaxRect(left, top, right, foot) : default;
             Numbers.Heads = top + Bars;
+            heads = right > left ? Rect.MinMaxRect(left, top + Bars - 22, right, chin) : default;
             double blow = 0;
             foreach (var u in Fight.Heroes) blow += u.Might;
             if (Fight.Heroes.Count > 0) Numbers.Blow = blow / Fight.Heroes.Count;
@@ -489,6 +493,10 @@ namespace Drakepg
         /// <summary>Over the big ones that resist one of those who go: whose blows they resist. Of two who stand close together only one has it, or it would read
         /// "resists resists". The giant's is on his own board (RoadWay).</summary>
         readonly Dictionary<int, VisualElement> tags = new Dictionary<int, VisualElement>();
+        /// <summary>How far each has stepped aside from the heads of the three (px of the road) and how much of it is seen. It never hangs before their faces; where it would
+        /// have to step farther than Aside it goes. Both take their time: a monster that draws back and strikes comes near and leaves again, and the sign blinked.</summary>
+        readonly Dictionary<int, Vector2> asides = new Dictionary<int, Vector2>();
+        const float Aside = 96;
         readonly Stack<VisualElement> spareTags = new Stack<VisualElement>();
         readonly List<int> dull = new List<int>();
         readonly List<float> told = new List<float>();
@@ -504,13 +512,14 @@ namespace Drakepg
             return false;
         }
 
-        void StepTags()
+        void StepTags(float dt)
         {
             if (dull.Count == 0) return;
+            float half = (47 + 13.5f * (dull.Count - 1)) / Stage.Zoom;
             Numbers?.Plates.Clear();
             gone.Clear();
             foreach (var kv in tags) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
-            foreach (int id in gone) { Rest(tags[id]); tags.Remove(id); }
+            foreach (int id in gone) { Rest(tags[id]); tags.Remove(id); asides.Remove(id); }
             told.Clear();
             foreach (var f in Foes)
             {
@@ -518,20 +527,30 @@ namespace Drakepg
                 if (u.Kind != Fight.Stop.Hard || u.Down || u.Of.Boss || !f.Made) continue;
                 f.Sign = 52;
                 if (!tags.TryGetValue(u.Id, out var t)) tags[u.Id] = t = spareTags.Count > 0 ? spareTags.Pop() : Tag();
-                var at = Stage.Hud(f.Crown.x, f.Crown.y - 14);
-                // (Not over its head while something happens to its helmet; and never before one of the three.)
-                var plate = new Rect(f.Crown.x - 110, f.Crown.y - 74, 220, 60);
-                if (at.x <= -60 || at.x >= 1340 || u.Wrong > 0 || Beside(at.x) || Numbers != null && Numbers.Faces.Overlaps(plate)) { Hide(t); f.Sign = 0; continue; }
+                var plate = new Rect(f.Crown.x - half, f.Crown.y - 74, 2 * half, 60);
+                bool known = asides.TryGetValue(u.Id, out var aside);
+                float way = 0, seen = 1;
+                if (heads.width > 0 && heads.Overlaps(plate))
+                {
+                    way = Fight.Around && plate.center.x < heads.center.x ? heads.xMin - plate.xMax : heads.xMax - plate.xMin;
+                    if (Mathf.Abs(way) > Aside) { way = aside.x; seen = 0; }
+                }
+                aside = known ? new Vector2(Mathf.MoveTowards(aside.x, way, 700 * dt), Mathf.MoveTowards(aside.y, seen, 6 * dt)) : new Vector2(way, seen);
+                asides[u.Id] = aside;
+                var at = Stage.Hud(f.Crown.x + aside.x, f.Crown.y - 14);
+                // (Not over its head while something happens to its helmet.)
+                if (at.x <= -60 || at.x >= 1340 || u.Wrong > 0 || aside.y <= 0 || Beside(at.x)) { Hide(t); f.Sign = 0; continue; }
                 told.Add(at.x);
+                plate.x += aside.x;
                 Numbers?.Plates.Add(plate);
-                t.style.opacity = 1;
+                t.style.opacity = aside.y;
                 t.style.translate = new Translate(at.x - 180, at.y - 40);
             }
         }
 
         void StepBars(float dt)
         {
-            StepTags();
+            StepTags(dt);
             gone.Clear();
             foreach (var kv in bars) if (!foeOf.TryGetValue(kv.Key, out var f) || f.Of.Down) gone.Add(kv.Key);
             foreach (int id in gone) { bars[id].On = false; spare.Add(bars[id]); bars.Remove(id); }

@@ -32,8 +32,9 @@ namespace Drakepg
 
         // --- How far a press reaches ---
 
-        // Each hero's colour with a dark line round it, by the mask's number.
+        // Each hero's colour with a dark line round it, by the mask's number (made at the start, Paint).
         static Color[][] swept;
+        static Color[][] Swept => swept ??= System.Array.ConvertAll(Dyed, two => Inks(Line, two[1], two[0]));
 
         /// <summary>At the press the deck shows what this block strikes: all around the three, a part of the ring, a lane; in the hero's colour, under everybody's feet and gone in half a
         /// second (2026-12-26, the designer's "really cool, but need better indications on what does what"). Never before the press.</summary>
@@ -61,7 +62,7 @@ namespace Drakepg
         }
 
         CutPiece Swath(int kind, Vector2 at, float far, float life, float turn, Vector4 more) =>
-            Raise(PaperShape.Reach, at.x, at.y, far, (swept ??= System.Array.ConvertAll(Dyed, two => Inks(Line, two[1], two[0])))[kind], life, MaskClimbScreen.CutOrder + 1, 1, turn, 0, more, 0, 0, RoadStage.Lean, 3.5f);
+            Raise(PaperShape.Reach, at.x, at.y, far, Swept[kind], life, MaskClimbScreen.CutOrder + 1, 1, turn, 0, more, 0, 0, RoadStage.Lean, 3.5f);
 
         /// <summary>Water flies up where one climbs out of it or falls into it.</summary>
         public void Splash(float x, float y, int much)

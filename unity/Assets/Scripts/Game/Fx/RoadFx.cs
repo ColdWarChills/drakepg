@@ -910,6 +910,7 @@ namespace Drakepg
         /// <summary>All six pictures of them, once after every start of the game: the first blow of a fight would stand still for each.</summary>
         internal static void Paint()
         {
+            _ = Swept;
             for (int i = 0; i < forms.Length; i++) Of((Form)i);
         }
 
