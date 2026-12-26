@@ -579,6 +579,8 @@ namespace Drakepg
                 if (n.Who != null)
                 {
                     var over = Above(n.Who);
+                    // (No room over his ears: beside them.)
+                    if (over.y < Highest - 8) over = new Vector2(over.x + 52 + n.Box.x * .5f, Highest);
                     bool off = n.Who.Of.Leap != null && !n.Who.Of.Leap.Home && n.Who.Of.Leap != n.In;
                     if (off) n.Life = Mathf.Min(n.Life, n.Age + Leaves);
                     n.At = off ? Vector2.Lerp(n.At, over, 1 - Mathf.Exp(-14 * dt)) : over;

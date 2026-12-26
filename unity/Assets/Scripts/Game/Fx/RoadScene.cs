@@ -493,8 +493,9 @@ namespace Drakepg
         void Finds(RoadHero h)
         {
             var l = h.Of.Leap;
-            // (His ears stay in the picture, wherever he leaps.)
+            // (His ears stay in the picture, wherever he leaps; on the heroes' page at least his eyes: his face ends 153 px over his soles.)
             h.Ride.Room = h.Floor - (Stage.Middle - (360 - Top) / Stage.Zoom) - h.Side - h.Ears - 12;
+            h.Ride.Eyes = Top > 0 ? h.Ride.Room + h.Side + h.Ears + 12 - 153 : 10000;
             if (l != leaps) { leaps = l; under = null; asked = false; }
             if (l != null && !l.Home && !asked && l.T >= .45 * l.Time)
             {
