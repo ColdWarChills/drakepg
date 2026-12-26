@@ -544,6 +544,20 @@ namespace Drakepg.Tests
             }
         }
 
+        /// <summary>The fifth big one stands farther back than any strikes from otherwise: until that day it never did.</summary>
+        [Test]
+        public void TheFifthInTheQueueHasItsTurnToo([Values(RoadKits.Mossling, RoadKits.Boar, RoadKits.Lurker, RoadKits.Revenant)] int kind)
+        {
+            var f = new RoadFight(stop: new RoadStop { Waves = new[] { new[] { (kind, 6) } } }, seed: 3) { Safe = true };
+            foreach (var h in f.Heroes) h.Cool = 1e9;
+            Run(f, .3);
+            foreach (var e in f.Foes) e.Hp = e.MaxHp = 1e9;
+            var rears = f.Foes.ToDictionary(e => e.Id, e => 0);
+            Stills(f, 90, rears);
+            Assert.GreaterOrEqual(rears.Values.Min(), 3, string.Join(" ", rears.Values));
+            Assert.LessOrEqual(rears.Values.Max() - rears.Values.Min(), 2, "one after the other: " + string.Join(" ", rears.Values));
+        }
+
         /// <summary>(The Lurker may: a second long it is dizzy after its lap.)</summary>
         [Test]
         public void NobodyStandsStillFarOffInAnyOfTheTen([Values(0, 1, 2, 3, 4, 5, 6, 7, 8, 9)] int number)
@@ -567,6 +581,43 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Closing == far && far.Rams, "it charges");
             Assert.Greater(from - far.X, 150, "it has come nearer meanwhile");
             Assert.AreEqual((1090 - far.Of.Reach) / far.Of.Charge, far.Wind, .03, "as long as from where it came into the picture");
+        }
+
+        /// <summary>So near after long creeping that it draws back where it is; or thrown back again and again, so that it has crept the same way twice.</summary>
+        [Test]
+        public void NorAnyOtherThanFromWhereItCameIn([Values(200, 700)] int now)
+        {
+            var f = Against(null, (RoadKits.Mossling, 2));
+            f.Safe = true;
+            var (near, far) = (f.Foes[0], f.Foes[1]);
+            near.X = Line(f) + near.Wide + near.Of.Reach;
+            far.X = Line(f) + far.Wide + 1090;
+            for (int i = 0; i < 60 && f.Closing == null; i++) f.Step(Tick);
+            Assert.AreSame(near, f.Closing);
+            far.X = Line(f) + far.Wide + now;
+            far.crept = 1000;
+            for (int i = 0; i < 600 && f.Closing != far; i++) f.Step(Tick);
+            Assert.AreEqual(now > 330, far.Rams);
+            Assert.AreEqual((1090 - far.Of.Reach) / far.Of.Charge, far.Wind, .03);
+        }
+
+        [Test]
+        public void WhoeverWaitsLongStillHasAWayToRun([Values(false, true)] bool around)
+        {
+            foreach (int kind in new[] { RoadKits.Mossling, RoadKits.Boar, RoadKits.Lurker })
+            {
+                var f = new RoadFight(stop: new RoadStop { Around = around, Waves = new[] { new[] { (kind, 3) } } }, seed: 3) { Safe = true };
+                foreach (var h in f.Heroes) h.Cool = 1e9;
+                Run(f, .3);
+                foreach (var e in f.Foes) e.Hp = e.MaxHp = 1e9;
+                double line = around ? RoadFight.Start + RoadFight.Hold : Line(f);
+                for (int i = 0; i < 2; i++) f.Foes[i].X = line + f.Foes[i].Wide + 60 + 150 * i;
+                var last = f.Foes[2];
+                last.X = line + last.Wide + (around ? 700 : 1090);
+                for (int i = 0; i < 30 * 60 && f.Closing != last; i++) f.Step(Tick);
+                Assert.IsTrue(last.Rams, "kind " + kind + ": it charges");
+                Assert.Greater(last.run, last.Of.Speed * 1.5, "kind " + kind + ": and that is no walk");
+            }
         }
 
         [Test]
