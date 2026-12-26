@@ -513,8 +513,6 @@ namespace Drakepg
                 n.Age += dt;
                 n.Beat += dt;
                 n.Up += dt;
-                // On the road the three walk on: once they are under it, it would be taken for one of theirs, and it goes.
-                if (Middle == float.MinValue && Faces.width > 0 && Theirs(n) && n.Now.x < Faces.xMax - 60) n.Life = Mathf.Min(n.Life, n.Age + Goes);
                 float life = n.Life;
                 if (n.Age >= life) { Hide(n); continue; }
                 // Up in one beat, back to its size, then it only floats.
@@ -528,6 +526,8 @@ namespace Drakepg
                     var along = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
                     if (!Covers(along, n.Box)) n.At = along;
                 }
+                // On the road the three walk on: over their heads it would be taken for one of theirs, so it goes along before them.
+                if (Middle == float.MinValue && Faces.width > 0 && Theirs(n)) n.At.x = Mathf.Max(n.At.x, Faces.xMax + n.Box.x * .5f);
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
                 n.Now.y -= n.Way;

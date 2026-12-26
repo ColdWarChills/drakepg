@@ -85,7 +85,7 @@ namespace Drakepg
 
         /// <summary>So deep in the picture is what stands round them: on the road behind all three as well. There whoever stands in the back must not be hidden by what
         /// is round the two before him.</summary>
-        static int Rear3 => Design.Depth(Heart.y - 60);
+        static int Rear3 => Design.Depth(Heart.y - 90);
 
         /// <summary>Ring: the line round his feet in the colour of the one whose joined blocks they are.</summary>
         sealed class Round { public CutPiece[] P; public CutPiece Ring; public float Shown; }
