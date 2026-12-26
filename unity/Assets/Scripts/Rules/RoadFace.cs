@@ -285,8 +285,9 @@ namespace Drakepg.Rules
             var seen = Seen();
             var taken = Taken(null);
             var free = seen.FindAll(o => Joins(o, false) && !taken.Contains(o));
-            // (One who draws back before the other big ones: his ring must break.)
-            var heads = seen.FindAll(f => Wearable(f) && !taken.Contains(f) && f.Fooled <= 0 && (Heavy(f) || f.Of.Coat > 0));
+            // (One who draws back before the other big ones: his ring must break, also if a smaller face that cannot do it is on its way to him.)
+            var striker = Foolable(Round, null);
+            var heads = seen.FindAll(f => Wearable(f) && (f == striker || !taken.Contains(f)) && f.Fooled <= 0 && (Heavy(f) || f.Of.Coat > 0));
             int Rank(RoadUnit f) => f.Of.Boss ? 0 : f == Closing ? 1 : Heavy(f) ? 2 : 3;
             heads.Sort((a, b) => Rank(a) != Rank(b) ? Rank(a).CompareTo(Rank(b)) : a.X != b.X ? a.X.CompareTo(b.X) : a.Id.CompareTo(b.Id));
             if (heads.Count > Heaps) heads.RemoveRange(Heaps, heads.Count - Heaps);
