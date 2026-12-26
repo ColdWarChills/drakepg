@@ -8,8 +8,9 @@ namespace Drakepg
 {
     /// <summary>
     /// All seven heroes in one row under the strip of their screen (2026-12-25), in three groups with a word over each: who is in the team (the one in front first),
-    /// who is at home, who is locked. Each is a small plate of slate (that evening, his "still very mobiley"): his face on his ground, his name, his level under it;
-    /// a green arrow behind the level says that he can be made stronger now or has a talent to choose, a lock and a dark shape that he is not his yet. The one the
+    /// who is at home, who can join now (the tree is in blossom), who is locked. Each is a small plate of slate (that evening, his "still very mobiley"): his face on his ground, his name, his level under it;
+    /// a green arrow behind the level says that he can be made stronger now or has a talent to choose, a dark shape that he is not his yet, with a lock or, once he
+    /// can join, a green tick. The one the
     /// page is about has a gold line. When the three change, the two leap past each other, and a green word under each says what has become of him.
     /// </summary>
     internal sealed class RoadRoster
@@ -51,13 +52,13 @@ namespace Drakepg
             float x = Left;
             for (int i = 0; i < N; i++)
             {
-                int k = order[i], at = i, group = gains.Goes(k) ? 0 : gains.Owns(k) ? 1 : 2;
+                int k = order[i], at = i, group = gains.Goes(k) ? 0 : gains.Owns(k) ? 1 : Joins(k) ? 2 : 3;
                 if (group != was)
                 {
                     if (was >= 0) x += Apart;
-                    // (The longest that can come there, "At home", is 55 wide.)
-                    float word = gains.Open && x + 56 > LabelFrom && x < LabelTo ? LabelTo : x + 1;
-                    RoadKit.Hard(RoadKit.Say(heads, word, Words, group == 0 ? "In the team" : group == 1 ? "At home" : "Locked", 16, RoadKit.Text));
+                    // (The longest that can come there, "Can join", is 57 wide.)
+                    float word = gains.Open && x + 58 > LabelFrom && x < LabelTo ? LabelTo : x + 1;
+                    RoadKit.Hard(RoadKit.Say(heads, word, Words, group == 0 ? "In the team" : group == 1 ? "At home" : group == 2 ? "Can join" : "Locked", 16, group == 2 ? RoadKit.Green : RoadKit.Text));
                     was = group;
                 }
                 xs[i] = x;
@@ -67,13 +68,17 @@ namespace Drakepg
             }
         }
 
-        /// <summary>Their masks from left to right: the three who go, the one in front first; who is at home; who is not his yet.</summary>
+        /// <summary>He is not his yet, and the tree offers him now.</summary>
+        bool Joins(int kind) => gains.Open && gains.Offered.Contains(kind);
+
+        /// <summary>Their masks from left to right: the three who go, the one in front first; who is at home; who can join; who is not his yet.</summary>
         List<int> Order()
         {
             var some = new List<int>();
             foreach (var k in gains.Three()) some.Add(k.Kind);
             foreach (int k in gains.Rest) if (gains.Owns(k)) some.Add(k);
-            foreach (int k in gains.Rest) if (!gains.Owns(k)) some.Add(k);
+            foreach (int k in gains.Rest) if (!gains.Owns(k) && Joins(k)) some.Add(k);
+            foreach (int k in gains.Rest) if (!gains.Owns(k) && !Joins(k)) some.Add(k);
             return some;
         }
 
@@ -90,8 +95,9 @@ namespace Drakepg
             RoadCut.Part(c.Box, 4, 4, FieldW, FieldH, ctx => RoadKit.Pool(ctx, FieldW, FieldH, his ? RoadKit.Ground(kind, true) : RoadKit.ShutDark, his ? RoadKit.Ground(kind, false) : RoadKit.ShutDark,
                 new Vector2(FieldW * .5f, FieldH * .62f), 41));
             RoadKit.Face(c.Box, kind, (W - FaceS) * .5f, 4 + (FieldH - FaceS) * .5f, FaceS, !his);
-            RoadKit.Say(c.Box, 10, 66, ClimbBook.MaskNames[kind], 18, his ? RoadKit.Text : RoadKit.Dim, true);
-            if (!his) { RoadKit.Icon(c.Box, "lock", W - 27, 70, 17); return c; }
+            bool joins = !his && Joins(kind);
+            RoadKit.Say(c.Box, 10, 66, ClimbBook.MaskNames[kind], 18, his || joins ? RoadKit.Text : RoadKit.Dim, true);
+            if (!his) { RoadKit.Icon(c.Box, joins ? "check" : "lock", W - 27, 70, 17); return c; }
             // Name and level on two lines: "Ranger", "Level 2" and the arrow are too long for one.
             var line = RoadKit.Row(c.Box, 10, 84, W - 16, 20, Justify.FlexStart);
             line.Add(c.Level = RoadKit.In("", 16, RoadKit.Dim));

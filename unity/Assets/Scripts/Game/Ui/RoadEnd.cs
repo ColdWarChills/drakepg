@@ -107,11 +107,14 @@ namespace Drakepg
 
             // Where to now.
             void If(Action act) { if (Ready) act(); }
-            RoadKit.Button(all, X + In, Foot + 8, 150, 48, RoadKit.Push.Plain, "Town", 20, "road-home", () => If(town));
+            // The tree is in blossom: whoever goes on from here without passing through the town would never hear of it.
+            bool joins = gains.Open;
+            RoadKit.Button(all, X + In, Foot + 8, 150, 48, joins ? RoadKit.Push.Pay : RoadKit.Push.Plain, "Town", 20, "road-home", () => If(town));
+            new RoadKit.Tag(all, X + In + 75, Foot - 8).Word = joins ? "New hero" : null;
             bool rises = false, waits = false;
             foreach (var k in gains.Three()) { rises |= gains.CanGive(k.Kind); waits |= gains.Waits(k.Kind); }
-            // Lost, and he could be stronger: that is the thing to press, not the same fight once more.
-            var look = !won && (rises || waits) ? RoadKit.Push.Pay : RoadKit.Push.Plain;
+            // Lost, and he could be stronger: that is the thing to press, not the same fight once more. (One gold thing at a time: a new hero comes first.)
+            var look = !won && !joins && (rises || waits) ? RoadKit.Push.Pay : RoadKit.Push.Plain;
             RoadKit.Button(all, X + In + 162, Foot + 8, 150, 48, look, "Heroes", 20, "road-heroes", () => If(heroes));
             new RoadKit.Tag(all, X + In + 237, Foot - 8).Word = waits ? "New talent" : rises ? "Level up" : null;
             go = new RoadGo(all, End - RoadGo.W, Foot, "road-go", () => If(on));
