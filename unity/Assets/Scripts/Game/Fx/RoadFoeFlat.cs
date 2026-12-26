@@ -21,10 +21,10 @@ namespace Drakepg
         bool Folds => folds;
         public void Fold() => folds = true;
 
-        /// <summary>He has come down on it with the stamp.</summary>
+        /// <summary>He has come down on it with the stamp. (Whoever stands in ice stays as he is: the block keeps its height.)</summary>
         public void Stamped()
         {
-            if (Of.Aloft || Fig == null) return;
+            if (Of.Aloft || Of.Ice > 0 || Fig == null) return;
             flatFor = Mathf.Max(flatFor, BlinkFlat);
             upFor = 0;
         }

@@ -500,7 +500,7 @@ namespace Drakepg
 
         // --- He falls ---
 
-        float fallen, tip, spin, flat, thrown, sink;
+        float fallen, tip, spin, flat, thrown, sink, dropped;
         bool bounced;
         Vector2 heel;
         readonly Vector2[] from = new Vector2[RoadDoll.Parts];
@@ -514,6 +514,7 @@ namespace Drakepg
 
         public void Fall()
         {
+            dropped = Up;
             Up = 0;
             fallen = .0001f;
             laugh = laughs = 0;
@@ -527,7 +528,7 @@ namespace Drakepg
         /// <summary>He is brought back: he stands as if nothing had been.</summary>
         public void Rise()
         {
-            fallen = tip = spin = thrown = sink = 0;
+            fallen = tip = spin = thrown = sink = dropped = 0;
             flat = 1;
             bounced = Lies = Thud = false;
             anew = true;
@@ -578,7 +579,7 @@ namespace Drakepg
         // --- Where things are ---
 
         /// <summary>How far his picture goes along with him, pushed back, falling or up in a leap, px: so nothing of him is ever cut off at its edge.</summary>
-        public Vector2 Pan => new Vector2(shove - 150 * Mathf.Min(1, 1.15f * Down), -Up);
+        public Vector2 Pan => new Vector2(shove - 150 * Mathf.Min(1, 1.15f * Down), -Up - dropped * (1 - Smooth(0, .42f, fallen)) * (1 - Smooth(0, .25f, fallen)));
 
         /// <summary>Where a point of a piece (sheet px) is now.</summary>
         public Vector2 Put(int part, Vector2 sheet) => Put(part, doll.Of[part], sheet);

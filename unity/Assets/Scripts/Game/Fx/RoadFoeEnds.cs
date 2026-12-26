@@ -446,12 +446,13 @@ namespace Drakepg
                 // Whoever is still in the picture at the end shrinks away.
                 if (lands && speed.y > 0 && at.y > Lowest(at.x)) { lands = false; Plunges(at.x); there = .99f; }
                 if (there < 1) there = Mathf.Max(0, there - dt * 14);
-                float over = Mathf.Cos(phase + u * life * flip), size = Mathf.Lerp(1, near ? 1.5f : .6f, u) * (1 - Smooth(.86f, 1, u)) * there;
+                // (Folded into a plane by the hare: that flies on, and nothing is left of it here.)
+                float over = Mathf.Cos(phase + u * life * flip), size = Folds ? 0 : Mathf.Lerp(1, near ? 1.5f : .6f, u) * (1 - Smooth(.86f, 1, u)) * there;
                 pivot.position = Design.World(at.x, at.y);
                 pivot.localRotation = Quaternion.Euler(0, 0, angle);
                 pivot.localScale = new Vector3(start.x * size * (Mathf.Abs(over) < .12f ? .12f : over), start.y * size, 1);
                 MaskClimbScreen.CardOn(body, at.x, floor, 0, 0, dark: ring ? Smooth(RoadStage.Floor + 400, RoadStage.Floor + 580, at.y) * .92f : Smooth(floor + 20, floor + 190, at.y) * .92f);
-                RoadHero.Oval(shade, at.x, floor, tall * .8f, floor - at.y, 1 - Smooth(.12f, .5f, u));
+                RoadHero.Oval(shade, at.x, floor, tall * .8f, floor - at.y, Folds ? 0 : 1 - Smooth(.12f, .5f, u));
             }, Ease.Linear).OnComplete(() =>
             {
                 fx.Flung--;

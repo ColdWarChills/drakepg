@@ -30,6 +30,10 @@ namespace Drakepg.Rules
         /// <summary>Whom this press has struck already; how many of them have flown on as planes.</summary>
         internal HashSet<int> had = new HashSet<int>();
         internal int folded;
+        /// <summary>It came down before its time: his next block was pressed while he was up there. (The picture lets him go on from where he is seen.)</summary>
+        public bool Cut { get; internal set; }
+        /// <summary>The call he is answering with it.</summary>
+        internal RoadFight.Call call;
         /// <summary>Hardly anybody is there any more: he goes for others (RoadFight.Steers), there.</summary>
         internal bool turns;
         internal double goX, goZ;
@@ -122,7 +126,7 @@ namespace Drakepg.Rules
         public int Chased { get; private set; }
 
         /// <summary>Somebody's blocks call him: whose, how many joined, when; whom they were about and where that was; onto whose head; after whose blow on their wall.</summary>
-        sealed class Call
+        internal sealed class Call
         {
             public int By, Size;
             public double At, X, Z;
@@ -246,8 +250,10 @@ namespace Drakepg.Rules
         void Stamps(RoadUnit h, int size)
         {
             int big = Grows(h, size);
-            // He is in the air already: that one comes down now, where he was going, and from there he goes on.
-            Hastens(h);
+            // He is in the air already. If somebody else has called him, that waits until this is done, and he turns to it in the air; a block of his own comes down now, where he
+            // was going, and from there he goes on.
+            if (h.Leap?.call != null && !h.Leap.Landed) Later(h.Leap);
+            else Hastens(h);
             h.Ears = Dozes;
             if (size >= Round) { Stampede(h); return; }
             bool bell = h.Arm == 1;
@@ -388,6 +394,7 @@ namespace Drakepg.Rules
                 (l.X1, l.Z1) = Crowded(some, all, l.Wide, ChaseTime);
             }
             calls.Remove(c);
+            l.call = c;
             Chased++;
             Events.Add(new RoadEvent(RoadCue.Act, h.Id, h.X + h.Wide, c.Size, Off, c.By));
             Goes(h, l, ChaseTime, LeapHigh);
@@ -431,11 +438,21 @@ namespace Drakepg.Rules
         /// <summary>His own place on the ground.</summary>
         (double x, double z) Place(RoadUnit h) => Around ? (Start + h.SpotX, h.SpotZ) : (h.X, 0);
 
+        /// <summary>He is wanted elsewhere first: who has called him waits for him once more, before all others, and the little ones come along then.</summary>
+        void Later(RoadLeap l)
+        {
+            calls.Insert(0, l.call);
+            if (calls.Count > CallsMost) calls.RemoveAt(calls.Count - 1);
+            Littles.RemoveAll(s => s.had == l.had);
+            Chased--;
+        }
+
         /// <summary>All that is still in the air comes down now.</summary>
         void Hastens(RoadUnit h)
         {
             while (h.Leap != null && !h.Leap.Home && !h.Leap.Landed)
             {
+                h.Leap.Cut = h.Leap.T < h.Leap.Time - 1.5 / 60;
                 Lands(h, h.Leap);
                 if (!Onward(h)) break;
             }

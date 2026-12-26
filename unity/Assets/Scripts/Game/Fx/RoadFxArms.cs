@@ -259,6 +259,9 @@ namespace Drakepg
             r.transform.localRotation = Quaternion.identity;
             r.transform.localScale = Vector3.one;
             r.sprite = s;
+            // (A little hare had the light of the place where it stood.)
+            r.SetPropertyBlock(null);
+            r.sharedMaterial = Fx.AlphaMaterial;
             Fx.BindTexture(r);
             r.color = Color.white;
             r.sortingOrder = order;

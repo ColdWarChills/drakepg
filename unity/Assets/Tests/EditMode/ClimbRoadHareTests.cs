@@ -452,6 +452,47 @@ namespace Drakepg.Tests
             Assert.IsTrue(He(f).Leap == null && He(f).Out == 0);
         }
 
+        /// <summary>He is on his way to where another one struck, and his own block is pressed: he turns to that in the air, comes down for it, and then goes where he was called.
+        /// Each landing is one the player sees.</summary>
+        [Test]
+        public void PressedOnAChaseHeDoesHisOwnFirstThenTheChase([Values(1, 2, 3, 4)] int size, [Values(0, 1)] int arm, [Values] bool around)
+        {
+            var f = Against(around, who: new[] { (RoadKits.Tadpole, 30) });
+            He(f).Arm = arm;
+            Tough(Crowd(f, around ? 60 : 40, around ? 4 : 24));
+            Use(f, 2, Stone);
+            for (int i = 0; i < 90 && He(f).Leap == null; i++) f.Step(Tick);
+            Assert.AreEqual((1, 1), (f.Woken, f.Chased));
+            Run(f, 6 * Tick);
+            f.Events.Clear();
+            double was = He(f).High;
+            Use(f, size);
+            f.Step(Tick);
+            Assert.Less(Math.Abs(He(f).High - was), 80, "in the air he goes on from where he is");
+            var all = Told(f, 3).Where(e => (e.Cue == RoadCue.Stamped || e.Cue == RoadCue.Rung) && e.Look != RoadLook.Little).ToList();
+            Assert.AreEqual((size == 4 ? 4 : 1) + 1, all.Count);
+            Assert.AreEqual(Who(f, Stone).Seat, all.Last().By, "the chase comes after it");
+            Assert.IsTrue(all.Take(all.Count - 1).All(e => e.By < 0));
+            Assert.AreEqual((1, 1), (f.Woken, f.Chased));
+            Assert.IsTrue(He(f).Leap == null && He(f).Out == 0);
+        }
+
+        /// <summary>A block of his own that is still in the air when he is pressed again comes down at once, and says so: the picture carries him on from where he was seen.</summary>
+        [Test]
+        public void WhatIsCutShortSaysSo()
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 30) });
+            Tough(Crowd(f, 40, 24));
+            Use(f, 1);
+            Run(f, 5 * Tick);
+            var first = He(f).Leap;
+            Use(f, 1);
+            Assert.IsTrue(first.Cut && first.Landed && He(f).Leap != first);
+            var then = He(f).Leap;
+            Run(f, .4);
+            Assert.IsFalse(then.Cut);
+        }
+
         [Test]
         public void OnTheWayThereAndBackHeMovesWithoutALeapInOnePicture([Values] bool around)
         {

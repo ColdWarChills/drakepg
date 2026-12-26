@@ -486,22 +486,17 @@ namespace Drakepg
             }
         }
 
-        // On whose head he comes down: asked once in a leap, as he begins to fall. From then on he keeps to that head, wherever it goes.
+        // On whose head he comes down: asked from the moment he begins to fall until he is there (small ones may still get under the bell). Then he keeps to that head, wherever it goes.
         RoadLeap leaps;
         RoadFoe under;
-        bool asked;
         void Finds(RoadHero h)
         {
             var l = h.Of.Leap;
             // (His ears stay in the picture, wherever he leaps; on the heroes' page at least his eyes: his face ends 153 px over his soles.)
             h.Ride.Room = h.Floor - (Stage.Middle - (360 - Top) / Stage.Zoom) - h.Side - h.Ears - 12;
             h.Ride.Eyes = Top > 0 ? h.Ride.Room + h.Side + h.Ears + 12 - 153 : 10000;
-            if (l != leaps) { leaps = l; under = null; asked = false; }
-            if (l != null && !l.Home && !asked && l.T >= .45 * l.Time)
-            {
-                asked = true;
-                under = Fight.HeadUnder(l) is RoadUnit on ? FoeOf(on.Id) : null;
-            }
+            if (l != leaps) { leaps = l; under = null; }
+            if (l != null && !l.Home && !l.Landed && l.T >= .45 * l.Time) under = Fight.HeadUnder(l) is RoadUnit on ? FoeOf(on.Id) : null;
             if (under != null && (!under.Made || under.Of.Down)) under = null;
             if (under == null) { h.Ride.Head = null; return; }
             var off = under.Crest - RoadStage.At(l.X1, l.Z1);

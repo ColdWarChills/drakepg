@@ -22,6 +22,9 @@ namespace Drakepg
         float wide;
         // Beside the spot and over the ground, px: where he was as this leap began, where he comes down (a giant's head), and now.
         Vector2 from, to, perch;
+        // A leap that was cut short (he is pressed again up there, or felled): so far beside and over the place the rules have him at he still was. It runs out on his way. And where
+        // he stood in the last picture.
+        Vector2 rest, stood;
 
         public RoadRide(RoadUnit of) => this.of = of;
 
@@ -35,9 +38,10 @@ namespace Drakepg
         public float Half { get; private set; } = Held;
         /// <summary>px its lower edge is over the ground, and beside where the rules have him.</summary>
         public float Foot { get; private set; }
-        public float Beside => perch.x;
-        /// <summary>He comes down, or has, on somebody's head.</summary>
+        public float Beside => perch.x + rest.x;
+        /// <summary>He comes down, or has, on somebody's head: there, px beside the spot and over the ground.</summary>
         public bool OnHead => to.y > 0;
+        public Vector2 Spot => to;
         /// <summary>So much flatter it is than it was made, part of its height (less than 0: higher).</summary>
         public float Squash { get; private set; }
         /// <summary>-1: he goes up, 1: he comes down.</summary>
@@ -82,11 +86,15 @@ namespace Drakepg
             var l = of.Leap;
             bool goes = l != null && !l.Home;
             float u = l == null || l.Time <= 0 ? 1 : Mathf.Clamp01((float)(l.T / l.Time));
+            var at = RoadStage.At(of.Gx, of.Gz);
+            rest *= Mathf.Exp(-dt * 14);
             if (l != leap)
             {
+                bool cut = leap != null && !leap.Home && (leap.Cut || l == null && !leap.Landed), leaves = Bell && leap != null && leap.Landed;
+                if (cut) rest = new Vector2(stood.x - at.x + rest.x, at.y - stood.y + (leaves ? 0 : Foot - perch.y) - (l != null ? (float)l.High : 0));
                 from = perch;
                 to = Vector2.zero;
-                if (Bell && leap != null && leap.Landed)
+                if (leaves)
                 {
                     // From up there he leaps; a new one grows in his hand if he goes on.
                     from.y = Soles;
@@ -108,7 +116,9 @@ namespace Drakepg
                 Grow = Mathf.Max(Grow, up);
                 On = Mathf.Max(On, up);
                 wide = Mathf.Lerp((float)l.Wide, wide, Mathf.Exp(-dt * 26));
-                if (Head is Vector2 head) to = Bell ? head - new Vector2(0, .75f * wide) : head;
+                // As he begins to fall it is known whose head it is. If somebody else is wanted there after all, or that one falls under him, he goes over to where he is to be.
+                var aim = !(Head is Vector2 head) ? Vector2.zero : Bell ? head - new Vector2(0, .75f * wide) : head;
+                to = u < .55f ? aim : Vector2.MoveTowards(to, aim, dt * 1500);
             }
             else
             {
@@ -116,11 +126,12 @@ namespace Drakepg
                 On = Mathf.MoveTowards(On, 0, dt / .12f);
             }
             perch = from * (1 - Smooth(0, goes ? .6f : .9f, u)) + to * Smooth(.5f, 1, u);
+            stood = at;
             Half = Mathf.Lerp(Held, Mathf.Min(wide, Bell ? (Eyes + FistRides) / Loop : Eyes / Face), Grow);
             Squash = Mathf.Clamp(give.Step(dt, 0, 40, .36f), -.16f, .4f);
             Falls = !goes || l.Landed ? 0 : Mathf.Lerp(-1, 1, Smooth(.2f, .7f, u));
             float face = (Bell ? Mathf.Max(0, Half * Loop * (1 - Squash) - Mathf.Lerp(FistRests, FistRides, On)) : Half * Face * (1 - Squash)) * (Left ? 0 : Smooth(0, .6f, Grow));
-            Foot = Flatter((l != null ? (float)l.High : 0) + perch.y, face);
+            Foot = Flatter((l != null ? (float)l.High : 0) + perch.y + rest.y, face);
             Soles = Foot + face;
             Rests = to.y + face;
         }

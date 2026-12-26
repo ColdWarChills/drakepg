@@ -70,7 +70,9 @@ namespace Drakepg
             var at = Lies(e.X, e.Z);
             h.Ride?.Lands(.18f + .04f * size);
             float half = h.Ride != null ? Mathf.Max(40, h.Ride.Half) : 60;
-            if (of != null && of.On <= 0) { Shock(at, Hare, size); Dust(at.x - half, at.y + 5, 3 + size); Dust(at.x + half, at.y + 7, 3 + size); }
+            // It came down on somebody's head and has felled that one: from up there it falls over.
+            bool falls = of != null && of.On <= 0 && of.Under.Count == 0 && h.Ride != null && h.Ride.OnHead;
+            if (of != null && of.On <= 0 && !falls) { Shock(at, Hare, size); Dust(at.x - half, at.y + 5, 3 + size); Dust(at.x + half, at.y + 7, 3 + size); }
             Shed(at.x, at.y - 30, 2 + size, 0, 320, BellBits, Form.Chip, .8f);
             Sfx.Play("oldbell", 1.25f - .14f * size);
             GameRoot.I.Kick(0, 3 + 2 * size);
@@ -80,11 +82,12 @@ namespace Drakepg
             one.R = Put(art, Over);
             one.Shade = RoadFoe.TakeShade(world);
             one.Half = half;
-            one.Up = one.Turn = one.Over = one.High = 0;
+            one.Up = one.Turn = one.Over = 0;
+            one.High = falls ? h.Ride.Spot.y : 0;
             one.Tipped = false;
             one.Give = one.Sway = default;
             one.Give.Offset = .22f;
-            one.Foot = RoadStage.At(of.X, of.Z);
+            one.Foot = RoadStage.At(of.X, of.Z) + new Vector2(falls ? h.Ride.Spot.x : 0, 0);
             one.Way = h.Way;
             one.Kind = of.Under.Count > 0 ? of.Under[0].Kind : 0;
             if (Drawn("road_bell_leg") is Sprite leg)
@@ -162,7 +165,7 @@ namespace Drakepg
                     b.Foot = new Vector2(spot.x, ground.y);
                     b.High = ground.y - spot.y;
                 }
-                else { b.Foot = ground; b.High = 0; }
+                else if (b.High <= 0 || of.Under.Count > 0) { b.Foot = ground; b.High = 0; }
                 bool runs = of.Under.Count > 0 && of.T > RoadFight.BellLifts * .4;
                 b.Up = Mathf.MoveTowards(b.Up, runs ? 1 : 0, dt / (float)(RoadFight.BellLifts * .6));
             }

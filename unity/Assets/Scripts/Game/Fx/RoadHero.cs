@@ -150,10 +150,10 @@ namespace Drakepg
         /// <summary>He has a body: what he does starts at his weapon, not at a mask's middle.</summary>
         public bool Bodied => body != null;
 
-        /// <summary>Where he stands, or where Ram is out on the road.</summary>
-        float X => (float)Of.Gx + Off.x + slip.x + Apart.x + (Ride != null ? Ride.Beside - Way * Ride.Behind : 0);
+        /// <summary>Where he stands, or where Ram is out on the road. (On his stamp the hare walks round its knob as he turns, he is not on its other side at once.)</summary>
+        float X => (float)Of.Gx + Off.x + slip.x + Apart.x + (Ride != null ? Ride.Beside - turn * Ride.Behind : 0);
         /// <summary>The spot of the ground the hare's stamp is over, and where his soles are, stage px.</summary>
-        public Vector2 Under => new Vector2(X + Way * (Ride.Behind + Ride.Ahead), Floor);
+        public Vector2 Under => new Vector2(X + turn * Ride.Behind + Way * Ride.Ahead, Floor);
         public Vector2 Soles => Design.FromWorld(root.position);
         /// <summary>Attacked from all sides they stand so close that the two in front hid the third one's face: they are drawn a little farther apart than the rules have them, the one
         /// behind higher up. Out on the deck Ram runs along the middle of his way.</summary>
