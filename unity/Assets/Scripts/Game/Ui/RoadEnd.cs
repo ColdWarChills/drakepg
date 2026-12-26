@@ -57,7 +57,7 @@ namespace Drakepg
             var word = RoadKit.NameIn(won ? "Victory" : "Defeat", 60, won ? RoadKit.Gold : Lost);
             word.style.marginTop = -4;
             head.Add(word);
-            var which = RoadKit.In($"{(gains.Climb > 0 ? $"Climb {gains.Climb + 1}, fight" : "Fight")} {number + 1} of {RoadKits.Road.Length}, {RoadDock.Foes[number]}", 20, RoadKit.Dim, off: 22);
+            var which = RoadKit.In($"{(gains.Climb > 0 ? $"Climb {gains.Climb + 1}, fight" : "Fight")} {number + 1}{(number < RoadKits.Road.Length ? $" of {RoadKits.Road.Length}" : "")}, {RoadDock.Foe(number)}", 20, RoadKit.Dim, off: 22);
             which.style.marginTop = 39;
             head.Add(which);
             RoadKit.Line(all, X + In, Y + 96, W - 2 * In, RoadKit.Bronze);
@@ -119,7 +119,7 @@ namespace Drakepg
             new RoadKit.Tag(all, X + In + 237, Foot - 8).Word = waits ? "New talent" : rises ? "Level up" : null;
             go = new RoadGo(all, End - RoadGo.W, Foot, "road-go", () => If(on));
             var dull = RoadResist.Of(gains.Stop(next), gains.Team);
-            if (won && gains.Top) go.Say(0, $"Climb {gains.Climb + 2}", "Harder");
+            if (won && gains.Ends(number)) go.Say(0, $"Climb {gains.Climb + 2}", "Harder");
             else if (next != number) go.Say(next, shrugged: dull);
             // Where the faces of those it resists stand, "Fight again" would run into them.
             else if (dull.Count > 0) go.Say(next, line: "Again", shrugged: dull);

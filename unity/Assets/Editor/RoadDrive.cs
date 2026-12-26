@@ -277,7 +277,7 @@ namespace Drakepg.EditorTools
             {
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
-                Won(folder, start);
+                Won(folder, start, number);
                 Time.captureFramerate = 60;
                 UnityEngine.Random.InitState(seed);
                 var s = new RoadScreen(number, seed);
@@ -443,7 +443,7 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>The road's own progress, in a file of this folder: never his.</summary>
-        static void Won(string folder, RoadGains start)
+        static void Won(string folder, RoadGains start, int number = -1)
         {
             // A fight he is in the middle of is put away in his own file first.
             if (GameRoot.I.Screen is RoadScreen his) his.Left();
@@ -456,6 +456,8 @@ namespace Drakepg.EditorTools
             RoadTown.Opened = -1;
             // What those at home caught is told once and not kept in the file.
             if (start != null) Array.Copy(start.Caught, RoadStore.Gains.Caught, start.Caught.Length);
+            // A fight behind the tenth.
+            if (number >= RoadKits.Road.Length) RoadStore.Gains.Beyond = number - RoadKits.Road.Length + 1;
         }
 
         internal static byte[] Grab(RenderTexture rt, Texture2D buffer)
@@ -556,7 +558,7 @@ namespace Drakepg.EditorTools
             {
                 if (File.Exists(file)) File.Delete(file);
                 ClimbStore.Use(file);
-                Won(folder, start);
+                Won(folder, start, number);
                 if (!real) Time.captureFramerate = 60;
                 UnityEngine.Random.InitState(seed);
                 var s = new RoadScreen(number, seed);

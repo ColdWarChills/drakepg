@@ -412,7 +412,7 @@ namespace Drakepg
         }
 
         /// <summary>The banner. With the last one won it leads home, where the climb ends and the next one begins.</summary>
-        void On() => Leave(Fight.Won && gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(Next));
+        void On() => Leave(Fight.Won && gains.Ends(Number) ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(Next));
 
         /// <summary>To the heroes: to one who can be made stronger, if there is one.</summary>
         void Team()

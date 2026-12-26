@@ -99,7 +99,7 @@ namespace Drakepg
             {
                 const float at = 66, wide = 360;
                 RoadKit.Pic(box, RoadDock.FoeArt(fight), 0, 0, 60, 60);
-                RoadKit.Hard(RoadKit.Name(box, at, 2, RoadDock.Foes[fight], 25, RoadKit.Text));
+                RoadKit.Hard(RoadKit.Name(box, at, 2, RoadDock.Foe(fight), 25, RoadKit.Text));
                 // The same line of bronze round it as round the bar it takes the place of.
                 RoadCut.Part(box, at - 3.4f, 35 - 3.4f, wide + 6.8f, 14 + 6.8f, ctx =>
                 {
@@ -113,7 +113,7 @@ namespace Drakepg
             }
             RoadCut.Part(box, 15, 14, 54, 54, ctx => RoadKit.PaintTile(ctx, 54, 54, Light, Dark));
             RoadKit.Pic(box, RoadDock.FoeArt(fight), 17, 16, 50, 50);
-            RoadKit.Name(box, 82, 13, RoadDock.Foes[fight], 24, RoadKit.Text);
+            RoadKit.Name(box, 82, 13, RoadDock.Foe(fight), 24, RoadKit.Text);
             left = RoadKit.Right(box, 82, health ? 18 : 45, w - 82 - 18, "", 17, health ? RoadKit.Text : RoadKit.Dim, health);
             if (!health) { left.style.unityTextAlign = TextAnchor.UpperLeft; return; }
             bar = new RoadBar(box, w - 82 - 18, 14);

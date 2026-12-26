@@ -42,7 +42,8 @@ namespace Drakepg
         {
             (this.gains, this.ready, this.fight) = (gains, ready, fight);
             page = RoadTitle.Ground(on, "bg_road_map");
-            at = gains.Next;
+            // (The mountain is not on this map.)
+            at = Mathf.Min(gains.Next, places.Length - 1);
             for (int i = 0; i < 10; i++) places[i] = Make(i);
             board = RoadCut.Part(RoadTitle.Board(page), 0, 0, RoadTitle.BoardW, RoadTitle.BoardH);
             Choose(at);

@@ -80,7 +80,7 @@ namespace Drakepg
         {
             first = at;
             // By itself only once, when what the last fight brought has flown to the tree.
-            if (gains.Top && (summit || gains.Told == 0)) ends = gains.Told == 0 ? 2.4f : .3f;
+            if (gains.Climbed && summit || gains.Top && gains.Told == 0) ends = gains.Told == 0 ? 2.4f : .3f;
         }
 
         /// <summary>A press means something here now.</summary>

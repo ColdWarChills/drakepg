@@ -8,7 +8,7 @@ namespace Drakepg
     /// <summary>
     /// "All fights open" in the town's menu, in the editor and with -dev: a late fight can be looked at without earning the way to it (2026-12-25, for the Toad's, the fast
     /// ones and the one in which they are attacked from all sides). It is a progress of its own: all seven heroes with all their weapons and their talents, four of them at home, all ten
-    /// fights on the map, and in every fight they are as strong as that one is made for. The designer's own progress is not touched and comes back with "Back to your own game".
+    /// fights won and on the map, behind them the first one on the mountain in snow (the red banner, 2026-12-26), and in every fight they are as strong as that one is made for. The designer's own progress is not touched and comes back with "Back to your own game".
     /// </summary>
     internal static class RoadTry
     {
@@ -41,7 +41,7 @@ namespace Drakepg
                 g.Stops[k] = 9;
             }
             (g.Team, g.Rest) = ((int[])own.Team.Clone(), (int[])own.Rest.Clone());
-            (g.Won, g.Fights, g.Home) = (RoadKits.Road.Length - 1, 30, RoadGains.Blossom(RoadGains.Blossoms));
+            (g.Won, g.Beyond, g.Fights, g.Home) = (RoadKits.Road.Length, 1, 30, RoadGains.Blossom(RoadGains.Blossoms));
             g.Mend();
             RoadStore.Save();
         }

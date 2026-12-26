@@ -23,10 +23,11 @@ namespace Drakepg
         const float High = 46, RoadX = 1005, Step1 = 27, RoadY = 622;
         static readonly float[] X = { 12, 113, 231, 331, 427 }, Wide = { 101, 118, 100, 96, 95 };
         static readonly string[] Names = { "Town", "Heroes", "Shop", "Tree", "Map" }, Ids = { "road-home", "road-heroes", "road-shop", "road-tree", "road-earlier" }, Signs = { "town", "heroes", "shop", "tree", "fights" };
-        /// <summary>Who waits in each of the ten fights.</summary>
-        public static readonly string[] Foes = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother", "Stranger" };
-        /// <summary>His head, for a fight counted from 0.</summary>
-        public static string FoeArt(int fight) => "ui_foe_" + (RoadKits.Road[Mathf.Clamp(fight, 0, RoadKits.Road.Length - 1)].Face + 1);
+        /// <summary>What the monsters are called, by their kind (RoadKits.Foes).</summary>
+        public static readonly string[] Foes = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother", "Stranger", "Penguins", "Mammoth" };
+        /// <summary>Who waits in a fight, counted from 0, and his head.</summary>
+        public static string Foe(int fight) => Foes[RoadKits.At(fight).Face];
+        public static string FoeArt(int fight) => "ui_foe_" + (RoadKits.At(fight).Face + 1);
         /// <summary>What kind of fight it is, where it is not one like the others: the one place that says it.</summary>
         public static string Kind(RoadStop stop) => stop.Around ? "From all sides" : stop.Fast ? "Fast" : null;
         static bool Giant(int fight) => RoadKits.Foes[RoadKits.Road[fight].Face].Boss;
@@ -274,7 +275,7 @@ namespace Drakepg
         public void Say(int fight, string words = null, string line = null, List<int> shrugged = null)
         {
             title.text = words ?? $"Fight {fight + 1}";
-            who.text = line ?? RoadDock.Kind(RoadKits.Road[fight]) ?? RoadDock.Foes[fight];
+            who.text = line ?? RoadDock.Kind(RoadKits.At(fight)) ?? RoadDock.Foe(fight);
             dull.Clear();
             if (shrugged != null && shrugged.Count > 0)
             {
