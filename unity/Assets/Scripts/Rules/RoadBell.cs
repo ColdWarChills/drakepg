@@ -101,11 +101,19 @@ namespace Drakepg.Rules
                 Presses(h, l, f, f == l.on && l.headPower > 0 ? l.headPower : l.power * (f == head ? HeadTimes : 1));
             }
             if (head == null || head.Down) { if (caught.Count == 0) b.Time = 0; return; }
+            // One at a time: the bell that sits there already is knocked off, and he sees nothing for as long as the longer of the two would have sat there.
+            double still = head.Hooded;
+            for (int i = 0; i < Bells.Count; i++) if (Bells[i] != b && Bells[i].on == head && !Bells[i].Over) Spills(Bells[i], Heroes[Bells[i].By]);
             b.on = head;
             b.On = head.Id;
             // (Whoever has just been stopped does what that makes him do, and whoever still draws back sees enough for his blow: it only rings in his ears.)
-            if (head.Big && !head.Struck || Engaged(head) || head.OnBack > 0 || head.Ice > 0 || Busy(head)) { b.Time = Math.Min(b.Time, .5); return; }
-            head.Hooded = head.HoodedOf = b.Time;
+            if (head.Big && !head.Struck || Engaged(head) || head.OnBack > 0 || head.Ice > 0 || Busy(head))
+            {
+                b.Time = Math.Max(still, Math.Min(b.Time, .5));
+                head.Hooded = still;
+                return;
+            }
+            head.Hooded = head.HoodedOf = b.Time = Math.Max(b.Time, still);
             head.Doing = RoadAct.None;
             head.Big = head.Rams = false;
             head.Cool = Math.Max(head.Cool, .3);

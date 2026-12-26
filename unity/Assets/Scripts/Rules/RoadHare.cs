@@ -112,8 +112,9 @@ namespace Drakepg.Rules
         /// <summary>"Paper planes": so many of a landing at most, how hard each.</summary>
         const int PlaneMost = 6;
         const double PlaneHits = 3;
-        /// <summary>"Well done": how hard on that one's head; so long he waits at most until it has done what it does to its own.</summary>
-        const double WellHits = 12, WellMost = 2;
+        /// <summary>"Well done": how hard on that one's head; so long he waits at most until it has done what it does to its own (Frost's ice holds it up for a while first).
+        /// `AfterMost`: so long for one the wall has thrown back.</summary>
+        const double WellHits = 12, WellMost = 5, AfterMost = 2;
         /// <summary>"Little ones": half as wide, how hard, so long after his own.</summary>
         const double LittleWide = 80, LittleHits = 2.5, LittleAfter = 5 / 60.0;
 
@@ -371,7 +372,7 @@ namespace Drakepg.Rules
             if (c.On == null && since < WakeMost && !Settled(c)) return false;
             // A blow is about to fall on the wall those blocks have put up, and it will throw them all about: he waits for it, and until the striker is through with its own.
             if (c.On == null && Wall > 0 && c.By == wallSeat && Closing != null && !Closing.Down && Closing.Wind * (1 - Closing.Gather) <= Wall + 1e-9) { c.After = Closing; return false; }
-            if (c.After != null && !c.After.Down && Engaged(c.After) && since < WellMost) return false;
+            if (c.After != null && !c.After.Down && Engaged(c.After) && since < AfterMost) return false;
             var all = Seen().FindAll(f => Stampable(f, false));
             if (all.Count == 0) return false;
             var l = new RoadLeap { Size = c.Size, As = c.Size, By = c.By, Bell = h.Arm == 1, Wide = ChaseWide[c.Size - 1], power = h.Might * ChaseHits[c.Size - 1] };
@@ -520,8 +521,8 @@ namespace Drakepg.Rules
             if (over) { if (l != null && l.Landed) Homes(h); }
             else if (l == null || l.Home || l.Landed)
             {
-                // The next of his round block's four; else whoever has called him; else home.
-                bool on = l != null && l.Landed && Onward(h) || calls.Count > 0 && Answered(h, calls[0]);
+                // The next of his round block's four; else whoever has called him; else home. (While the one on whose head he is to land is still busy, he answers another.)
+                bool on = l != null && l.Landed && Onward(h) || calls.Count > 0 && Answered(h, calls[0]) || calls.Count > 1 && calls[0].On != null && Answered(h, calls[1]);
                 if (!on && l != null && l.Landed && l.T >= l.Time + (calls.Count > 0 ? Waits_ : Stays_) - 1e-9) Homes(h);
             }
             h.Ears = calls.Count > 0 || h.Leap != null ? Dozes : Math.Max(0, h.Ears - dt);

@@ -679,6 +679,68 @@ namespace Drakepg.Tests
             Assert.AreEqual(hp, b.Hp);
         }
 
+        /// <summary>A second bell on the same head knocks the first one off, and that one sees nothing for as long as the longer of the two would have sat there.</summary>
+        [Test]
+        public void OneBellAtATimeSitsOnAHead([Values(1, 3)] int first, [Values(1, 3)] int then)
+        {
+            var f = Against(who: new[] { (RoadKits.Mossling, 1) });
+            He(f).Arm = 1;
+            var b = Put(f, Big(f), 60);
+            Tough(new[] { b });
+            Use(f, first);
+            Run(f, RoadFight.LeapTime + 2 * Tick);
+            int one = f.Bells.Single().Id;
+            Run(f, .25);
+            Use(f, then);
+            double rest = 0;
+            Run(f, RoadFight.LeapTime + 2 * Tick, () => { if (f.Bells.Count(o => !o.Over) == 1 && f.Bells.Exists(o => !o.Over && o.Id == one)) rest = b.Hooded; });
+            var on = f.Bells.Single(o => !o.Over);
+            Assert.AreNotEqual(one, on.Id);
+            Assert.AreEqual(b.Id, on.On);
+            Assert.GreaterOrEqual(b.Hooded, rest - 4 * Tick, "not a moment shorter");
+            for (int i = 0; i < 400 && f.Bells.Exists(o => !o.Over); i++) { Assert.Greater(b.Hooded, 0, "as long as it sits there it sees nothing"); Run(f, Tick); }
+            Assert.LessOrEqual(b.Hooded, 1e-6);
+        }
+
+        [Test]
+        public void UnderTheBellAToadCatchesNobody()
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 6), (RoadKits.Toad, 1) });
+            He(f).Arm = 1;
+            var toad = Put(f, Big(f), 60);
+            Tough(f.Foes);
+            Use(f, 3);
+            Run(f, RoadFight.LeapTime + 2 * Tick);
+            Assert.Greater(toad.Hooded, .5);
+            foreach (var u in Small(f)) Put(f, u, 120);
+            toad.lick = 0;
+            Run(f, toad.Hooded - 3 * Tick, () => Assert.AreEqual(0, f.Tongues.Count));
+            bool licks = false;
+            Run(f, 1, () => { toad.lick = Math.Min(toad.lick, 0); licks |= f.Tongues.Count > 0; });
+            Assert.IsTrue(licks, "and afterwards it does");
+        }
+
+        /// <summary>Whoever falls out of a Toad under his stamp, his chase or his bell stands on the road again: it is not won before he has fallen too.</summary>
+        [Test]
+        public void ItIsNotWonWhileTheOnesOutOfAToadStand([Values(0, 1)] int arm, [Values] bool chase)
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 3), (RoadKits.Toad, 1) });
+            He(f).Arm = arm;
+            var toad = Put(f, Big(f), 60);
+            Tough(f.Foes);
+            foreach (var u in Small(f)) Put(f, u, 120);
+            for (int i = 0; i < 1200 && Small(f).Count + f.Tongues.Count > 0; i++) { toad.lick = Math.Min(toad.lick, .1); Run(f, Tick); }
+            Assert.AreEqual(3, toad.Belly, "it has eaten them all");
+            Use(f, 2, chase ? Stone : Hare);
+            if (chase) Run(f, .2);
+            Assert.IsFalse(toad.Down);
+            toad.Hp = 1;
+            bool fell = false;
+            Run(f, 1.5, () => { fell |= toad.Down; if (f.Won) Assert.IsTrue(f.Foes.TrueForAll(u => u.Down), "won while some still stand"); });
+            Assert.IsTrue(fell);
+            Assert.AreEqual((3, false), (Small(f).Count + f.Bells.Sum(o => o.Under.Count), f.Won), "they are back, and the fight goes on");
+        }
+
         [Test]
         public void ItIsNotWonWhileSomebodyRunsUnderTheBell()
         {
@@ -765,6 +827,29 @@ namespace Drakepg.Tests
             var hit = all.Where(e => e.Cue == RoadCue.Land && e.Look == RoadLook.Plane).ToList();
             Assert.AreEqual(6, hit.Count);
             Assert.AreEqual(6, all.Where(e => e.Cue == RoadCue.Hurt && e.Size == 0 && e.By == He(f).Seat).Select(e => e.Who).Distinct().Count(), "each into another one");
+        }
+
+        /// <summary>It was on its way already when that one began to draw back: his ring is for whoever waits for the right moment.</summary>
+        [Test]
+        public void APlaneFellsNobodyWhoDrawsBack()
+        {
+            var f = Against(who: new[] { (RoadKits.Tadpole, 10), (RoadKits.Mossling, 1) });
+            He(f).Pick = 2;
+            var b = Put(f, Big(f), 420);
+            foreach (var u in Small(f)) Put(f, u, 60 + u.Id % 10 * 6);
+            Use(f, 2);
+            bool rears = false;
+            var all = Told(f, 2, () =>
+            {
+                if (rears || !f.Shots.Exists(o => o.Look == RoadLook.Plane)) return;
+                rears = true;
+                for (int i = 0; i < 6 && f.Closing != b; i++) { b.HeavyIn = 0; f.Step(Tick); }
+                Assert.AreSame(b, f.Closing);
+                b.Hp = 2;
+            });
+            Assert.IsTrue(rears);
+            Assert.Greater(all.Count(e => e.Cue == RoadCue.Hurt && e.Who == b.Id && e.Size == 0 && e.By == He(f).Seat), 0, "they do reach it");
+            Assert.IsFalse(all.Exists(e => e.Cue == RoadCue.Fall && e.Who == b.Id && e.By == He(f).Seat && e.Size == 0));
         }
 
         [Test]
@@ -874,6 +959,52 @@ namespace Drakepg.Tests
             Use(f, 1, Bow);
             Run(f, 3);
             Assert.AreEqual((1, 0), (f.Broken, f.Woken));
+        }
+
+        /// <summary>Frost's ice holds that one up before it strikes its own: he waits until it is through with it, however long that takes, and then comes down on its head.</summary>
+        [Test]
+        public void WellDoneHeWaitsUntilTheIceIsGone([Values(1, 2, 3)] int size, [Values(RoadKits.Mossling, RoadKits.Revenant, RoadKits.Mammoth)] int big, [Values(0, 1)] int arm)
+        {
+            var f = Against(team: new[] { Stone, Frost, Hare }, who: new[] { (RoadKits.Tadpole, 6), (big, 1) });
+            (He(f).Fork, He(f).Arm) = (1, arm);
+            var b = Put(f, Big(f), 80);
+            foreach (var u in Small(f)) Put(f, u, 300);
+            Tough(f.Foes);
+            Rears(f, b, .42);
+            f.Events.Clear();
+            Use(f, size, Frost);
+            var all = Told(f, 6);
+            Assert.AreEqual((1, 1, 1), (f.Broken, f.Woken, f.Chased));
+            // (Whoever does nothing to its own is still in the ice when he comes: twice as hard.)
+            Assert.GreaterOrEqual(all.First(e => e.Cue == RoadCue.Hurt && e.Who == b.Id && e.By == He(f).Seat).Amount, 12 * Might(f) - 1e-6);
+        }
+
+        /// <summary>He does not stand about while he waits for that head: whoever else calls him meanwhile is answered first.</summary>
+        [Test]
+        public void WhileHeWaitsForThatHeadHeAnswersTheOthers()
+        {
+            var f = Against(team: new[] { Fire, Frost, Hare }, who: new[] { (RoadKits.Tadpole, 10), (RoadKits.Revenant, 1) });
+            He(f).Fork = 1;
+            var b = Put(f, Big(f), 80);
+            foreach (var u in Small(f)) Put(f, u, 300 + u.Id % 10 * 12);
+            Tough(f.Foes);
+            Rears(f, b, .42);
+            f.Events.Clear();
+            Use(f, 2, Frost);
+            var all = Told(f, .5);
+            Use(f, 2, Fire);
+            double at = f.Time, other = 0, head = 0;
+            all.AddRange(Told(f, 6, () =>
+            {
+                var l = He(f).Leap;
+                if (l == null || l.Home || l.Landed) return;
+                if (l.By == Who(f, Fire).Seat && other == 0) other = f.Time - at;
+                if (l.By == Who(f, Frost).Seat && head == 0) head = f.Time - at;
+            }));
+            Assert.That(other, Is.InRange(.1, 1.2), "Fire's two are answered at once");
+            Assert.Greater(head, other);
+            Assert.AreEqual((2, 2), (f.Woken, f.Chased));
+            Assert.AreEqual(1, all.Count(e => e.Cue == RoadCue.Hurt && e.Who == b.Id && e.By == He(f).Seat && Math.Abs(e.Amount - 12 * Might(f)) < 1e-6));
         }
 
         /// <summary>And with the bell: it sits on that head, however many small ones stand there who would run off with it.</summary>

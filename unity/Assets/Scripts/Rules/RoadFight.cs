@@ -711,8 +711,9 @@ namespace Drakepg.Rules
             StepCoats(dt);
             StepFaces(dt);
             StepPan(dt);
-            StepToads(dt);
+            // (The hare before the Toads: whoever falls out of one that he has felled stands among them before it is asked whether the fight is won.)
             StepHare(dt);
+            StepToads(dt);
             if (Won || Lost || Yard) return;
             if (Boss != null ? Boss.Down : Waves == Stop.Waves.Length && aloft.Count == 0 && Belled == 0 && Foes.TrueForAll(f => f.Down))
             {
@@ -1676,7 +1677,9 @@ namespace Drakepg.Rules
                     if (s.aim.Aloft) continue;
                     bool breaks = skill && Closes(s.aim, s.Size);
                     seeds = seed;
-                    Hurt(s.aim, Feels(s.aim, s), s.By, s.Size);
+                    // (Nobody has aimed a paper plane: whoever has begun to draw back meanwhile is left a little health, as with a chase.)
+                    if (s.Look == RoadLook.Plane) Spares(s.aim, Feels(s.aim, s), s.By, s.Size);
+                    else Hurt(s.aim, Feels(s.aim, s), s.By, s.Size);
                     seeds = false;
                     if (breaks) Break(s.aim, s.By, s.Size);
                     if (skill) Nail(s.aim, s.By, s.Size);
