@@ -33,6 +33,8 @@ namespace Drakepg
         float time;
         /// <summary>How many monsters fly through the air right now.</summary>
         public int Flung;
+        /// <summary>How much of a knock the hare's landings give the view (less where he shows himself over and over).</summary>
+        public float Shakes = 1;
         // Bursts in this frame: they shake the picture once, together.
         int bursts;
 

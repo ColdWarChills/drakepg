@@ -177,7 +177,7 @@ namespace Drakepg
             var from = new Vector2(at.x, at.y - h.Ride.Foot - 14);
             for (int way = -1; way <= 1; way += 2) Shed(from.x + way * edge * .8f, from.y, 1 + size, 60 * way, 300 + 50 * size, Jades, Form.Lump, .9f);
             Sfx.Play("stamps", 1.22f - .13f * size);
-            GameRoot.I.Kick(0, 3 + 3 * size);
+            GameRoot.I.Kick(0, Shakes * (3 + 3 * size));
         }
 
         // --- His face on the ground ---

@@ -75,7 +75,7 @@ namespace Drakepg
             if (of != null && of.On <= 0 && !falls) { Shock(at, Hare, size); Dust(at.x - half, at.y + 5, 3 + size); Dust(at.x + half, at.y + 7, 3 + size); }
             Shed(at.x, at.y - 30, 2 + size, 0, 320, BellBits, Form.Chip, .8f);
             Sfx.Play("oldbell", 1.25f - .14f * size);
-            GameRoot.I.Kick(0, 3 + 2 * size);
+            GameRoot.I.Kick(0, Shakes * (3 + 2 * size));
             if (of == null || !(Drawn("road_bell") is Sprite art)) return;
             var one = ringersReady.Count > 0 ? ringersReady.Pop() : new Ringer();
             one.Of = of;

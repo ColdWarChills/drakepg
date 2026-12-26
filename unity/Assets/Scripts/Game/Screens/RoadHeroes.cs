@@ -46,6 +46,8 @@ namespace Drakepg
         float at = (float)RoadFight.Start, time, quiet = .3f, again, greets = -1, comes = -1, chooses = -1, trying = -1;
         int priorRate;
         bool priorLook, leaving;
+        /// <summary>The hare's greeting comes again by itself (`more`: the next one will): then one hears it only from afar, somebody may be reading.</summary>
+        bool softly, more;
 
         /// <summary>Whom it opens on (-1: whoever has a talent to choose, else the weakest of the three who can be made stronger, else the one in front).</summary>
         public RoadHeroes(int kind = -1) => about = kind >= 0 ? kind : First();
@@ -298,6 +300,7 @@ namespace Drakepg
             beat = -1;
             idle = clock = 0;
             greets = -1;
+            softly = more = false;
         }
 
         /// <summary>The pointer is on this block or this card (0, 0: on nothing): he shows it as long as it stays there.</summary>
@@ -314,6 +317,7 @@ namespace Drakepg
         {
             if (!Ready) return;
             greets = -1;
+            softly = more = false;
             mate.Hide();
             Wears(0);
             // There has to be something to heal.
@@ -351,8 +355,8 @@ namespace Drakepg
             // The pointer was there already when no press counted yet (it opens with a card right under it): he is told only once.
             if (on != (0, 0)) Points(on.block, on.card);
             // (The hare greets again and again, as long as nothing is pointed at. While another page lies over this one he waits with it.)
-            if (about == Hare && script == null && greets < 0 && on == (0, 0) && Ready) greets = Sleeps;
-            if (greets >= 0 && (about != Hare || Bare) && (greets -= dt) < 0) Greet();
+            if (about == Hare && script == null && greets < 0 && on == (0, 0) && Ready) { greets = Sleeps; more = true; }
+            if (greets >= 0 && (about != Hare || Bare) && (greets -= dt) < 0) { bool once = more; Greet(); softly = once; }
             if (script == null) return;
             if (beat < 0)
             {
@@ -611,8 +615,13 @@ namespace Drakepg
             if (chooses >= 0 && (chooses -= dt) < 0) Choice(0);
             if (trying >= 0 && (trying -= dt) < 0 && Ready) Tries(gains.Ware(about));
             if (comes >= 0 && (comes -= dt) < 0) skills.Lands();
-            scene.Play(dt);
-            scene.Draw(dt, -1, at + Shift);
+            Sfx.Soft = scene.Fx.Shakes = softly ? .3f : 1;
+            try
+            {
+                scene.Play(dt);
+                scene.Draw(dt, -1, at + Shift);
+            }
+            finally { Sfx.Soft = 1; }
             roster.Step(dt);
             sheet.Step(dt);
             skills.Step(dt);

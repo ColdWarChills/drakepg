@@ -21,6 +21,9 @@ namespace Drakepg
         /// <summary>The pitch the next sound plays at on top of its own (1 = as made).</summary>
         static float nextPitch = 1;
 
+        /// <summary>How loud the world's sounds are that are asked for now, on top of their volume (1 = as set). Whoever turns it down puts it back at once.</summary>
+        internal static float Soft = 1;
+
         /// <summary>A menu sound: plays at the "Menu sounds" volume, not the game's.</summary>
         public static void Menu(string name) => PlayImpl(name, true);
 
