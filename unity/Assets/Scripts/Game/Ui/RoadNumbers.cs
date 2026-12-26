@@ -116,6 +116,8 @@ namespace Drakepg
         public Rect Out;
         public float Rides;
         public int Leaper = -1;
+        /// <summary>He hits this one as he comes down, and it is there with him, not at the other end.</summary>
+        bool There(int kind, int size, bool burst, Vector2 at) => Out.width > 0 && kind == Leaper && size > 0 && !burst && Mathf.Abs(at.x - Out.center.x) < Rides + 110 && Mathf.Abs(at.y - Out.yMax) < 230;
         bool Hides(Vector2 at, Vector2 box) => Out.width > 0 && Mathf.Abs(at.x - Out.center.x) < (Out.width + box.x) * .5f && Mathf.Abs(at.y - Out.center.y) < (Out.height + box.y) * .5f;
         /// <summary>Where the signs over the big ones hang (RoadScene.StepTags): a number makes room for them.</summary>
         public readonly List<Rect> Plates = new List<Rect>();
@@ -161,7 +163,7 @@ namespace Drakepg
             if (size <= 0) { Blows(foe, amount, kind, dull, at); return; }
             hits.Add(new Hit
             {
-                Foe = foe, At = at, Amount = amount, Kind = kind, Size = size, Press = presses[Mathf.Clamp(kind, 0, presses.Length - 1)], Side = Middle == float.MinValue ? 0 : at.x < Middle ? -1 : 1,
+                Foe = foe, At = at, Amount = amount, Kind = kind, Size = size, Press = presses[Mathf.Clamp(kind, 0, presses.Length - 1)], Side = Middle == float.MinValue ? 0 : (There(kind, size, burst, at) ? Out.center.x : at.x) < Middle ? -1 : 1,
                 Giant = boss ? foe.Of.Id : 0, Burst = burst, Dull = dull, Small = foe.Of.Of.Small
             });
         }
@@ -384,9 +386,8 @@ namespace Drakepg
             n.Life = Lives[n.Size];
             n.Box = new Vector2(Room(text, letters * loud), letters * loud * .8f / zoom);
             bool clear = Theirs(n);
-            // Not on whoever is out there among them. What he does himself there (not to somebody at the other end) stands beside his head, before him, and behind him only where
-            // the picture ends.
-            bool his = clear && Out.width > 0 && n.Kind == Leaper && n.Size > 0 && !n.Burst && Mathf.Abs(at.x - Out.center.x) < Rides + 110 && Mathf.Abs(at.y - Out.yMax) < 230;
+            // Not on whoever is out there among them. What he does himself there stands beside his head, before him, and behind him only where the picture ends.
+            bool his = clear && There(n.Kind, n.Size, n.Burst, at);
             if (his || clear && Hides(at, n.Box))
             {
                 float half = (Out.width + n.Box.x) * .5f, side = !his ? at.x < Out.center.x ? -1 : 1 : Middle != float.MinValue && Out.center.x < Middle ? -1 : 1;

@@ -27,6 +27,8 @@ namespace Drakepg
         /// <summary>Everything that happens, right before it is drawn: the hero or the monster it happened to.</summary>
         public Action<RoadEvent, RoadHero, RoadFoe> Told;
         public RoadNumbers Numbers { get; private set; }
+        /// <summary>So much of the screen is covered at its top, in screen px (the plates of all heroes on their page): nobody leaps up behind it.</summary>
+        public float Top;
         readonly Dictionary<int, RoadFoe> foeOf = new Dictionary<int, RoadFoe>();
         readonly Transform world;
 
@@ -492,7 +494,7 @@ namespace Drakepg
         {
             var l = h.Of.Leap;
             // (His ears stay in the picture, wherever he leaps.)
-            h.Ride.Room = h.Floor - (Stage.Middle - 360 / Stage.Zoom) - h.Side - h.Ears - 12;
+            h.Ride.Room = h.Floor - (Stage.Middle - (360 - Top) / Stage.Zoom) - h.Side - h.Ears - 12;
             if (l != leaps) { leaps = l; under = null; asked = false; }
             if (l != null && !l.Home && !asked && l.T >= .45 * l.Time)
             {
