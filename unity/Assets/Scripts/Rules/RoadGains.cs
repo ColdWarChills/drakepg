@@ -18,21 +18,21 @@ namespace Drakepg.Rules
         /// <summary>Only in a file from the day before the numbered fights: giants beaten, each at the end of five of them.</summary>
         public int Giants;
         /// <summary>How often each mask was made stronger, by its number (MaskClimb.Bow 0 ... Fang 9).</summary>
-        public int[] Steps = new int[MaskClimb.Kinds];
+        public int[] Steps = new int[RoadKits.Kinds];
         /// <summary>Heavy blows each mask has stopped so far, by its number: what the first rings teach ends with it.</summary>
-        public int[] Stops = new int[MaskClimb.Kinds];
+        public int[] Stops = new int[RoadKits.Kinds];
         /// <summary>The town (2026-12-24, his "recruit, upgrade, equip, inspect"), by the masks' numbers: 1 if he was taken in (the first three always
         /// are), how many of his other weapons are there, and which one he holds now (0 his first one).</summary>
-        public int[] Has = new int[MaskClimb.Kinds], Arms = new int[MaskClimb.Kinds], Holds = new int[MaskClimb.Kinds];
+        public int[] Has = new int[RoadKits.Kinds], Arms = new int[RoadKits.Kinds], Holds = new int[RoadKits.Kinds];
         /// <summary>Which of the two cards of his third level each wears, by the masks' numbers: 0 none yet, 1 or 2 (RoadPicks.cs). It costs nothing and
         /// may be changed on his page at any time.</summary>
-        public int[] Picks = new int[MaskClimb.Kinds];
+        public int[] Picks = new int[RoadKits.Kinds];
         /// <summary>The three who go, by their masks' numbers; and the other three, each at his place on the heroes' screen: who stays at home, and
         /// who is not his yet.</summary>
-        public int[] Team = { 6, 1, 0 }, Rest = { 8, 5, 3 };
+        public int[] Team = { 6, 1, 0 }, Rest = { 8, 5, 3, 10 };
         /// <summary>Who is new, or has something new, and has not been in a fight with it yet, by the masks' numbers: 0 nothing, else the higher the
         /// later. The next fight begins with three joined blocks of the last one who goes, so that what is new is what he sees first.</summary>
-        public int[] News = new int[MaskClimb.Kinds];
+        public int[] News = new int[RoadKits.Kinds];
         /// <summary>Only in a file from the morning of 2026-12-24: the one of them there could be (-1: nobody).</summary>
         public int Fresh = -1;
 
@@ -180,16 +180,16 @@ namespace Drakepg.Rules
             Won = Math.Min(Won, RoadKits.Road.Length);
             Giants = 0;
             Best = Math.Max(0, Math.Min(1, Best));
-            Array.Resize(ref News, MaskClimb.Kinds);
+            Array.Resize(ref News, RoadKits.Kinds);
             for (int i = 0; i < News.Length; i++) News[i] = RoadKits.Of(i) != null ? Math.Max(0, News[i]) : 0;
             if (Fresh >= 0 && Fresh < News.Length && RoadKits.Of(Fresh) != null) News[Fresh] = Math.Max(1, News[Fresh]);
             Fresh = -1;
-            Array.Resize(ref Steps, MaskClimb.Kinds);
-            Array.Resize(ref Stops, MaskClimb.Kinds);
-            Array.Resize(ref Has, MaskClimb.Kinds);
-            Array.Resize(ref Arms, MaskClimb.Kinds);
-            Array.Resize(ref Holds, MaskClimb.Kinds);
-            Array.Resize(ref Picks, MaskClimb.Kinds);
+            Array.Resize(ref Steps, RoadKits.Kinds);
+            Array.Resize(ref Stops, RoadKits.Kinds);
+            Array.Resize(ref Has, RoadKits.Kinds);
+            Array.Resize(ref Arms, RoadKits.Kinds);
+            Array.Resize(ref Holds, RoadKits.Kinds);
+            Array.Resize(ref Picks, RoadKits.Kinds);
             for (int i = 0; i < Steps.Length; i++)
             {
                 Steps[i] = Math.Max(0, Math.Min(Levels - 1, Steps[i]));

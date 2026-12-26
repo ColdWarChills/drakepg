@@ -73,7 +73,17 @@ namespace Drakepg.Rules
         Toss, Tossed, Splat, Slides,
         /// <summary>The Lurker (RoadHoop.cs): Who snaps at its tail and is a hoop, for Amount seconds (Size 1: right round the three, 0: back along the road); it lets go at
         /// X and Z and is dizzy for Amount seconds, Size of its own lie there.</summary>
-        Hoop, Dizzy
+        Hoop, Dizzy,
+        /// <summary>The hyena (RoadFace.cs). His face sticks on Who (X, Z) for Amount seconds (Size: his block's, By: his seat); Who runs to the brawl with the id Amount, as the
+        /// Size-th there (0 the first); it is thrown out of the brawl with the id Amount at X and Z as the Size-th (what fells it comes right after); the brawl with the id Who is
+        /// over at X and Z, Amount were in it.</summary>
+        Faced, Piles, Tumbles, Brawled,
+        /// <summary>A big one (Who) takes one of its own for the hero: it turns round to the one with the id Amount, who wears the face (its own id: it wears it itself; Size 1:
+        /// it runs back through them); then its heavy blow comes down among them at X and Z, Amount px far, on Size of them (on itself: 0 px).</summary>
+        Fooled, Slaps,
+        /// <summary>His box has landed at X and Z and stands there for Amount seconds (Who: its brawl's id, Size: his block's, By: his seat); it springs up and throws Size of
+        /// them (Who, X and Z as before).</summary>
+        Boxed, Sprung
     }
 
     public readonly struct RoadEvent
@@ -175,7 +185,7 @@ namespace Drakepg.Rules
         }
     }
 
-    public enum RoadLook { Arrow, LongArrow, Spark, FireBall, GreatArrow, Sun, Bolt, Spine, Shard, Spike, RainArrow, Seed }
+    public enum RoadLook { Arrow, LongArrow, Spark, FireBall, GreatArrow, Sun, Bolt, Spine, Shard, Spike, RainArrow, Seed, Paste, Face, Box }
 
     /// <summary>Something in the air, from (X0, Y0) to (X1, Y1) in Time.</summary>
     public sealed class RoadShot
@@ -345,7 +355,7 @@ namespace Drakepg.Rules
         /// <summary>The same by how much there is to do about each (RoadFoeKind.Share): what the line at the top fills with.</summary>
         public int Felled { get; private set; }
         /// <summary>Heavy blows each mask stopped, by its number: held whole or broken off. What the first rings teach goes by it.</summary>
-        public readonly int[] Stops = new int[MaskClimb.Kinds];
+        public readonly int[] Stops = new int[RoadKits.Kinds];
         /// <summary>How much each kind of monster took from the team: what to say when it is lost.</summary>
         public readonly double[] Took = new double[RoadKits.Foes.Length];
 

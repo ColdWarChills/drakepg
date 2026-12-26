@@ -15,19 +15,21 @@ namespace Drakepg.Rules
         /// <summary>All paper ever brought home: how far the tree has grown.</summary>
         public int Home;
         /// <summary>By the masks' numbers, how many of this one's other weapons he has seen in the shop with the paper for it. What is new there calls him once.</summary>
-        public int[] Eyed = new int[MaskClimb.Kinds];
+        public int[] Eyed = new int[RoadKits.Kinds];
         /// <summary>What those at home have brought in since he last came back, by the masks' numbers. Only to be shown.</summary>
-        [NonSerialized] public int[] Caught = new int[MaskClimb.Kinds];
+        [NonSerialized] public int[] Caught = new int[RoadKits.Kinds];
 
-        /// <summary>So much paper brought home, and it blossoms: the first time behind the second fight, the last time about the eighth.</summary>
-        static readonly int[] Ripe = { 100, 310, 700 };
+        /// <summary>So much paper brought home, and it blossoms: the first time behind the second fight, the last time about the tenth. (With the third one it is as big as it
+        /// gets: a tree he has already is never smaller for the hero who came later.)</summary>
+        static readonly int[] Ripe = { 100, 310, 700, 1200 };
+        const int Whole = 700;
 
         /// <summary>So many times it blossoms, and with how much paper brought home (from 0; the last one stays as it is).</summary>
         public static int Blossoms => Ripe.Length;
         public static int Blossom(int which) => Ripe[Math.Max(0, Math.Min(which, Ripe.Length - 1))];
 
-        /// <summary>How far the tree has grown with so much brought home, 0 to 1: fast at first, whole with the last blossom.</summary>
-        public static double Grown(int home) => Math.Pow(Math.Max(0, Math.Min(1, home / (double)Ripe[Ripe.Length - 1])), .7);
+        /// <summary>How far the tree has grown with so much brought home, 0 to 1: fast at first, whole with the third blossom.</summary>
+        public static double Grown(int home) => Math.Pow(Math.Max(0, Math.Min(1, home / (double)Whole)), .7);
 
         // --- New heroes ---
 
@@ -41,6 +43,9 @@ namespace Drakepg.Rules
                 return some;
             }
         }
+
+        /// <summary>Those of them the tree offers with its next blossom, never more than three: the hyena only once two others have joined (RoadKit.After).</summary>
+        public List<int> Offered => Away.FindAll(k => RoadKits.Of(k).After <= Joined);
 
         /// <summary>So many have joined him.</summary>
         public int Joined
@@ -71,7 +76,7 @@ namespace Drakepg.Rules
         /// <summary>He joins, for nothing: as strong as the weakest of the three, so he can go along at once.</summary>
         public bool Take(int kind)
         {
-            if (!Open || !Away.Contains(kind)) return false;
+            if (!Open || !Offered.Contains(kind)) return false;
             Has[kind] = 1;
             Steps[kind] = Math.Max(Steps[kind], Weakest);
             Tells(kind);
@@ -161,8 +166,8 @@ namespace Drakepg.Rules
         /// had for him is not in the file any more: weapons lie there by themselves, heroes come from the tree.</summary>
         void MendTree()
         {
-            Caught ??= new int[MaskClimb.Kinds];
-            Array.Resize(ref Eyed, MaskClimb.Kinds);
+            Caught ??= new int[RoadKits.Kinds];
+            Array.Resize(ref Eyed, RoadKits.Kinds);
             Home = Math.Max(0, Home);
             bool older = Home == 0 && (Paper > 0 || Won > 0 || Joined > 0 || Array.Exists(Steps, s => s > 0) || Array.Exists(Arms, a => a > 0));
             if (!older) { MendBar(); return; }
