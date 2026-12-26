@@ -83,7 +83,9 @@ namespace Drakepg.Rules
         Fooled, Slaps,
         /// <summary>His box has landed at X and Z and stands there for Amount seconds (Who: its brawl's id, Size: his block's, By: his seat); it springs up and throws Size of
         /// them (Who, X and Z as before).</summary>
-        Boxed, Sprung
+        Boxed, Sprung,
+        /// <summary>The Mammoth (RoadSneeze.cs): its sneeze met a wall that had just gone up and comes back from it, over Size of its own, Amount px behind it (By: whose wall).</summary>
+        Blown
     }
 
     public readonly struct RoadEvent
@@ -770,6 +772,7 @@ namespace Drakepg.Rules
             if (Around) { Surround(who); return; }
             double from = Line + Edge;
             bool giant = false;
+            int set = Foes.Count;
             // Behind every Toad run as many small ones as it swallows: they overtake it as it comes into the picture.
             int food = 0;
             foreach (var (kind, many) in who) food += RoadKits.Foes[kind].Gulps * many;
@@ -796,6 +799,7 @@ namespace Drakepg.Rules
                     giant = true;
                 }
             }
+            Gathers(set);
             Events.Add(new RoadEvent(RoadCue.Wake, size: Waves, amount: giant ? 1 : 0));
         }
 
@@ -1248,7 +1252,7 @@ namespace Drakepg.Rules
             if (t == null) return;
             f.Cool -= dt;
             double gap = Around ? f.X - f.Wide - Line : f.X - f.Wide - t.X - t.Wide;
-            if (gap < HeavyFar || f.queues) f.HeavyIn -= dt;
+            if (gap < f.Of.Far || f.queues) f.HeavyIn -= dt;
             if (f.Doing != RoadAct.None)
             {
                 double was = f.T;
@@ -1299,7 +1303,7 @@ namespace Drakepg.Rules
                 }
                 if (gap > HeavyFar) f.creeps = Creep * Math.Max(.35, Math.Min(1, gap / HeavyFar - 1));
             }
-            double stop = Around ? Nears(f, big, dt, out before) : Keeps(big) + f.Of.Reach + Math.Min(before, 15) * (big ? 90 : Rank);
+            double stop = Around ? Nears(f, big, dt, out before) : Sheltered(f, Keeps(big) + f.Of.Reach + Math.Min(before, 15) * (big ? f.Of.Room : Rank));
             if (gap > stop)
             {
                 f.Hurries = !f.Creeps && gap > (Around ? RingYonder : Yonder);
@@ -1312,8 +1316,8 @@ namespace Drakepg.Rules
             // Two big ones never stand in each other: the later one makes room.
             else if (big && before > 0 && stop - gap > 14) f.X += Math.Min(stop - gap, f.Of.Speed * .6 * dt);
             // (The fifth big one and all after it stand so far back that they would never strike.)
-            f.queues = big && before > 0 && gap >= HeavyFar && gap - stop <= 14;
-            if (big && f.HeavyIn <= 0 && (gap < HeavyFar || f.queues) && !Eats(f) && ItsTurn(f)) { Rear(f, f.Of.HeavyWind); return; }
+            f.queues = big && before > 0 && gap >= f.Of.Far && gap - stop <= 14;
+            if (big && f.HeavyIn <= 0 && (gap < f.Of.Far || f.queues) && !Eats(f) && ItsTurn(f)) { Rear(f, f.Of.HeavyWind); return; }
             // (On the heroes' page they bite only to show what comes of it.)
             if (gap - stop > 14 || before >= Biters || f.Cool > 0 || f.Might <= 0 || Yard && (Skin <= 0 || !f.Of.Small)) return;
             Begin(f, RoadAct.Blow, f.Of.Wind, .3);
@@ -1403,6 +1407,8 @@ namespace Drakepg.Rules
                 waits = null;
                 Events.Add(new RoadEvent(RoadCue.Crumbled, x: Line));
             }
+            // (The Mammoth's sneeze comes back from it over all of them, before it flies back itself: RoadSneeze.cs.)
+            if (now && held >= 1 && f.Of.Sneezes) Blown(f, wallSeat);
             if (now && Heroes[wallSeat].Arm == 1) Thunder(f);
             else if (now) Back(f, held);
             // (The Bogmother it does not send back: she loses her balance. RoadMother.cs.)

@@ -65,16 +65,21 @@ namespace Drakepg.Rules
 
         void Blunder(RoadUnit f)
         {
-            Blunders++;
-            int by = f.wrongBy;
             var own = Foes.FindAll(o => BehindIt(o, f));
-            Events.Add(new RoadEvent(RoadCue.Blunder, f.Id, f.X, own.Count, f.Of.Blunder, by));
+            Events.Add(new RoadEvent(RoadCue.Blunder, f.Id, f.X, own.Count, f.Of.Blunder, f.wrongBy));
+            Mows(f, own, f.wrongBy, f.Of.Sneezes ? Gust : 150);
+        }
+
+        /// <summary>Its blow comes down on these of its own; whoever does not fall flies so far, px.</summary>
+        void Mows(RoadUnit f, System.Collections.Generic.List<RoadUnit> own, int by, double far)
+        {
+            Blunders++;
             foreach (var o in own)
             {
                 if (o.Down) continue;
                 Sweeps(o, f);
                 Hurt(o, o.Of.Small ? o.Hp : o.MaxHp * (o.Of.Boss ? WrongGiant : o.Of.HeavyEvery > 0 ? WrongBig : WrongHalf), by, 3, link: 1);
-                if (!o.Down && !o.Of.Boss) Throw(o, .5, 150);
+                if (!o.Down && !o.Of.Boss) Throw(o, .5, far);
             }
         }
 

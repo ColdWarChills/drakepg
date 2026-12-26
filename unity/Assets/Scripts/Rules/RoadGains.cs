@@ -15,6 +15,9 @@ namespace Drakepg.Rules
         public int Won;
         /// <summary>How much of that next one he has done at best, 0 to 1 (RoadFight.Done).</summary>
         public double Best;
+        /// <summary>So many of the fights behind the tenth are open (RoadKits.Beyond): none in his own progress, where the climb ends with the tenth until it is said where the mountain
+        /// belongs; it is there where all fights are open to look at (RoadTry). Winning one of them is no step of the climb.</summary>
+        public int Beyond;
         /// <summary>Only in a file from the day before the numbered fights: giants beaten, each at the end of five of them.</summary>
         public int Giants;
         /// <summary>How often each mask was made stronger, by its number (MaskClimb.Bow 0 ... Fang 9).</summary>
@@ -157,7 +160,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>The next fight of the road; with all of them won, the last one again.</summary>
-        public int Next => Math.Min(Won, RoadKits.Road.Length - 1);
+        public int Next => Math.Min(Won, RoadKits.Road.Length - 1 + Beyond);
 
         /// <summary>A fight is over: what fell stays; the next one won opens the one behind it. One he has won before he may win again.</summary>
         public void Bank(RoadFight fight, int stop)
@@ -166,7 +169,7 @@ namespace Drakepg.Rules
             Fights++;
             for (int i = 0; i < Stops.Length; i++) Stops[i] += fight.Stops[i];
             if (fight.Shows >= 0) News[fight.Shows] = 0;
-            if (stop < Won) return;
+            if (stop < Won || stop >= RoadKits.Road.Length) return;
             Best = fight.Won ? 0 : Math.Max(Best, fight.Done);
             if (fight.Won) Won = stop + 1;
         }
@@ -178,6 +181,7 @@ namespace Drakepg.Rules
             Fights = Math.Max(0, Fights);
             Won = Math.Max(Math.Max(0, Won), 5 * Math.Max(0, Giants));
             Won = Math.Min(Won, RoadKits.Road.Length);
+            Beyond = Math.Max(0, Math.Min(Beyond, RoadKits.Beyond.Length));
             Giants = 0;
             Best = Math.Max(0, Math.Min(1, Best));
             Array.Resize(ref News, RoadKits.Kinds);

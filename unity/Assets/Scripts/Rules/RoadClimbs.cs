@@ -109,15 +109,19 @@ namespace Drakepg.Rules
         }
 
         /// <summary>A fight of the climb he is in, from 0.</summary>
-        public RoadStop Stop(int fight) => RoadClimbs.Stop(fight, Climb);
+        public RoadStop Stop(int fight) => Beyond > 0 && fight >= RoadKits.Road.Length ? RoadKits.At(fight) : RoadClimbs.Stop(fight, Climb);
 
         /// <summary>All ten are won.</summary>
-        public bool Top => Won >= RoadKits.Road.Length;
+        public bool Climbed => Won >= RoadKits.Road.Length;
+        /// <summary>All ten are won, and there is nothing behind them: the next way is up again.</summary>
+        public bool Top => Climbed && Beyond == 0;
+        /// <summary>This fight, just won, was the climb's end.</summary>
+        public bool Ends(int fight) => Top || Climbed && fight == RoadKits.Road.Length - 1;
 
         /// <summary>From the foot again, harder; all he has stays his. False: the last one is not won yet.</summary>
         public bool Again()
         {
-            if (!Top) return false;
+            if (!Climbed) return false;
             Climb++;
             Won = Told = 0;
             Best = 0;

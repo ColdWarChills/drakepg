@@ -56,6 +56,12 @@ namespace Drakepg.Rules
         /// <summary>It can be tipped over: so many seconds until it stands again, and so many small ones come to help it up (RoadMother.cs).</summary>
         public double Tips;
         public int Helpers;
+        /// <summary>It has a cold: its heavy blow is a sneeze, and a wall that goes up in the last moment sends it back over its own (RoadSneeze.cs).</summary>
+        public bool Sneezes;
+        /// <summary>So many small ones of its wave walk in its lee and stay there as long as it stands.</summary>
+        public int Gang;
+        /// <summary>So far behind the big one before it it stands, px: the longer it is, the more. From so far off its heavy blow reaches them.</summary>
+        public double Room = 90, Far = 330;
         /// <summary>One of the crowd: a block of Fire's fells it, and there it bursts.</summary>
         public bool Small => Hp < 40;
         /// <summary>How much of a fight it is beside one of the crowd.</summary>
@@ -65,7 +71,7 @@ namespace Drakepg.Rules
     /// <summary>One fight of the road: who comes, wave after wave, and how strong they are.</summary>
     public sealed partial class RoadStop
     {
-        /// <summary>Where it is: 0 the wood, 1 the fen (RoadStage.Look).</summary>
+        /// <summary>Where it is: 0 the wood, 1 the fen, 2 the mountain in snow (RoadStage.Look).</summary>
         public int Place;
         /// <summary>Health and blows of the big ones, times this; and of the others. A fight is made for heroes of its own number: up to the seventh
         /// it stays behind what that level gives them, the tenth is as strong as the last level there is (RoadGains.Power).</summary>
@@ -132,7 +138,7 @@ namespace Drakepg.Rules
             return best;
         }
 
-        public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4, Tadpole = 5, Toad = 6, Lurker = 7, Revenant = 8, Bogmother = 9, Coat = 10;
+        public const int Sprout = 0, Mossling = 1, Bandit = 2, Boar = 3, Thornheart = 4, Tadpole = 5, Toad = 6, Lurker = 7, Revenant = 8, Bogmother = 9, Coat = 10, Penguin = 11, Mammoth = 12;
         public static readonly RoadFoeKind[] Foes =
         {
             new RoadFoeKind { Art = "mini_cut_sprout", Tall = 96, Hp = 20, Might = 4, Every = 1.2, Reach = 16, Speed = 270, Wide = 33 },
@@ -148,10 +154,30 @@ namespace Drakepg.Rules
             new RoadFoeKind { Art = "mon_cut_bogmother", Tall = 430, Hp = 2500, Might = 21, Every = 2.3, Reach = 46, Speed = 210, Wide = 225, Weight = 7, Boss = true, Wind = .7, Paper = 120, Heavy = 66,
                 HeavyEvery = 7.5, HeavyWind = 1.9, Tips = 2.2, Helpers = 11 },
             // (Three of the raccoons: their health together, the blows of as many as are in it. It leaves nothing itself.)
-            new RoadFoeKind { Art = "mon_cut_long_coat", Tall = 380, Hp = 180, Might = 8, Every = 1.1, Reach = 24, Speed = 330, Wide = 62, Weight = 2.2, Coat = 3 }
+            new RoadFoeKind { Art = "mon_cut_long_coat", Tall = 380, Hp = 180, Might = 8, Every = 1.1, Reach = 24, Speed = 330, Wide = 62, Weight = 2.2, Coat = 3 },
+            new RoadFoeKind { Art = "mini_cut_penguin", Tall = 96, Hp = 20, Might = 6, Every = 1.1, Reach = 16, Speed = 290, Wide = 36 },
+            new RoadFoeKind { Art = "mon_cut_mammoth", Tall = 350, Hp = 560, Reach = 230, Speed = 200, Wide = 180, Weight = 3.4, Paper = 14, Heavy = 66, HeavyEvery = 4.4, HeavyWind = 1.7,
+                Blunder = 640, Sneezes = true, Gang = 12, Room = 210, Far = 600 }
         };
 
         static RoadKits() { for (int i = 0; i < Road.Length; i++) Road[i].Level = i + 1; }
+
+        /// <summary>What lies behind the tenth: the mountain in snow, so far one fight of it (2026-12-26, the designer's "Build it"). It is no part of the climb yet: the road goes
+        /// on to it only where all fights are open to look at (RoadGains.Beyond). The wool of its big one is so thick that cold and thorns do next to nothing to it.</summary>
+        public static readonly RoadStop[] Beyond =
+        {
+            new RoadStop
+            {
+                Level = 10, Hard = Mammoth, Dull = new[] { 5, 3 }, Place = 2, Face = Mammoth, Strong = 4.1, Crowd = 2.8, Calm = 2, Scraps = .3, Waves = new[]
+                {
+                    new[] { (Penguin, 22) }, new[] { (Penguin, 24), (Mammoth, 1) }, new[] { (Penguin, 28) }, new[] { (Bandit, 6), (Penguin, 18) }, new[] { (Penguin, 26), (Mammoth, 1) },
+                    new[] { (Penguin, 30) }, new[] { (Penguin, 30), (Mammoth, 2) }, new[] { (Penguin, 30) }, new[] { (Bandit, 6), (Penguin, 20) }, new[] { (Penguin, 26), (Mammoth, 1) }
+                }
+            }
+        };
+
+        /// <summary>A fight by its number, from 0: those of the road and what lies behind them.</summary>
+        public static RoadStop At(int fight) => fight < Road.Length ? Road[System.Math.Max(0, fight)] : Beyond[System.Math.Min(fight - Road.Length, Beyond.Length - 1)];
 
         /// <summary>The road, fight by fight: each brings one new monster, the fifth and the tenth a giant. The sixth and the ninth are fast, in the eighth they come from
         /// all sides; in the last two the big one it is about shrugs off two of the masks: from the eighth on who goes along counts (2026-12-25).</summary>
