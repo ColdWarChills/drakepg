@@ -115,8 +115,12 @@ namespace Drakepg
         public void Step(float dt, bool seen)
         {
             if (!Made) return;
-            // (Eaten, tossed or stuck on somebody it wears no poster any more: RoadFoeFace.cs.)
-            if (poster != null && (on != null || cake != Cake.None || Of.Eaten != null)) Unface(true);
+            // (Eaten, tossed or stuck on somebody it wears no poster any more, and back on its feet it is not in the heap it was taken from: RoadFoeFace.cs.)
+            if (on != null || cake != Cake.None || Of.Eaten != null)
+            {
+                grip = 0;
+                Unface(true);
+            }
             // (Whoever sticks on a Boar goes with its body: that one steps him, RoadFoeSpikes.cs.)
             if (on != null) return;
             // (Whom the pan has tossed: RoadFoePan.cs. Licked up before it was on its feet again, it hangs on the tongue.)

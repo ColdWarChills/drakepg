@@ -103,8 +103,11 @@ namespace Drakepg
             float body = Mathf.DeltaAngle(0, Fig.ArtRoot.localEulerAngles.z) * (Fig.transform.localScale.x < 0 ? -1 : 1), way = Of.Id % 2 == 0 ? 1 : -1;
             posterTurn = body + (Own(7) - .5f) * 2 * PosterRest + posterTilt.Step(dt, 0, 24, .22f) + way * PosterAskew * loose;
             posterAt = FacePlace + new Vector2(-way * .10f, 1) * (PosterSinks * posterWide * loose);
+            // (Behind the far bank's edge one sees no more of it than of its wearer.)
+            slap *= Peeks;
             fx.Hangs(poster, posterAt, posterTurn, posterWide * slap * Mathf.Clamp(Mathf.Abs(About), .3f, 1), posterWide * slap * (1 - .10f * crouched), Fig.Order + PosterOver);
         }
+        float Peeks => 1 - RoadStage.BehindRidge(Of.Gz);
         float crouched => Mathf.Clamp01(squash.Offset * .05f);
 
         bool pasted;
@@ -118,7 +121,7 @@ namespace Drakepg
             var r = poster;
             poster = null;
             posterLeft = 0;
-            if (falls) fx.Flutters(r, posterAt, posterTurn, posterWide, Feet.y); else fx.PutAway(r);
+            if (falls) fx.Flutters(r, posterAt, posterTurn, posterWide * Peeks, Feet.y); else fx.PutAway(r);
         }
 
         /// <summary>One of its own has hopped at it, from this side of the picture (-1: from the left).</summary>
