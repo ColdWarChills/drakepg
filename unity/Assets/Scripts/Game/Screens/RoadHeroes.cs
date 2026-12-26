@@ -61,7 +61,9 @@ namespace Drakepg
         }
 
         /// <summary>A press means something here now.</summary>
-        bool Ready => !leaving && panel == null && menu == null && settings == null && InputEnabled && time > quiet;
+        bool Ready => Bare && InputEnabled && time > quiet;
+        /// <summary>No other page lies over this one, and it is not being left.</summary>
+        bool Bare => !leaving && panel == null && menu == null && settings == null;
         /// <summary>The weapon in his hand: his own, or the one he only tries.</summary>
         int Arm => tries >= 0 ? tries : gains.Holds[about];
         int Steps => gains.Owns(about) ? gains.StepsOf(about) : Math.Max(gains.StepsOf(about), gains.Weakest);
@@ -346,9 +348,9 @@ namespace Drakepg
         {
             // The pointer was there already when no press counted yet (it opens with a card right under it): he is told only once.
             if (on != (0, 0)) Points(on.block, on.card);
-            // (The hare greets again and again, as long as nothing is pointed at and no other page lies over this one.)
+            // (The hare greets again and again, as long as nothing is pointed at. While another page lies over this one he waits with it.)
             if (about == Hare && script == null && greets < 0 && on == (0, 0) && Ready) greets = Sleeps;
-            if (greets >= 0 && (greets -= dt) < 0) Greet();
+            if (greets >= 0 && (about != Hare || Bare) && (greets -= dt) < 0) Greet();
             if (script == null) return;
             if (beat < 0)
             {
