@@ -76,7 +76,7 @@ namespace Drakepg
         {
             Air = Blow = Loose = Curl = 0;
             Room = 1;
-            if (swing != null) swing.Hung = false;
+            if (swing != null) (swing.Hung, swing.Laps) = (false, 0);
         }
 
         // Where every joint wants to be, and how it gets there. `turn`: how far the head is turned now, degrees.

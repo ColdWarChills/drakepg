@@ -20,7 +20,8 @@ namespace Drakepg
             { "mon_cut_bramble_bandit", new Vector3(.04f, .70f, 1.15f) }, { "mon_cut_thornback_boar", new Vector3(.21f, .60f, 1) }, { "mon_cut_thornheart", new Vector3(.03f, .73f, 1.5f) },
             { "mon_cut_mire_toad", new Vector3(.14f, .68f, 1) }, { "mon_cut_mire_toad_full", new Vector3(.18f, .72f, 1) }, { "mon_cut_bog_lurker", new Vector3(.17f, .74f, 1) },
             { "mon_cut_bog_lurker_hoop", new Vector3(0, .5f, 1) }, { "mon_cut_sunken_revenant", new Vector3(-.05f, .80f, 1) }, { "mon_cut_bogmother", new Vector3(.12f, .55f, 1.5f) },
-            { "mon_cut_long_coat", new Vector3(.06f, .74f, 1) }, { "mon_cut_long_coat_two", new Vector3(0, .64f, 1) }
+            { "mon_cut_long_coat", new Vector3(.06f, .74f, 1) }, { "mon_cut_long_coat_two", new Vector3(0, .64f, 1) }, { "mon_cut_mammoth", new Vector3(.26f, .60f, 1.3f) },
+            { "mini_cut_penguin", new Vector3(-.12f, .57f, 1.15f) }
         };
         /// <summary>The poster: so far over its wearer in the picture (the heap is under that), so askew at rest at most, degrees; in its last so many seconds it comes loose
         /// at one corner, so far round, and sinks by such a part of its width.</summary>
@@ -308,12 +309,13 @@ namespace Drakepg
         // --- Fooled ---
 
         bool fooled, foolSelf, foolSpins, foolRan;
-        float foolFar;
+        float foolFar, foolTo;
 
         /// <summary>It takes `whom` for the hero (itself: it wears the face). `runs`: out of its charge it runs back.</summary>
         public void Fools(RoadFoe whom, bool runs)
         {
             fooled = true;
+            foolTo = 0;
             foolSelf = whom == this;
             foolRan = runs;
             // Whoever it is after stands before it: then it turns once all the way round, so that one sees it.
@@ -334,7 +336,8 @@ namespace Drakepg
             }
             fooled = true;
             float t = (float)(Of.FooledOf - Of.Fooled);
-            about = foolSelf && !foolRan ? 1 : Mathf.Cos(Mathf.PI * (foolSpins ? 2 : 1) * Smooth(0, foolSpins ? FoolTurns * 1.5f : FoolTurns, t));
+            if (foolTo != 0) about = Mathf.MoveTowards(about, foolTo, dt * 40);
+            else about = foolSelf && !foolRan ? 1 : Mathf.Cos(Mathf.PI * (foolSpins ? 2 : 1) * Smooth(0, foolSpins ? FoolTurns * 1.5f : FoolTurns, t));
             float way = about < 0 ? -1 : 1;
             if (Of.RunsBack)
             {
@@ -369,6 +372,9 @@ namespace Drakepg
             }
             Nods();
         }
+
+        /// <summary>This blow of a fooled one goes to that side (+: to the right), and so it looks there, if the one before went to the other.</summary>
+        public void Faces(float side) => foolTo = -side * Side;
 
         // (One whose helmet turns by itself: it goes with the rest.)
         /// <summary>`t` seconds after it was fooled: which of its blows comes next (0 the first), and when it falls. False: there is none any more.</summary>

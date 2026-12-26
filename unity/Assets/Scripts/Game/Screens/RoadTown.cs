@@ -522,7 +522,7 @@ namespace Drakepg
         /// <summary>The Fight banner: the next fight, and with all ten won the next climb.</summary>
         void Onward()
         {
-            if (gains.Top) { if (Ready) Summit(); }
+            if (gains.Top || ends >= 0) { if (Ready) Summit(); }
             else Go(gains.Next);
         }
 
@@ -552,6 +552,8 @@ namespace Drakepg
         void Again()
         {
             if (leaving || summit == null || !gains.Again()) return;
+            // (Where all fights are open they stay it.)
+            if (RoadTry.On) gains.Won = RoadKits.Road.Length;
             RoadStore.Save();
             PlayLog.RoadDeed("climbs_" + (gains.Climb + 1), gains.Three()[0].Kind, gains);
             Leave(new RoadTown(RoadPlace.Fights));

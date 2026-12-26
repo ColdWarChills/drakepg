@@ -24,6 +24,8 @@ namespace Drakepg
             // (The Mammoth's sneeze gets there a moment after it: RoadFxSneeze.cs.)
             blown = by != null && by.Of.Of.Sneezes;
             sweptIn = blown ? RoadFx.Arrives(Mathf.Abs(Feet.x - by.Feet.x), (float)by.Of.Of.Blunder) : 0;
+            // (Back from a wall it goes the one way over all of them, first over whoever stands nearest to that.)
+            if (blown && by.Of.Wrong <= 0 && by.Of.Fooled <= 0) (sweptTo, sweptIn) = (1, fx.GustComes(by, Feet.x));
         }
         bool Swept => Time.frameCount - sweptAt <= 1;
         /// <summary>A wheel has just run into it.</summary>

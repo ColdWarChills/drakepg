@@ -445,6 +445,7 @@ namespace Drakepg
             if (f.Of.Of.Sneezes)
             {
                 float side = at.x < f.Feet.x ? -1 : 1;
+                f.Faces(side);
                 SneezesOnIts(f, at + new Vector2(side * far, -70), 110);
                 return;
             }

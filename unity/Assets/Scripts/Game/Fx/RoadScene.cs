@@ -172,12 +172,46 @@ namespace Drakepg
             }
             Profiler.EndSample();
             Profiler.BeginSample("road effects");
+            StepPains(dt);
             Fx.Step(dt, Heroes);
             Profiler.EndSample();
             Profiler.BeginSample("road numbers");
             Numbers?.Step(dt, Stage);
             if (hud != null) StepBars(dt);
             Profiler.EndSample();
+        }
+
+        // What a heavy blow took from a hero, while it is still on its way to him.
+        struct Pain { public RoadHero Of; public double Amount; public float Left; }
+        readonly List<Pain> pains = new List<Pain>();
+
+        void StepPains(float dt, RoadHero only = null)
+        {
+            for (int i = pains.Count - 1; i >= 0; i--)
+            {
+                var p = pains[i];
+                if (only != null && p.Of != only) continue;
+                p.Left -= dt;
+                if (p.Left > 0) { pains[i] = p; continue; }
+                pains.RemoveAt(i);
+                Hurts(p.Of, p.Amount, true);
+            }
+        }
+
+        /// <summary>Who has sneezed in this very moment (what a blow took is told before the blow itself).</summary>
+        RoadFoe Sneezer()
+        {
+            foreach (var e in Fight.Events)
+                if (e.Cue == RoadCue.Smash && FoeOf(e.Who) is RoadFoe f && f.Of.Of.Sneezes && f.Made) return f;
+            return null;
+        }
+
+        void Hurts(RoadHero hero, double amount, bool heavy)
+        {
+            hero.Hurt(amount);
+            Fx.Harm(hero, amount);
+            // Only the heavy blow writes what it took: that is the one to stop.
+            if (heavy) Numbers.Lose(hero, amount);
         }
 
         /// <summary>It is in the picture, or at most `room` px beside it. On the road that is only how far along it is.</summary>
@@ -203,10 +237,10 @@ namespace Drakepg
                 case RoadCue.Hurt:
                     if (hero != null)
                     {
-                        hero.Hurt(e.Amount);
-                        Fx.Harm(hero, e.Amount);
-                        // Only the heavy blow writes what it took: that is the one to stop.
-                        if (e.Size > 0) Numbers.Lose(hero, e.Amount);
+                        // A sneeze takes a moment to get to him: what it took is seen when the snow is there.
+                        var cold = e.Size > 0 ? Sneezer() : null;
+                        if (cold != null) pains.Add(new Pain { Of = hero, Amount = e.Amount, Left = Fx.SnowComes(cold, hero.Of) });
+                        else Hurts(hero, e.Amount, e.Size > 0);
                     }
                     else if (foe != null && foe.Made)
                     {
@@ -229,7 +263,8 @@ namespace Drakepg
                 case RoadCue.Broken:
                     if (foe == null) break;
                     Fx.RingBroken(foe, by);
-                    if (foe.Made) Numbers.Say(foe, "Stopped!", by);
+                    // (Who is turned round by it strikes all the same, only not at the three.)
+                    if (foe.Made) Numbers.Say(foe, foe.Of.Wrong > 0 ? "Wrong way!" : "Stopped!", by);
                     break;
                 case RoadCue.Healed: if (hero != null) { Fx.Healed(hero, e.Size); Numbers.Heal(hero, e.Amount); } break;
                 case RoadCue.Risen: if (hero != null) { hero.Rise(); Fx.Risen(hero); } break;
@@ -238,7 +273,7 @@ namespace Drakepg
                 case RoadCue.Caught: Fx.Caught((float)e.X, (float)e.Z, (float)e.Amount); break;
                 case RoadCue.Pop: Fx.Pop(e.X, e.Z, e.Size); break;
                 case RoadCue.Fall:
-                    if (hero != null) { hero.Fall(); Sfx.Play("miss", .7f); }
+                    if (hero != null) { StepPains(9, hero); hero.Fall(); Sfx.Play("miss", .7f); }
                     else if (foe != null && foe.Made)
                     {
                         // One that was in a belly when that burst.

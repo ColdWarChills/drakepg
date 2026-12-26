@@ -88,10 +88,10 @@ namespace Drakepg
                 // Knocked round over its shoulder, up on its hind legs, and out over its own back. Then it wonders where they have all gone.
                 float t = (float)(RoadFight.WrongTime - Of.Wrong), strike = (float)RoadFight.WrongStrike;
                 nodded = Mathf.Cos(Mathf.PI * (Smooth(.02f, .17f, t) - Smooth(strike + .54f, strike + .70f, t)));
-                way = -1;
+                way = nodded;
                 airTo = t < strike - .02f ? 1 : 0;
                 fills = 4.5f;
-                blastTo = Smooth(strike - .07f, strike, t) * (1 - Smooth(strike + .30f, strike + .42f, t));
+                blastTo = driveTo = Smooth(strike - .07f, strike, t) * (1 - Smooth(strike + .30f, strike + .42f, t));
                 rearTo = 22 * Smooth(.14f, .44f, t) * (1 - Smooth(strike + .34f, strike + .56f, t));
                 bowTo = 8;
                 curlTo = Smooth(strike + .46f, strike + .54f, t) * (1 - Smooth(strike + .74f, strike + .84f, t));
@@ -154,7 +154,8 @@ namespace Drakepg
             }
             else
             {
-                if (loaded)
+                // (Frozen with it in its trunk it holds it until it has thawed.)
+                if (loaded && Of.Ice <= 0)
                 {
                     loaded = false;
                     leaked = 0;
@@ -189,7 +190,7 @@ namespace Drakepg
             grow += .045f * air + .02f * driven;
             crouch += .05f * driven - .025f * braced;
             raise = Mathf.Max(raise, braced);
-            hit = Mathf.Max(hit, driven);
+            hit = Mathf.Max(hit, driven * Mathf.Max(0, way));
 
             m.Air = air;
             m.Blow = blast;

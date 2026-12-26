@@ -66,8 +66,8 @@ namespace Drakepg
                     // The breath it was in is over, whatever ended it.
                     if (c.Breaths > 0) { HushBreaths(); c.Breaths = 0; if (c.Of.Of.Down && c.Of.Air > .3f) Sfx.Play("deflate", 1.2f); }
                     if (!c.Of.Leaking) { colds.RemoveAt(i); continue; }
-                    // Out it goes in little puffs, wherever the trunk points.
-                    if ((c.Wisps -= dt) > 0) continue;
+                    // Out it goes in little puffs, wherever the trunk points. (In ice nothing does.)
+                    if (c.Of.Of.Ice > 0 || (c.Wisps -= dt) > 0) continue;
                     c.Wisps += .042f;
                     Vector2 from = c.Of.TrunkTip, push = c.Of.TrunkWay * 330;
                     var puff = Raise(PaperShape.Puff, from.x, from.y, 17 + 15 * c.Of.Air, GaleInk, .28f, Over + 7, up: .03f, down: .16f, line: 3);
@@ -220,13 +220,25 @@ namespace Drakepg
                 GameRoot.I.Kick(5, 5);
                 return;
             }
+            Cloud(f, tip, GaleTo(), 128, Before + 34);
+            Along(tip, -1, 12);
+            foreach (var h in fight.Heroes) if (!h.Down) Snows(h, SnowComes(f, h));
+            GameRoot.I.Kick(-12, 5);
+        }
+
+        // Past the last of them.
+        Vector2 GaleTo()
+        {
             float last = wallAt;
             foreach (var h in fight.Heroes) if (!h.Down) last = Mathf.Min(last, (float)h.X);
-            var to = new Vector2(last - 210, RoadStage.Floor - 100);
-            Cloud(f, tip, to, 128, Before + 34);
-            Along(tip, -1, 12);
-            foreach (var h in fight.Heroes) if (!h.Down) Snows(h, Arrives(Mathf.Abs(tip.x - (float)h.X), Mathf.Abs(tip.x - to.x)));
-            GameRoot.I.Kick(-12, 5);
+            return new Vector2(last - 210, RoadStage.Floor - 100);
+        }
+
+        /// <summary>So long this one's sneeze takes to him.</summary>
+        public float SnowComes(RoadFoe f, RoadUnit to)
+        {
+            float tip = f.TrunkTip.x;
+            return Arrives(Mathf.Abs(tip - (float)to.X), Mathf.Abs(tip - GaleTo().x));
         }
 
         /// <summary>The wall stood: it comes back, over the one who sneezed and all who are with it.</summary>
@@ -239,6 +251,13 @@ namespace Drakepg
             GameRoot.I.Kick(11, 6);
         }
 
+        /// <summary>So long that takes to whoever stands at `x`.</summary>
+        public float GustComes(RoadFoe f, float x)
+        {
+            float from = wallAt + 30;
+            return Arrives(Mathf.Max(0, x - from), (float)(f.Of.X + f.Of.Wide + f.Of.Of.Blunder) - from);
+        }
+
         /// <summary>Its head is knocked round, with all the air still in it.</summary>
         void KnockedRound(RoadFoe f)
         {
@@ -249,7 +268,9 @@ namespace Drakepg
             Shed(cheek.x, cheek.y, 6, 120, 420, Flakes, Form.Lump, .8f);
             Sfx.Play("slap", .7f);
             Sfx.Play("thud", .8f);
-            // Its breath is caught.
+            // Its breath is caught. (That is no breath any more which ends with its ring.)
+            var c = ColdOf(f);
+            if (c != null) c.Breaths = 0;
             Sfx.Play("gasp_2", 1.3f);
         }
 

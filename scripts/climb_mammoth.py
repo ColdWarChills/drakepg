@@ -239,11 +239,13 @@ def leg(x, y, hind=False, far=False, seed=1):
     T = lambda q: np.array([p[:2] for p in q], float) * (k, low) + (x, y)
     C = lambda q, closed=False: curve([(*T([p])[0], *p[2:]) for p in q], closed)
     w, sh, li = (SHADE, DEEP, None) if far else (WOOL, SHADE, LIGHT)
-    foot = C([(-128, 370, 1), (-136, 344), (-116, 306), (-60, 282), (60, 282), (102, 312), (112, 346), (108, 370, 1)], True)
-    nails = [C([(a - b, 371, 1), (a - b * .94, 344), (a - b * .1, 328), (a + b * .9, 343), (a + b, 371, 1)], True) for a, b in ((-105, 21), (-58, 25), (-4, 24), (46, 19))]
+    # (Round below and with whole nails: thrown over by a wall it shows them, and a flat end with a pale edge looked sawn off.)
+    foot = C([(-122, 352), (-138, 330), (-116, 300), (-60, 278), (60, 278), (102, 304), (113, 332), (104, 353), (58, 367), (-8, 370), (-80, 367)], True)
+    nails = [C([(a - b, 347), (a - b * .86, 322), (a - b * .05, 308), (a + b * .84, 321), (a + b, 346), (a + b * .55, 358), (a - b * .55, 359)], True)
+             for a, b in ((-100, 24), (-50, 29), (8, 28), (60, 23))]
     f = S.shape(foot, '#4b373b' if far else '#74534e', shade='#33262c' if far else '#523a3c', sh=(20, -9), inner=[(n, '#8d7b72' if far else '#d5c1a0') for n in nails])
     for n in nails:
-        S.ink(n[2:-2], 5, clip=f, taper=False)
+        S.ink(np.vstack([n, n[:3]]), 5, clip=f, taper=False)
     top = C(HIND if hind else FORE, True)
     hem = locks(C([(-100, 296), (-40, 306), (40, 306), (102, 296)]), [.8, 1.1, .6, 1, .7], 40, ((-.3, 1), (.1, 1)), seed, 30)
     hem[:, 1] = np.minimum(hem[:, 1], y + 350 * low)

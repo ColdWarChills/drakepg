@@ -268,7 +268,7 @@ namespace Drakepg
 
         // Every size of letters there is, and what is said with them.
         static readonly float[] Sizes = { 28, 40, 52, 68, 72, 36, 44, 46, 54 };
-        static readonly string[] Words = { "0123456789", "Blocked 10", "-10", "+10", "Stopped!" };
+        static readonly string[] Words = { "0123456789", "Blocked 10", "-10", "+10", "Stopped!", "Wrong way!" };
 
         /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
         public void Ahead(int n)

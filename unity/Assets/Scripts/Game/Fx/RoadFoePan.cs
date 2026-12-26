@@ -114,7 +114,8 @@ namespace Drakepg
         {
             { "mon_cut_mossling", new Vector2(0, .85f) }, { "mon_cut_bramble_bandit", new Vector2(-.01f, .91f) }, { "mon_cut_thornback_boar", new Vector2(.20f, .82f) }, { "mon_cut_thornheart", new Vector2(-.03f, .96f) },
             { "mon_cut_mire_toad", new Vector2(.20f, .92f) }, { "mon_cut_mire_toad_full", new Vector2(.19f, .86f) }, { "mon_cut_bog_lurker", new Vector2(.19f, .97f) }, { "mon_cut_sunken_revenant", new Vector2(-.06f, .98f) },
-            { "mon_cut_bogmother", new Vector2(-.02f, .87f) }, { "mon_cut_long_coat", new Vector2(.10f, .99f) }, { "mon_cut_long_coat_two", new Vector2(-.03f, .99f) }
+            { "mon_cut_bogmother", new Vector2(-.02f, .87f) }, { "mon_cut_long_coat", new Vector2(.10f, .99f) }, { "mon_cut_long_coat_two", new Vector2(-.03f, .99f) },
+            { "mon_cut_mammoth", new Vector2(.235f, .97f) }
         };
 
         /// <summary>The top of its head now, stage px, wherever its body has it.</summary>

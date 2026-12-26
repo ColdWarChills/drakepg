@@ -423,7 +423,7 @@ namespace Drakepg
         }
 
         /// <summary>Back to the town: what was won is spent there, and the next fight waits.</summary>
-        internal void Home() => Leave(new RoadTown());
+        internal void Home() => Leave(new RoadTown(RoadPlace.Town, gains.Told == 0 && Fight.Won && gains.Ends(Number)));
 
         void Leave(GameScreen to)
         {
