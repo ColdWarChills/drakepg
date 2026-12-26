@@ -148,12 +148,10 @@ namespace Drakepg
         public void Draw(float dt, int seat, float lead)
         {
             Profiler.BeginSample("road heroes");
-            // What one hero's joined blocks do for all three is seen round all three, as long as it lasts: Thorn's sap, Frost's skin (the talents of level 7).
-            int lends = Fight.Sap > .15 ? Thorn : Fight.Skin > .15 ? Frost : -1, aims = -1;
+            int aims = -1;
             foreach (var h in Heroes)
             {
                 h.Fine = 1 / Stage.Zoom;
-                h.Lent(h.Of.Down ? -1 : lends, dt);
                 h.Step(dt, h.Of.Seat == seat);
                 if (h.Of.Seat == seat) aims = h.Of.Kind;
             }
@@ -194,6 +192,8 @@ namespace Drakepg
             Profiler.EndSample();
         }
 
+        /// <summary>So high over a head his health takes room, px.</summary>
+        const float Bars = 52;
         /// <summary>The numbers are as big as what they say is against a blow of theirs, and keep clear of the heads of those who stand together.</summary>
         void Clears()
         {
@@ -204,13 +204,22 @@ namespace Drakepg
                 if (h.Of.Down || Math.Abs(h.Of.Out) > 30) continue;
                 left = Mathf.Min(left, h.At.x - 46);
                 right = Mathf.Max(right, h.At.x + 46);
-                top = Mathf.Min(top, h.At.y - h.Side * .5f);
+                // (With his health over him: a number right above a head was taken for that hero's.)
+                top = Mathf.Min(top, h.At.y - h.Side * .5f - Bars);
                 foot = Mathf.Max(foot, h.At.y + h.Side * .1f);
             }
             Numbers.Faces = right > left ? Rect.MinMaxRect(left, top, right, foot) : default;
+            Numbers.Heads = top + Bars;
             double blow = 0;
             foreach (var u in Fight.Heroes) blow += u.Might;
             if (Fight.Heroes.Count > 0) Numbers.Blow = blow / Fight.Heroes.Count;
+        }
+
+        /// <summary>His joined blocks make all three stronger: they light up in his colour, and a word says what it is.</summary>
+        void Gives(int kind, string what)
+        {
+            foreach (var h in Heroes) if (!h.Of.Down) h.Given(kind);
+            Numbers?.Give(what, kind);
         }
 
         /// <summary>What a hero put on the road a while ago goes off now: one sees round him that it was his.</summary>
@@ -365,8 +374,9 @@ namespace Drakepg
                 // The cards of the seventh level (RoadFxForks.cs).
                 case RoadCue.Quake: Fx.Quake((float)e.X); break;
                 case RoadCue.Second: Fx.Second(); break;
-                case RoadCue.Skin: Fx.Skinned(Heroes); break;
-                case RoadCue.Sap: Fx.Sapped(Heroes); break;
+                // (What one hero's joined blocks give all three, the talents of level 7, is said once in a word, and lies at their feet as long as it lasts.)
+                case RoadCue.Skin: Fx.Skinned(Heroes); Gives(Frost, "Ice guard!"); break;
+                case RoadCue.Sap: Fx.Sapped(Heroes); Gives(Thorn, "Faster!"); break;
                 case RoadCue.Toppled: if (foe != null && foe.Made) Fx.Toppled(foe, (float)e.Amount); break;
                 case RoadCue.Nailed: if (foe != null) Fx.Nail(foe); break;
                 // The Toad's trick (RoadFxToad.cs).

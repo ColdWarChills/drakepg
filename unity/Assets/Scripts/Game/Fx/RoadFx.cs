@@ -372,7 +372,7 @@ namespace Drakepg
         // Each hero's colour and a darker one of it, by the mask's number (RoadHue).
         static readonly long[][] Dyed =
         {
-            new long[] { 0x5ab4ff, 0x2f78c4 }, new long[] { 0xffb52e, 0xd0701c }, new long[] { 0xd9bfff, 0x9678c8 }, new long[] { 0xa4f060, 0x5c9c30 }, new long[] { 0xfff08c, 0xc8a83c }, new long[] { 0x7fecf5, 0x3c9cb8 },
+            new long[] { 0x55abff, 0x2f78c4 }, new long[] { 0xffb52e, 0xd0701c }, new long[] { 0xd9bfff, 0x9678c8 }, new long[] { 0xa4f060, 0x5c9c30 }, new long[] { 0xfff08c, 0xc8a83c }, new long[] { 0x7fecf5, 0x3c9cb8 },
             new long[] { 0xfff3dc, 0xb8a68c }, new long[] { 0x9ff0d6, 0x4ca48c }, new long[] { 0xff6a48, 0xb03824 }, new long[] { 0xcfe3fa, 0x7c94b4 }, new long[] { 0xff74d0, 0xb8307c }
         };
         // Each monster's own two colours (RoadKits.Foes, in that order).

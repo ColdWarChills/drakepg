@@ -18,7 +18,7 @@ namespace Drakepg
         public const int Top = 20950;
         public int Order => Layer ?? (Of.InRing ? Design.Depth(Ground) : Top + Mathf.RoundToInt(lane * 20));
         /// <summary>The line under his feet.</summary>
-        float Ground => (Stands ?? (Of.InRing ? RoadStage.At(Of.Gx, Of.Gz).y + slip.y : RoadStage.Y(lane))) + Off.y;
+        float Ground => (Stands ?? (Of.InRing ? RoadStage.At(Of.Gx, Of.Gz).y + slip.y + Apart.y : RoadStage.Y(lane))) + Off.y;
 
         int way = 1;
         /// <summary>1: he looks to the right, as on the road; -1: to the left. Attacked from all sides he turns to whom he strikes; straight ahead and straight behind
@@ -184,52 +184,59 @@ namespace Drakepg
         Color inked;
 
         // --- What the line round him says ---
-        // In a fight there is one meaning to it (the designer, 2026-12-26: "it could glow when it was activated by some ones 2 block chain"): a block was pressed, and this one does
-        // something for it now. His own block: a band in his colour for a moment, the wider the more are joined, and only round the one pressed last. Another one's joined
-        // blocks at work on him: a thin band in that one's colour as long as it lasts. What he strikes by himself never has one.
+        // In a fight there is one meaning to it: it was his block that was pressed last. A band in his colour for a moment, the wider the more are joined, then a thin line until
+        // somebody else's is pressed (or it is long over). Another one's joined blocks make him stronger (the designer, 2026-12-26: "it could glow when it was activated by some ones
+        // 2 block chain"): he lights up once in that one's colour, and as long as it lasts it lies at his feet (RoadFxForks.StepRound): with a line round all three all that time
+        // nobody could say who had acted last. What he strikes by himself never has one.
 
         /// <summary>One px of the screen as the view is now, in px of the stage: the band is as wide from far off as from near.</summary>
         public float Fine = 1;
-        // Seconds the band still stands, how wide it is; how much of the other's band is there, and whose. How many pictures it has been in.
-        float band, bandWide, lent;
-        int drawn;
-        int lender = -1;
-        const float BandOut = .12f, LentWide = 2.6f;
+        // Seconds the band still stands, how wide it is, whose colour it has; seconds the thin line after it stays. How many pictures it has been in.
+        float band, bandWide, last;
+        int bandOf, drawn;
+        const float BandOut = .12f, Thin = 2.6f, Stays = 1.5f;
 
-        void Band(float wide, float seconds)
+        void Band(float wide, float seconds, int of)
         {
-            if (band > BandOut && bandWide > wide) { band = Mathf.Max(band, seconds); return; }
+            if (band > BandOut && bandWide > wide && bandOf == of) { band = Mathf.Max(band, seconds); return; }
             bandWide = wide;
             band = seconds;
+            bandOf = of;
         }
 
         /// <summary>Another one's block was pressed: only the last press is lit.</summary>
-        public void Yields() => band = Mathf.Min(band, BandOut);
+        public void Yields()
+        {
+            band = Mathf.Min(band, BandOut);
+            last = Mathf.Min(last, BandOut);
+        }
 
         /// <summary>What he put there a while ago goes off now: a short one.</summary>
-        public void Answers() => Band(3.2f, .24f);
+        public void Answers() => Band(3.2f, .24f, Of.Kind);
 
-        /// <summary>The joined blocks of `kind` make him stronger right now; -1: nobody's do.</summary>
-        public void Lent(int kind, float dt)
-        {
-            if (kind >= 0) lender = kind;
-            lent = Mathf.MoveTowards(lent, kind >= 0 ? 1 : 0, dt * 6);
-        }
+        /// <summary>The joined blocks of `kind` have just made him stronger: he lights up in that one's colour.</summary>
+        public void Given(int kind) { if (kind != Of.Kind) Band(4.4f, .55f, kind); }
 
         /// <summary>The line round him, the loudest reason first.</summary>
         void Edges(float dt, float gold)
         {
             band = Mathf.Max(0, band - dt);
+            last = Mathf.Max(0, last - dt);
             if (edge == null) return;
             // Drawn once behind the black, all but unseen: its drawing program is a new one, and the first press would wait for it.
             if (drawn < 3) { drawn++; body.Shine(edge, 1, .012f, 1); return; }
-            float stands = 1 - Mathf.Clamp01(fallen * 3), own = Mathf.Clamp01(band / BandOut);
+            float stands = 1 - Mathf.Clamp01(fallen * 3), own = Mathf.Clamp01(band / BandOut), after = Mathf.Clamp01(last / BandOut);
             var ink = Gold;
             float wide = 3.2f, much = gold, rim = 0;
             if (Heat > 0) { ink = Color.Lerp(Gold, Red, Heat * 1.4f); wide = 3.2f + (2 + 1.2f * Mathf.Sin(time * 16)) * Heat; much = Mathf.Max(Heat, gold); }
             // (As it goes it draws in, it does not pale.)
-            if (own > 0) { ink = RoadHue.Of(Of.Kind); wide = bandWide * Fine * (.4f + .6f * own); much = Mathf.Clamp01(own * 2); rim = 1.6f * Fine; }
-            else if (lent > 0 && Heat <= 0 && gold <= 0) { ink = RoadHue.Of(lender); wide = LentWide * Fine * (.86f + .14f * Mathf.Sin(time * 9)) * lent; much = Mathf.Clamp01(lent * 2); rim = 1.4f * Fine; }
+            if (own > 0 || after > 0 && Heat <= 0 && gold <= 0)
+            {
+                ink = RoadHue.Of(own > 0 ? bandOf : Of.Kind);
+                wide = Fine * Mathf.Max(own > 0 ? bandWide * (.4f + .6f * own) : 0, after > 0 ? Thin * (.4f + .6f * after) : 0);
+                much = Mathf.Clamp01(Mathf.Max(own, after) * 2);
+                rim = 1.6f * Fine;
+            }
             body.Shine(edge, wide, much * stands, rim);
             if (ink == inked || much <= .01f) return;
             inked = ink;
@@ -276,7 +283,8 @@ namespace Drakepg
             size = Mathf.Min(size, 3);
             // He swells at once, in the picture of the press, whatever his own movement does then.
             pop.Speed += body != null ? 9 + 2.5f * size : .9f + .5f * size;
-            Band(size == 3 ? 7 : size == 2 ? 5 : 3.6f, .30f + .08f * size + BandOut);
+            Band(size == 3 ? 7 : size == 2 ? 5 : 3.6f, .30f + .08f * size + BandOut, Of.Kind);
+            last = Stays;
             PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Of(Of.Kind), .55f + .25f * size, 190 + 70 * size, .45f, 110);
         }
 

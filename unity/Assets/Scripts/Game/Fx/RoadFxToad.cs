@@ -9,8 +9,9 @@ namespace Drakepg
     // comes back with a small one, the burst in a slime nobody else has the colour of, what it spits at the three.
     internal sealed partial class RoadFx
     {
-        static readonly Color[] SlimeInk = Inks(0x4f5a16, 0x9db02c, 0xdce565, 0xfbffd2), Slimed = Inks(0x3f4a16, 0x7f9226, 0xb9cc3c, 0xe9f28c);
-        static readonly long[] Slime = { 0xb9cc3c, 0x9db02c, 0xdce565 };
+        // (Purple as the small ones it has eaten: lime was read as Thorn's doing.)
+        static readonly Color[] SlimeInk = Inks(0x2c1650, 0x6a3fb0, 0xa67bf0, 0xeadcff), Slimed = Inks(0x24123f, 0x53308c, 0x7a50bd, 0xb794ee);
+        static readonly long[] Slime = { 0x8a5fd0, 0x6a3fb0, 0xa67bf0 };
 
         static Sprite tongueArt, tongueEnd;
         /// <summary>A bit of the tongue, as long as one makes it; its sticky end.</summary>

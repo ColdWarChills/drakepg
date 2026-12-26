@@ -60,7 +60,7 @@ namespace Drakepg
             if (Around && far > 0) Swath(kind, at, (float)far, life, 0, new Vector4(4, -20, 0, 0));
         }
 
-        void Swath(int kind, Vector2 at, float far, float life, float turn, Vector4 more) =>
+        CutPiece Swath(int kind, Vector2 at, float far, float life, float turn, Vector4 more) =>
             Raise(PaperShape.Reach, at.x, at.y, far, (swept ??= System.Array.ConvertAll(Dyed, two => Inks(Line, two[1], two[0])))[kind], life, MaskClimbScreen.CutOrder + 1, 1, turn, 0, more, 0, 0, RoadStage.Lean, 3.5f);
 
         /// <summary>Water flies up where one climbs out of it or falls into it.</summary>

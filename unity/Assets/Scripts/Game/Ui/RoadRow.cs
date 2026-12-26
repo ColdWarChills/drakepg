@@ -42,7 +42,11 @@ namespace Drakepg
         readonly Stack<Tile> free = new Stack<Tile>();
 
         /// <summary>Light over the row for a moment: a pressed block's burst, or the flash of a piece that has joined (Wide over 0).</summary>
-        sealed class Shine { public Vector2 At; public Color C; public float T, Last, Wide; public int Size; public float Turn; public Tile Of; }
+        // (Up: the light of a press goes off with the block.)
+        sealed class Shine { public Vector2 At; public Color C; public float T, Last, Wide; public int Size; public float Turn; public Tile Of; public bool Up; }
+        /// <summary>So long a pressed block is still seen on its way up, s; so high it is, part of the way u.</summary>
+        const float OffTime = .20f;
+        static float Rises(float u) => 74 * (1 - (1 - u) * (1 - u) * (1 - u));
         readonly List<Shine> shines = new List<Shine>();
         readonly VisualElement light;
         float sunk;
@@ -156,18 +160,19 @@ namespace Drakepg
             foreach (var s in shines)
             {
                 float u = Mathf.Clamp01(s.T / s.Last), out_ = 1 - (1 - u) * (1 - u) * (1 - u), left = 1 - u;
+                var mid = s.Up ? s.At - new Vector2(0, Rises(Mathf.Clamp01(s.T / OffTime))) : s.At;
                 if (s.Wide > 0)
                 {
                     // Lighter while it swells; not white, that is the press's.
                     if (!s.Of.Cast) Flash(ctx, s.At + new Vector2(0, s.Of.Lift - 9 * s.Of.Grow), new Vector2(s.Wide - 3, H - 3) * (.5f * (1 + s.Of.Grow)), left * left * (s.Size == 3 ? .55f : .3f));
                     continue;
                 }
-                Glow(ctx, s.At, Mathf.Lerp(46, 104 + 10 * s.Size, out_) * K, s.C, left);
+                Glow(ctx, mid, Mathf.Lerp(46, 104 + 10 * s.Size, out_) * K, s.C, left);
                 // Scraps of its paper fly off.
                 for (int i = 0; i < 9 && s.Size > 0; i++)
                 {
                     float way = (s.Turn + i * 40 + 13 * Mathf.Sin(i * 7.3f + s.Turn)) * Mathf.Deg2Rad, far = (46 + 74 * Mathf.Abs(Mathf.Sin(i * 3.7f + s.Turn))) * K * out_, side = 3 * left + 1.2f;
-                    var at = s.At + new Vector2(Mathf.Cos(way) * far, Mathf.Sin(way) * far + 36 * u * u);
+                    var at = mid + new Vector2(Mathf.Cos(way) * far, Mathf.Sin(way) * far + 36 * u * u);
                     Vector2 d1 = new Vector2(Mathf.Cos(way * 2 + 9 * u), Mathf.Sin(way * 2 + 9 * u)) * side, d2 = new Vector2(-d1.y, d1.x);
                     var c = Color.Lerp(s.C, Color.white, i % 3 * .4f);
                     c.a = Mathf.Clamp01(left * 2.2f);
@@ -349,12 +354,13 @@ namespace Drakepg
                 if (t == null) continue;
                 tiles.Remove(t);
                 t.Cast = true;
-                // It swells as one card, about the piece's own middle.
+                // It goes off as one card, about the piece's own middle, up out of the row: the next one slides into its place at once, and its light goes along with it, or
+                // that one's face lay in the light and looked like the one pressed.
                 t.From = new Vector2(t.X, t.Lift);
                 t.Tilt = (i - (size - 1) * .5f) * Pitch;
                 t.Gone = 0;
                 leaving.Add(t);
-                Light(new Shine { At = new Vector2(Left + t.X + W * .5f, Top + H * .5f), C = RoadHue.Of(t.Kind), Last = round ? .42f : .24f + .04f * size, Size = round ? 5 : size, Turn = t.Id * 47 % 360 });
+                Light(new Shine { At = new Vector2(Left + t.X + W * .5f, Top + H * .5f), C = RoadHue.Of(t.Kind), Last = round ? .42f : .24f + .04f * size, Size = round ? 5 : size, Turn = t.Id * 47 % 360, Up = true });
             }
             Sfx.Once("deal", round || size == 3 ? .8f : size == 2 ? .95f : 1.12f);
             if (round) Sfx.Play("glint", .8f);
@@ -468,7 +474,7 @@ namespace Drakepg
             for (int i = leaving.Count - 1; i >= 0; i--)
             {
                 var t = leaving[i];
-                t.Gone += dt / (t.Cast ? .09f : .5f);
+                t.Gone += dt / (t.Cast ? OffTime : .5f);
                 float u = Mathf.Clamp01(t.Gone);
                 if (t.Gone >= 1)
                 {
@@ -478,9 +484,9 @@ namespace Drakepg
                 }
                 if (t.Cast)
                 {
-                    // Off in the same moment: it swells once and is gone in its own light, whole to the end (half gone it was a dark ghost over the next blocks).
-                    float go = 1 - (1 - u) * (1 - u), big = .24f * go;
-                    t.Box.style.translate = new Translate(t.From.x + t.Tilt * big, t.From.y - 12 * go);
+                    // Off in the same moment, up out of the row, whole to the end (half gone it was a dark ghost over the next blocks).
+                    float big = .16f * Mathf.Sin(Mathf.PI * Mathf.Min(1, u * 1.3f)) - .3f * Mathf.Max(0, u - .77f) / .23f;
+                    t.Box.style.translate = new Translate(t.From.x + t.Tilt * big, t.From.y - Rises(u));
                     t.Box.style.scale = new Scale(Vector3.one * (1 + big));
                     t.Box.style.opacity = 1 - Mathf.Pow(u, 6);
                 }

@@ -13,7 +13,7 @@ namespace Drakepg
         // By the mask's number: Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena.
         static readonly Color[] Hues =
         {
-            Design.Hex(0x5ab4ff), Design.Hex(0xffb52e), Design.Hex(0xd9bfff), Design.Hex(0xa4f060), Design.Hex(0xfff08c), Design.Hex(0x7fecf5),
+            Design.Hex(0x55abff), Design.Hex(0xffb52e), Design.Hex(0xd9bfff), Design.Hex(0xa4f060), Design.Hex(0xfff08c), Design.Hex(0x7fecf5),
             Design.Hex(0xfff3dc), Design.Hex(0x9ff0d6), Design.Hex(0xff6a48), Design.Hex(0xcfe3fa), Design.Hex(0xff74d0)
         };
 

@@ -54,7 +54,7 @@ namespace Drakepg
                 if (i % 2 == 0) Shed(at.x, at.y - 10, 1, 60, 460, Rubble, Form.Chip, 1.2f);
             }
             Shock(Heart, Stone, 3);
-            Raise(PaperShape.Wave, Heart.x, Heart.y + 4, (float)RoadFight.Rim, RockInk, .55f, MaskClimbScreen.CutOrder + 1, 11, more: new Vector4(.12f, 0), up: 0, down: 0, flat: Low);
+            Swath(Stone, Heart, (float)RoadFight.Rim, .57f, 0, new Vector4(4, (float)RoadFight.Hold - 24, 0, 0));
             Sfx.Play("quake");
             GameRoot.I.Kick(0, 16);
         }
@@ -87,7 +87,8 @@ namespace Drakepg
         /// is round the two before him.</summary>
         static int Rear3 => Design.Depth(Heart.y - 60);
 
-        sealed class Round { public CutPiece[] P; public float Shown; }
+        /// <summary>Ring: the line round his feet in the colour of the one whose joined blocks they are.</summary>
+        sealed class Round { public CutPiece[] P; public CutPiece Ring; public float Shown; }
         readonly Dictionary<RoadHero, Round> skins = new Dictionary<RoadHero, Round>(), saps = new Dictionary<RoadHero, Round>();
         readonly List<RoadHero> ended = new List<RoadHero>();
 
@@ -98,7 +99,8 @@ namespace Drakepg
                 foreach (var h in heroes)
                 {
                     if (h.Of.Down || all.ContainsKey(h) || fight.Yard && h.Of != fight.Stands) continue;
-                    var r = all[h] = new Round();
+                    var r = all[h] = new Round { Ring = Hold(Swath(cold ? Frost : Thorn, new Vector2(h.At.x, h.Floor + 4), 10, 1, 0, new Vector4(4, -20, 0, 0))) };
+                    if (!Around) r.Ring.Flat = .34f;
                     r.P = cold
                         ? new[]
                         {
@@ -115,6 +117,9 @@ namespace Drakepg
                 r.Shown = Mathf.MoveTowards(r.Shown, on ? 1 : 0, dt * 7);
                 if (!on && r.Shown <= 0) { ended.Add(h); continue; }
                 float u = Soft(0, 1, r.Shown), shake = left < .5 ? Mathf.Sin(time * 70) * 2.5f : 0;
+                r.Ring.At = new Vector2(h.At.x, h.Floor + 4);
+                r.Ring.Size = 72 * u;
+                r.Ring.Age = Mathf.Min(r.Ring.Age, .5f);
                 if (cold)
                     for (int i = 0; i < 2; i++)
                     {
@@ -132,6 +137,7 @@ namespace Drakepg
             foreach (var h in ended)
             {
                 foreach (var p in all[h].P) p.Kill();
+                all[h].Ring.Kill();
                 all.Remove(h);
                 if (cold) Shed(h.At.x + 30, h.Floor - 24, 4, 120, 300, Splinters, Form.Shard);
                 else Shed(h.At.x, h.At.y, 3, 60, 300, Leaves, Form.Leaf);

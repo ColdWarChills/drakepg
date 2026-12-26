@@ -103,8 +103,10 @@ namespace Drakepg
         /// <summary>Seen from nearer everything is bigger, and so are they.</summary>
         float Nearer => Mathf.Lerp(1, 1.19f, Mathf.InverseLerp(RoadStage.Far, RoadStage.Close, zoom));
 
-        /// <summary>Where the heads of the three are, px of the stage: nothing is written there but what is said of themselves.</summary>
+        /// <summary>Where the heads of the three are and their health over them, px of the stage: nothing is written there but what is said of themselves. Heads: the top of the
+        /// highest head.</summary>
         public Rect Faces;
+        public float Heads;
         /// <summary>Where the signs over the big ones hang (RoadScene.StepTags): a number makes room for them.</summary>
         public readonly List<Rect> Plates = new List<Rect>();
         bool Hangs(Vector2 at, Vector2 box)
@@ -116,8 +118,13 @@ namespace Drakepg
 
         // Which press of his it is by now, by the mask's number.
         readonly int[] presses = new int[16];
-        /// <summary>A block of his was pressed: what it does is a number of its own.</summary>
-        public void Pressed(int kind) { if (kind >= 0 && kind < presses.Length) presses[kind]++; }
+        /// <summary>A block of his was pressed: what it does is a number of its own, and what was before it goes sooner.</summary>
+        public void Pressed(int kind)
+        {
+            if (kind >= 0 && kind < presses.Length) presses[kind]++;
+            foreach (var n in all) if (n.Live && n.Size > 0 && n.Kind >= 0) n.Life = Mathf.Min(n.Life, n.Age + Older);
+        }
+        const float Older = .5f;
 
         /// <summary>One that was hit by a skill in this picture, and where its number would stand.</summary>
         struct Hit
@@ -164,7 +171,7 @@ namespace Drakepg
             n.Over = foe;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, Own, dull ? Dulls : Color.Lerp(RoadHue.Of(kind), Dulls, .30f), at);
+            Stand(n, text, Own, Color.Lerp(RoadHue.Of(kind), Dulls, dull ? .65f : .30f), at);
         }
 
         /// <summary>What was hit in this picture: each press is one number for those who stand near each other, attacked from all sides one to the left and one to the right.</summary>
@@ -227,9 +234,9 @@ namespace Drakepg
                         if (near > best) { best = near; over = h; }
                     }
                     n.Foe = over.Foe.Of.Id;
-                    // (One alone takes it along when it is thrown far back; a crowd's stays where that stood.)
-                    n.Over = group.Count == 1 ? over.Foe : null;
-                    Stand(n, text, Laid, n.Dull ? Dulls : RoadHue.Of(n.Kind), over.At, n.Want);
+                    // (A big one takes it along when it is thrown far back, and so does one alone; a crowd's stays where that stood.)
+                    n.Over = group.Count == 1 || !over.Small ? over.Foe : null;
+                    Stand(n, text, Laid, Color.Lerp(RoadHue.Of(n.Kind), Dulls, n.Dull ? .5f : 0), over.At, n.Want);
                 }
                 Front(n);
             }
@@ -270,6 +277,21 @@ namespace Drakepg
             n.Text.Says = text;
             Stand(n, text, Told, RoadHue.Of(kind), !foe.Of.Of.Boss ? foe.Crown - new Vector2(0, 62 + foe.Sign * .5f / zoom)
                 : foe.Of.Faced > 0 ? foe.Crown - new Vector2(0, 96) : new Vector2(foe.Heart.x - 60, foe.Heart.y - 110));
+            Front(n);
+        }
+
+        /// <summary>A word over the three: what somebody's joined blocks give them all now.</summary>
+        public void Give(string text, int kind)
+        {
+            if (Faces.width <= 0) return;
+            var n = Next(true);
+            n.Sum = 0;
+            n.Foe = 0;
+            n.Kind = -1;
+            n.Size = 3;
+            n.Age = 0;
+            n.Text.Says = text;
+            Stand(n, text, Told, RoadHue.Of(kind), new Vector2(Faces.center.x, Heads - 74));
             Front(n);
         }
 
@@ -385,7 +407,7 @@ namespace Drakepg
 
         // Every size of letters there is, and what is said with them.
         static readonly float[] Sizes = { Own, Laid, Told, Lost, Given };
-        static readonly string[] Words = { "0123456789", "Blocked 10", "-10", "+10", "Stopped!", "Wrong way!" };
+        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Ice guard!", "Stopped!", "Wrong way!" };
 
         /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
         public void Ahead(int n)
