@@ -33,7 +33,7 @@ namespace Drakepg
 
         // --- Masks ---
 
-        /// <summary>Eight masks walk this road; what each is, in one word, and the sign beside it.</summary>
+        /// <summary>Nine masks walk this road; what each is, in one word, and the sign beside it.</summary>
         public static string Role(int kind) => kind == 0 ? "Shooter" : kind == 1 ? "Striker" : kind == 3 ? "Healer" : kind == 5 ? "Freezer" : kind == 6 ? "Defender" : kind == 10 ? "Trickster" : kind == 11 ? "Chaser" : "Charger";
         public static string RoleSign(int kind) => kind == 0 ? "target" : kind == 1 ? "flame" : kind == 3 ? "leaf" : kind == 5 ? "flake" : kind == 6 ? "shield" : kind == 10 ? "laugh" : kind == 11 ? "earsup" : "breaker";
         /// <summary>The ground behind him: the pool of light he stands in, or the field round it.</summary>
@@ -632,25 +632,28 @@ namespace Drakepg
         /// <summary>A name on a strip of slate, as under everybody in the town: "Frost  Level 3". Its middle is at `cx`, its top at `y`.</summary>
         internal sealed class NamePlate : VisualElement
         {
-            public const float High = 27;
+            /// <summary>In one line, or with what stands beside the name under it, where many of them stand close together.</summary>
+            public const float High = 27, Tall = 42;
             readonly Label name_, more;
+            readonly float high;
             float w;
             bool lit;
 
-            public NamePlate(VisualElement on, float cx, float y)
+            public NamePlate(VisualElement on, float cx, float y, bool tall = false)
             {
+                high = tall ? Tall : High;
                 pickingMode = PickingMode.Ignore;
                 usageHints = UsageHints.DynamicTransform;
                 Ui.Place(this, cx - 130, y);
-                Ui.Size(this, 260, High + 2);
+                Ui.Size(this, 260, high + 2);
                 on.Add(this);
                 generateVisualContent += Paint;
                 var mid = new VisualElement { pickingMode = PickingMode.Ignore };
-                mid.style.flexDirection = FlexDirection.Row;
+                mid.style.flexDirection = tall ? FlexDirection.Column : FlexDirection.Row;
                 mid.style.alignItems = Align.Center;
-                Row(this, 0, 0, 260, High).Add(mid);
+                Row(this, 0, 0, 260, high).Add(mid);
                 mid.Add(name_ = In("", 18, Text, true));
-                mid.Add(more = In("", 16, Dim, false, 8));
+                mid.Add(more = In("", 16, Dim, false, tall ? 0 : 8));
                 mid.RegisterCallback<GeometryChangedEvent>(e => { if (Mathf.Abs(w - e.newRect.width) > .5f) { w = e.newRect.width; MarkDirtyRepaint(); } });
             }
 
@@ -669,8 +672,8 @@ namespace Drakepg
             {
                 if (w < 4) return;
                 float wide = w + 22, x = 130 - wide * .5f;
-                RoadCut.Fill(ctx, RoadCut.Box(x, 0, wide, High, 4), Panel);
-                if (lit) Flat(ctx, x + 4, High - 1, wide - 8, 2.4f, Gold);
+                RoadCut.Fill(ctx, RoadCut.Box(x, 0, wide, high, 4), Panel);
+                if (lit) Flat(ctx, x + 4, high - 1, wide - 8, 2.4f, Gold);
             }
         }
     }

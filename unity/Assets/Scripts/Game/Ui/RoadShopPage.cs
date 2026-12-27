@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The shop (2026-12-25): on its cloth lie eight cards of paper, four and four under them, the next weapon of every hero (RoadGains.Ware), each always in the same place; under each on the cloth its price
+    /// The shop (2026-12-25): on its cloth lie nine cards of paper, five and four under them, the next weapon of every hero (RoadGains.Ware), each always in the same place; under each on the cloth its price
     /// or a green "Bought". Who is not here yet has a dark card with a lock. The chosen one lies a little higher, with a line of gold round it, and stands on the board beside
     /// them: the thing at work, what his block does now and what it would do, and the one gold button. In slate and paper since that evening (his "still
     /// very mobiley"): no rays, no plates in plates.
@@ -25,10 +25,10 @@ namespace Drakepg
             public float Lift, Rise, Pop;
         }
 
-        /// <summary>The cloth is painted for them (scripts/climb_cards.py): four in the upper row, four in the lower one; and 40 px under every card for its price.</summary>
-        internal const float CardW = 180, CardH = 246, FootH = 30;
-        const float X0 = 52, Y0 = 92, StepX = 194, StepY = 300;
-        const int InRow = 4;
+        /// <summary>The cloth is painted for them (scripts/climb_cards.py): five in the upper row, four in the lower one; and 40 px under every card for its price.</summary>
+        internal const float CardW = 148, CardH = 246, FootH = 30;
+        const float X0 = 40, Y0 = 92, StepX = 160, StepY = 300;
+        const int InRow = 5;
         /// <summary>So long after a purchase "To Frost", which comes where the gold button was, counts for nothing: a double click is only the first one.</summary>
         const float Still = .6f;
         /// <summary>And so long its card says "Bought", before his next one lies there.</summary>
@@ -77,8 +77,12 @@ namespace Drakepg
 
         // --- The cards ---
 
-        /// <summary>The upper left of the card with this number.</summary>
-        internal static (float x, float y) CardAt(int i) => (X0 + i % InRow * StepX, Y0 + i / InRow * StepY);
+        /// <summary>The upper left of the card with this number. A row that is not full lies in the middle under the one above it.</summary>
+        internal static (float x, float y) CardAt(int i)
+        {
+            int row = i / InRow, lie = Mathf.Min(InRow, RoadKits.All.Length - row * InRow);
+            return (X0 + ((InRow - lie) * .5f + i % InRow) * StepX, Y0 + row * StepY);
+        }
 
         Ware Make(int i)
         {
@@ -113,12 +117,12 @@ namespace Drakepg
             var sheet = here ? RoadKit.Paper(w.Sheet, 0, 0, CardW, CardH) : RoadCut.Part(w.Sheet, 0, 0, CardW, CardH, Night);
             Color light = here ? RoadKit.Ground(kind, true) : RoadKit.ShutLight, dark = here ? RoadKit.Ground(kind, false) : RoadKit.ShutDark;
             const float pw = CardW - 24, ph = 146;
-            var hold = RoadCut.Part(sheet, 12, 12, pw, ph, ctx => RoadKit.Pool(ctx, pw, ph, light, dark, new Vector2(pw * .5f, ph * .54f), 66));
+            var hold = RoadCut.Part(sheet, 12, 12, pw, ph, ctx => RoadKit.Pool(ctx, pw, ph, light, dark, new Vector2(pw * .5f, ph * .54f), 58));
             Weapon(hold, kind, w.Arm, pw, ph, !here);
             if (here)
             {
-                // "Thunder hammer" is 150 px long at this size, and the line inside the card leaves 166.
-                RoadKit.Name(sheet, 0, 168, RoadTold.Weapon(kind, w.Arm), 20, RoadKit.Dark, CardW, TextAnchor.UpperCenter);
+                // "Thunder hammer" is 128 px long at this size, and the line inside the card leaves 134.
+                RoadKit.Name(sheet, 0, 170, RoadTold.Weapon(kind, w.Arm), 17, RoadKit.Dark, CardW, TextAnchor.UpperCenter);
                 var row = RoadKit.Row(sheet, 0, 199, CardW, 30);
                 var face = RoadKit.Face(row, kind, 0, 0, 26);
                 face.style.position = Position.Relative;
@@ -131,7 +135,7 @@ namespace Drakepg
                 var row = RoadKit.Row(sheet, 0, 164, CardW, 34);
                 var face = RoadKit.Face(row, kind, 0, 0, 28, true);
                 face.style.position = Position.Relative;
-                row.Add(RoadKit.NameIn(ClimbBook.MaskNames[kind], 24, RoadKit.Text, 8));
+                row.Add(RoadKit.NameIn(ClimbBook.MaskNames[kind], 22, RoadKit.Text, 8));
                 RoadKit.Mid(sheet, 0, 202, CardW, "is not here yet", 17, RoadKit.Dim);
             }
         }
@@ -149,7 +153,7 @@ namespace Drakepg
         static void Weapon(VisualElement on, int kind, int arm, float w, float h, bool shut)
         {
             string key = RoadTold.WeaponArt(kind, arm);
-            (float high, float turned) = key == "weapon_crossbow" ? (h - 12, 0f) : key == "weapon_rod" ? (h + 28, 30f) : key == "weapon_thunder" ? (h + 22, 46f) : key == "weapon_lantern" ? (h + 6, 42f) : key == "weapon_pan" ? (h - 6, 20f) : (h - 18, 0f);
+            (float high, float turned) = key == "weapon_crossbow" ? (h - 12, 0f) : key == "weapon_rod" ? (h + 14, 30f) : key == "weapon_thunder" ? (h + 22, 46f) : key == "weapon_lantern" ? (h + 6, 42f) : key == "weapon_pan" ? (h - 6, 20f) : (h - 18, 0f);
             var art = RoadKit.Pic(on, key, 8, (h - high) * .5f, w - 16, high, turned);
             if (shut) art.style.unityBackgroundImageTintColor = new Color(.16f, .14f, .22f);
         }

@@ -15,14 +15,15 @@ namespace Drakepg
     internal sealed class RoadTownWork
     {
         /// <summary>How big they are here, farther back than the three.</summary>
-        const float Big = .62f;
+        internal const float Big = .58f;
         const int Order = 18600;
         /// <summary>Their heads are this far over their feet.</summary>
         const float Head = RoadTownStage.High * Big;
         /// <summary>The places, by his number among those at home (RoadGains.Rest): who goes home gets the number of the one who goes along for him, so everybody
-        /// else stays where he is. So far apart that their plates do not meet, nor one's pan the other's tail; three of them stand beside the tree, the fourth before the end of
-        /// the stall. Over the last one hangs the sign "Next hero": it is taken only when five are at home, for then all of them are here and the sign is gone (PlaceOf).</summary>
-        internal static readonly Vector2[] Places = { new Vector2(892, 537), new Vector2(1038, 533), new Vector2(746, 536), new Vector2(1184, 536), new Vector2(600, 536) };
+        /// else stays where he is. So far apart that their plates do not meet, and in turn a little nearer and a little farther, so that one's pan before the other's tail looks like
+        /// two who stand together; five from the tree to the end of the stall. Over the last one hangs the sign "Next hero": it is taken only when six are at home, for then all of
+        /// them are here and the sign is gone (PlaceOf).</summary>
+        internal static readonly Vector2[] Places = { new Vector2(858, 530), new Vector2(972, 541), new Vector2(744, 540), new Vector2(1086, 529), new Vector2(1200, 539), new Vector2(600, 537) };
 
         /// <summary>Their names lie on one line, whoever stands a little farther back.</summary>
         const float Plates = 552;
@@ -82,10 +83,11 @@ namespace Drakepg
             var feet = Places[place];
             one.Hero.Of.X = feet.x;
             one.Hero.Stands = feet.y;
-            one.Hero.Layer = Order + 100 * place;
+            // Whoever stands nearer is before the others.
+            one.Hero.Layer = Order + 100 * Array.FindAll(Places, p => p.y < feet.y).Length;
             float head = Head + one.Hero.Ears * Big;
-            one.Hit = RoadCut.Feels(layer, feet.x - 52, feet.y - head, 104, Plates + RoadKit.NamePlate.High - feet.y + head, "road-hero-" + kind, on => { one.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
-            one.Name = new RoadKit.NamePlate(layer, feet.x, Plates);
+            one.Hit = RoadCut.Feels(layer, feet.x - 52, feet.y - head, 104, Plates + RoadKit.NamePlate.Tall - feet.y + head, "road-hero-" + kind, on => { one.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
+            one.Name = new RoadKit.NamePlate(layer, feet.x, Plates, true);
             one.Name.Say(ClimbBook.MaskNames[kind], "At home");
         }
 

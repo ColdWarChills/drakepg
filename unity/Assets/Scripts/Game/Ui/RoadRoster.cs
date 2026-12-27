@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// All eight heroes in one row under the strip of their screen (2026-12-25), in up to four groups with a word over each: who is in the team (the one in front first),
+    /// All nine heroes in one row under the strip of their screen (2026-12-25), in up to four groups with a word over each: who is in the team (the one in front first),
     /// who is at home, who can join now (the tree is in blossom), who is locked. Each is a small plate of slate (that evening, his "still very mobiley"): his face on his ground, his name, his level under it;
     /// a green arrow behind the level says that he can be made stronger now or has a talent to choose, a dark shape that he is not his yet, with a lock or, once he
     /// can join, a green tick. The one the
@@ -15,9 +15,9 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadRoster
     {
-        /// <summary>Eight of them and the gaps between four groups end 15 px before the board on the right (RoadSkillSheet.X); the words over them stand under the green labels
+        /// <summary>Nine of them and the gaps between four groups end 17 px before the board on the right (RoadSkillSheet.X); the words over them stand under the green labels
         /// that hang from the strip (RoadDock), down to 71.</summary>
-        internal const float Left = 20, Y = 96, Words = 73, W = 94, H = 94, Gap = 6, Apart = 13;
+        internal const float Left = 20, Y = 96, Words = 73, W = 83, H = 94, Gap = 6, Apart = 12, In = 9;
         const float LeapTime = .6f, FieldW = W - 8, FieldH = 46, FaceS = 43;
         /// <summary>The lower edge of all of it.</summary>
         public const float Foot = Y + H;
@@ -93,10 +93,11 @@ namespace Drakepg
                 new Vector2(FieldW * .5f, FieldH * .62f), 34));
             RoadKit.Face(c.Box, kind, (W - FaceS) * .5f, 4 + (FieldH - FaceS) * .5f, FaceS, !his);
             bool joins = !his && Joins(kind);
-            RoadKit.Say(c.Box, 10, 52, ClimbBook.MaskNames[kind], 18, his || joins ? RoadKit.Text : RoadKit.Dim, true);
-            if (!his) { RoadKit.Icon(c.Box, joins ? "check" : "lock", W - 27, 56, 17); return c; }
+            RoadKit.Say(c.Box, In, 52, ClimbBook.MaskNames[kind], 18, his || joins ? RoadKit.Text : RoadKit.Dim, true);
+            // (Under his name, where the others have their level: beside a long one there is no room.)
+            if (!his) { RoadKit.Icon(c.Box, joins ? "check" : "lock", In, 72, 17); return c; }
             // Name and level on two lines: "Ranger", "Level 2" and the arrow are too long for one.
-            var line = RoadKit.Row(c.Box, 10, 70, W - 16, 20, Justify.FlexStart);
+            var line = RoadKit.Row(c.Box, In, 70, W - In - 4, 20, Justify.FlexStart);
             line.Add(c.Level = RoadKit.In("", 16, RoadKit.Dim));
             line.Add(c.Rises = RoadKit.SignIn("up", 13, 5));
             c.Tag = new RoadKit.Tag(c.Box, W * .5f, H - 10);
