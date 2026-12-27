@@ -42,8 +42,12 @@ Shader "Drakepg/PaperGold"
             fixed4 frag(v2f i) : SV_Target
             {
                 float2 gx = ddx(i.uv), gy = ddy(i.uv);
-                // Under the figure itself there is nothing to see, and far from it nothing at all.
-                [branch] if (tex2Dlod(_MainTex, float4(i.uv, 0, 5.4)).a < .002 || tex2Dlod(_MainTex, float4(i.uv, 0, 0)).a > .995) return 0;
+                // Under the figure itself there is nothing to see, and far from it nothing at all. That is looked for all round, as far as the band goes: the tip of a feather is next
+                // to nothing in the small copies of the picture, and with one look at them its band was cut off straight.
+                float any = tex2Dlod(_MainTex, float4(i.uv, 0, 5)).a;
+                float2 reach = _Gold.xy * (_Gold.z + _Rim) * .7;
+                [unroll] for (int j = 0; j < 8; j++) any += tex2Dlod(_MainTex, float4(i.uv + float2(cos(j * .78539816), sin(j * .78539816)) * reach, 0, 5)).a;
+                [branch] if (any <= 0 || tex2Dlod(_MainTex, float4(i.uv, 0, 0)).a > .995) return 0;
                 float edge = 0, far = 0, near = 0;
                 [unroll] for (int k = 0; k < 16; k++)
                 {
