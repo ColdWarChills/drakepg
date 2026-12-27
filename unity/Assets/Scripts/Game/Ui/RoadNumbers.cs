@@ -683,6 +683,9 @@ namespace Drakepg
                     var along = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
                     if (!Covers(along, n.Box)) n.At = along;
                 }
+                // A hat has just come down on its head and lifts its bar: the number goes up before that. (A giant's stands on its body.)
+                else if (n.Over != null && n.Over.Raised > 1 && (!n.Over.Of.Of.Boss || n.Over.Of.Faced > 0))
+                    n.At.y = Mathf.Min(n.At.y, n.Over.Crown.y - (n.Kind == -3 ? 62 : n.Size > 0 ? 26 : 12) - n.Over.Sign / zoom);
                 if (n.Who != null)
                 {
                     var over = Above(n.Who);

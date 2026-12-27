@@ -176,6 +176,8 @@ namespace Drakepg
             public bool Loose;
             /// <summary>One does not see its hat, somebody big stands right before it: the thread goes past it, or a piece of it would hang in the air on that one's belly.</summary>
             public bool Behind;
+            /// <summary>1: one sees its bobble, and the thread ends at the edge of it; 0: somebody stands before a part of it, there the two pieces meet in its middle, or one would see where they are cut off.</summary>
+            public float Clear;
             /// <summary>Attacked from all sides: where it stood round the three when it was tied (Polar).</summary>
             public Vector2 Round;
         }
@@ -223,6 +225,7 @@ namespace Drakepg
             var k = knotsReady.Count > 0 ? knotsReady.Pop() : new Knot();
             k.Of = f;
             k.Loose = k.Behind = false;
+            k.Clear = 1;
             k.At = f.Made ? f.Crest : f.Feet;
             k.Foot = f.Feet;
             k.Half = 8;
@@ -452,7 +455,7 @@ namespace Drakepg
                 else leads = Mathf.Min(leads, RunMost);
             }
             if (strand.Count == 0) return;
-            foreach (var k in strand) k.Behind = k.In <= 0 && !k.Loose && Covered(k, k.Behind);
+            foreach (var k in strand) if (k.In <= 0 && !k.Loose) Looks(k); else k.Behind = false;
             float tight = Tight, along = 0;
             // How far along each of them is, and where the one is who was struck.
             float from = 0, near = float.MaxValue;
@@ -490,18 +493,21 @@ namespace Drakepg
             if (h != null && leads >= 0 && leadsTo != null && leadsTo.In <= 0 && !leadsTo.Loose) Throw(h, leadsTo, runs ? 0 : Mathf.Clamp01((leads - RunMost) / .12f), 1);
         }
 
-        /// <summary>Its bobble is behind the body of a big one that hangs on the thread too, or of one of the three. (`was`: it has been so already, then it takes a little more to come out again.)</summary>
-        bool Covered(Knot k, bool was)
+        /// <summary>What one sees of its bobble: who hangs on the thread too and stands before it (attacked from all sides one of the three as well)?</summary>
+        void Looks(Knot k)
         {
-            float edge = was ? .92f : .78f;
+            float big = 9, any = 9;
             foreach (var b in strand)
             {
-                if (b == k || b.Loose || b.In > 0 || b.Of.Of.Of.Small || b.Foot.y <= k.Foot.y + 1) continue;
-                if (b.Of.Hides(k.At, edge)) return true;
+                if (b == k || b.Loose || b.In > 0 || b.Foot.y <= k.Foot.y + 1) continue;
+                float near = b.Of.Before(k.At);
+                any = Mathf.Min(any, near);
+                if (!b.Of.Of.Of.Small) big = Mathf.Min(big, near);
             }
-            if (!Around) return false;
-            foreach (var h in three) if (h.Floor > k.Foot.y + 1 && RoadFoe.Within(k.At, new Vector2(h.At.x, h.Floor - 70), 44, 78, edge)) return true;
-            return false;
+            if (Around) foreach (var h in three) if (h.Floor > k.Foot.y + 1) big = Mathf.Min(big, RoadFoe.Oval(k.At, new Vector2(h.At.x, h.Floor - 70), 46, 80));
+            // (Once it is behind somebody it takes a little more to come out again.)
+            k.Behind = big < (k.Behind ? 1.02f : .92f);
+            k.Clear = Mathf.InverseLerp(.9f, 1.3f, Mathf.Min(any, big));
         }
         /// <summary>The three as they stand in this picture (StepLlama).</summary>
         readonly List<RoadHero> three = new List<RoadHero>(3);
@@ -543,7 +549,7 @@ namespace Drakepg
             // The steeper it runs the less it can hang.
             float level = Mathf.Abs(d.x) / Mathf.Max(1, d.magnitude), slack = (1 - tight) * Mathf.Clamp(.17f * far + 6, 7, 40) * (.35f + .65f * level) * (1 + .13f * Mathf.Sin(time * 2.7f + nth * 1.9f));
             int n = Mathf.Clamp(Mathf.CeilToInt(far * till / 15), 3, 22);
-            float u0 = Mathf.Clamp(.72f * a.Half / far, 0, .4f), u1 = till < 1 ? till : 1 - Mathf.Clamp(.72f * b.Half / far, 0, .4f);
+            float u0 = Mathf.Clamp(.72f * a.Half * a.Clear / far, 0, .4f), u1 = till < 1 ? till : 1 - Mathf.Clamp(.72f * b.Half * b.Clear / far, 0, .4f);
             path.Clear();
             pull.Clear();
             float ground = 0;

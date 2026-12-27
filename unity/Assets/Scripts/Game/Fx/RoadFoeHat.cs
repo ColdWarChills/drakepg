@@ -120,14 +120,16 @@ namespace Drakepg
         }
         float HatHigh => hatArt.Middle > 60 ? 236 : 108;
 
-        /// <summary>What is at this spot behind it, stage px, one does not see: its body or the hat on it is before that. `edge`: so much of them counts.</summary>
-        public bool Hides(Vector2 at, float edge) => Within(at, Heart, .92f * (float)Of.Wide, .5f * Tall, edge)
-            || hat != null && Within(at, hatAt, .5f * hatArt.Wide * hatSize, .5f * HatHigh * hatSize, edge);
-        public static bool Within(Vector2 at, Vector2 middle, float wide, float high, float edge)
+        /// <summary>How near this spot, stage px, is to the middle of what one sees of it, its body or the hat on it: 0 in the middle, 1 at the edge. What is there behind it one does not see.</summary>
+        public float Before(Vector2 at)
         {
-            float x = (at.x - middle.x) / Mathf.Max(1, wide), y = (at.y - middle.y) / Mathf.Max(1, high);
-            return x * x + y * y < edge * edge;
+            float body = Oval(at, Heart, (float)Of.Wide, .5f * Tall);
+            return hat == null ? body : Mathf.Min(body, Oval(at, hatAt, .5f * hatArt.Wide * hatSize, .5f * HatHigh * hatSize));
         }
+        public static float Oval(Vector2 at, Vector2 middle, float wide, float high) => new Vector2((at.x - middle.x) / Mathf.Max(1, wide), (at.y - middle.y) / Mathf.Max(1, high)).magnitude;
+
+        /// <summary>So much higher than without a hat its bar stands now, px.</summary>
+        public float Raised => hatOver;
 
         /// <summary>The hat comes off: it flies (`hard`: how fast up, px a second), or it is gone at once.</summary>
         void Unhat(float hard)
@@ -149,6 +151,7 @@ namespace Drakepg
         void Strip(bool falls)
         {
             Unhat(falls ? 420 : 0);
+            if (!falls) hatOver = 0;
             Unface(falls);
         }
 
