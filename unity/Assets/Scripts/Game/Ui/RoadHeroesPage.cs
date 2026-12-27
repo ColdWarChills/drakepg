@@ -9,7 +9,7 @@ namespace Drakepg
     /// <summary>
     /// All heroes on one page, sorted by what they are (2026-12-27, the designer's "can we have like a proper menu for heroes, where we can see if they are melee, ranged, magic or whatever
     /// fits our heroes, like support"): on the shop's cloth lie their cards in two rows, under a line for each kind, everybody as he stands on the road with what he holds; on a card his name, his level
-    /// with a green arrow if he can be made stronger or has a talent to choose, and in its corner whether he is in the team. Who is not his yet is a dark shape on a dark card, with a lock or,
+    /// with a green arrow if he can be made stronger, "New talent" if he has one to choose, and in its corner whether he is in the team. Who is not his yet is a dark shape on a dark card, with a lock or,
     /// once the tree offers him, a green tick. Along the foot, beside the banner that leads to the fight, stand the three who go there and what kind each of them is. A press on anybody opens
     /// his own page (RoadHeroes). It counts nothing and advises nothing: what is missing in a team is seen.
     /// </summary>
@@ -143,7 +143,9 @@ namespace Drakepg
             // Under his name how far he is, and in the corner beside it how he stands to the team.
             var low = RoadKit.Row(sheet, Pad + 5, 201, pw - 10, 20, Justify.FlexStart);
             low.Add(RoadKit.In(his ? $"Level {gains.StepsOf(kind) + 1}" : "Locked", 17, his ? RoadKit.Brown : RoadKit.Dim));
-            if (his && (gains.CanGive(kind) || gains.Waits(kind))) low.Add(RoadKit.SignIn("up", 15, 7));
+            if (his && gains.CanGive(kind)) low.Add(RoadKit.SignIn("up", 15, 7));
+            // What the strip said over "Heroes" is found again on whoever it is about.
+            if (his && gains.Waits(kind)) new RoadKit.Tag(sheet, w * .5f, 2, true) { Word = "New talent" };
             var end = RoadKit.Row(sheet, Pad + 5, 201, pw - 10, 20, Justify.FlexEnd);
             if (gains.Goes(kind)) Says(end, "check", "In the team", Has);
             else if (joins) { low.style.display = DisplayStyle.None; Says(RoadKit.Row(sheet, Pad + 5, 201, pw - 10, 20, Justify.FlexStart), "check", "Can join", RoadKit.Green); }
