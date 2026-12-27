@@ -9,11 +9,13 @@ game gives it its colour. Everything else of the menus (boards, buttons, the str
   python scripts/climb_kit.py quake sap     only these; a line sign by its whole name: ln_forward
   python scripts/climb_kit.py look out.png  the whole set on one sheet, big and as small as they are used
   python scripts/climb_kit.py shapes        whoever is not his yet: ui_shape_<mask>, the outline of ui_face_<mask> (scripts/climb_flat.py) in the dark; `shapes hyena`: only him
-  python scripts/climb_kit.py face          the hyena's ui_face_hyena, from the head on his sheet (climb_hyena.py; the other six are pressed by climb_flat.py)
+  python scripts/climb_kit.py face          ui_face_hyena, _hare and _mosquito, each from its own program (the other six are pressed by climb_flat.py); `face mosquito`: only him
 
 A sign is drawn on a field of 48 x 48; the picture shows one more on every side, so that no line is cut.
 """
 import colorsys
+import importlib
+import math
 import re
 import sys
 import tempfile
@@ -256,6 +258,69 @@ IC["onhead"] = ("".join(L(d, INK, 6.8) + L(d, "#f5c65a", 3.3) for d in ("M6.43 3
                 P("M18 43.500L19.500 39L22.500 43.500ZM30 43.500L28.500 39L25.500 43.500Z", "#fffbe6", 1.6) + press(24, 25.5, .66, 2.7))
 IC["little"] = hare(16.5, 32.6, .94) + hare(38, 38.4, .60, 2.6)
 
+# The mosquito's: his blade and what falls from it, his straw, what becomes of those he stings, and with whom he shares.
+VIOLET, PLUM, MILK, DUSK = "#c300ff", "#7d0fb0", "#f3e9d2", "#c9b998"
+
+
+def drop(x, y, s=1.0, line=3.0):
+    """A drop of what he drinks, its point at (x, y); 17 high at 1."""
+    return (f'<g transform="translate({x} {y}) scale({s})">' + P("M0 0C2.2 4 6 7.600 6 11.600A6 5.800 0 0 1 -6 11.600C-6 7.600 -2.200 4 0 0Z", VIOLET, line / s) +
+            F("M-1.600 3.600C-3.300 6.600 -4.900 8.900 -4.900 11.600C-4.900 14.300 -2.900 16.200 -.3 16.400C-2.600 14 -2.800 8 -1.600 3.600Z", PLUM) + F("M1.500 7.400C3 8.600 3.900 10 3.800 11.900C3.700 12.600 2.700 12.600 2.500 11.900C2.400 10.400 1.900 9.400 1.200 8.300Z", "#ffffff") + "</g>")
+
+
+def tube(y0, y1, w, pitch, shift=0):
+    """Paper with a stripe that runs round it, from y0 up to y1, `w` to each side of x = 0; its left side in the shade."""
+    out = F(f"M{-w} {y0}V{y1}H{w}V{y0}Z", MILK) + F(f"M{-w} {y0}V{y1}H-2V{y0}Z", DUSK)
+    y = y0 + pitch + shift
+    at = lambda x, up: min(y0, max(y1, y - up - (x + w) / 2))
+    while y > y1 - pitch:
+        for x, c in ((w, VIOLET), (-2, PLUM)):
+            out += F(f"M{-w} {at(-w, 0):.2f}L{x} {at(x, 0):.2f}L{x} {at(x, pitch / 2):.2f}L{-w} {at(-w, pitch / 2):.2f}Z", c)
+        y -= pitch
+    return out
+
+
+def bendy(x, y, tilt, long=27, w=4.9, bend=62, short=17, pitch=10):
+    """His drinking straw, its lower end at (x, y): the tube, a neck in three folds, the short end with its mouth."""
+    q, a, folds = [0, -long], 0, ""
+    for i in range(3):
+        a = math.radians(bend * (i + .6) / 3)
+        q = [q[0] + 3.1 * math.sin(a), q[1] - 3.1 * math.cos(a)]
+        folds += f'<g transform="translate({q[0]:.2f} {q[1]:.2f}) rotate({math.degrees(a):.1f})">' + P(f"M{-w - .6} -1.500H{w + .6}V1.500H{-w - .6}Z", MILK, 2.2) + F(f"M{-w} -.700H-2V.700H{-w}Z", DUSK) + "</g>"
+    end, low = f"M{-w} 1.500V{-short}H{w}V1.500Z", f"M{-w} 0V{-long}H{w}V0Z"
+    return (f'<g transform="translate({x} {y}) rotate({tilt})"><g transform="translate({q[0] + .7:.2f} {q[1] - .4:.2f}) rotate({bend})">' + tube(1.5, -short, w, pitch, 2) + P(end, "none") +
+            P(f"M{-w} {-short}A{w} 1.700 0 0 1 {w} {-short}A{w} 1.700 0 0 1 {-w} {-short}Z", "#3a1a48", 2.4) + "</g>" + tube(0, -long, w, pitch) + P(low, "none") + folds + "</g>")
+
+
+IC["sting"] = ('<g transform="translate(14.200 13.200) rotate(40)">' + P("M-10 -2.500H0V2.500H-10Z", WOOD[0], 2.8) + P("M-9.600 0A3.200 3.200 0 1 1 -16 0A3.200 3.200 0 1 1 -9.600 0Z", "#e0a23a", 2.8) + P("M1 -4.300L20 -3.900L28 0L20 3.900L1 4.300Z", "#e6ecf6", 3) +
+               F("M1 .400L25.200 .400L19.600 2.700L1 3Z", "#9fb0cb") + P("M-3.200 -10.800Q-.600 -12.200 2 -10.800V10.800Q-.600 12.200 -3.200 10.800Z", "#e0a23a", 2.8) + F("M-3.200 3H2V10.800Q-.600 12.200 -3.200 10.800Z", "#b9781f") +
+               P("M1.600 -5.600C5.600 -5.600 7.800 -3.200 7.800 0C7.800 3.200 5.600 5.600 1.600 5.600Z", VIOLET, 2.6) + F("M2 1.500C4.400 1.900 5.900 1.500 7.100 .800C6.500 3.200 4.900 4.700 2 4.800Z", PLUM) + "</g>" + drop(37.8, 31.6, .9, 2.7))
+IC["straw"] = bendy(9, 45.5, 17)
+# one who has to scratch himself: his eyes shut, his own claws on the bump
+IC["itch"] = (P("M20 14C31 14 38 21 38 30.500C38 40 31 46 20 46C9 46 2 40 2 30.500C2 21 9 14 20 14Z", BALL[0][0]) + F("M13 17C6 21 3.500 25.500 3.500 30.500C3.500 39 10 44.500 20 44.500C24 44.500 28 43.500 30 42C18 41 9 31.500 13 17Z", BALL[0][1]) +
+              '<g transform="translate(17 13) scale(1.05)">' + P("M-9.500 4C-11 -5 -7 -11.500 0 -11.500C7 -11.500 11 -5 9.500 4C4 7 -4 7 -9.500 4Z", "#ee6a6a") + F("M-8 3C-9 -4 -6 -9.300 -1.500 -10C-4 -6 -4 1 -2 5C-4.500 5 -6.500 4 -8 3Z", "#b8383f") + F("M2 -8C5.500 -7.500 7.500 -4.500 7 -1.500C4.500 -2 2.500 -4.500 2 -8Z", "#ffc0b0") + "</g>" +
+              L("M8 26.600L14.700 30.500L8 34.400M28 26.600L21.300 30.500L28 34.400", INK, 2.8) + P("M11 38.500H25V42.300H11Z", "#2a1530", 1.8) + L("M34 37C43 36 46 25 39.500 14", INK, 10.4) + L("M34 37C43 36 46 25 39.500 14", BALL[0][1], 5.4) + L("M37.500 36C44 33 45.500 24 41 15.500", BALL[0][0], 2.6) +
+              '<g transform="translate(32.500 9.800) rotate(70)">' + "".join(P(f"M{q - 1.9} 3L{q} 9.500L{q + 1.9} 3Z", "#fffbe6", 2.2) for q in (-4.6, 0, 4.6)) + P("M-7 -4C-7 -8 7 -8 7 -4V2.500C7 5.500 3 6 2.300 4C1.500 6 -1.500 6 -2.300 4C-3 6 -7 5.500 -7 2.500Z", BALL[0][0], 2.8) +
+              F("M-5.700 -4C-5.700 -6 -3 -6.600 -1 -6.500C-3 -3 -3.500 1 -3 3.500C-4.500 4.500 -5.700 3.500 -5.700 2.300Z", BALL[0][1]) + "</g>")
+# one that is empty, folded up like a carton, and the next one sees him coming
+IC["thirst"] = ('<g transform="translate(12.500 45.500) scale(1.02)">' + P("M-9.500 0L-6 -4L-10.500 -7L-6 -10.500L-10 -15L-3 -17L9 -15.500L6 -10.500L10.500 -7L6 -4L9.500 0Z", BALL[0][0], 2.8) + F("M-7.200 -1.300L-3.800 -4L-8 -7L-3.800 -10.500L-7.700 -14.300L-3 -15.600L-1.500 -11L-3.500 -7L-.5 -4L-2 -1.300Z", BALL[0][1]) +
+                L("M-6 -7H6.500", INK, 1.6) + L("M-4.800 -13.400L-1.800 -10.400M-1.800 -13.400L-4.800 -10.400M2 -13.400L5 -10.400M5 -13.400L2 -10.400", INK, 2) + "</g>" + ball(37, 35, 10, BALL[1]) +
+                F("M33.300 31A2.700 2.700 0 1 1 33.200 31ZM40.700 31A2.700 2.700 0 1 1 40.600 31Z", "#ffefa6") + F("M33 31.200A1.300 1.300 0 1 1 32.900 31.200ZM40.400 31.200A1.300 1.300 0 1 1 40.300 31.200Z", INK) +
+                P("M8 23C8 8 24 1 34 10L38 5L43 23L25 21L30 15C23 10 15 14 15 23Z", VIOLET, 2.8) + F("M9.500 22C10 12 19 6 27 8C18 10 13.500 15 13.500 22Z", PLUM))
+IC["slap"] = ('<g transform="translate(-.300 -.300) scale(.86)">' + P("M20 1L25 11L35 2L34 14L46 12L38 21L47 28L36 29L39 41L28 34L21 46L18 34L6 41L10 29L1 26L10 20L3 10L14 13Z", "#ffd25e") + F("M19 6L18 16L10 14.500L14 21L6 25L14 28L10 36L19 31L21 40L24 30C16 27 15 14 19 6Z", "#dd9320") + "</g>" +
+              '<g transform="translate(31 30) rotate(-30) scale(.78) translate(-26 -26)">' + P("M31 47C21 47 15.500 42 15 34L6.500 27.500C2.500 24.500 6 18.500 10.500 20.500L16.500 23.500L13.500 10.500C12.500 5 19.500 3 21.500 8L25 18.500L26 5.500C26.500 .5 33.700 .7 33.700 5.800L33.500 19L37.500 9C39.500 4.500 46 6.800 44.700 11.600L40.500 28C42 38 40 47 31 47Z", "#8fc455", 3.8) +
+              F("M16.500 34C17.500 41 23 45.500 31 45.500C32 45.500 33 45.400 34 45C26 42 22.500 35.500 24.500 27L18 26L9.700 21.800C7 20.800 5 24.500 7.300 26.200Z", "#4f8a35") + L("M25 18.500L26 24M33.500 19L33 24", INK, 2.8) + "</g>")
+
+
+def sip(d, ink, stripe):
+    """A straw that stands in a glass."""
+    return L(d, INK, 7.6) + L(d, ink, 3.8) + f'<path d="{d}" fill="none" stroke="{stripe}" stroke-width="3.8" stroke-dasharray="3 4.200" stroke-dashoffset="1"/>'
+
+
+IC["drinks"] = ("<g transform=\"translate(0 .900)\">" + sip("M12 4L20 26", "#ffd25e", "#ee6a2c") + sip("M24 3L24 26", MILK, VIOLET) + sip("M36 4L28 26", MILK, "#7d7596") + P("M7.500 18H40.500L36.500 46.500H11.500Z", "#dff0f4") + F("M10.300 26H37.700L35.200 45H12.800Z", VIOLET) +
+                F("M10.300 26H16.500L18 45H12.800Z", PLUM) + L("M33.500 30L32.200 40", "#ffffff", 2.2) + P("M7.500 18H40.500L36.500 46.500H11.500Z", "none") + "</g>")
+IC["life"] = f'<g transform="translate(-1 -1.500)">{IC["heart"]}</g>' + drop(35.5, 20.5, 1.52)
+
 # These reach over their field: a little smaller, so that no line is cut.
 for _n, _k, _x, _y in (("coldskin", .94, -.3, .8), ("nailed", .93, 0, 1.4), ("resist", .96, -.4, 0), ("sap", .96, 0, -.4), ("secondwall", .96, 0, .4), ("wildfire", .92, .2, -.3),
                        ("bell", .95, .4, -.8), ("earsup", .95, 0, 0), ("little", .95, -.2, 0)):
@@ -317,17 +382,20 @@ def whole(im):
     return Image.alpha_composite(under, im)
 
 
-def face():
-    """The heads of the two drawn by hand alone, as big and with the same line round them as the six have theirs; the hare's is the one awake."""
-    from climb_flat import face as head
-    from climb_hare import menus
-    for key, im in (("hyena", head(Image.open(ART / "hero_hyena@2x.webp").convert("RGBA"), "hyena")), ("hare", menus())):
+def face(names=()):
+    """The heads of the three drawn by hand alone, as big and with the same line round them as the six have theirs; the hare's is the one awake, the mosquito's the proud one."""
+    for key in names or ("hyena", "hare", "mosquito"):
+        if key == "hyena":
+            from climb_flat import face as head
+            im = head(Image.open(ART / "hero_hyena@2x.webp").convert("RGBA"), "hyena")
+        else:
+            im = importlib.import_module("climb_" + key).menus()
         whole(im).save(ART / f"ui_face_{key}@2x.webp", lossless=True, quality=80, method=6)
 
 
 def shapes(names=()):
     """A head as a dark shape with a thin lighter edge."""
-    for key in names or ("stone", "fire", "ranger", "ram", "frost", "thorn", "hyena", "hare"):
+    for key in names or ("stone", "fire", "ranger", "ram", "frost", "thorn", "hyena", "hare", "mosquito"):
         out = Image.open(ART / f"ui_face_{key}@2x.webp").convert("RGBA").getchannel("A")
         deep = out.filter(ImageFilter.MinFilter(7))
         im = Image.new("RGBA", out.size, (92, 84, 110, 0))
@@ -341,7 +409,7 @@ def main():
     if sys.argv[1:2] == ["shapes"]:
         return shapes(sys.argv[2:])
     if sys.argv[1:2] == ["face"]:
-        return face()
+        return face(sys.argv[2:])
     marks = [n for n in LN if "ln_" + n in sys.argv[1:]]
     names = [n for n in sys.argv[1:] if n in IC] or ([] if marks else list(IC))
     if len(sys.argv) > 2 and sys.argv[1] == "look":

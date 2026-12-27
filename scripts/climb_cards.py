@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The small illustrations for the road's cards and pages (2026-12-25): twenty-eight talents, twelve deeds of a weapon or a hero, three crowds
+"""The small illustrations for the road's cards and pages (2026-12-25): thirty-six talents, sixteen deeds of a weapon or a hero, three crowds
 (who is coming, before one decides who goes; 2026-12-27), eleven heads of monsters, the shop's table and the map. Drawn here as SVG round our own inked
 pictures (scripts/climb_cards_ink), shot by Edge; the crowds are drawn by climb_foes.py itself, everybody in a pose of his own.
 
@@ -10,6 +10,7 @@ pictures (scripts/climb_cards_ink), shot by Edge; the crowds are drawn by climb_
   python scripts/climb_cards.py take <folder>       or whatever lies in a folder of hero_*.png, foe_*.png, block_*.png
   python scripts/climb_cards.py take hyena          the hyena, his poster, his box and the reared Boar, after climb_hyena.py and its sheets
   python scripts/climb_cards.py take hare           the hare, his stamp, his seal, his bell, the paper planes and his block, after climb_hare.py and climb_hare_things.py
+  python scripts/climb_cards.py take mosquito       the mosquito in five poses (climb_mosquito.py), Stone and Fire with empty hands, the big mossy one drunk dry
   (to try something: CARDS_INK = another folder of inked pictures, CARDS_OUT = where the pictures go)
 
 A picture is a flat field in the hero's calm colour, one pool of light with a hard edge behind who matters, a floor with a little of its place, big
@@ -29,7 +30,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import climb_foes as F  # noqa: E402
@@ -48,7 +49,8 @@ Z = 4       # drawn at four times, kept at two
 # a hero's ground: the pool of light, the field, the floor
 GROUND = {'stone': ('#6f6b80', '#45414f', '#2c2936'), 'ram': ('#9c7142', '#5d3d28', '#38241d'), 'frost': ('#4f8fb8', '#28557a', '#1a3550'),
           'fire': ('#9c3a2a', '#5a2026', '#35151d'), 'thorn': ('#4f7a42', '#28493a', '#183028'), 'ranger': ('#3f6fb0', '#233f70', '#16284a'),
-          'hyena': ('#8a4474', '#4e2648', '#2f1730'), 'hare': ('#3f9c8b', '#1d5a55', '#0f3436')}
+          'hyena': ('#8a4474', '#4e2648', '#2f1730'), 'hare': ('#3f9c8b', '#1d5a55', '#0f3436'),
+          'mosquito': ('#8672b4', '#443668', '#261e40')}
 # a crowd's ground is no hero's colour but the place it comes out of: the wood late in the day, the last sun behind it, and the fen: its water, the
 # deck's boards in the light and out of it
 PLACE = {'wood': ('#98593a', '#2f3a2e', '#2e251f')}
@@ -272,6 +274,31 @@ def behind_hare(p, r, y, c):
         X += b + r.uniform(10, 40)
 
 
+def behind_mosquito(p, r, y, c):
+    """Bottles and glasses as high as houses: what he dreams of."""
+    X, i = -r.uniform(0, 26), r.randint(0, 3)
+    while X < p.w:
+        q = p.h / 196 * r.uniform(.86, 1.12)
+        if i % 4 == 0:      # a bottle
+            b, t = 34 * q, 118 * q
+            p.path(f'M{X} {y}V{y - t * .52:.1f}C{X} {y - t * .68:.1f} {X + b * .33:.1f} {y - t * .66:.1f} {X + b * .33:.1f} {y - t * .78:.1f}V{y - t * .94:.1f}h{-b * .05:.1f}v{-t * .06:.1f}h{b * .44:.1f}v{t * .06:.1f}h{-b * .05:.1f}V{y - t * .78:.1f}'
+                   f'C{X + b * .67:.1f} {y - t * .66:.1f} {X + b} {y - t * .68:.1f} {X + b} {y - t * .52:.1f}V{y}Z', c)
+        elif i % 4 == 1:    # a glass on a stem
+            b, t = 44 * q, 84 * q
+            p.path(f'M{X + b * .05:.1f} {y - t}H{X + b * .95:.1f}C{X + b * 1.02:.1f} {y - t * .62:.1f} {X + b * .78:.1f} {y - t * .46:.1f} {X + b * .56:.1f} {y - t * .42:.1f}L{X + b * .55:.1f} {y - 5:.1f}L{X + b * .84:.1f} {y}H{X + b * .16:.1f}L{X + b * .45:.1f} {y - 5:.1f}'
+                   f'L{X + b * .44:.1f} {y - t * .42:.1f}C{X + b * .22:.1f} {y - t * .46:.1f} {X - b * .02:.1f} {y - t * .62:.1f} {X + b * .05:.1f} {y - t}Z', c)
+        elif i % 4 == 2:    # a round one with a long neck
+            b, t = 58 * q, 100 * q
+            p.path(f'M{X + b * .22:.1f} {y}C{X - b * .10:.1f} {y - t * .16:.1f} {X - b * .02:.1f} {y - t * .50:.1f} {X + b * .36:.1f} {y - t * .56:.1f}L{X + b * .39:.1f} {y - t * .92:.1f}L{X + b * .30:.1f} {y - t}H{X + b * .70:.1f}L{X + b * .61:.1f} {y - t * .92:.1f}'
+                   f'L{X + b * .64:.1f} {y - t * .56:.1f}C{X + b * 1.02:.1f} {y - t * .50:.1f} {X + b * 1.10:.1f} {y - t * .16:.1f} {X + b * .78:.1f} {y}Z', c)
+        else:               # a cup, and a straw in it
+            b, t = 40 * q, 54 * q
+            p.path(f'M{X} {y - t}H{X + b}L{X + b * .88:.1f} {y}H{X + b * .12:.1f}Z', c)
+            p.path(f'M{X + b * .42:.1f} {y - t}L{X + b * .72:.1f} {y - t * 1.62:.1f}l{b * .36:.1f} {-t * .10:.1f}', 'none', 5, c, cap='butt')
+        X += b + r.uniform(9, 30)
+        i += r.randint(1, 2)
+
+
 def bare_tree(p, kind, x, y, h, c, flip=False):
     """One of the wood's own bare trees (climb_wood.py), only its shape."""
     import climb_wood as W
@@ -298,7 +325,7 @@ def behind_wood(p, r, y, c):
 
 
 BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger, 'hyena': behind_hyena, 'hare': behind_hare,
-          'wood': behind_wood}
+          'mosquito': behind_mosquito, 'wood': behind_wood}
 
 
 # what lies on the floor: p, chance, where it begins, a lit tone, a dark tone
@@ -381,6 +408,14 @@ def lying_hare(p, r, floor, lit, dark):
         if i % 3 == 1: p.oval(X + s * .05, Y - s * .12, s * .32, s * .13, dark)
 
 
+def lying_mosquito(p, r, floor, lit, dark):
+    # what was spilt
+    for i in range(4):
+        X, Y, s = p.w * (i + r.uniform(.1, .9)) / 4, r.uniform(floor + 14, p.h - 7), r.uniform(9, 17)
+        p.oval(X, Y, s, s * .24, lit)
+        p.oval(X + s * 1.5, Y + 2, s * .28, s * .12, lit)
+
+
 def lying_wood(p, r, floor, lit, dark):
     # the earth of the road, and what has fallen on it
     pebbles(p, r, floor, lit, dark, 3)
@@ -391,7 +426,7 @@ def lying_wood(p, r, floor, lit, dark):
 
 
 LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger, 'hyena': lying_hyena, 'hare': lying_hare,
-         'wood': lying_wood}
+         'mosquito': lying_mosquito, 'wood': lying_wood}
 
 
 def foot(p, x, y, w): p.oval(x, y, w / 2, w * .075 + 1, '#170d20', op=.62)
@@ -1410,6 +1445,191 @@ def hare_4(p):
     sprout(p, 208, 192, 34, 0, 'startled')
 
 
+# the mosquito: his pictures are kept like the hare's
+JUICE = ('#c300ff', '#8a0fc0', '#e29bff')      # his colour: every way he has flown, the stripe of his straw
+DRINK = ('#ab31dc', '#7413a6', '#d68af5')      # and what is in a glass, a little calmer
+
+
+def of_mosquito(x, y):
+    """A place in the frame he is drawn in, on his pictures here."""
+    return (x + 240) * .6, (y + 330) * .6
+
+
+def fencer(p, how, x, y, h, rot=0, at=(450, 560)):
+    """He, `h` high from his crown to his soles, his chest at x, y."""
+    thing(p, 'mosquito_' + how, x, y, of_mosquito(*at), h / 940 / .6, rot, line=8.4)
+
+
+def flown(p, pts, w=5.5, sw=2.6):
+    """The way he has flown: one stroke of his colour with hard corners, thin where it begins."""
+    ln = [pts[0]]
+    for a, b in zip(pts, pts[1:]): ln += [(a[0] + (b[0] - a[0]) * i / 12, a[1] + (b[1] - a[1]) * i / 12) for i in range(1, 13)]
+    n = len(ln) - 1
+    for q, c in ((w + sw, INK), (w, JUICE[0]), (w * .34, JUICE[2])):
+        for i in range(n):
+            t = .3 + .7 * (i + 1) / n
+            p.path(f'M{ln[i][0]:.1f} {ln[i][1]:.1f}L{ln[i + 1][0]:.1f} {ln[i + 1][1]:.1f}', 'none', 2 * ((w * t + sw) if c == INK else q * t), c)
+
+
+def bite(p, x, y, r, rot=0, sw=2.6):
+    """The bump he leaves behind."""
+    p.solid(f'M{-r} {r * .5}C{-r * 1.12} {-r * .5} {-r * .7} {-r * 1.1} 0 {-r * 1.1}C{r * .7} {-r * 1.1} {r * 1.12} {-r * .5} {r} {r * .5}C{r * .5} {r * .78} {-r * .5} {r * .78} {-r} {r * .5}Z', '#e8756d', '#b8433f', '#ffb8a6', sw, r * .3, r * .16,
+            f'translate({x} {y}) rotate({rot})')
+
+
+def member(p, pts, w, cols, sw=2.8):
+    """An arm or a leg along the points, round at both ends; its lower left in the shade."""
+    d = poly(curve(pts, 14), False)
+    p.path(d, 'none', w + 2 * sw)
+    p.path(d, 'none', w, cols[1])
+    k = p.key()
+    p.raw(f'<mask id="{k}" maskUnits="userSpaceOnUse" x="-400" y="-400" width="900" height="900"><path d="{d}" fill="none" stroke="#fff" stroke-width="{w}"/></mask><g mask="url(#{k})">')
+    p.path(d, 'none', w, cols[0], tr=f'translate({w * .16:.2f} {-w * .16:.2f})')
+    p.raw('</g>')
+
+
+def scratching(p, x, y, h, rot=0):
+    """A small green one that has been stung: the bump on its head, and its hind leg up there."""
+    p.raw(f'<g transform="translate({x} {y}) rotate({rot})">')
+    q = h / 900
+    member(p, [(200 * q, -190 * q), (400 * q, -200 * q), (512 * q, -420 * q), (468 * q, -720 * q), (296 * q, -838 * q)], 100 * q, ('#7fa331', '#4c7432'))
+    bite(p, 58 * q, -700 * q, 168 * q, 8)
+    sprout(p, 0, 0, h, 0, 'hurt', False)
+    p.raw(f'<g transform="translate({26 * q:.2f} {-96 * q:.2f})">')
+    for a, b in ((-790, -14), (-735, -40), (-680, -26)): p.path(f'M{216 * q:.1f} {(a - 24) * q:.1f}L{(118 + b) * q:.1f} {(a + 14) * q:.1f}L{222 * q:.1f} {(a + 24) * q:.1f}Z', '#fff3d0', 2)
+    p.solid(f'M{188 * q} {-730 * q}C{180 * q} {-830 * q} {270 * q} {-850 * q} {312 * q} {-800 * q}C{344 * q} {-730 * q} {306 * q} {-650 * q} {238 * q} {-652 * q}C{198 * q} {-660 * q} {190 * q} {-690 * q} {188 * q} {-730 * q}Z', '#4a4252', '#302a3a', '#6b6178', 2.7, 20 * q, 9 * q)
+    p.raw('</g>')
+    p.raw('</g>')
+
+
+def dried(p, kind, x, y, h, rot=0, flip=False):
+    """One he has emptied: folded up like a carton, two crosses for its eyes."""
+    a, b, c = {sprout: ('#93a455', '#5b7038', '#b9c680'), tadpole: ('#8a72b8', '#594685', '#ad98d2')}[kind]
+    foot(p, x, y - 1, h * 1.3)
+    q = h / 100
+    p.raw(f'<g transform="translate({x} {y}) rotate({rot}) scale({-q if flip else q:.4f} {q:.4f})">')
+    s = 2.7 / q
+    if kind is sprout:
+        p.solid('M-14 -84C-22 -98 -44 -100 -58 -84C-46 -84 -40 -78 -36 -70C-28 -66 -18 -70 -10 -78Z', a, b, c, s, 5, 3)
+        for d in ('M40 -70L62 -74L46 -56Z', 'M46 -38L70 -38L48 -24Z'): p.solid(d, '#d8b98a', '#a58258', None, s, 4)
+    else:
+        p.solid('M36 -20C58 -22 70 -6 98 -12C90 2 60 4 34 0Z', a, b, c, s, 5, 3)
+        for d in ('M12 -86L26 -98L30 -78Z', 'M34 -70L52 -78L46 -56Z'): p.solid(d, b, mix(b, INK, .4), None, s, 4)
+    p.solid('M-50 0L-33 -17L-54 -32L-31 -47L-47 -64L-22 -82L6 -88L34 -80L48 -64L33 -48L52 -31L35 -16L50 0Z', a, b, c, s, 9, 5)
+    for d in ('M-33 -17L35 -16L51 -4L48 0H-48Z', 'M-31 -47L33 -48L50 -33L-52 -32Z'): p.path(d, mix(b, a, .35))
+    for d in ('M-33 -17Q0 -11 35 -16', 'M-31 -47Q0 -41 33 -48'): p.path(d, 'none', 1.8 / q)
+    for X in (-15, 15): p.path(f'M{X - 8} -72L{X + 8} -56M{X + 8} -72L{X - 8} -56', 'none', 3.4 / q)
+    p.path('M-14 -30Q-4 -38 4 -31T20 -31', 'none', 3 / q)
+    p.raw('</g>')
+
+
+def bendy(p, ln, w, pitch=None, mouth=True, sw=2.6):
+    """A paper straw along a line, `w` wide: its stripe runs round and round it."""
+    pitch = pitch or w * 1.9
+    at = [0]
+    for a, b in zip(ln, ln[1:]): at.append(at[-1] + math.dist(a, b))
+
+    def on(s, side):
+        s = max(0, min(at[-1], s))
+        i = max(1, next((k for k, v in enumerate(at) if v >= s), len(at) - 1))
+        t = (s - at[i - 1]) / ((at[i] - at[i - 1]) or 1)
+        (x0, y0), (x1, y1) = ln[i - 1], ln[i]
+        L = math.dist((x0, y0), (x1, y1)) or 1
+        return x0 + (x1 - x0) * t + (y1 - y0) / L * side, y0 + (y1 - y0) * t - (x1 - x0) / L * side
+    d = poly(band(ln, lambda t: w / 2))
+    p.path(d, '#fbf4ff')
+    k = p.clip(d)
+    p.raw(f'<g clip-path="url(#{k})">')
+    s = -pitch
+    while s < at[-1] + pitch:
+        q = [on(s + (v + 1) * w * .32, v * w * .56) for v in (-1, 0, 1)] + [on(s + pitch * .5 + (v + 1) * w * .32, v * w * .56) for v in (1, 0, -1)]
+        p.path(poly(q), JUICE[0])
+        s += pitch
+    p.path(poly([on(at[-1] * i / 24, -w * .22) for i in range(25)] + [on(at[-1] * i / 24, -w * .7) for i in range(24, -1, -1)]), '#3f0a63', op=.34)
+    p.raw('</g>')
+    p.path(d, 'none', sw)
+
+
+def mosquito_1(p):
+    """Whoever a single block has stung has to scratch himself, and the others stand behind him."""
+    ground(p, 'mosquito', .34, .56)
+    sprout(p, 286, 187, 50, 0, 'startled')
+    tadpole(p, 218, 190, 52, 0, 'angry', short=True)
+    foot(p, 98, 187, 104)
+    scratching(p, 92, 188, 108, -6)
+    ticks(p, 96, 88, 42, (-166, -140, -114), 10, 3)
+    trail(p, [(116, 48), (134, 28), (160, 22), (184, 36)])
+    fencer(p, 'darts', 228, 66, 86, -8)
+
+
+def mosquito_2(p):
+    """Two are empty, and he is at the next one already."""
+    ground(p, 'mosquito', .66, .5)
+    dried(p, sprout, 42, 184, 54, -5)
+    dried(p, tadpole, 116, 190, 48, 4)
+    flown(p, [(4, 58), (42, 138), (80, 66), (116, 144), (146, 104)])
+    sprout(p, 272, 188, 80, 8, 'startled')
+    fencer(p, 'darts', 149, 94, 98, 24)
+    hit(p, 243, 131, 16)
+
+
+def mosquito_3(p):
+    """Its ring is gold, it slaps at him: into its own face, for he is no longer there."""
+    ground(p, 'mosquito', .64, .5)
+    ring(p, 206, 104, 92, 150, 254)
+    ring(p, 214, 102, 92, -60, 62)
+    slapped(p, 214, 189, 134)
+    trail(p, [(150, 142), (130, 160), (102, 156), (82, 136)])
+    fencer(p, 'away', 46, 92, 92, -14)
+
+
+def mosquito_4(p):
+    """Three straws in one glass, and a cross for everybody."""
+    ground(p, 'mosquito', .5, .46)
+    fencer(p, 'toasts', 139, 80, 92)
+    fig(p, 'hero_stone_bare', 62, 197, 150, oval=80)
+    fig(p, 'hero_fire_bare', 253, 197, 148, flip=True, oval=80)
+    glass(p, 155, 193, 90)
+    grip(p, 108, 122, 9.6, ('#aaa196', '#66656b', '#c9c2b6'))
+    grip(p, 204, 136, 8.6, ('#a30c2b', '#6a0a1c', '#cc3550'), -1)
+    for x, y in ((22, 24), (96, 24), (290, 24)): plus(p, x, y, 10)
+
+
+def glass(p, x, y, h):
+    """A great glass of it, three straws in it: one to each mouth. The middle of its foot at x, y."""
+    q = h / 90
+    P = lambda a, b: (x + a * q, y + b * q)
+    for ln in ([P(-6, -30), P(-32, -100), P(-39, -109), P(-54, -104), P(-90, -85)], [P(8, -30), P(31, -84), P(37, -93), P(48, -89), P(71, -65)], [P(2, -30), P(20, -110), P(19, -120), P(13, -125), P(4, -125)]):
+        bendy(p, curve(ln, 10), 8.6 * q)
+    d = poly([P(-41, -82), P(41, -82), P(33, 0), P(-33, 0)])
+    p.path(d, '#cfe0ee', op=.62)
+    p.solid(poly([P(-39, -60), P(-19, -63), P(0, -59), P(19, -63), P(39, -60), P(33, -2), P(-33, -2)]), DRINK[0], DRINK[1], DRINK[2], 0, 7 * q, 0)
+    for a, b, r in ((-16, -18, 4), (-6, -36, 3), (10, -13, 3), (15, -45, 2.4)): p.oval(*P(a, b), r * q, r * q, DRINK[2])
+    p.path(poly([P(28, -74), P(34, -74), P(27.500, -10), P(22.500, -10)]), '#ffffff', op=.85)
+    p.path(d, 'none', 3)
+
+
+def grip(p, x, y, r, cols, way=1):
+    """A fist from outside, laid on something that stands before it."""
+    p.solid(f'M{-r} {-r * .7}Q{-r * .9} {-r * 1.05} {-r * .4} {-r * 1.02}L{r * .55} {-r * .96}Q{r * 1.05} {-r * .85} {r * 1.02} {-r * .3}L{r} {r * .5}Q{r * .9} {r} {r * .3} {r}L{-r * .5} {r * .98}Q{-r} {r * .9} {-r} {r * .4}Z', *cols, 2.7, r * .3, r * .16,
+            f'translate({x} {y}) rotate({-6 * way})')
+    for v in (-.42, .04, .48): p.path(f'M{x + way * r * .18:.1f} {y + r * v:.1f}h{way * r * .66:.1f}', 'none', 1.5)
+
+
+def slapped(p, x, y, h):
+    """The big mossy one with its own hand flat in its face: the arm comes round from the side he was on."""
+    q = h / 800
+    X = lambda a, b: (x + (a - 392) * q, y + (b - 797) * q)
+    green = '#3f7a44', '#1d5a48'
+    member(p, [X(150, 600), X(20, 600), X(-70, 540)], 118 * q, green)
+    mossling(p, x, y, h)
+    burst(p, *X(236, 330), 47, 9, HIT, seed=2)
+    member(p, [X(-70, 540), X(-30, 440), X(150, 380)], 112 * q, green)
+    a, b = X(226, 352)
+    p.solid('M31 47C21 47 15.500 42 15 34L6.500 27.500C2.500 24.500 6 18.500 10.500 20.500L16.500 23.500L13.500 10.500C12.500 5 19.500 3 21.500 8L25 18.500L26 5.500C26.500 .5 33.700 .7 33.700 5.800L33.500 19L37.500 9C39.500 4.500 46 6.800 44.700 11.600L40.500 28C42 38 40 47 31 47Z',
+            '#7d9a3c', '#4c7432', '#a9c36a', 2.9 / 1.3, 3.4, 1.8, f'translate({a:.1f} {b:.1f}) rotate(74) scale(1.3) translate(-29 -26)')
+
+
 # ---------------------------------------------------------------- the deeds, 352 x 214
 def thunder(p):
     ground(p, 'stone', .5, .4)
@@ -1606,6 +1826,45 @@ def runaway(p):
     tadpole(p, 268, 50, 38, -20, 'startled', False, short=True)
     tadpole(p, 316, 196, 50, 28, 'hurt', False, short=True)
     sprout(p, 332, 54, 32, 40, 'startled', False)
+
+
+def frozen(p, kind, x, y, h, rot=0):
+    """A small one in a block of ice."""
+    foot(p, x, y - 1, h * 1.3)
+    kind(p, x, y - h * .10, h * (.88 if kind is tadpole else 1), rot, 'hurt', False, **({'short': True} if kind is tadpole else {}))
+    P = lambda u, v: (x + u * h * .70, y - v * h * 1.2)
+    d = poly([P(-.94, 0), P(-1.04, .46), P(-.66, .74), P(-.56, 1.02), P(-.12, .94), P(.30, 1.12), P(.62, .84), P(1.02, .66), P(.94, 0)])
+    p.path(d, '#8fd6f6', op=.6)
+    p.path(poly([P(.30, 1.12), P(.62, .84), P(1.02, .66), P(.94, 0), P(.62, 0), P(.72, .48), P(.36, .74)]), '#e9f9ff', op=.75)
+    p.path(poly([P(-.94, 0), P(-1.04, .46), P(-.66, .74), P(-.70, .40), P(-.60, 0)]), '#5fb0df', op=.55)
+    for a, b in ((P(-.42, .80), P(-.14, .56)), (P(-.24, .86), P(-.06, .71))): p.path(poly([a, b], False), 'none', 3.2, '#ffffff')
+    p.path(d, 'none', 2.8)
+
+
+def zigzag(p):
+    """One stroke through five who cannot hit back, and he at its end as if nothing had been."""
+    ground(p, 'mosquito', .74, .46)
+    frozen(p, sprout, 36, 206, 56)
+    tadpole(p, 84, 104, 50, 24, 'hurt', False, short=True)
+    frozen(p, tadpole, 128, 207, 48)
+    sprout(p, 166, 100, 52, -26, 'hurt', False)
+    sprout(p, 208, 206, 56, 8, 'hurt')
+    at = [(38, 160), (84, 82), (128, 164), (170, 76), (206, 162)]
+    flown(p, [(0, 72), *at, (236, 98)], 6)
+    for x, y in at: hit(p, x, y, 12)
+    fencer(p, 'hovers', 238, 98, 106)
+
+
+def dry(p):
+    """He sits on the biggest one's head and drinks: it is thin already, and he is round."""
+    ground(p, 'mosquito', .52, .5)
+    foot(p, 186, 208, 126)
+    fig(p, 'foe_mossling_dry', 186, 211, 128, oval=False)
+    bendy(p, curve([(207, 124), (206, 94), (203, 86), (196, 82), (181, 81)], 10), 8.6)
+    p.oval(207, 124, 7.6, 3.2, '#17382f', 2.4)
+    fencer(p, 'sits', 160, 92, 95)
+    sprout(p, 54, 204, 56, 0, 'startled', flip=True)
+    tadpole(p, 304, 206, 58, 0, 'startled', short=True)
 
 
 # ---------------------------------------------------------------- three crowds: who is coming, 352 x 214
@@ -2101,9 +2360,9 @@ def under(p, pts, d=9):
 
 
 def shop_table(p):
-    """One heavy cloth on the planks, a single woven line of bronze along its edge. Eight cards of 180 x 246 lie on it, four above (their left edges at
-    52, 246, 440 and 634, top 92) and four below them (top 392): the cloth is sewn from pieces as wide as a card and its gap, so every seam runs between
-    two cards."""
+    """One heavy cloth on the planks, a single woven line of bronze along its edge. Nine cards of 148 x 246 lie on it, five above (their left edges at
+    40, 200, 360, 520 and 680, top 92) and four below in the middle (120, 280, 440, 600, top 392): the cloth is sewn from pieces as wide as a card and its
+    gap, so every seam runs between two cards."""
     boards(p, 2)
     r = random.Random(11)
     x0, y0, x1, y1 = 14, 62, 852, 704
@@ -2131,9 +2390,8 @@ def shop_table(p):
             X, Y = x0_ + (x1_ - x0_) * t + (0 if along else q), y0_ + (y1_ - y0_) * t + (q if along else 0)
             d += f'M{X:.1f} {Y - 3:.1f}v6' if along else f'M{X - 3:.1f} {Y:.1f}h6'
         p.path(d, 'none', 1.3, '#1f3143')
-    for i, x in enumerate((239, 433, 627)):
-        seam(x, 50, x, 384, (2.5, -2, 2)[i])
-        seam(x, 384, x, 716, (-2, 2, -2.5)[i])
+    for i, x in enumerate((194, 354, 514, 674)): seam(x, 50, x, 384, (2.5, -2, 2, -2.5)[i])
+    for i, x in enumerate((114, 274, 434, 594, 754)): seam(x, 384, x, 716, (-2, 2, -2.5, 2, -2)[i])
     seam(4, 384, 864, 384, 2.5)
     # the weave, only here and there
     for _ in range(170):
@@ -2514,10 +2772,10 @@ def head(name):
 
 
 # ---------------------------------------------------------------- made into files
-CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger', 'hyena', 'hare') for n in (1, 2, 3, 4)}
+CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger', 'hyena', 'hare', 'mosquito') for n in (1, 2, 3, 4)}
 CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('pan', 'pancakes'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
                                                         ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'), ('hyena', 'pasted'), ('box', 'boxed'),
-                                                        ('hare', 'sealed'), ('bell', 'runaway'), ('crowd_coats', 'coats'), ('crowd_boars', 'boars'),
+                                                        ('hare', 'sealed'), ('bell', 'runaway'), ('mosquito', 'zigzag'), ('straw', 'dry'), ('crowd_coats', 'coats'), ('crowd_boars', 'boars'),
                                                         ('crowd_giant', 'giant'))})
 FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother', 'long_coat')
 PAGES = {'bg_road_shop': shop_table, 'bg_road_map': map_table}
@@ -2615,6 +2873,61 @@ def hare():
     im.crop(im.getbbox()).save(FROM / 'block_hare_1.webp', quality=94, method=5)
 
 
+def mosquito():
+    """He is drawn in climb_mosquito.py. With him the two who drink with him, their fists empty, and the big mossy one after he has been at it."""
+    import climb_hyena as H
+    import climb_mosquito as M
+
+    def whole(im, name):
+        b, on = im.getbbox(), Image.new('RGBA', im.size)
+        r = H.rimmed(im, 14 * .6)
+        q = int(14 * .6 + 6)
+        on.alpha_composite(r, (max(0, b[0] - q), max(0, b[1] - q)), (max(0, q - b[0]), max(0, q - b[1])))
+        on.save(FROM / f'{name}.webp', quality=94, method=5)
+    whole(M.hero(.6), 'mosquito_hovers')
+    whole(M.hero(.6, pose={'leg': 58, 'farLeg': 46, 'back': 34, 'head': -14, 'arm': -10, 'wing': -6, 'wing2': -44}), 'mosquito_darts')
+    whole(M.hero(.6, pose={'leg': 34, 'farLeg': 14, 'back': 24, 'head': 8, 'arm': 14, 'wing': 26, 'wing2': -8}), 'mosquito_away')
+    whole(M.hero(.6, arm=None, feast=True, pose={'leg': -58, 'farLeg': -44, 'back': 14, 'head': 6}), 'mosquito_sits')
+    whole(M.hero(.6, arm=None, feast=True, belly=.3, pose={'arm': -8}), 'mosquito_toasts')
+    # what is above and below the fist is taken away, and the hand gets its line again there
+    for n, cuts, box in (('stone', ([(341, 130), (595, 130), (595, 366), (486, 366), (478, 377), (455, 374), (424, 368), (404, 376), (396, 366), (341, 366)], [(401, 474), (414, 463), (440, 463), (466, 466), (474, 474), (490, 545), (380, 545)]), (365, 340, 595, 520)),
+                    ('fire', ([(560, 434), (572, 436), (586, 439), (596, 446), (612, 440), (712, 380), (712, 150), (566, 150), (566, 330)], [(533, 513), (548, 508), (572, 504), (590, 512), (590, 590), (500, 590), (512, 521)]), (495, 402, 712, 560))):
+        im = Image.open(FROM / f'hero_{n}.webp').convert('RGBA')
+        was = im.getchannel('A')
+        gone = Image.new('L', (im.width * 4, im.height * 4))
+        for c in cuts: ImageDraw.Draw(gone).polygon([(x * 4, y * 4) for x, y in c], fill=255)
+        gone = gone.resize(im.size, Image.LANCZOS)
+        im.putalpha(ImageChops.multiply(im.getchannel('A'), ImageChops.invert(gone)))
+        one = im.getchannel('A').point(lambda v: 255 * (v > 100)).filter(ImageFilter.MinFilter(5))
+        ImageDraw.floodfill(one, (im.width // 2, im.height // 2), 128)
+        im.putalpha(ImageChops.multiply(im.getchannel('A'), one.point(lambda v: 255 * (v == 128)).filter(ImageFilter.MaxFilter(9))))
+        b, line = im.getbbox(), Image.new('RGBA', im.size)
+        r = rim(im, 11)
+        line.paste(r.crop((19, 19, r.width - 19, r.height - 19)), b[:2])
+        line.putalpha(ImageChops.multiply(line.getchannel('A'), ImageChops.multiply(gone, was)))
+        line.alpha_composite(im)
+        at = line.crop(box)         # and no thorns are left on it
+        at.putalpha(ImageChops.darker(at.getchannel('A'), at.getchannel('A').filter(ImageFilter.MinFilter(15)).filter(ImageFilter.MaxFilter(15)).filter(ImageFilter.GaussianBlur(.7))))
+        line.paste(at, box[:2])
+        line.save(FROM / f'hero_{n}_bare.webp', quality=94, method=5)
+    # drunk dry: every row of the picture drawn in, the middle most of all and with folds like a carton's; then it looks up, whoever sits there
+    im = np.asarray(bare_edge(Image.open(FROM / 'foe_mossling.webp').convert('RGBA'), 11).convert('RGBa')).astype(np.float32)
+    h, w = im.shape[:2]
+    out = np.zeros_like(im)
+    for y in range(h):
+        t = min(1, max(0, (y - 90) / 620))
+        f = 1 - .60 * math.sin(math.pi * t) ** 1.1 - .06 * min(1, t * 9) - .06 * math.sin(math.pi * t) * abs(t * 7 % 2 - 1)
+        for c in range(4): out[y, :, c] = np.interp(w / 2 + (np.arange(w) - w / 2) / f, np.arange(w), im[y, :, c], 0, 0)
+    out = rim(Image.fromarray(np.clip(out + .5, 0, 255).astype(np.uint8), 'RGBa').convert('RGBA'), 11)
+    out = out.crop(out.getbbox())
+    e = Image.new('RGBA', (out.width * 4, out.height * 4))
+    d = ImageDraw.Draw(e)
+    for x, y, r in ((266, 392, 47), (366, 388, 41)):
+        for q, X, Y, c in ((r + 9, x, y, (26, 19, 34)), (r, x, y, (255, 233, 166)), (r * .30, x + r * .06, y - r * .58, (26, 19, 34))): d.ellipse([(X - q) * 4, (Y - q * 1.1) * 4, (X + q) * 4, (Y + q * 1.1) * 4], fill=c)
+    out.alpha_composite(e.convert('RGBa').resize(out.size, Image.LANCZOS).convert('RGBA'))
+    out.save(FROM / 'foe_mossling_dry.webp', quality=94, method=5)
+
+
 def take(folder=None):
     """The inked pictures small enough to be kept with the script: the monsters and blocks as the game has them now, or whatever a folder has."""
     FROM.mkdir(exist_ok=True)
@@ -2631,7 +2944,7 @@ def take(folder=None):
             im = Image.open(ART / f'ui_block_{n}@2x.webp').convert('RGBA')
             im.crop(im.getbbox()).save(FROM / f'block_{n}_1.webp', quality=94, method=5)
         return
-    if folder in ('hyena', 'hare'): return globals()[folder]()
+    if folder in ('hyena', 'hare', 'mosquito'): return globals()[folder]()
     f = Path(folder)
     for n in sorted([*f.glob('hero_*.png'), *f.glob('foe_*.png'), *f.glob('block_*_1.png')]):
         im = Image.open(n).convert('RGBA')

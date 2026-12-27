@@ -2,8 +2,9 @@
 """The row's blocks: small inlaid tiles (since 2026-12-25, evening, his "still very mobiley, maybe slightly too childish"; before that the same
 blocks had rays, bright fields and round corners). A thin ink frame with cut corners, in it a thin edge in the mask's darker colour with a lit line
 along its top, then a calm flat field of two tones with one hard slanting edge, and on it the mask's inked face with a hard shadow: the face is the
-brightest thing on its tile. Drawn here line by line, nothing generated. The eight heroes' faces are the heads of their sheets (climb_flat.py makes those
-first; the hyena's is climb_hyena.py's, the hare's climb_hare.py's, the one awake), the other four are taken from climb_mask_*.
+brightest thing on its tile. Drawn here line by line, nothing generated. The nine heroes' faces are the heads of their sheets (climb_flat.py makes those
+first; the hyena's is climb_hyena.py's, the hare's climb_hare.py's, the one awake, the mosquito's climb_mosquito.py's, his needle hanging), the other four are
+taken from climb_mask_*. Only the mosquito's field is a light one: in a dark one his violet head would drown, and the hyena's is purple already.
 
 Two or three of a mask side by side are one long block: one frame, and one field with one slant across the whole. Every picture is cut out
 of that long block, so there is no seam: ui_block_<mask> alone, _l2 and _r2 the two halves of two, _l, _m and _r the three of three. Two have a fine
@@ -49,13 +50,14 @@ FILL = {
     "fang": ("22364f", "476c90", "a9c4dc"),
     "hyena": ("3e1a52", "753790", "d8a0ea"),
     "hare": ("0e3b3c", "15706c", "7fe3cb"),
+    "mosquito": ("6d3f8c", "cfa8ee", "f6e9ff"),
 }
 BRONZE = ("7a5024", "b27f3e", "e6b552")     # in the shade, as it is, lit
 CUT = 6.4       # px cut off each corner; the game's own mesh cuts 5.7 (PaperPiece.Lit)
 # Which piece of how many joined ones a picture shows.
 ENDS = {"": (0, 1), "_l2": (0, 2), "_r2": (1, 2), "_l": (0, 3), "_m": (1, 3), "_r": (2, 3)}
 BARE = ("", "_l", "_m", "_r")
-ALONE = ("hyena", "hare")      # no masks of the older climb: they are never worn as one with another
+ALONE = ("hyena", "hare", "mosquito")      # no masks of the older climb: they are never worn as one with another
 
 
 def rgb(c):
@@ -65,8 +67,8 @@ def rgb(c):
 # Horns, a hood and a mane touch the frame: these a little smaller.
 LESS = {"ram": .92, "ranger": .92, "hyena": .95}
 # The box a face is fitted into, px of the block, and how far under the middle it stands: on a tile and in the round one. The hare's ears take all of the
-# tile's height; in the round one they stay inside the ring, over which the game draws another one while it is pointed at.
-BOX, HIGH = ((86, 88, .5), (80, 76, .5)), {"hare": ((86, 108, .5), (80, 82, 0))}
+# tile's height, the mosquito's needle all of its width; in the round one they stay inside the ring, over which the game draws another one while it is pointed at.
+BOX, HIGH = ((86, 88, .5), (80, 76, .5)), {"hare": ((86, 108, .5), (80, 82, 0)), "mosquito": ((88, 104, .5), (84, 84, 1))}
 
 
 @lru_cache(None)
@@ -77,6 +79,9 @@ def face(name, ring=False):
     if name == "hare" and ring:
         from climb_hare import whole as piece
         im = piece("menus")      # his ears shorter and wider apart
+    elif name == "mosquito":
+        from climb_mosquito import whole as piece
+        im = piece("tile")[0]
     elif name in heroes:
         x, y, w, h = heroes[name]["laugh" if name == "hare" else "head"]["rect"]
         im = Image.open(ART / f"hero_{name}@2x.webp").convert("RGBA").crop((x, y, x + w, y + h))
@@ -86,7 +91,7 @@ def face(name, ring=False):
         k = im.height / 380
         im = inky(im, 6 * k, 5.5 * k, 19 * k, lit=8 * k)
     im = im.crop(im.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
-    im = rim(im, 2.9 * max(im.height / 88, im.width / 86))
+    im = rim(im, 2.9 * max(im.height / (104 if name == "mosquito" else 88), im.width / 86))
     if name == "hyena":
         from climb_kit import whole
         im = whole(im)
