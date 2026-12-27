@@ -57,7 +57,7 @@ namespace Drakepg.Rules
                     o.Eaten = boar;
                     o.Stuck = on++;
                     o.Doing = RoadAct.None;
-                    o.Air = o.Shove = o.Daze = 0;
+                    o.Air = o.Shove = o.Daze = o.Itches = 0;
                     (boar.fed ??= new List<RoadUnit>()).Add(o);
                     Events.Add(new RoadEvent(RoadCue.Spiked, boar.Id, o.X, on, o.Id));
                 }

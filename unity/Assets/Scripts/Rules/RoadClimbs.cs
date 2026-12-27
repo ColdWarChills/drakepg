@@ -22,17 +22,23 @@ namespace Drakepg.Rules
     /// <summary>
     /// The climb goes on (2026-12-25, his "add the progression, the climb, make it a full game experience"): with the tenth fight won the ten can be climbed again,
     /// harder, with everything he has. The waves are the same ten with guests from the other half of the road among them, all made for the last level there is, and
-    /// in every fight the big one shrugs off two of the six masks: who goes is chosen fight by fight.
+    /// in every fight the big one shrugs off two of them: who goes is chosen fight by fight.
     /// </summary>
     public static partial class RoadClimbs
     {
-        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito;
 
         /// <summary>Who shrugs off whom in the second climb, fight by fight; in each one after it the pairs have moved on by three.</summary>
         static readonly int[][] Pairs =
         {
             new[] { Fire, Ram }, new[] { Stone, Bow }, new[] { Fire, Frost }, new[] { Bow, Ram }, new[] { Stone, Thorn },
             new[] { Bow, Frost }, new[] { Fire, Stone }, new[] { Bow, Thorn }, new[] { Ram, Frost }, new[] { Fire, Bow }
+        };
+        /// <summary>From the third climb on whoever joined later is among them too: nobody is the right one everywhere.</summary>
+        static readonly int[][] Later =
+        {
+            new[] { Hyena, Ram }, new[] { Stone, Bow }, new[] { Fire, Frost }, new[] { Mosquito, Bow }, new[] { Stone, Thorn },
+            new[] { Hare, Frost }, new[] { Hyena, Fire }, new[] { Bow, Thorn }, new[] { Ram, Hare }, new[] { Mosquito, Fire }
         };
         /// <summary>One of these comes along with every second pack of small ones.</summary>
         static readonly int[] Guests =
@@ -118,7 +124,7 @@ namespace Drakepg.Rules
                 Place = of.Place, Face = of.Face, Calm = Math.Min(of.Calm, 2), Scraps = Math.Max(of.Scraps, .25), Help = of.Help, HelpEvery = of.HelpEvery, Level = RoadGains.Levels, Waves = waves.ToArray(), Fast = of.Fast, Coat = of.Coat, Around = of.Around,
                 // It begins about where the ninth one was, and goes on past the last level.
                 Strong = (3.7 + .25 * fight) * more, Crowd = (2.4 + .1 * fight) * more,
-                Hard = RoadKits.Foes[of.Face].HeavyEvery > 0 ? of.Face : RoadKits.Mossling, Dull = Pairs[(fight + 3 * (climb - 1)) % Pairs.Length]
+                Hard = RoadKits.Foes[of.Face].HeavyEvery > 0 ? of.Face : RoadKits.Mossling, Dull = (climb < OwnFrom ? Pairs : Later)[(fight + 3 * (climb - 1)) % Pairs.Length]
             };
         }
     }

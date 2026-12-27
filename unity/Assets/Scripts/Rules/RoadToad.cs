@@ -71,7 +71,7 @@ namespace Drakepg.Rules
                     t.Has = true;
                     t.Prey.Eaten = t.Of;
                     t.Prey.Doing = RoadAct.None;
-                    t.Prey.Air = t.Prey.Shove = t.Prey.Daze = 0;
+                    t.Prey.Air = t.Prey.Shove = t.Prey.Daze = t.Prey.Itches = 0;
                     Foes.Remove(t.Prey);
                     (t.Of.fed ??= new List<RoadUnit>()).Add(t.Prey);
                     Events.Add(new RoadEvent(RoadCue.Licked, t.Of.Id, t.Prey.X, amount: t.Prey.Id));
@@ -95,7 +95,7 @@ namespace Drakepg.Rules
                     var f = Foes[i];
                     if (f.Of.Gulps <= 0 || f.Down) continue;
                     f.lick -= dt;
-                    if (f.lick > 0 || f.Big || f.Rolls > 0 || f.Air > 0 || f.Ice > 0 || f.Nailed > 0 || f.Daze > 0 || f.Hooded > 0 || f.hook != null || f.line != null) continue;
+                    if (f.lick > 0 || f.Big || f.Rolls > 0 || f.Air > 0 || f.Ice > 0 || f.Nailed > 0 || f.Daze > 0 || f.Hooded > 0 || f.Itches > 0 || f.hook != null || f.line != null) continue;
                     if (f.fed != null && f.fed.Count >= f.Of.Gulps || f.X - f.Wide - Line > (Around ? Rim - Hold : GulpFrom)) continue;
                     var prey = Licks(f);
                     if (prey == null) { f.hungry += dt; continue; }

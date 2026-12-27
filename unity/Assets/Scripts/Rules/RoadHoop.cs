@@ -37,7 +37,7 @@ namespace Drakepg.Rules
             // Whatever the blow cost it: it only falls where it comes to lie.
             if (f.Hp <= 1e-6) { f.Hp = .5; f.doomed = true; }
             Break(f);
-            f.Ice = f.Shove = f.Air = f.Nailed = f.Daze = 0;
+            f.Ice = f.Shove = f.Air = f.Nailed = f.Daze = f.Itches = 0;
             Loops_(f, by);
             f.Rolls = f.rollOf;
         }

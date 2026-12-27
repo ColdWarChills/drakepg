@@ -1128,7 +1128,7 @@ namespace Drakepg.Tests
         public void WithAnyTwoOthersEveryFightComesToAnEnd([Values(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)] int fight)
         {
             var others = RoadKits.All.Where(k => k.Kind != Hare).ToArray();
-            int n = 0;
+            int n = 0, chased = 0;
             for (int i = 0; i < others.Length; i++)
                 for (int j = i + 1; j < others.Length; j++)
                 {
@@ -1150,8 +1150,10 @@ namespace Drakepg.Tests
                     }
                     Assert.IsTrue(f.Won, $"{others[i].Kind}, {others[j].Kind} in fight {fight + 1}");
                     Assert.AreEqual(f.Fell, fell, "each falls once");
-                    Assert.Greater(f.Chased, 0);
+                    // (Whoever only ever presses single blocks never wakes him.)
+                    chased += f.Chased;
                 }
+            Assert.Greater(chased, 5);
         }
     }
 }

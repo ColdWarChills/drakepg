@@ -113,24 +113,28 @@ namespace Drakepg.Rules
     public static class RoadKits
     {
         public static readonly RoadKit Stone = new RoadKit { Kind = 6, Place = 0, Leads = 1, Hp = 620, Might = 10, Every = 1.05, Reach = 58, Wide = 50, Calls = 4, Arms = 3, ArmPrice = 70 };
-        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 4, Leads = 5, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8, Arms = 2, ArmPrice = 70 };
-        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 6, Leads = 2, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4, Arms = 2, ArmPrice = 70 };
-        public static readonly RoadKit Ram = new RoadKit { Kind = 8, Place = 1, Leads = 4, Hp = 430, Might = 12, Every = .95, Reach = 60, Wide = 48, Calls = 5, Arms = 2, ArmPrice = 70 };
-        public static readonly RoadKit Thorn = new RoadKit { Kind = 3, Place = 5, Leads = 0, Hp = 240, Might = 6, Every = .95, Reach = 380, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70 };
-        public static readonly RoadKit Frost = new RoadKit { Kind = 5, Place = 2, Leads = 3, Hp = 240, Might = 8, Every = .85, Reach = 330, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Fire = new RoadKit { Kind = 1, Place = 5, Leads = 6, Hp = 200, Might = 8, Every = 1, Reach = 260, Shoots = true, Calls = 8, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Ranger = new RoadKit { Kind = 0, Place = 7, Leads = 3, Hp = 200, Might = 7, Every = .72, Reach = 430, Shoots = true, Calls = 4, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Ram = new RoadKit { Kind = 8, Place = 1, Leads = 5, Hp = 430, Might = 12, Every = .95, Reach = 60, Wide = 48, Calls = 5, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Thorn = new RoadKit { Kind = 3, Place = 6, Leads = 0, Hp = 240, Might = 6, Every = .95, Reach = 380, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70 };
+        public static readonly RoadKit Frost = new RoadKit { Kind = 5, Place = 3, Leads = 4, Hp = 240, Might = 8, Every = .85, Reach = 330, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70 };
 
         /// <summary>The one who sows madness (2026-12-26, RoadFace.cs): he is no mask of the older climb, his number comes after theirs.</summary>
-        public static readonly RoadKit Hyena = new RoadKit { Kind = 10, Place = 3, Leads = 6, Hp = 240, Might = 8, Every = .9, Reach = 330, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70, After = 2 };
+        public static readonly RoadKit Hyena = new RoadKit { Kind = 10, Place = 4, Leads = 7, Hp = 240, Might = 8, Every = .9, Reach = 330, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70, After = 2 };
 
         /// <summary>The one who joins in (2026-12-26, the designer's "Build the chaser", RoadHare.cs): asleep on his feet, he strikes nobody by himself; another one's joined blocks
         /// wake him, and he leaps to where they struck. He never leads: without the others' blocks he is nothing.</summary>
-        public static readonly RoadKit Hare = new RoadKit { Kind = 11, Place = 7, Leads = -1, Hp = 220, Might = 9, Every = 0, Reach = 330, Shoots = true, Calls = 4, Arms = 2, ArmPrice = 70, After = 3 };
+        public static readonly RoadKit Hare = new RoadKit { Kind = 11, Place = 8, Leads = -1, Hp = 220, Might = 9, Every = 0, Reach = 330, Shoots = true, Calls = 4, Arms = 2, ArmPrice = 70, After = 3 };
+
+        /// <summary>The speedy one (2026-12-27, the designer's "one speedy hero, with life steal on hits", RoadMosquito.cs): he strikes twice as often as anybody else, only softly, and every
+        /// sting gives health. Whoever cannot hit back is what he lives on, and it is the others who see to that: so nearly everybody leads before him.</summary>
+        public static readonly RoadKit Mosquito = new RoadKit { Kind = 12, Place = 2, Leads = 2, Hp = 230, Might = 4, Every = .45, Reach = 330, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70, After = 4 };
 
         /// <summary>So many numbers there are for masks on the road (the older climb has the first ten of them, MaskClimb.Kinds): all that is kept by a mask's number is as long.</summary>
-        public const int Kinds = MaskClimb.Kinds + 2;
+        public const int Kinds = MaskClimb.Kinds + 3;
 
         /// <summary>The first team; the ones he can take in; all of them.</summary>
-        public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn, Hyena, Hare }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn, Hyena, Hare };
+        public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn, Hyena, Hare, Mosquito }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn, Hyena, Hare, Mosquito };
 
         /// <summary>The hero with this mask, or null: it walks no road yet.</summary>
         public static RoadKit Of(int kind)

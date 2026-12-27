@@ -306,6 +306,15 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void InTheThirdClimbNobodyIsTheRightOneEverywhere()
+        {
+            var dull = Enumerable.Range(3, 7).SelectMany(i => RoadClimbs.Stop(i, 2).Dull).ToList();
+            foreach (var kit in RoadKits.All) Assert.Contains(kit.Kind, dull);
+            // Before that only those who can have joined by then.
+            Assert.IsFalse(Enumerable.Range(0, 10).SelectMany(i => RoadClimbs.Stop(i, 1).Dull).Any(m => RoadKits.Of(m).After > 0));
+        }
+
+        [Test]
         public void TheClimbBeginsAgainOnlyWithTheLastFightWon()
         {
             var g = new RoadGains { Won = 9, Paper = 50, Steps = Each(7) };

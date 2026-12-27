@@ -87,7 +87,7 @@ namespace Drakepg.Rules
                 f.Belled = true;
                 f.Doing = RoadAct.None;
                 f.Walking = false;
-                f.Air = f.Shove = f.Ice = f.Daze = f.Nailed = f.Flat = f.meant = 0;
+                f.Air = f.Shove = f.Ice = f.Daze = f.Nailed = f.Flat = f.Itches = f.meant = 0;
                 f.home = double.NaN;
                 b.ins.Add(f);
             }

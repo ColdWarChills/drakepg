@@ -88,13 +88,13 @@ namespace Drakepg.Rules
             {
                 var o = up[i];
                 // What it costs him is seen at once, but he only falls where he comes to lie. (Ice counts twice, as ever.)
-                double feels = Part(o, h.Seat) * (o.Ice > 0 ? 2 : 1), hits = h.Might * TossHits;
+                double feels = Part(o, h.Seat) * Tender(o, h.Seat, size), hits = h.Might * TossHits;
                 o.doomed = hits * feels >= o.Hp - 1e-6;
                 Hurt(o, o.doomed ? Math.Max(o.Hp - .5, o.Hp * .5) / feels : hits, h.Seat, size, shown: hits * feels);
                 Foes.Remove(o);
                 o.Doing = RoadAct.None;
                 o.Walking = false;
-                o.Air = o.Shove = o.Ice = o.Daze = o.Nailed = o.Flat = o.meant = 0;
+                o.Air = o.Shove = o.Ice = o.Daze = o.Nailed = o.Flat = o.Itches = o.meant = 0;
                 o.hook = null;
                 o.home = double.NaN;
                 o.Tossed = o.TossedOf = TossIn + TossNext * i;

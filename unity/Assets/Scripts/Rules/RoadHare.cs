@@ -622,7 +622,7 @@ namespace Drakepg.Rules
         /// <summary>A blow nobody has pressed: it sets off nothing, and whoever draws back is left a little health. Its ring is for whoever waits for the right moment.</summary>
         void Spares(RoadUnit f, double power, int by, int size)
         {
-            double feels = Part(f, by) * (f.Ice > 0 ? 2 : 1);
+            double feels = Part(f, by) * Tender(f, by, size);
             bool ends = f.Big && !f.Struck && power * feels >= f.Hp - 1e-6;
             Hurt(f, ends ? Math.Max(f.Hp - .5, f.Hp * .5) / feels : power, by, size, link: 1, shown: ends ? power * feels : 0);
         }

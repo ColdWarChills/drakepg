@@ -78,7 +78,7 @@ namespace Drakepg.Rules
         bool Awaits => alone && Closing != null && !Closing.Of.Boss && (wall > 0 || Smashes == 0 && waits != null) && Heroes[wallSeat].Kind == Stone && Heroes[wallSeat].Pick == 1;
 
         /// <summary>His card is about blocks pressed one by one.</summary>
-        static bool Singles(RoadUnit h) => h.Pick == 1 && (h.Kind == Stone || h.Kind == Ram || h.Kind == Fire || h.Kind == Hyena);
+        static bool Singles(RoadUnit h) => h.Pick == 1 && (h.Kind == Stone || h.Kind == Ram || h.Kind == Fire || h.Kind == Hyena || h.Kind == Mosquito);
 
         void ClearPicks()
         {

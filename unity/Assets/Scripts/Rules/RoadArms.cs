@@ -180,7 +180,7 @@ namespace Drakepg.Rules
             foreach (var f in caught)
             {
                 bool closes = Closes(f, size);
-                double hits = h.Might * HookHits[size - 1], twice = f.Ice > 0 ? 2 : 1;
+                double hits = h.Might * HookHits[size - 1], twice = Tender(f, h.Seat, size);
                 // It drags the small ones along, it fells none of them: a heap of the fallen would be none.
                 if (f.Of.Small) hits = Math.Min(hits, (f.Hp - Math.Min(1, f.Hp * .5)) / twice);
                 // Those with next to nothing left are only pulled: there is no hit to tell of.
@@ -286,7 +286,7 @@ namespace Drakepg.Rules
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
             f.hook = null;
-            f.Shove = f.Daze = f.Ice = 0;
+            f.Shove = f.Daze = f.Ice = f.Itches = 0;
             f.line = c;
             // Off the road: nothing that lies there touches him.
             f.Air = f.AirOf = 1;

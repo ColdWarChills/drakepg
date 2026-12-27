@@ -37,7 +37,7 @@ namespace Drakepg.Rules
     /// three here by itself. What makes the masks differ is the way their skills go:
     ///  - Out to one side: Ram's run and his hook, Ranger's arrows and his bolt, Fire's ball. That is the side of the ring this block breaks, else the one
     ///    where the most of them stand.
-    ///  - All around: Stone's wall, Frost's ice, Thorn's roots, the lantern's flames, the rain of arrows, and every round block (Ram's herd: right through the
+    ///  - All around: Stone's wall, Frost's ice, Thorn's roots, the lantern's flames, the rain of arrows, the mosquito, and every round block (Ram's herd: right through the
     ///    middle, from one side to the other).
     /// The small ones swim up from anywhere and climb over the edge, the others come along the four walks. The numbers of the skills are the road's.
     /// </summary>
@@ -49,7 +49,7 @@ namespace Drakepg.Rules
         /// <summary>What the blocks of a hero with this weapon and this talent of the third level do: strike all around (true) or out to one side, forward on the
         /// road. The one place that says it: whoever has to choose who goes reads it here. (Every round block strikes all around, but Ranger's: his great arrow finds the strongest
         /// one, wherever that stands.)</summary>
-        public static bool AllAround(int kind, int arm, int pick) => kind == Stone || kind == Thorn || kind == Frost && arm == 0 || kind == Fire && arm == 1 || kind == Bow && arm == 0 && pick == 2;
+        public static bool AllAround(int kind, int arm, int pick) => kind == Stone || kind == Thorn || kind == Frost && arm == 0 || kind == Fire && arm == 1 || kind == Bow && arm == 0 && pick == 2 || kind == Mosquito;
 
         /// <summary>px from the middle: as far as the three take up (blows and skills are counted from there on), the edge of the deck.</summary>
         public const double Hold = 130, Rim = 560;

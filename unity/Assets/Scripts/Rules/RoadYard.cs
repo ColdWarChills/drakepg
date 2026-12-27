@@ -21,7 +21,11 @@ namespace Drakepg.Rules
         /// <summary>Before the hare so many, and whoever falls is always followed: one leap of his takes most of those who are seen beside the right board, and
         /// from behind it others have to run up at once, into whom his planes fly and through whom his bell runs.</summary>
         const int HareCrowd = 16;
-        int Fills => Stands != null && Stands.Kind == Hare ? HareCrowd : Crowd;
+        /// <summary>The mosquito strikes by himself here as well: some fall all the time, and a block of his that Frost has frozen them for takes all the others at once.</summary>
+        const int MosquitoCrowd = 12;
+        int Fills => Stands == null ? Crowd : Stands.Kind == Hare ? HareCrowd : Stands.Kind == Mosquito ? MosquitoCrowd : Crowd;
+        /// <summary>Whoever falls is followed at once.</summary>
+        bool Always => Stands.Kind == Hare || Stands.Kind == Mosquito || Stands.Kind == Stone && Stands.Arm == 2;
         /// <summary>px before him that are seen beside the page: nobody farther off is aimed at or struck. (Everybody in his place stands nearer.)</summary>
         const double YardSees = 560;
         /// <summary>And Ram runs no farther, his herd aside: he would be gone behind the right board. Everybody who has come stands nearer.</summary>
@@ -71,6 +75,7 @@ namespace Drakepg.Rules
             pops.Clear();
             ClearPicks();
             ClearHare();
+            ClearMosquito();
             Sheets.Clear();
             wall = Wall = 0;
             waits = null;
@@ -122,12 +127,15 @@ namespace Drakepg.Rules
             leap.X1 = leap.all[0].x;
         }
 
-        /// <summary>So many joined blocks of Ranger's go off, for the hare, whom they wake. Ranger is not to be seen: for this one moment he stands where the other one does, and
-        /// it is a press like any in a fight (Play), whom it is about and whom it wakes with it. Only his arrows come from farther off.</summary>
+        /// <summary>Whose blocks go off here before one of this hero's, because without them he is nothing: Ranger's wake the hare, Frost's hold them still for the mosquito. -1: nobody's.</summary>
+        public static int PartnerOf(int kind) => kind == Hare ? Bow : kind == Mosquito ? Frost : -1;
+
+        /// <summary>So many joined blocks of the other one's go off (PartnerOf). He is not to be seen: for this one moment he stands where the one of this page does, and it is a press
+        /// like any in a fight (Play), whom it is about and whom it wakes with it. Only Ranger's arrows come from farther off.</summary>
         public void Partner(int size)
         {
-            var h = Heroes.Find(o => o.Kind == Bow);
-            if (Stands == null || Stands == h) return;
+            var h = Stands == null ? null : Heroes.Find(o => o.Kind == PartnerOf(Stands.Kind));
+            if (h == null) return;
             if (Time >= cast + Next) cast = Time;
             h.Down = false;
             h.X = Stands.X;
@@ -172,7 +180,7 @@ namespace Drakepg.Rules
         /// nothing of his about any more.</summary>
         public bool Ready(int small)
         {
-            if (Stands?.Kind == Hare && (Stands.Ears > 0 || Bells.Count > 0 || Littles.Count > 0 || Shots.Count > 0)) return false;
+            if (Stands?.Kind == Hare && (Stands.Ears > 0 || Bells.Count > 0 || Littles.Count > 0 || Shots.Count > 0) || Flurries.Count > 0) return false;
             bool big = false;
             foreach (var f in Foes)
             {
@@ -220,8 +228,8 @@ namespace Drakepg.Rules
                 if (f.Down) continue;
                 if (f.Of.Small) small++; else big = true;
             }
-            // (The pan takes some of them away with every block: before it there are always all of them. And before the hare.)
-            if (small <= (Stands.Kind == Hare || Stands.Kind == Stone && Stands.Arm == 2 ? Fills - 1 : Left)) Calls(RoadKits.Sprout, Fills - small, false);
+            // (The pan takes some of them away with every block: before it there are always all of them. And before the hare, and the mosquito.)
+            if (small <= (Always ? Fills - 1 : Left)) Calls(RoadKits.Sprout, Fills - small, false);
             if (!big) Calls(RoadKits.Mossling, 1, false);
         }
 
@@ -229,7 +237,8 @@ namespace Drakepg.Rules
         {
             var k = RoadKits.Foes[kind];
             bool big = k.HeavyEvery > 0;
-            double strong = big ? 1.6 * RoadGains.Power(Stands != null ? Stands.Steps : 0) : 1;
+            // (Before the mosquito they grow with him: alone he fells one with a block, and all of them once somebody holds them, on every level.)
+            double strong = big ? 1.6 * RoadGains.Power(Stands != null ? Stands.Steps : 0) : Stands?.Kind == Mosquito ? RoadGains.Power(Stands.Steps) : 1;
             for (int i = 0; i < many; i++)
             {
                 double hp = Math.Round(k.Hp * strong), x = there ? Line + Keeps(big) + k.Reach + k.Wide + i * Rank : Line + YardFrom + (big ? 120 : i / 2 * 62 + random.NextDouble() * 20);

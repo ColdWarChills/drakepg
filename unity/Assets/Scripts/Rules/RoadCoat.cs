@@ -103,7 +103,7 @@ namespace Drakepg.Rules
             coat.knockBy = by;
             coat.hook = null;
             coat.Doing = RoadAct.None;
-            coat.Shove = coat.Air = coat.Ice = coat.Nailed = coat.Daze = 0;
+            coat.Shove = coat.Air = coat.Ice = coat.Nailed = coat.Daze = coat.Itches = 0;
             coat.Topples = TopplesIn;
             Events.Add(new RoadEvent(RoadCue.Topples, coat.Id, coat.X, coat.Stack, TopplesFar[coat.Stack - 2], by));
         }

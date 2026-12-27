@@ -482,7 +482,7 @@ namespace Drakepg.Rules
                 o.BrawlAt = i;
                 o.Brawling = false;
                 o.Doing = RoadAct.None;
-                o.Ice = o.Nailed = o.Daze = o.Flat = 0;
+                o.Ice = o.Nailed = o.Daze = o.Flat = o.Itches = 0;
                 o.home = double.NaN;
                 if (o.Air <= 0) o.Shove = 0;
                 // From the other end of the picture faster, or they would come too late.
@@ -498,7 +498,7 @@ namespace Drakepg.Rules
             if (w.Down || w.doomed) return;
             // (A block of his knocks one of the raccoons out of their coat as any other: RoadCoat.cs. And whose face has come off already falls at once.)
             if (w.Of.Coat > 0 || w.worn == null) { Hurt(w, hits, by, size, link); return; }
-            double feels = Part(w, by) * (w.Ice > 0 ? 2 : 1);
+            double feels = Part(w, by) * Tender(w, by, size);
             bool ends = hits * feels >= w.Hp - 1e-6;
             Hurt(w, ends ? Math.Max(w.Hp - .5, w.Hp * .5) / feels : hits, by, size, link, shown: hits * feels);
             if (ends && !w.Down) w.doomed = true;
