@@ -43,6 +43,8 @@ namespace Drakepg
             public bool Live, Burst;
             /// <summary>What a hero got back.</summary>
             public bool Back;
+            /// <summary>The word that is said over the three (Give).</summary>
+            public string Given;
             // What one press did here: which press, on which side of the three, from where to where along the road, on the giant (his number, 0 the crowd).
             public int Press, Side, Giant;
             public float Left, Right;
@@ -309,6 +311,8 @@ namespace Drakepg
         public void Give(string text, int kind)
         {
             if (Faces.width <= 0) return;
+            // (Said again while it is still there it is one word all the same.)
+            foreach (var o in all) if (o.Live && o.Given == text && o.Age < o.Life - Goes) { o.Age = 0; Again(o); return; }
             var n = Next(true);
             n.Sum = 0;
             n.Foe = 0;
@@ -318,6 +322,7 @@ namespace Drakepg
             n.Text.Says = text;
             Stand(n, text, Told, RoadHue.Of(kind), new Vector2(Faces.center.x, Heads - 74));
             if (Heads - 74 < Highest - 8 && First > float.MinValue) n.At.x = n.Now.x = First + n.Box.x * .5f;
+            n.Given = text;
             Front(n);
         }
 
@@ -388,7 +393,12 @@ namespace Drakepg
         void Grows(One n, string text)
         {
             n.Text.Says = text;
-            if (n.Live) n.Box = new Vector2(Room(text, n.Letters * n.Want), n.Letters * n.Want * .8f / zoom);
+            if (!n.Live) return;
+            float was = n.Box.x;
+            n.Box = new Vector2(Room(text, n.Letters * n.Want), n.Letters * n.Want * .8f / zoom);
+            // (Whole at the edge so far, it stays whole there.)
+            float over = n.At.x + n.Box.x * .5f - Ends;
+            if (over > 0 && over < (n.Box.x - was) * .5f + 1) n.At.x -= over;
         }
 
         /// <summary>It is said of a monster, not of the three.</summary>
@@ -399,6 +409,7 @@ namespace Drakepg
         {
             if (n.Kind == -1 || n.Kind == -2) n.Over = null;
             n.Back = false;
+            n.Given = null;
             n.Who = null;
             n.In = null;
             n.To = null;
