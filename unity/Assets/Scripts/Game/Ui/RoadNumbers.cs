@@ -523,34 +523,42 @@ namespace Drakepg
             return true;
         }
 
-        /// <summary>One that goes along with whoever is thrown can come over another: the older of the two makes way, upwards, and at the upper edge, where there is no way up,
-        /// to the side (2026-12-27: "Stopped!" and the number of the same press lay on each other over whoever came from behind the round deck).</summary>
+        /// <summary>This one makes way for that one: the word over a monster for the number of the same press, else the older for the newer.</summary>
+        bool Yields(One n, One o)
+        {
+            if (n.Kind == -3 && o.Kind >= 0) return true;
+            if (o.Kind == -3 && n.Kind >= 0) return false;
+            return o.Age < n.Age || o.Age == n.Age && all.IndexOf(o) < all.IndexOf(n);
+        }
+
+        /// <summary>One that goes along with whoever is thrown can come over another: then one of the two makes way, upwards, and at the upper edge, where there is no way up, to the
+        /// side (2026-12-27: "Stopped!" and the number of the same press lay on each other over whoever came from behind the round deck).</summary>
         (float up, float side) Crowded(One n)
         {
-            float way = 0;
+            // As high as they are drawn: none goes over the line up there.
+            float line = Highest - Rise, y = Mathf.Max(n.Now.y, line), most = y - line, way = 0, side = 0;
             for (int turn = 0; turn < 3; turn++)
             {
                 bool free = true;
                 foreach (var o in all)
                 {
-                    if (o == n || !o.Live || o.Age > n.Age || o.Age == n.Age && all.IndexOf(o) > all.IndexOf(n)) continue;
-                    float high = (o.Box.y + n.Box.y) * .5f;
-                    if (Mathf.Abs(o.Now.x - n.Now.x) >= (o.Box.x + n.Box.x) * .5f || Mathf.Abs(o.Now.y - (n.Now.y - way)) >= high - 1) continue;
-                    way = n.Now.y - o.Now.y + high;
+                    if (o == n || !o.Live || !Yields(n, o)) continue;
+                    float high = (o.Box.y + n.Box.y) * .5f, at = Mathf.Max(o.Now.y, line);
+                    if (Mathf.Abs(o.Now.x - n.Now.x) >= (o.Box.x + n.Box.x) * .5f || Mathf.Abs(at - (y - way)) >= high - 1) continue;
+                    way = y - at + high;
                     free = false;
                 }
                 if (free) break;
             }
-            float line = Highest - Rise, most = Mathf.Max(0, n.Now.y - line), side = 0;
             if (way <= most) return (way, 0);
             for (int turn = 0; turn < 3; turn++)
             {
                 bool free = true;
                 foreach (var o in all)
                 {
-                    if (o == n || !o.Live || o.Age > n.Age || o.Age == n.Age && all.IndexOf(o) > all.IndexOf(n)) continue;
+                    if (o == n || !o.Live || !Yields(n, o)) continue;
                     float room = (o.Box.x + n.Box.x) * .5f, off = n.Now.x + side - o.Now.x;
-                    if (Mathf.Abs(off) >= room || Mathf.Abs(Mathf.Max(o.Now.y, line) - (n.Now.y - most)) >= (o.Box.y + n.Box.y) * .5f - 1) continue;
+                    if (Mathf.Abs(off) >= room || Mathf.Max(o.Now.y, line) - line >= (o.Box.y + n.Box.y) * .5f - 1) continue;
                     // (Away from the other one, on the road never back over the three; no farther than the picture goes.)
                     int to = side != 0 ? Math.Sign(side) : Middle != float.MinValue && off < 0 ? -1 : 1;
                     if (o.Now.x + room + n.Box.x * .5f > Ends) to = -1;
@@ -639,7 +647,8 @@ namespace Drakepg
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
                 var (up, side) = Crowded(n);
                 n.Way = Mathf.MoveTowards(n.Way, up, 900 * dt);
-                n.Aside = Mathf.MoveTowards(n.Aside, side, 1800 * dt);
+                // (One that has just come has its place at once.)
+                n.Aside = n.Up < .12f ? side : Mathf.MoveTowards(n.Aside, side, 1800 * dt);
                 n.Now += new Vector2(n.Aside, -n.Way);
                 var p = stage.Hud(n.Now.x, n.Now.y);
                 n.Text.style.translate = new Translate(p.x, Mathf.Max(Least, p.y));
