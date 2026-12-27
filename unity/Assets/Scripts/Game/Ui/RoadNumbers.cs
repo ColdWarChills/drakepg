@@ -27,8 +27,8 @@ namespace Drakepg
             // On the road: where it began, where it is now, and how much room it takes.
             public Vector2 At, Now, Box;
             public float Age, Letters, Life;
-            /// <summary>So far it has made way for a newer one, px.</summary>
-            public float Way;
+            /// <summary>So far it has made way for a newer one, px: upwards, and at the upper edge to the side.</summary>
+            public float Way, Aside;
             /// <summary>How big it is now. Age is its life, which every further hit begins again; the pop has a clock of its own (Beat, from the size From), and so has
             /// the height (Up), or a number that counts up would shrink and drop with each hit.</summary>
             public float Pop, Beat, From, Up;
@@ -405,7 +405,7 @@ namespace Drakepg
             if (at.x + n.Box.x * .5f > Begins || Middle == float.MinValue) at.x = Mathf.Max(at.x, Begins + n.Box.x * .5f);
             // (What he does there has the first place: the older ones make way for it, Crowded.)
             n.At = n.Now = his && !Covers(at, n.Box) && !Hangs(at, n.Box) ? new Vector2(at.x, Mathf.Max(at.y, Highest)) : Free(at, n.Box, n.Foe, clear);
-            n.Way = n.Beat = n.Up = 0;
+            n.Way = n.Aside = n.Beat = n.Up = 0;
             n.Pop = n.From = .7f;
             // Step, later in this same frame, puts it there and shows it.
             n.Live = true;
@@ -497,10 +497,9 @@ namespace Drakepg
                     if (clear && (row > 0 || i > 0) && (Covers(p, box) || Hides(p, box)) || Hangs(p, box)) continue;
                     if (Alone(p, box, foe)) return p;
                 }
-            // Nowhere near it: right beside one of those that are there, at the same height, the nearest such place. (Attacked from all sides "Stopped!" and the number of the
-            // same press lay on each other at the upper edge: no row above it, and below stand the three.)
+            // Nowhere near it: right beside one of those that are there, at the same height, if that is not too far off.
             var best = at;
-            float far = 440;
+            float far = 320;
             foreach (var o in all)
                 for (int s = -1; s <= 1 && o.Live; s += 2)
                 {
@@ -524,8 +523,9 @@ namespace Drakepg
             return true;
         }
 
-        /// <summary>One that goes along with whoever is thrown can come over another: the older of the two makes way, upwards.</summary>
-        float Crowded(One n)
+        /// <summary>One that goes along with whoever is thrown can come over another: the older of the two makes way, upwards, and at the upper edge, where there is no way up,
+        /// to the side (2026-12-27: "Stopped!" and the number of the same press lay on each other over whoever came from behind the round deck).</summary>
+        (float up, float side) Crowded(One n)
         {
             float way = 0;
             for (int turn = 0; turn < 3; turn++)
@@ -541,7 +541,26 @@ namespace Drakepg
                 }
                 if (free) break;
             }
-            return way;
+            float line = Highest - Rise, most = Mathf.Max(0, n.Now.y - line), side = 0;
+            if (way <= most) return (way, 0);
+            for (int turn = 0; turn < 3; turn++)
+            {
+                bool free = true;
+                foreach (var o in all)
+                {
+                    if (o == n || !o.Live || o.Age > n.Age || o.Age == n.Age && all.IndexOf(o) > all.IndexOf(n)) continue;
+                    float room = (o.Box.x + n.Box.x) * .5f, off = n.Now.x + side - o.Now.x;
+                    if (Mathf.Abs(off) >= room || Mathf.Abs(Mathf.Max(o.Now.y, line) - (n.Now.y - most)) >= (o.Box.y + n.Box.y) * .5f - 1) continue;
+                    // (Away from the other one, on the road never back over the three; no farther than the picture goes.)
+                    int to = side != 0 ? Math.Sign(side) : Middle != float.MinValue && off < 0 ? -1 : 1;
+                    if (o.Now.x + room + n.Box.x * .5f > Ends) to = -1;
+                    else if (o.Now.x - room - n.Box.x * .5f < Begins) to = 1;
+                    side = o.Now.x + to * (room + 1) - n.Now.x;
+                    free = false;
+                }
+                if (free) break;
+            }
+            return (most, side);
         }
 
         One Make()
@@ -618,8 +637,10 @@ namespace Drakepg
                 else if (Middle != float.MinValue && Theirs(n) && Covers(n.At, n.Box))
                     n.At.x = Mathf.MoveTowards(n.At.x, n.At.x < Middle ? Faces.xMin - n.Box.x * .5f : Faces.xMax + n.Box.x * .5f, 900 * dt);
                 n.Now = new Vector2(n.At.x, n.At.y - Rise * (1 - rise * rise));
-                n.Way = Mathf.MoveTowards(n.Way, Crowded(n), 900 * dt);
-                n.Now.y -= n.Way;
+                var (up, side) = Crowded(n);
+                n.Way = Mathf.MoveTowards(n.Way, up, 900 * dt);
+                n.Aside = Mathf.MoveTowards(n.Aside, side, 1800 * dt);
+                n.Now += new Vector2(n.Aside, -n.Way);
                 var p = stage.Hud(n.Now.x, n.Now.y);
                 n.Text.style.translate = new Translate(p.x, Mathf.Max(Least, p.y));
                 n.Text.style.scale = new Scale(Vector3.one * Mathf.Max(.02f, n.Pop * n.Grow * Mathf.Clamp01((life - n.Age) / Goes)));

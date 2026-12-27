@@ -24,7 +24,7 @@ namespace Drakepg
         static readonly float[] X = { 12, 113, 231, 331, 427 }, Wide = { 101, 118, 100, 96, 95 };
         static readonly string[] Names = { "Town", "Heroes", "Shop", "Tree", "Map" }, Ids = { "road-home", "road-heroes", "road-shop", "road-tree", "road-earlier" }, Signs = { "town", "heroes", "shop", "tree", "fights" };
         /// <summary>What the monsters are called, by their kind (RoadKits.Foes).</summary>
-        public static readonly string[] Foes = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother", "Stranger", "Penguins", "Mammoth" };
+        public static readonly string[] Foes = { "Sprouts", "Mosslings", "Raccoons", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother", "Stranger", "Penguins", "Mammoth" };
         /// <summary>Who waits in a fight, and his head. (Always asked of the fight itself, RoadGains.Stop: the same number is another fight in another climb.)</summary>
         public static string Foe(RoadStop stop) => RoadCrowd.Short(stop) ?? Foes[stop.Face];
         public static string FoeArt(RoadStop stop) => "ui_foe_" + (stop.Face + 1);
