@@ -98,7 +98,7 @@ namespace Drakepg.Tests
             Assert.AreEqual(3, bit.Count);
         }
 
-        /// <summary>The giant calls them one by one, and a wave comes while some of the last one still stand there: also then no two stand in one another.</summary>
+        /// <summary>The giant calls them one by one, and a wave can be a long one: also then no two stand in one another.</summary>
         [Test]
         public void WhoeverComesLaterFindsAPlaceOfItsOwn([Values(false, true)] bool called)
         {
@@ -113,6 +113,32 @@ namespace Drakepg.Tests
                 Assert.Greater(row[i].X - row[i - 1].X, 60, "room between them, the last ones too");
                 Assert.Greater(System.Math.Abs(row[i].Lane - row[i - 1].Lane), .5, "a step further back or nearer than the one before it");
             }
+            if (called) foreach (var u in row) Assert.Greater(u.Lane, f.Boss.Lane, "none behind the giant, where nobody would see it");
+        }
+
+        /// <summary>A wave comes while the last ones of the one before it are still on their way: they run into one another, and yet no two neighbours stand in one line.</summary>
+        [Test]
+        public void AWaveThatRunsIntoTheLastOneStandsApartToo([Values(3, 4)] int fell, [Range(.8, 2.6, .3)] double after)
+        {
+            var wave = Enumerable.Repeat((RoadKits.Bandit, 3), 5).ToArray();
+            var f = Of(new RoadStop { Coat = true, Waves = new[] { wave, wave } });
+            void Step() { foreach (var h in f.Heroes) h.Cool = 9; f.Step(Tick); f.Events.Clear(); }
+            while (f.Waves == 0) Step();
+            double came = f.Time;
+            while (f.Time < came + after) Step();
+            // The first ones fall early, so the next wave comes early.
+            foreach (var u in Coats(f).OrderBy(u => u.X).Take(fell)) u.Down = true;
+            for (int i = 0; i < 60 * 12 && f.Waves < 2; i++) Step();
+            Assert.AreEqual(2, f.Waves);
+            void Apart(string when)
+            {
+                var row = Coats(f).OrderBy(u => u.X).ToList();
+                Assert.AreEqual(10 - fell, row.Count, when);
+                for (int i = 1; i < row.Count; i++) Assert.Greater(System.Math.Abs(row[i].Lane - row[i - 1].Lane), .3, when + ": a step further back or nearer than the one before it");
+            }
+            Apart("as they come");
+            for (int i = 0; i < 60 * 10; i++) Step();
+            Apart("as they stand");
         }
 
         /// <summary>Nobody strikes from where he cannot reach: the third coat stands farther back than anybody else who strikes when raccoons run loose before it.</summary>

@@ -508,7 +508,7 @@ namespace Drakepg
                 {
                     landed = true;
                     fx.Dust(Feet.x + Side * tall * .45f, Feet.y, boss ? 13 : 4);
-                    Sfx.Play("thud", boss ? .6f : .95f);
+                    if (boss) Sfx.Play("thud", .6f); else Sfx.Once("thud", .95f, .05f);
                     if (boss) GameRoot.I?.Kick(0, 14);
                 }
                 float gone = Smooth(.84f, 1, u);

@@ -36,17 +36,27 @@ namespace Drakepg.Rules
         const double CoatApart = 190, CoatRoom = 78;
         /// <summary>So many of them reach the one in front.</summary>
         const int CoatsBite = 3;
-        // Not one before the other's face: each a step further back or nearer than the one before it.
-        static readonly double[] CoatLanes = { 1.1, -.2, .7, -.6 };
+        // Not one before the other's face: each a step further back or nearer than the one before it. Whom a giant calls stand nearer than he does (0), or he would hide them.
+        static readonly double[] CoatLanes = { 1.1, -.2, .7, -.6 }, BeforeGiant = { 1.2, .1, .65 };
 
         /// <summary>The so-manieth coat of its wave: its place behind the others.</summary>
         void Queues(RoadUnit coat, int nth)
         {
             coat.X += nth * CoatApart * Hurry;
-            // It goes on from the last one there, also from one of an earlier wave or call: the giant calls them one by one.
-            RoadUnit last = null;
-            foreach (var o in Foes) if (!o.Down && !o.doomed && o.Stack > 1 && (last == null || o.X > last.X)) last = o;
-            coat.Lane = CoatLanes[last == null ? 0 : (Array.IndexOf(CoatLanes, last.Lane) + 1) % CoatLanes.Length];
+            // It goes on from whoever came last, also in an earlier wave or call: the giant calls them one by one. And never as far back as the one before it or
+            // the one behind it: a wave that comes early runs into the end of the last one.
+            RoadUnit last = null, before = null, behind = null;
+            foreach (var o in Foes)
+            {
+                if (o.Down || o.doomed || o.Stack <= 1) continue;
+                last = o;
+                if (o.X > coat.X) { if (behind == null || o.X < behind.X) behind = o; }
+                else if (before == null || o.X > before.X) before = o;
+            }
+            var lanes = Stop.Help != null ? BeforeGiant : CoatLanes;
+            int lane = last == null ? 0 : Array.IndexOf(lanes, last.Lane) + 1;
+            while (before?.Lane == lanes[lane % lanes.Length] || behind?.Lane == lanes[lane % lanes.Length]) lane++;
+            coat.Lane = lanes[lane % lanes.Length];
         }
 
         /// <summary>How far behind the front it stands with so many before it, so many of them in coats: a coat needs more room than whoever else stands there.</summary>
