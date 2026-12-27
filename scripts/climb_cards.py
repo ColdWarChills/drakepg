@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""The small illustrations for the road's cards and pages (2026-12-25): twenty-eight talents, twelve deeds of a weapon or a hero, eleven heads
-of monsters, the shop's table and the map. Drawn here as SVG round our own inked pictures (scripts/climb_cards_ink), shot by Edge.
+"""The small illustrations for the road's cards and pages (2026-12-25): twenty-eight talents, twelve deeds of a weapon or a hero, three crowds
+(who is coming, before one decides who goes; 2026-12-27), eleven heads of monsters, the shop's table and the map. Drawn here as SVG round our own inked
+pictures (scripts/climb_cards_ink), shot by Edge; the crowds are drawn by climb_foes.py itself, everybody in a pose of his own.
 
   python scripts/climb_cards.py                     all of them, six at a time
   python scripts/climb_cards.py ui_talent_ram_1 ... only these (the start of a name is enough)
+  python scripts/climb_cards.py ui_deed_crowd       the three crowds, also after climb_foes.py has drawn the Boar, the coat or the giant of leaves again
   python scripts/climb_cards.py take                fetch the monsters and the blocks again from src/assets/art, after climb_foes.py and climb_paperblocks.py
   python scripts/climb_cards.py take <folder>       or whatever lies in a folder of hero_*.png, foe_*.png, block_*.png
   python scripts/climb_cards.py take hyena          the hyena, his poster, his box and the reared Boar, after climb_hyena.py and its sheets
@@ -13,6 +15,8 @@ of monsters, the shop's table and the map. Drawn here as SVG round our own inked
 A picture is a flat field in the hero's calm colour, one pool of light with a hard edge behind who matters, a floor with a little of its place, big
 figures and one thing that happens. No rays and one cream for every arrow and sign (his "still very mobiley, maybe slightly too childish",
 2026-12-25): only the heroes and what they do are strong in colour. Light: upper right."""
+import base64
+import io
 import math
 import os
 import random
@@ -22,11 +26,13 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import climb_foes as F  # noqa: E402
 from climb_ink import near, rim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,6 +49,10 @@ Z = 4       # drawn at four times, kept at two
 GROUND = {'stone': ('#6f6b80', '#45414f', '#2c2936'), 'ram': ('#9c7142', '#5d3d28', '#38241d'), 'frost': ('#4f8fb8', '#28557a', '#1a3550'),
           'fire': ('#9c3a2a', '#5a2026', '#35151d'), 'thorn': ('#4f7a42', '#28493a', '#183028'), 'ranger': ('#3f6fb0', '#233f70', '#16284a'),
           'hyena': ('#8a4474', '#4e2648', '#2f1730'), 'hare': ('#3f9c8b', '#1d5a55', '#0f3436')}
+# a crowd's ground is no hero's colour but the place it comes out of: the wood late in the day, the last sun behind it, and the fen: its water, the
+# deck's boards in the light and out of it
+PLACE = {'wood': ('#98593a', '#2f3a2e', '#2e251f')}
+WET, BOARDS = ('#1d4d53', '#153a42', '#2b666a'), ('#a5805f', '#5f4a3e')
 SIGN = (CREAM, '#b39a6c', '#f8ecca')      # the same cream as a solid thing
 HOT = ('#cc5228', '#e9a63c', '#f8e6a8')   # a bang, from outside in
 HIT = ('#d99a3c', '#f6e9c6')              # and a blow
@@ -53,6 +63,7 @@ STEEL, STEELD, STEELL = '#a9adc0', '#6d6f88', '#e2e6f0'
 # ---------------------------------------------------------------- the pen
 class Pen:
     """SVG pieces in the order they are drawn."""
+    sun = 1     # -1 as long as something is drawn that is then turned about: so its light stays at the upper right
 
     def __init__(self, w, h, seed=1):
         self.w, self.h, self.o, self.n, self.r = w, h, [], 0, random.Random(seed)
@@ -82,12 +93,12 @@ class Pen:
         a = self.clip(d)
         self.path(d, dark)
         self.raw(f'<g clip-path="url(#{a})">')
-        up = f'translate({s} {-s})'
+        up = f'translate({s * self.sun} {-s})'
         self.path(d, light or mid, tr=up)
         if light:
             b = self.clip(d, up)
             self.raw(f'<g clip-path="url(#{b})">')
-            self.path(d, mid, tr=f'translate({-t} {t})')
+            self.path(d, mid, tr=f'translate({-t * self.sun} {t})')
             self.raw('</g>')
         self.raw('</g>')
         if sw: self.path(d, 'none', sw, line)
@@ -139,9 +150,9 @@ def band(line, wide):
 
 
 # ---------------------------------------------------------------- the ground
-def ground(p, k, cx=.5, cy=.55, floor=None, rx=.36, ry=.56):
-    """A flat field, one pool of light behind who stands at cx, cy, and the floor. Far behind stands a little of the hero's place, without a line."""
-    a, b, f = GROUND[k]
+def ground(p, k, cx=.5, cy=.55, floor=None, rx=.36, ry=.56, far=.34):
+    """A flat field, one pool of light behind who stands at cx, cy, and the floor. Far behind stands a little of the hero's place, without a line (`far`: how dark in the light)."""
+    a, b, f = {**GROUND, **PLACE}[k]
     w, h = p.w, p.h
     r = random.Random(f'{k}{cx}{cy}{w}')
     if floor is None: floor = h * .76
@@ -154,10 +165,10 @@ def ground(p, k, cx=.5, cy=.55, floor=None, rx=.36, ry=.56):
     # what stands far behind, a tone under the field, and in the light a tone under the light
     n = len(p.o)
     BEHIND[k](p, r, floor + 4, 'FAR')
-    far = ''.join(p.o[n:])
+    shapes = ''.join(p.o[n:])
     del p.o[n:]
-    p.raw(far.replace('FAR', mix(b, f, .5)))
-    p.raw(f'<g clip-path="url(#{k0})">' + far.replace('FAR', mix(a, b, .34)) + '</g>')
+    p.raw(shapes.replace('FAR', mix(b, f, .5)))
+    p.raw(f'<g clip-path="url(#{k0})">' + shapes.replace('FAR', mix(a, b, far)) + '</g>')
     d = f'M-5 {floor + 5}Q{w * .5} {floor - 7} {w + 5} {floor + 3}V{h + 5}H-5Z'
     p.path(d, f)
     k1 = p.clip(d)
@@ -261,7 +272,33 @@ def behind_hare(p, r, y, c):
         X += b + r.uniform(10, 40)
 
 
-BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger, 'hyena': behind_hyena, 'hare': behind_hare}
+def bare_tree(p, kind, x, y, h, c, flip=False):
+    """One of the wood's own bare trees (climb_wood.py), only its shape."""
+    import climb_wood as W
+    w, tree = h * 300 / 420, W.TREES[kind]
+    at = lambda q: W.rooted([(a * w, -b * h) for a, b in q], 0)
+    limbs = [W.Limb(at(q), [w * v for v in wide], [(f, side, h * long, w * thick, up) for f, side, long, thick, up in twigs]) for q, wide, twigs in tree['main']]
+    whole = sum((m.polys for m in limbs), []) + W.roots(0, 0, w, h, tree['roots']) + ([np.array(at(tree['trunk']))] if 'trunk' in tree else [])
+    p.raw(f'<g transform="translate({x:.1f} {y:.1f}) scale({-1 if flip else 1} 1)">')
+    for q in whole: p.path(poly([tuple(v) for v in q]), c)
+    p.raw('</g>')
+
+
+def behind_wood(p, r, y, c):
+    """The wood they come out of: its bare trees, and over them the last leaves."""
+    X, i = r.uniform(-6, 26), r.randint(0, 3)
+    while X < p.w + 10:
+        t = r.uniform(196, 262) * p.h / 214
+        bare_tree(p, i % 4, X, y + 2, t, c, r.random() < .5)
+        i += r.randint(1, 2)
+        X += r.uniform(48, 82)
+    for i in range(15):
+        X, t = p.w * (i + r.uniform(-.2, .2)) / 14, r.uniform(13, 26)
+        p.path(f'M{X - 17:.1f} -4C{X - 21:.1f} {t * .5:.1f} {X - 8:.1f} {t * .86:.1f} {X + r.uniform(-4, 4):.1f} {t:.1f}C{X + 11:.1f} {t * .8:.1f} {X + 20:.1f} {t * .4:.1f} {X + 17:.1f} -4Z', c)
+
+
+BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger, 'hyena': behind_hyena, 'hare': behind_hare,
+          'wood': behind_wood}
 
 
 # what lies on the floor: p, chance, where it begins, a lit tone, a dark tone
@@ -344,7 +381,17 @@ def lying_hare(p, r, floor, lit, dark):
         if i % 3 == 1: p.oval(X + s * .05, Y - s * .12, s * .32, s * .13, dark)
 
 
-LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger, 'hyena': lying_hyena, 'hare': lying_hare}
+def lying_wood(p, r, floor, lit, dark):
+    # the earth of the road, and what has fallen on it
+    pebbles(p, r, floor, lit, dark, 3)
+    tufts(p, r, floor, mix(lit, '#4d7354', .5), 6, 9)
+    for i in range(5):
+        X, Y, a, s = p.w * (i + r.uniform(.1, .9)) / 5, r.uniform(floor + 10, p.h - 5), r.uniform(-30, 30), r.uniform(4, 6)
+        p.path(f'M{-s} 0Q0 {-s * .55} {s} 0Q0 {s * .55} {-s} 0Z', '#6b3a34', 1.1, tr=f'translate({X:.1f} {Y:.1f}) rotate({a:.0f})')
+
+
+LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger, 'hyena': lying_hyena, 'hare': lying_hare,
+         'wood': lying_wood}
 
 
 def foot(p, x, y, w): p.oval(x, y, w / 2, w * .075 + 1, '#170d20', op=.62)
@@ -1561,6 +1608,451 @@ def runaway(p):
     sprout(p, 332, 54, 32, 40, 'startled', False)
 
 
+# ---------------------------------------------------------------- three crowds: who is coming, 352 x 214
+# The game's own monsters, drawn by climb_foes.py itself, but each in a pose of its own, and two Boars from another side. All is moved first and gets its lines
+# after: so these are as wide as in the game, no two in a crowd are alike, and the light comes from the upper right whichever way somebody looks.
+SLATE, BRICK, HOOF = ('2e3850', '435271', '5f7294', '8799b7'), ('6e2434', 'a8413f'), '2a2138'      # the Boar's colours there,
+LEAVES = ('1b4238', '28563f', '3f6b3a', '7c9442')                                                  # and the giant's
+CLOTH = {'mustard': F.COAT, 'ochre': ['684320', '9c6a2a', 'be8835', 'd3a24f'], 'olive': ['5f4920', '94732a', 'b69337', 'cdb054'], 'straw': ['735028', 'ad8036', 'd1a046', 'e3bd66']}
+TALL = {'long_coat': 1006, 'thornback_boar': 512, 'thornheart': 492}       # how high the game's picture of each is, in px of its drawing
+
+
+class Posed:
+    """A monster's table (climb_foes.py, Sheet) for one in a pose of its own. `pose`: a part turned about its joint, degrees, and how far it is moved; `bend`: what is
+    done to all of it; `right`: he looks to the right."""
+
+    def __init__(self, t, joints, right=False): self.t, self.joints, self.right, self.pose, self.bend = t, joints, right, {}, None
+
+    part = property(lambda self: self.t.part, lambda self, v: setattr(self.t, 'part', v))
+
+    def there(self, q):
+        if isinstance(q, list): return [self.there(v) for v in q]
+        q = np.asarray(q, float)[:, :2]
+        if self.part in self.pose:
+            a, dx, dy = self.pose[self.part]
+            at = np.array(self.joints[self.part][1], float)
+            q = F.turned(q, a, at=at, to=at + (dx, dy))
+        if self.bend: q = self.bend(q)
+        return q * (-1, 1) if self.right else q
+
+    def lay(self, shape, colour, **kw): self.t.lay(self.there(shape), colour, **kw)
+
+    def cover(self, shape): return self.t.cover(self.there(shape))
+
+
+class Instead:
+    """A table on which some parts are drawn anew: `new` says what draws a part, or None, where the game would have laid its own."""
+
+    def __init__(self, t, new): self.t, self.new, self.done = t, new, set()
+
+    part = property(lambda self: self.t.part, lambda self, v: setattr(self.t, 'part', v))
+
+    def lay(self, shape, colour, **kw):
+        n = self.part
+        if n not in self.new: self.t.lay(shape, colour, **kw)
+        elif self.new[n] and n not in self.done:
+            self.done.add(n)
+            self.new[n](self.t)
+
+    def cover(self, shape): return self.t.cover(shape)
+
+
+def stand(p, who, draw, at, x, y, k, field=(-280, -160, 960, 640), right=False):
+    """One of them on the card: `draw` lays it on its table, whose point `at` then stands at x, y; `k`: units of the card to one px of the drawing. Without a shadow."""
+    f, scale = F.FOES[who], (F.HIGH - 2 * F.PAD) / TALL[who]
+    x0, y0, x1, y1 = (-field[2], field[1], -field[0], field[3]) if right else field
+
+    def table(scale, part=None):
+        t = F.Sheet((x0, y0, x1, y1), f['tall'], scale, only=part)
+        draw(Posed(t, f['joints'], right))
+        return t
+    q = None
+    for part in table(.1).parts:
+        t = table(scale, part)
+        if q is None: q = np.zeros((*t.a.shape, 4), np.float32)
+        v, u = np.where(t.a > .004)
+        s = np.s_[max(0, v.min() - 40):v.max() + 40, max(0, u.min() - 40):u.max() + 40]
+        c, a = F.inkd(t.c[s], t.a[s], who, t.dark[s])
+        v, on = np.dstack([c * a[..., None], a]), q[s]
+        if part != 'body':      # the short hard shade it throws on what lies under it, as in the game
+            on[..., :3] *= 1 - (np.roll(v[..., 3], (round(.0095 * F.HIGH), -round(.0076 * F.HIGH)), (0, 1)) * (1 - v[..., 3]) * .34)[..., None] * np.array([.835, .898, .71])
+        on[:] = v + on * (1 - v[..., 3:])
+    z = k * Z / scale
+    im = Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8), 'RGBa').resize((round(q.shape[1] * z), round(q.shape[0] * z)), Image.LANCZOS).convert('RGBA')
+    b, e = im.getbbox(), int(2.7 * Z + 8)
+    X, Y = (x1 - at[0] * (-1 if right else 1)) * k - (b[0] - e) / Z, (at[1] - y0) * k - (b[1] - e) / Z
+    im, f = rim(im, 2.7 * Z), io.BytesIO()
+    im.save(f, 'PNG')
+    p.raw(f'<image href="data:image/png;base64,{base64.b64encode(f.getvalue()).decode()}" x="{x - X:.2f}" y="{y - Y:.2f}" width="{im.width / Z}" height="{im.height / Z}"/>')
+
+
+def eyes(kind):
+    """Another look for one of the raccoons: his eyes shut, or wide open."""
+    one = F.eye
+    def shut(t, x, y, r, *a, **kw): t.lay(F.band([(x - r * .95, y - 2), (x, y + r * .42), (x + r * .95, y - 2)], [5, 9, 5]), F.DARK, shade=0)
+    def wide(t, x, y, r, look=(0, 0), **kw): one(t, x, y, r * 1.16, (look[0] * .4, 0), pupil=.30)
+    return {'shut': shut, 'wide': wide}[kind]
+
+
+def stranger(t, near, far, lean, legs, tail, cloth='mustard', low='strain', middle='sour', top='smug', hat=(0, 0, 0), lifted=None, flare=50, bends=(0, 0)):
+    """Three raccoons in one coat (climb_foes.py, long_coat), on their way. `near`, `far`: the sleeves, from the shoulder to the cuff (`bends`: the gloves in them);
+    `lean`: how far they lean forward, by height; `legs`: hip, knee, heel and how the shoe is tilted, the far one first; `low`, `middle`, `top`: their faces, and after a
+    blank their eyes; `hat`: how it sits askew, or `lifted`: where the far hand holds it; `flare`: how far the coat flies out behind them."""
+    own = {n: getattr(F, n) for n in ('sleeve', 'bandit_tail', 'bandit_head', 'hat')}
+    tower, faces, last = F.leaning(lean), {'strain': low, 'sour': middle, 'smug': top}, []
+
+    def bend(q):
+        q = tower(q)
+        u, w = np.clip((q[:, 1] - 650) / 290, 0, 1.1), np.clip((390 - q[:, 0]) / 300, 0, 1.05)
+        return q - np.stack([flare * u ** 1.5 * w, .34 * flare * u ** 2 * w], 1)
+
+    def sleeves(t, *_):
+        if lifted: own['hat'](F.put(t, lifted[2], (0, 0), lifted[:2], .92))
+        own['sleeve'](t, far, [92, 88, 82, 88], 1, 36, 1.2, bends[1])
+        last.append(lambda: own['sleeve'](t, near, [102, 98, 88, 96], 2, 40, 1.2, bends[0], True))      # his near arm lies before all of it
+        return lambda: None
+
+    def leg(t, x, y, c):
+        hip, knee, heel, a = legs[c]
+        t.t.lay(F.band([hip, knee, heel], [92, 74, 46]), F.KIN[c], shade=.4)
+        t.t.lay(F.turned(F.blob([(-30, -14), (-6, -26), (30, -14), (54, 4), (56, 20, 1), (-32, 20, 1)]), a, to=heel), '5b4166', shade=.36, drop=2.4)
+
+    def head(t, mood):
+        mood, look = (*faces[mood].split(), None)[:2]
+        with patch.object(F, 'eye', eyes(look) if look else F.eye): own['bandit_head'](t, mood)
+
+    def topper(t):
+        if not lifted: own['hat'](F.put(t, hat[0], (0, 0), hat[1:]))
+    with patch.multiple(F, THREE=bend, COAT=CLOTH[cloth], coat_sleeves=sleeves, coat_foot=leg, bandit_head=head, hat=topper,
+                        bandit_tail=lambda t, kin: own['bandit_tail'](F.put(t, tail, (178, 374), (178, 374)), kin)):
+        F.long_coat(t)
+        t.part = 'near sleeve'
+        last[0]()
+
+
+WALK = ((334, 900), (392, 962), (424, 1012), -16), ((286, 900), (238, 962), (176, 1000), 34)       # the far leg ahead, the near one behind
+STEP = ((290, 900), (244, 958), (184, 990), 34), ((330, 900), (394, 966), (430, 1022), -14)        # and the other way round
+RUN = ((338, 896), (424, 926), (478, 992), -24), ((286, 900), (226, 950), (126, 944), 62)          # the same, off the ground
+RUSH = ((286, 896), (232, 940), (130, 962), 50), ((336, 900), (418, 938), (466, 1008), -20)
+UP = (-200, 170), (270, 108), (540, 14), (830, 6), (1100, 0)
+FAST = (-200, 250), (270, 168), (540, 46), (830, 12), (1100, 0)
+COATS = {
+    # both arms out before him, stuffed as they are
+    'gropes': dict(near=[(212, 366), (300, 430), (410, 440), (500, 398)], far=[(428, 356), (500, 396), (566, 372), (612, 316)], bends=(16, 22), lean=UP, legs=STEP, tail=-10,
+                   hat=(16, 14, 16), low='sour', middle='strain'),
+    # good evening: his hat in one hand, the other one at his side
+    'greets': dict(near=[(212, 366), (86, 424), (44, 520), (112, 594)], far=[(428, 356), (540, 330), (590, 220), (560, 110)], lifted=(520, 20, 24), lean=UP, legs=WALK, tail=16, cloth='straw', top='sour'),
+    # he holds on to his hat, one hand in his pocket, and one of them is asleep
+    'holds': dict(near=[(212, 366), (96, 330), (70, 210), (150, 130)], far=[(428, 356), (494, 430), (480, 540), (390, 610)], lean=((-200, 120), (270, 90), (540, 44), (830, -10), (1100, 0)), legs=WALK,
+                  tail=24, cloth='olive', hat=(-16, -10, 6), middle='sour shut'),
+    # wait for me
+    'waves': dict(near=[(212, 366), (130, 460), (96, 580), (120, 690)], far=[(428, 356), (520, 284), (534, 184), (506, 84)], lean=((-200, 40), (270, 30), (540, -30), (830, 10), (1100, 0)), legs=STEP,
+                  tail=-6, cloth='ochre', hat=(6, 0, 4)),
+    # at a run now: at them with both hands
+    'charges': dict(near=[(212, 366), (320, 410), (430, 416), (524, 376)], far=[(428, 356), (510, 352), (572, 320), (624, 272)], lean=FAST, legs=RUN, tail=-30, flare=120, hat=(20, 14, 14),
+                    middle='strain wide'),
+    # that way, says he too
+    'leads': dict(near=[(212, 366), (104, 330), (52, 220), (84, 110)], far=[(428, 356), (524, 372), (604, 358), (678, 318)], lean=FAST, legs=RUN, tail=-36, flare=130, cloth='straw', hat=(8, 4, 8),
+                  middle='strain wide'),
+    # his hat first
+    'hurries': dict(near=[(212, 366), (86, 330), (70, 210), (160, 128)], far=[(428, 356), (480, 430), (450, 530), (360, 590)], lean=((-200, 210), (270, 150), (540, 60), (830, 0), (1100, 0)), legs=RUSH,
+                    tail=-24, flare=110, cloth='ochre', hat=(-12, -8, 8), low='sour wide'),
+}
+
+
+def coat(p, how, x, y, high, up=0):
+    foot(p, x, y, .63 * high)
+    stand(p, 'long_coat', lambda t: stranger(t, **COATS[how]), (305, 1016), x, y - up, high / 1000, (-260, -300, 1030, 1100))
+
+
+def coats(p):
+    """Raccoons in coats, one behind the other out of the wood, the last sun behind them: each of them a gentleman, as they see it."""
+    ground(p, 'wood', .60, .42, rx=.38, ry=.62, far=.2)
+    coat(p, 'waves', 308, 179, 90)
+    coat(p, 'holds', 254, 189, 112)
+    coat(p, 'greets', 183, 198, 129)
+    coat(p, 'gropes', 104, 207, 152)
+
+
+def calls(t):
+    """The giant of leaves sends them: one arm out over their heads, a finger that says where to, his mouth wide open. All but his arms and his jaw is the game's own."""
+    dark, green, light, pale = LEAVES
+
+    def far(t):
+        rnd = np.random.default_rng(9)
+        F.claw(t, 312, 158, 20, 58, 28)
+        F.claw(t, 366, 142, 24, 50, 26)
+        t.lay([F.strip([(256, 214), (330, 196), (400, 172), (462, 148)], [92, 84, 74, 62]), F.oval(258, 214, 46, 46), F.oval(320, 242, 26, 24)] + F.fringe([(330, 226), (440, 184)], 3, 46, 34, 150), green, shade=.44, drop=4)
+        t.lay(F.leafy(30, 46, 456, 150, 8, 32, 26, rnd, core=1), light, shade=.40, drop=2.6)
+        # the paw: one finger out, the others and the thumb folded under it
+        h = F.put(t, -12, (0, 0), (476, 142))
+        F.claw(h, 122, -20, 90, 34, 19, 'e6cda2')
+        h.lay(F.blob([(40, -36), (84, -36), (116, -32), (128, -20), (116, -7), (84, -4), (40, -2)]), pale, shade=.4, drop=2.4)
+        h.lay(F.blob([(-14, -34), (24, -42), (58, -36), (72, -10), (66, 24), (34, 38), (-14, 32)]), pale, shade=.42, drop=3)
+        for x, y, r, c in ((46, 38, 15, '6c843a'), (63, 24, 15, '5c7131'), (70, 5, 16, '6c843a')): h.lay(F.oval(x, y, r * 1.12, r * .92), c, shade=.5, drop=2.4)
+        h.lay(F.blob([(2, 14), (24, 4), (48, 8), (58, 18), (46, 28), (12, 32)]), pale, shade=.5, drop=2.8)
+
+    def near(t):
+        rnd = np.random.default_rng(5)
+        F.claw(t, 62, 206, -58, 52, 28)
+        t.lay([F.strip([(104, 214), (44, 276), (50, 356)], [84, 80, 66]), F.oval(104, 214, 42, 42)] + F.fringe([(22, 262), (18, 340)], 2, 46, 32, 218), green, shade=.44, drop=4.2)
+        t.lay(F.leafy(66, 54, 102, 214, 9, 50, 40, rnd, core=.84, jit=4), light, shade=.42, drop=3.4)
+        t.lay(F.leafy(48, 27, 54, 362, 8, 33, 26, rnd, core=1, bare=56), light, shade=.40, drop=2.8)
+        F.fist(t, 57, 388, 90, 62, pale, pale)
+    t.pose = {'near leg': (0, -14, 9), 'far leg': (0, 8, -3)}
+    F.thornheart(Instead(t, {'far arm': far, 'near arm': near}))
+    # his own face once more, the jaw let down
+    x = 236
+    t.lay([F.blob([(x - 54, 110), (x - 38, 84), (x, 76), (x + 38, 84), (x + 54, 110), (x + 56, 160), (x + 46, 206), (x, 226), (x - 46, 206), (x - 56, 160)])] +
+          [F.turned(F.leaf(l, 22, .04)[0], 180 + a, to=(x + dx, 200)) for dx, l, a in ((-40, 44, 18), (-21, 58, 8), (0, 66, 0), (21, 58, -8), (40, 44, -18))], pale, shade=.40, drop=3)
+    x += 3
+    t.lay(F.blob([(x - 32, 150), (x, 141), (x + 32, 150), (x + 41, 178), (x + 30, 206), (x, 214), (x - 30, 206), (x - 41, 178)]), F.DARK, shade=0)
+    t.lay(F.blob([(x - 24, 202), (x - 14, 190), (x, 194), (x + 14, 190), (x + 24, 202), (x, 211)]), '8a2c35', shade=0)
+    for dx, y, a, l, w in ((-25, 151, 180, 20, 13), (25, 151, 180, 20, 13), (-9, 147, 180, 12, 10), (9, 147, 180, 12, 10), (-24, 207, -6, 18, 12), (24, 207, 6, 18, 12)): F.claw(t, x + dx, y, a, l, w, F.CREAM)
+    for dx, look in ((-23, .30), (23, .10)): F.eye(t, x + dx, 120, 17.5, (look, .12))
+    t.lay(np.array([(x - 56, 88), (x - 28, 96), (x, 117), (x + 28, 96), (x + 56, 88), (x + 51, 107), (x + 26, 114), (x + 1, 133), (x - 26, 114), (x - 51, 107)]), dark, shade=.44)
+
+
+def giant(p):
+    """The giant calls, and his raccoons run where he points, small beside him."""
+    ground(p, 'wood', .69, .42, rx=.37, ry=.66, far=.2)
+    foot(p, 265, 203, 150)
+    stand(p, 'thornheart', calls, (186, 492), 261, 203, .394, (-90, -60, 720, 540))
+    dust = ('#b99c78', '#7d634c')
+    coat(p, 'hurries', 189, 196, 78, 3)
+    puff(p, 206, 197, 8, dust)
+    coat(p, 'leads', 139, 201, 87, 3)
+    puff(p, 159, 202, 9, dust)
+    coat(p, 'charges', 77, 207, 95, 3)
+    puff(p, 114, 209, 7, dust)
+    puff(p, 101, 208, 11, dust)
+
+
+def boar_leg(t, x, y, c, w=1.0, top=150):
+    t.lay(F.blob([(x - 46 * w, y - top + 44), (x - 24 * w, y - top + 6), (x + 24 * w, y - top + 6), (x + 46 * w, y - top + 44), (x + 34 * w, y - 66), (x + 24, y - 24, 1), (x - 24, y - 24, 1), (x - 34 * w, y - 66)]), SLATE[c])
+    t.lay(np.array([(x - 27, y - 30), (x + 27, y - 30), (x + 35, y), (x + 5, y), (x, y - 16), (x - 5, y), (x - 35, y)]), HOOF, shade=.36, drop=2)
+
+
+def rage(t):
+    """Over the Boar's own head: his brow down, his mouth open."""
+    t.part = 'head'
+    t.lay(F.blob([(598, 346, 1), (640, 350), (690, 350), (724, 352, 1), (716, 392), (680, 412), (636, 404)]), F.DARK, shade=0)
+    t.lay(F.blob([(640, 396), (664, 384), (692, 388), (700, 400), (668, 412)]), '8a2c35', shade=0)
+    for x, l in ((662, 17), (684, 14)): F.claw(t, x, 351, 180, l, 13, F.CREAM)
+    t.lay(F.blob([(590, 366), (616, 392), (652, 404), (690, 402), (716, 386, 1), (712, 412), (676, 432), (630, 426), (592, 398)]), SLATE[3], shade=.4)
+    F.horn(t, [(646, 402), (690, 372), (706, 322), (686, 254)], [44, 38, 26, 3], bands=0)
+    t.lay(F.blob([(584, 184, 1), (600, 166), (634, 184), (664, 210), (678, 240, 1), (654, 236), (622, 222), (592, 210)]), SLATE[0], shade=.44)
+
+
+def boar_runs(t):
+    """At a full run, all four off the boards."""
+    t.pose = {'near fore leg': (-30, 34, 22), 'far fore leg': (-52, 66, 26), 'near hind leg': (44, -6, -14), 'far hind leg': (62, -20, -8), 'head': (3, 10, -14), 'tail': (30, 0, 0)}
+    t.bend = lambda q: F.turned(q, -8, at=(340, 300))
+    F.boar(t)
+    rage(t)
+
+
+def boar_lowers(t):
+    """His head down, one hoof scrapes."""
+    t.pose = {'near fore leg': (-24, 8, -14), 'far fore leg': (14, 0, 0), 'near hind leg': (10, 0, 0), 'far hind leg': (-10, 0, 0), 'head': (13, 0, 14), 'tail': (-18, 0, 0)}
+    F.boar(t)
+    rage(t)
+
+
+def boar_away(t):
+    """Three quarters from behind: his rump is near, his own head beyond his shoulders, and one still sees snout, tusk and eye. (He stands on 474.)"""
+    t.part = 'far fore leg'
+    boar_leg(t, 352, 306, 0, .9, 150)
+    t.part = 'head'
+    head = Instead(F.Put(t, lambda q: F.turned((q - (560, 230)) * (.86, .96), -17, to=(458, 126))), dict.fromkeys(['body', *F.FOES['thornback_boar']['joints']]))
+    del head.new['head']
+    F.boar(head)
+    rage(head)
+    t.part = 'far hind leg'
+    boar_leg(t, 112, 444, 0, 1.3, 206)
+    t.part = 'body'
+    # his far side, the ridge with its thorns, then the side one sees
+    t.lay(F.blob([(66, 330), (66, 244), (96, 170), (160, 112), (256, 74), (356, 46), (440, 52), (494, 104), (506, 178), (478, 250), (410, 312), (330, 366), (240, 410), (150, 412), (90, 384)]), '384662')
+    ridge = [(156, 268), (148, 204), (184, 146), (270, 104), (366, 70), (452, 66)]
+    q = F.along(ridge)[0]
+    d = np.gradient(q, axis=0)
+    for n, l, c, off in ((8, 118, 0, 0), (7, 96, 1, .06)):
+        thorns = []
+        for u in ((i + .5) / n * .95 + off for i in range(n)):
+            j, k = int(min(u, 1) * (len(q) - 1)), .66 + .42 * min(1, u * 1.15)
+            thorns.append(F.turned(F.curve([(-32 * k, 26, 1), (-24 * k, -l * k * .38), (-14 * k, -l * k, 1), (14 * k, -l * k * .36), (32 * k, 26, 1)], 6), math.degrees(math.atan2(d[j][1], d[j][0])) * .42 - 12, to=q[j]))
+        t.lay(thorns, BRICK[c], drop=3)
+    t.lay(F.blob(ridge + [(494, 104), (506, 178), (478, 250), (410, 312), (330, 366), (250, 410), (190, 404), (160, 350)]), SLATE[1])
+    t.lay(F.blob([(300, 384), (330, 340)] + F.tufts([(340, 336), (410, 290), (476, 214)], 4, 16, .2) + [(506, 178), (478, 250), (410, 312), (330, 366)]), SLATE[0], shade=0)
+    t.lay(F.blob([(452, 66), (494, 104), (506, 178), (478, 250)] + F.tufts([(410, 306), (360, 274), (330, 208), (342, 142), (380, 78)], 6, 34, .30)), SLATE[2], drop=4)
+    t.part = 'near fore leg'
+    boar_leg(t, 456, 356, 2, 1.0, 180)
+    t.part = 'near hind leg'
+    boar_leg(t, 250, 474, 1, 1.46, 236)
+    t.part = 'tail'
+    t.lay(F.band([(160, 262), (128, 236), (98, 256), (104, 300)], [24, 15, 12, 9]), SLATE[1])
+    t.lay([F.turned(F.leaf(60, 27, .1)[0], a, to=(104, 294)) for a in (160, 184, 206)], BRICK[1], shade=.40, drop=2.4)
+
+
+def boar_comes(t):
+    """Straight at us, his head low, one hoof in the air. (0 is his middle, he stands on 470.)"""
+    t.joints = {'near fore leg': ('', (112, 300)), 'far fore leg': ('', (-112, 300)), 'head': ('', (0, 230))}
+    t.pose = {'near fore leg': (-16, 6, -40), 'far fore leg': (8, -8, 4), 'head': (5, 6, 30)}
+    t.part = 'body'
+    boar_leg(t, -66, 420, 0, 1.0, 170)
+    boar_leg(t, 84, 432, 0, 1.0, 170)
+    for n, l, c, y0, wide in ((7, 138, 0, 92, 62), (6, 110, 1, 108, 52)):       # the thorns, seen along his back
+        thorn = lambda l: F.curve([(-33, 26, 1), (-24, -l * .38), (-4, -l, 1), (20, -l * .36), (33, 26, 1)], 6)
+        t.lay([F.turned(thorn(l * (1 - .28 * abs(u))), u * wide, to=(u * 132, y0 + 70 * u * u)) for u in ((i + .5) / n * 2 - 1 for i in range(n))], BRICK[c], drop=3)
+    t.lay(F.blob([(-168, 320), (-172, 226), (-134, 140), (-66, 92), (0, 80), (66, 92), (134, 140), (172, 226), (168, 320), (112, 388), (0, 402), (-112, 388)]), SLATE[1])
+    for part, s in (('far fore leg', -1), ('near fore leg', 1)):
+        t.part = part
+        boar_leg(t, s * 112, 470, 2, 1.18, 206)
+    t.part = 'head'
+    for s, a in ((-1, 6), (1, -2)):
+        for d, c in (([(56, 168), (72, 112), (120, 76), (176, 42, 1), (168, 108), (128, 166)], SLATE[2]), ([(84, 158), (92, 118), (124, 92), (158, 66, 1), (150, 110), (120, 156)], BRICK[0])):
+            t.lay(F.blob([(*F.turned(np.array([v[:2]], float) * (s, 1), a)[0], *v[2:]) for v in d]), c, shade=.44 if c == SLATE[2] else 0, drop=3.4)
+    cheek = [(98, 128), (138, 190), (142, 264), (112, 330), (74, 378)]
+    t.lay(F.blob([(-60, 112), (0, 104), (60, 112)] + F.tufts(cheek, 5, 34, .30) + [(40, 398), (0, 404), (-40, 398)] + F.tufts([(-x, y) for x, y in cheek[::-1]], 5, 34, .30)), SLATE[3], shade=.46, drop=4.4)
+    t.lay(F.blob([(-34, 112), (0, 106), (34, 112), (24, 170), (16, 236), (-16, 236), (-24, 170)]), SLATE[2], shade=0)
+    for s in (-1, 1):
+        F.eye(t, s * 58, 214, 28, (-s * .22, .20), pupil=.46)
+        t.lay(F.blob([(s * 112, 158, 1), (s * 84, 156), (s * 46, 182), (s * 14, 222, 1), (s * 30, 230), (s * 62, 212), (s * 100, 192)]), SLATE[0], shade=.44)
+    # the open mouth under the snout, a chin below it
+    t.lay(F.blob([(-74, 366), (-36, 376), (0, 372), (36, 376), (74, 366), (60, 410), (0, 430), (-60, 410)]), SLATE[3], shade=.4)
+    t.lay(F.blob([(-54, 346), (0, 352), (54, 346), (46, 388), (0, 404), (-46, 388)]), F.DARK, shade=0)
+    t.lay(F.blob([(-26, 390), (0, 376), (26, 390), (0, 401)]), '8a2c35', shade=0)
+    t.lay(F.blob([(-48, 262), (0, 244), (48, 262), (66, 312), (50, 350), (0, 360), (-50, 350), (-66, 312)]), SLATE[2], shade=.40, drop=3)
+    t.lay(F.oval(0, 306, 52, 38), '9c4450', shade=.44, drop=3)
+    for s in (-1, 1): t.lay(F.turned(F.oval(0, 0, 9, 13), s * 10, to=(s * 18, 306)), '5a2234', shade=0)
+    for s in (-1, 1): F.horn(t, [(s * 50, 398), (s * 92, 364), (s * 108, 308), (s * 86, 236)], [44, 38, 26, 3], bands=0)
+
+
+def deck(p, cx, cy, rx, light, flat=.585, seed=4):
+    """The round deck in the fen, seen from higher up (climb_ring.py): wedges of boards with beams between them, a round middle, four walks that lead to it and
+    water all round. The pool of light with its hard edge lies on the boards here (`light`: how much of the deck it takes)."""
+    r, ry = random.Random(seed), rx * flat
+    on = lambda q, a, lift=0: (cx + rx * q * math.cos(a), cy + ry * q * math.sin(a) + lift)
+    arc = lambda q, a, b, n=60, lift=0: [on(q, a + (b - a) * i / n, lift) for i in range(n + 1)]
+
+    def cut(w, h, y, n):
+        """A ring cut by hand, not turned."""
+        q = [(cx + w * q * math.cos(2 * math.pi * i / n), y + h * q * math.sin(2 * math.pi * i / n)) for i, q in enumerate(r.uniform(.955, 1.045) for _ in range(n))]
+        return poly(curve(q[-2:] + q + q[:2], 8)[16:8 * n + 16])
+    (lit, dark), (water, deep, sheen), pi = BOARDS, WET, math.pi
+    joint, post, edge = mix(dark, INK, .5), mix(dark, INK, .35), mix(dark, INK, .62)
+    p.raw(f'<rect width="{p.w}" height="{p.h}" fill="{deep}"/>')
+    p.path(cut(rx * 1.26, ry * 1.42, cy + 10, 13), water)
+    for q, lift in ((1.10, 13), (1.20, 15), (1.33, 17)):        # rings on the water, broken here and there
+        a = r.uniform(0, 1)
+        while a < 2 * pi:
+            b = a + r.uniform(.25, .7)
+            p.path(poly(arc(q, a, b, 10, lift), False), 'none', 1.6, sheen)
+            a = b + r.uniform(.2, .6)
+
+    def stands(x, y): p.solid(f'M{x - 3:.1f} {y:.1f}h6V{y + 17:.1f}h-6Z', post, edge, None, 1.6, 1.6)
+
+    def walk(y0, y1, w0, w1):
+        """One towards us, or away: it lies on what is there already."""
+        p.path(poly([(cx - w0, y0), (cx + w0, y0), (cx + w1, y1), (cx - w1, y1)]), dark, 2.4)
+        y = y0 + 6
+        while y < y1:
+            w = w0 + (w1 - w0) * (y - y0) / (y1 - y0)
+            p.path(f'M{cx - w:.1f} {y:.1f}H{cx + w:.1f}', 'none', 1.3, joint)
+            y += w * .36
+    up, long = cy - .115 * rx, .215 * rx
+    for x0, x1 in ((-6, cx - rx * .9), (cx + rx * .9, p.w + 6)):
+        for i in range(3): stands(x0 + (x1 - x0) * (i + .5) / 3, up + long)
+        p.path(f'M{x0} {up + long}H{x1}v6H{x0}Z', edge, 2.4)
+        p.path(f'M{x0} {up}H{x1}v{long}H{x0}Z', dark, 2.4)
+        for i in range(4):
+            y = up + long * i / 4
+            if i: p.path(f'M{x0} {y:.1f}H{x1}', 'none', 1.3, joint)
+            p.path(f'M{r.uniform(x0 + 6, x1 - 6):.1f} {y:.1f}v{long / 4:.1f}', 'none', 1.3, joint)
+    walk(-5, cy - ry * .97, .115 * rx, .125 * rx)
+    p.path(poly(arc(1, 0, pi, lift=20) + arc(1, pi, 0, lift=4)), mix(deep, INK, .45))       # its shadow on the water, its posts, its edge
+    for i in range(9): stands(*on(.985, pi * (i + .5) / 9))
+    p.path(poly(arc(1, 0, pi, lift=8) + arc(1, pi, 0)), edge, 2.4)
+
+    def planks(tone, c):
+        """All that lies on top; drawn twice, as it is in the shade and as it is in the light."""
+        r, n, rows = random.Random(seed + 1), 9, (.36, .475, .59, .705, .82, .925)
+        p.path(poly(arc(1, 0, 2 * pi)), tone)
+        beams = [(i + r.uniform(.2, .5)) / n * 2 * pi for i in range(n)]
+        for a, b in zip(beams, beams[1:] + [beams[0] + 2 * pi]):
+            half = (b - a) / 2
+            bent = lambda q: [on(q * (.4 + .6 * math.cos(half) / math.cos(half * v)), a + half * (1 + v)) for v in (j / 4 - 1 for j in range(9))]        # a board is straighter than its ring
+            for j, (q0, q1) in enumerate(zip(rows, rows[1:])):
+                if r.random() < .34: p.path(poly(bent(q0) + bent(q1)[::-1]), mix(tone, r.choice((INK, CREAM)), .07))
+                if j: p.path(poly(bent(q0), False), 'none', 1.3, c)
+                if j > 1 and r.random() < .5:
+                    g = a + 2 * half * r.uniform(.3, .7)
+                    p.path(poly([on(q0 * .985, g), on(q1 * .985, g)], False), 'none', 1.3, c)
+        for a in beams:
+            (x0, y0), (x1, y1), dx, dy = on(.34, a), on(.93, a), -math.sin(a) * 2.6, math.cos(a) * 2.6 * flat
+            p.path(poly([(x0 + dx, y0 + dy), (x1 + dx, y1 + dy), (x1 - dx, y1 - dy), (x0 - dx, y0 - dy)]), mix(tone, INK, .13), 1.2, c)
+        for q in (.925, .36, .30): p.path(poly(arc(q, 0, 2 * pi)), tone if q == .36 else 'none', 1.4, c)
+        for i in range(8):
+            a = (i + r.uniform(.2, .8)) / 4 * pi
+            p.path(poly([on(.925, a), on(1, a)], False), 'none', 1.3, c)
+        p.raw(f'<g clip-path="url(#{p.clip(poly(arc(.30, 0, 2 * pi)))})">')
+        for i in range(-3, 4): p.path(poly([(cx + x * rx, cy + y * ry) for x, y in (turn(-.4, i * .088, -17), turn(.4, i * .088, -17))], False), 'none', 1.2, c)
+        p.raw('</g>')
+    planks(dark, joint)
+    p.raw(f'<g clip-path="url(#{p.clip(cut(rx * light, ry * light * 1.04, cy, 11))})">')
+    planks(lit, mix(lit, INK, .42))
+    p.raw('</g>')
+    p.path(poly(arc(1, 0, 2 * pi)), 'none', 2.6)
+    walk(cy + ry * .985, p.h + 6, .15 * rx, .19 * rx)
+
+
+def rushes(p, x, y, h, seed):
+    """Reeds in the water, and bulrushes among them."""
+    r = random.Random(seed)
+    p.oval(x, y, h * .32, h * .055, WET[2])
+    for i in range(-3, 4):
+        l, w, a = h * r.uniform(.55, .92), h * .075, i * 7 + r.uniform(-4, 4)
+        p.path(f'M{-w:.1f} 0Q{-w * .8:.1f} {-l * .6:.1f} {l * i * .07:.1f} {-l:.1f}Q{w:.1f} {-l * .5:.1f} {w:.1f} 0Z', r.choice(('#2f5b4c', '#3d6f58')), 1.5, tr=f'translate({x + i * h * .06:.1f} {y}) rotate({a:.0f})')
+    for i in r.sample((-1, 0, 1), r.choice((2, 3))):
+        l, w, q = h * r.uniform(.62, .86), h * .042, f'translate({x + i * h * .13:.1f} {y - h * .3:.1f}) rotate({i * 7 + r.uniform(-4, 4):.0f})'
+        p.path(f'M0 0V{-l:.1f}', 'none', 1.6, tr=q)
+        p.solid(f'M{-w:.1f} {-l + h * .2:.1f}V{-l:.1f}Q0 {-l - h * .05:.1f} {w:.1f} {-l:.1f}V{-l + h * .2:.1f}Z', '#8a5a41', '#5f3b2f', None, 1.5, 1, tr=q)
+
+
+def lily(p, x, y, w, a):
+    """A leaf that lies on the water, a wedge cut out of it."""
+    p.raw(f'<g transform="translate({x} {y}) scale(1 .52)">')
+    p.solid(poly([(0, 0)] + [turn(w / 2, 0, g) for g in range(a + 16, a + 346, 15)]), '#3f7359', '#2c5446', None, 1.6, w * .05)
+    p.raw('</g>')
+
+
+def boars(p):
+    """Boars from all sides: the lit middle of the deck is empty, and everybody on it is on the way there."""
+    deck(p, 176, 108, 150, .43)
+    rushes(p, 27, 60, 46, 3)
+    rushes(p, 328, 42, 27, 8)
+    for x, y, w, a in ((298, 22, 17, 20), (24, 186, 22, 330), (46, 200, 15, 150), (9, 203, 13, 60), (330, 190, 22, 200), (311, 205, 15, 90)): lily(p, x, y, w, a)
+
+    def boar(draw, at, x, y, k, shade, up=0, right=False):
+        foot(p, x, y, shade)
+        stand(p, 'thornback_boar', draw, at, x, y - up, k, right=right)
+
+    def small(x, y, h, rot, up=0, right=False):
+        foot(p, x, y - 1, h * 1.1 * (1 - up / 60))
+        p.sun = -1 if right else 1
+        tadpole(p, x, y - up, h, rot, oval=False, flip=right, wide=2.5)
+        p.sun = 1
+    boar(boar_comes, (0, 466), 192, 76, .112, 44)
+    small(122, 66, 28, 24, 13, True)
+    small(247, 70, 31, -6)
+    boar(boar_runs, (340, 470), 75, 126, .136, 78, 6, True)
+    boar(boar_lowers, (340, 470), 279, 133, .150, 86)
+    small(72, 164, 36, -12, 2, True)
+    boar(boar_away, (250, 440), 138, 184, .160, 82, right=True)
+    small(266, 169, 33, 20, 7)
+    small(222, 187, 38, 8)
+
+
 # ---------------------------------------------------------------- the two pages, 1280 x 720
 def boards(p, seed=2):
     """The table from above: dark quiet planks. Their grain is nearly gone; the joints, one long crack and a few nails say what it is."""
@@ -2025,7 +2517,8 @@ def head(name):
 CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger', 'hyena', 'hare') for n in (1, 2, 3, 4)}
 CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('pan', 'pancakes'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
                                                         ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'), ('hyena', 'pasted'), ('box', 'boxed'),
-                                                        ('hare', 'sealed'), ('bell', 'runaway'))})
+                                                        ('hare', 'sealed'), ('bell', 'runaway'), ('crowd_coats', 'coats'), ('crowd_boars', 'boars'),
+                                                        ('crowd_giant', 'giant'))})
 FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother', 'long_coat')
 PAGES = {'bg_road_shop': shop_table, 'bg_road_map': map_table}
 

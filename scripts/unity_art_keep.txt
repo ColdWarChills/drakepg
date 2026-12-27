@@ -671,3 +671,7 @@ mon_cut_mammoth
 mon_cut_mammoth_parts
 ui_foe_12
 ui_foe_13
+# who is coming: the three crowds the third climb begins with, 2026-12-27
+ui_deed_crowd_boars
+ui_deed_crowd_coats
+ui_deed_crowd_giant
