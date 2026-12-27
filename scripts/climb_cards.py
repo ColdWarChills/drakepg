@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The small illustrations for the road's cards and pages (2026-12-25): thirty-six talents, sixteen deeds of a weapon or a hero, three crowds
+"""The small illustrations for the road's cards and pages (2026-12-25): forty talents, eighteen deeds of a weapon or a hero, three crowds
 (who is coming, before one decides who goes; 2026-12-27), eleven heads of monsters, the shop's table and the map. Drawn here as SVG round our own inked
 pictures (scripts/climb_cards_ink), shot by Edge; the crowds are drawn by climb_foes.py itself, everybody in a pose of his own.
 
@@ -11,6 +11,7 @@ pictures (scripts/climb_cards_ink), shot by Edge; the crowds are drawn by climb_
   python scripts/climb_cards.py take hyena          the hyena, his poster, his box and the reared Boar, after climb_hyena.py and its sheets
   python scripts/climb_cards.py take hare           the hare, his stamp, his seal, his bell, the paper planes and his block, after climb_hare.py and climb_hare_things.py
   python scripts/climb_cards.py take mosquito       the mosquito in five poses (climb_mosquito.py), Stone and Fire with empty hands, the big mossy one drunk dry
+  python scripts/climb_cards.py take llama          the llama (climb_llama.py), his hats and his ball of wool (climb_llama_things.py), the Boar with his forelegs held out
   (to try something: CARDS_INK = another folder of inked pictures, CARDS_OUT = where the pictures go)
 
 A picture is a flat field in the hero's calm colour, one pool of light with a hard edge behind who matters, a floor with a little of its place, big
@@ -50,7 +51,7 @@ Z = 4       # drawn at four times, kept at two
 GROUND = {'stone': ('#6f6b80', '#45414f', '#2c2936'), 'ram': ('#9c7142', '#5d3d28', '#38241d'), 'frost': ('#4f8fb8', '#28557a', '#1a3550'),
           'fire': ('#9c3a2a', '#5a2026', '#35151d'), 'thorn': ('#4f7a42', '#28493a', '#183028'), 'ranger': ('#3f6fb0', '#233f70', '#16284a'),
           'hyena': ('#8a4474', '#4e2648', '#2f1730'), 'hare': ('#3f9c8b', '#1d5a55', '#0f3436'),
-          'mosquito': ('#8672b4', '#443668', '#261e40')}
+          'mosquito': ('#8672b4', '#443668', '#261e40'), 'llama': ('#5a66b4', '#2c3272', '#1a1d46')}
 # a crowd's ground is no hero's colour but the place it comes out of: the wood late in the day, the last sun behind it, and the fen: its water, the
 # deck's boards in the light and out of it
 PLACE = {'wood': ('#98593a', '#2f3a2e', '#2e251f')}
@@ -299,6 +300,25 @@ def behind_mosquito(p, r, y, c):
         i += r.randint(1, 2)
 
 
+def behind_llama(p, r, y, c):
+    """Balls of wool as high as houses, needles in them."""
+    X, q = -r.uniform(4, 40), p.h / 196
+    while X < p.w + 20:
+        R, a = r.uniform(25, 44) * q, r.uniform(-34, 34)
+        x0, y0 = X + R, y - R * .94
+        for g in ((-24, 27) if r.random() < .6 else (r.choice((-30, 30)),)):
+            u, v = turn(0, -R * 1.78, g + r.uniform(-7, 7))
+            p.path(f'M{x0:.1f} {y0:.1f}L{x0 + u:.1f} {y0 + v:.1f}', 'none', 4.4 * q, c)
+            p.oval(x0 + u, y0 + v, 4.6 * q, 4.6 * q, c)
+        k = p.clip(f'M{x0 - R:.1f} {y0:.1f}a{R:.1f} {R:.1f} 0 1 0 {2 * R:.1f} 0a{R:.1f} {R:.1f} 0 1 0 {-2 * R:.1f} 0Z')
+        p.raw(f'<g clip-path="url(#{k})">')
+        w = R * .36
+        for i in range(-4, 5):      # its strands, a hair's breadth between them
+            p.path(f'M{x0 - R * 1.2:.1f} {y0 + i * w - R * .2:.1f}Q{x0:.1f} {y0 + i * w + R * .34:.1f} {x0 + R * 1.2:.1f} {y0 + i * w - R * .2:.1f}', 'none', w - 2.1, c, tr=f'rotate({a:.0f} {x0:.1f} {y0:.1f})', cap='butt')
+        p.raw('</g>')
+        X += 2 * R + r.uniform(16, 58)
+
+
 def bare_tree(p, kind, x, y, h, c, flip=False):
     """One of the wood's own bare trees (climb_wood.py), only its shape."""
     import climb_wood as W
@@ -325,7 +345,7 @@ def behind_wood(p, r, y, c):
 
 
 BEHIND = {'stone': behind_stone, 'ram': behind_ram, 'frost': behind_frost, 'fire': behind_fire, 'thorn': behind_thorn, 'ranger': behind_ranger, 'hyena': behind_hyena, 'hare': behind_hare,
-          'mosquito': behind_mosquito, 'wood': behind_wood}
+          'mosquito': behind_mosquito, 'llama': behind_llama, 'wood': behind_wood}
 
 
 # what lies on the floor: p, chance, where it begins, a lit tone, a dark tone
@@ -416,6 +436,14 @@ def lying_mosquito(p, r, floor, lit, dark):
         p.oval(X + s * 1.5, Y + 2, s * .28, s * .12, lit)
 
 
+def lying_llama(p, r, floor, lit, dark):
+    # ends of thread, and wool that nobody has swept up
+    for i in range(4):
+        X, Y, s = p.w * (i + r.uniform(.1, .8)) / 4, r.uniform(floor + 14, p.h - 7), r.uniform(5, 7.5)
+        if i % 2: p.path(f'M{X:.1f} {Y:.1f}q{s} {-s * .8:.1f} {s * 2:.1f} 0t{s * 2:.1f} 0t{s * 1.6:.1f} {-s * .3:.1f}', 'none', 2.6, lit)
+        else: p.path(f'M{X - s:.1f} {Y:.1f}a{s * .5:.1f} {s * .42:.1f} 0 0 1 {s * .5:.1f} {-s * .5:.1f}a{s * .6:.1f} {s * .5:.1f} 0 0 1 {s:.1f} 0a{s * .5:.1f} {s * .42:.1f} 0 0 1 {s * .5:.1f} {s * .5:.1f}Z', lit)
+
+
 def lying_wood(p, r, floor, lit, dark):
     # the earth of the road, and what has fallen on it
     pebbles(p, r, floor, lit, dark, 3)
@@ -426,7 +454,7 @@ def lying_wood(p, r, floor, lit, dark):
 
 
 LYING = {'stone': lying_stone, 'ram': lying_ram, 'frost': lying_frost, 'fire': lying_fire, 'thorn': lying_thorn, 'ranger': lying_ranger, 'hyena': lying_hyena, 'hare': lying_hare,
-         'mosquito': lying_mosquito, 'wood': lying_wood}
+         'mosquito': lying_mosquito, 'llama': lying_llama, 'wood': lying_wood}
 
 
 def foot(p, x, y, w): p.oval(x, y, w / 2, w * .075 + 1, '#170d20', op=.62)
@@ -1630,6 +1658,226 @@ def slapped(p, x, y, h):
             '#7d9a3c', '#4c7432', '#a9c36a', 2.9 / 1.3, 3.4, 1.8, f'translate({a:.1f} {b:.1f}) rotate(74) scale(1.3) translate(-29 -26)')
 
 
+# the llama: everything of his is blue and white wool, and in the fight as big as here
+KNIT = ('#3a5cff', '#2440c4', '#131f63')       # his blue, in the shade, its stitches
+WOOLLY = ('#fff8ea', '#cfc6da', '#a79cc0')     # and his white
+CAPS = {'hat': (96.4, (52, 106), (53, 26)), 'hat_big': (203, (116, 232), (118, 54))}      # in px of its picture: the brim's width, its lower middle, the bobble
+# where his hat sits: the brim's lower middle and its width, how far it is turned. The two small ones in px of their drawing here (how high that is, where they stand), the big one on its kept picture.
+WORN = {sprout: ((330, 372), 500, -8, 900, (390, 935)), tadpole: ((420, 236), 560, -7, 880, (640, 935))}
+BIGS = {'mire_toad': ((779, 180), 450, 4)}
+
+
+def of_llama(x, y):
+    """A place in the frame he is drawn in, on his pictures here."""
+    return (x + 240) * .6, (y + 340) * .6
+
+
+def knitter(p, how, x, y, h, rot=0):
+    """He, `h` high without his ears, the middle between his feet at x, y."""
+    foot(p, x, y - 1, h * .42)
+    thing(p, 'llama_' + how, x, y, of_llama(462, 1000), h / 1000 / .6, rot, line=8.4)
+
+
+def runner(ln):
+    """How long a line is, and what gives a spot of it: so far along, so far to its side."""
+    at = [0]
+    for a, b in zip(ln, ln[1:]): at.append(at[-1] + math.dist(a, b))
+
+    def on(s, side):
+        i = max(1, next((k for k, v in enumerate(at) if v >= s), len(at) - 1))
+        (x0, y0), (x1, y1) = ln[i - 1], ln[i]
+        L = math.dist((x0, y0), (x1, y1)) or 1
+        t = (s - at[i - 1]) / L
+        return x0 + (x1 - x0) * t - (y1 - y0) / L * side, y0 + (y1 - y0) * t + (x1 - x0) / L * side
+    return at[-1], on
+
+
+def yarn(p, pts, w=5.6, sw=2.3):
+    """His thread along the points: two strands twisted round each other, one white, one blue."""
+    ln = curve(pts, 16)
+    long, on = runner(ln)
+    n = max(2, round(long / (w * 1.5)))
+    s = long / n
+    p.path(poly(ln, False), 'none', w + 2 * sw)
+    for i in range(n):
+        q = [(-.30, .50), (-.12, .02), (.22, -.46), (.60, -.54), (1.26, -.50), (1.10, .04), (.76, .46), (.36, .54)]
+        p.path(poly([on(s * (i + u), w * v) for u, v in q]), (KNIT if i % 2 else WOOLLY)[0], 1.5)
+
+
+def hang(p, a, b, slack=14, r=7, w=5.6):
+    """The thread from one bobble to the next, as it hangs; it comes out at their sides."""
+    low = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + slack
+    e = []
+    for v in (a, b):
+        d = math.dist(v, low) or 1
+        e.append((v[0] + (low[0] - v[0]) / d * r, v[1] + (low[1] - v[1]) / d * r))
+    yarn(p, [e[0], low, e[1]], w)
+
+
+def hat(p, x, y, wide, rot=0, big=None):
+    """One of his hats, the middle of its brim's lower edge at x, y. Gives back where its bobble is."""
+    n = 'hat_big' if (wide > 52 if big is None else big) else 'hat'
+    brim, foot_, knob = CAPS[n]
+    k = wide / brim
+    thing(p, n, x, y, foot_, k, rot, line=5.2)
+    u, v = turn((knob[0] - foot_[0]) * k, (knob[1] - foot_[1]) * k, rot)
+    return x + u, y + v
+
+
+def worn(p, kind, x, y, h, rot=0, mood='angry', flip=False, low=0, **kw):
+    """A small one with his hat on (`low`: how far it has slipped down, in heights of him). Gives back where the bobble is."""
+    kind(p, x, y, h, rot, mood, flip=flip, **kw)
+    (a, b), wide, t, tall, (ox, oy) = WORN[kind]
+    q, m = h / tall, -1 if flip else 1
+    u, v = turn((a - ox) * q * m, (b - oy) * q + low * h, rot)
+    return hat(p, x + u, y + v, wide * q, rot + t * m)
+
+
+def hatted(p, name, x, y, h, rot=0, low=0, oval=True):
+    """The same for a big one: he looks to the left."""
+    fig(p, 'foe_' + name, x, y, h, rot, True, oval)
+    (a, b), wide, t = BIGS[name]
+    w, q = Image.open(FROM / f'foe_{name}.webp').width, h / 800
+    u, v = turn((w / 2 - a) * q, (b - 800) * q + low * h, rot)
+    return hat(p, x + u, y + v, wide * q, rot - t)
+
+
+MIDDLE = {sprout: ((390, 590), 335, 295, 900, (390, 935)), tadpole: ((560, 450), 470, 385, 880, (640, 935))}      # the round of a small one: its middle, how wide, how high
+
+
+def nosed(p, kind, x, y, h, rot=-74, mood='hurt', sx=.88, sy=1.08, **kw):
+    """A small one that has fallen flat on its nose, which is pressed on the ground at x, y: its tail stands up, its feet hang in the air."""
+    (a, b), rx, ry, tall, (ox, oy) = MIDDLE[kind]
+    q, g = h / tall, math.radians(rot)
+    low = math.hypot(rx * sx * math.sin(g), ry * sy * math.cos(g)) * q
+    u, v = turn((a - ox) * q * sx, (b - oy) * q * sy, rot)
+    kind(p, x - u, y - low * .95 - v, h, rot, mood, False, sx=sx, sy=sy, **kw)
+
+
+def llama_1(p):
+    """The thread is drawn so tight that they all fall flat on their noses, and only their hats fly on."""
+    ground(p, 'llama', .5, .42)
+    at = (58, 66, -66), (156, 70, -84), (254, 66, -60)
+    for x, h, a in at: foot(p, x + 6, 187, h * 1.5)
+    for x, h, a in at: burst(p, x - 3, 176, 39, 11, HIT, .46, 2.6, seed=int(x))
+    for x, h, a in at: nosed(p, tadpole, x, 185, h, a, short=True)
+    for x, y, a in ((50, 88, -98), (152, 78, -90), (256, 86, -80)): dashes(p, x, y, a, 3, 12, 12)
+    knobs = [hat(p, x, y, 50, a) for x, y, a in ((50, 70, -15), (152, 59, 5), (256, 68, 17))]
+    hang(p, knobs[0], knobs[1], 0)
+    hang(p, knobs[1], knobs[2], 0)
+
+
+def llama_2(p):
+    """Two threads from hat to hat: the second still holds when the first is torn."""
+    ground(p, 'llama', .58, .5)
+    b = hatted(p, 'mire_toad', 182, 190, 104)
+    a, c = worn(p, tadpole, 52, 190, 56, short=True), worn(p, sprout, 278, 190, 58)
+    for u, v in ((a, b), (b, c)):
+        for slack in (2, 24): hang(p, u, v, slack, 8)
+
+
+def wound(p, x, y, w, h, rot=0, n=5, seed=1):
+    """Wool wound tight round something, `w` along it and `h` across: its strands by turns blue and white, one a little over the other. Its middle at x, y."""
+    r = random.Random(seed)
+    p.raw(f'<g transform="translate({x} {y}) rotate({rot})">')
+    d = w / n
+    edge = [(-w / 2 + d * i + d / 2, h / 2 * r.uniform(.94, 1.06)) for i in range(n)]
+    for i, (X, H) in enumerate(edge):
+        c = (KNIT if i % 2 else WOOLLY)
+        p.solid(f'M{X - d * .62:.2f} {-H * .80:.2f}Q{X:.2f} {-H * 1.16:.2f} {X + d * .62:.2f} {-H * .84:.2f}Q{X + d * .98:.2f} 0 {X + d * .50:.2f} {H * .84:.2f}Q{X:.2f} {H * 1.16:.2f} {X - d * .70:.2f} {H * .80:.2f}Q{X - d * .20:.2f} 0 {X - d * .62:.2f} {-H * .80:.2f}Z',
+                c[0], c[1], None, 2.4, d * .30, 0)
+    p.raw('</g>')
+
+
+def clew(p, x, y, r, rot=0):
+    """His ball of wool, `r` its half width."""
+    foot(p, x, y + r - 1, r * 2.1)
+    thing(p, 'ball', x, y, (44, 44), r / 40, rot, line=5.2)
+
+
+def llama_3(p):
+    """Its ring was closing, and now it has wool round both its hands."""
+    ground(p, 'llama', .58, .5)
+    ring(p, 196, 100, 90, 160, 262)
+    ring(p, 204, 98, 90, -72, 34)
+    foot(p, 226, 188, 116)
+    fig(p, 'foe_boar_tied', 202, 190, 158, oval=False)
+    clew(p, 36, 168, 19, -20)
+    yarn(p, [(146, 156), (122, 187), (92, 176), (72, 188), (50, 181)])
+    wound(p, 157, 142, 36, 39, -28, 6)
+
+
+def bites(t):
+    """Over the raccoon's own head: its mouth torn wide open, teeth above and below."""
+    t.part = 'head'
+    t.lay(F.blob([(188, 178), (200, 226), (238, 268), (286, 288), (318, 280), (322, 258), (290, 246), (250, 214), (226, 176)]), F.PALE, shade=.4, drop=3)
+    t.lay(F.blob([(206, 168, 1), (250, 180), (288, 174), (322, 156, 1), (330, 196), (322, 248), (306, 264), (258, 240), (226, 206)]), F.DARK, shade=0)
+    t.lay(F.blob([(248, 222), (268, 204), (298, 214), (316, 240), (300, 256), (270, 244)]), 'b8485e', shade=.3)
+    for x, y, l in ((232, 175, 15), (252, 178, 19), (273, 176, 19), (293, 171, 21), (312, 162, 18)): F.claw(t, x, y, 176, l, 16, F.CREAM)
+    for x, y, a in ((254, 238, 28), (276, 251, 20), (298, 261, 12)): F.claw(t, x, y, a, 17, 15, F.CREAM)
+
+
+BITER = {'near leg': (30, -6, -6), 'far leg': (-34, 10, -10), 'head': (-4, 16, 8), 'arm': (44, 0, 6), 'tail': (-14, 0, 0)}
+
+
+def biter(t):
+    """The raccoon at a run, its mouth wide open."""
+    t.pose = BITER
+    t.bend = lambda q: F.turned(q, 9, at=(200, 460))
+    F.bandit(t)
+    bites(t)
+
+
+def llama_4(p):
+    """Their hats have slipped over their eyes: one bites the empty air, another runs the wrong way."""
+    ground(p, 'llama', .4, .5)
+    x, y, k = 134, 187, .30
+    foot(p, x - 2, y + 1, 92)
+    stand(p, 'bramble_bandit', biter, (200, 470), x, y, k)
+    # where the brim goes on its head, as that is turned and moved
+    a, dx, dy = BITER['head']
+    u, v = F.turned(F.turned(np.array([(212, 150)], float), a, at=(198, 204), to=(198 + dx, 204 + dy)), 9, at=(200, 460))[0]
+    hat(p, x - (u - 200) * k, y + (v - 470) * k, 68, -a - 9 - 3)
+    ticks(p, 66, 113, 15, (146, 180, 214), 10)
+    foot(p, 262, 187, 40)
+    puff(p, 216, 184, 9)
+    puff(p, 232, 187, 6)
+    worn(p, sprout, 262, 178, 62, 12, 'angry', True, .20, oval=False)
+    dashes(p, 226, 150, 0, 3, 15, 13)
+
+
+def shawl(p, pts, w=18, first=0, end=False, round_=False, sw=2.5):
+    """His scarf along the points: broad stripes across it, white and blue by turns, a few stitches in each. `end`: with its fringes at the last point; `round_`: it goes
+    round somebody there, so it gets narrower at both ends."""
+    ln = curve(pts, 16)
+    long, on = runner(ln)
+    n = max(1, round(long / (w * .86)))
+    s = long / n
+    side = lambda q: [on(long * i / 32, q * w / 2 * (1 - .36 * abs(i / 16 - 1) ** 5 if round_ else 1)) for i in range(33)]
+    if end:
+        for i in range(5):
+            q = -.80 + .40 * i
+            a, b = on(long - 2, q * w / 2), on(long + w * (.62 if i % 2 else .74), q * w / 2 * 1.16)
+            for c, u in ((INK, w * .19 + 2 * sw), (KNIT[0] if i % 2 else WOOLLY[0], w * .19)): p.path(poly([a, b], False), 'none', u, c)
+    d = poly(side(-1) + side(1)[::-1])
+    p.path(d, WOOLLY[0], 2 * sw)
+    k = p.clip(d)
+    p.raw(f'<g clip-path="url(#{k})">')
+    for i in range(n):
+        blue = (i + first) % 2
+        c = KNIT if blue else WOOLLY
+        a, b = s * i, s * (i + 1)
+        # each stripe a little round, as wool is
+        p.path(poly([on(a, -w), on(a - w * .07, 0), on(a, w), on(b, w), on(b - w * .07, 0), on(b, -w)]), c[0])
+        p.path(poly([on(a, w * .22), on(a, w), on(b, w), on(b, w * .22)]), c[1])
+        if i: p.path(poly([on(a, -w), on(a - w * .07, 0), on(a, w)], False), 'none', 1.3)
+        for q in (-.27, .20):
+            m = (a + b) / 2
+            p.path(poly([on(m - s * .17, (q - .10) * w), on(m + s * .10, q * w), on(m - s * .17, (q + .10) * w)], False), 'none', 1.5, c[2])
+    p.raw('</g>')
+    p.path(d, 'none', sw)
+
+
 # ---------------------------------------------------------------- the deeds, 352 x 214
 def thunder(p):
     ground(p, 'stone', .5, .4)
@@ -1867,13 +2115,54 @@ def dry(p):
     tadpole(p, 304, 206, 58, 0, 'startled', short=True)
 
 
+def knitted(p):
+    """One thread runs from bobble to bobble: the arrow strikes ONE of them, and they all jump."""
+    ground(p, 'llama', .7, .5)
+    knitter(p, 'chews', 48, 207, 142)
+    at = (182, 186, tadpole, 56, -8, 'startled', .60), (252, 168, sprout, 60, 7, 'hurt', .84), (321, 186, tadpole, 56, 9, 'startled', .60)
+    for x, y, kind, h, a, mood, big in at: p.oval(x - 2, 206, h * .44, 4.4, '#170d20', op=.5)
+    for x, y, kind, h, a, mood, big in at: burst(p, x - 3, y - h * .46, h * big, 13, HIT, sw=2.4, seed=int(x))
+    knobs = [worn(p, kind, x, y, h, a, mood, oval=False, **({'short': True} if kind is tadpole else {})) for x, y, kind, h, a, mood, big in at]
+    for a, b in zip(knobs, knobs[1:] + [(386, 92)]): hang(p, a, b, 8)
+    dashes(p, 166, 58, 47, 3, 17, 10)
+    shaft(p, 233, 131, 47, 50, z=1.4)
+
+
+def dragged(p):
+    """Two are tied together with his long scarf: one leaps ahead, and the other comes along whether he likes it or not."""
+    ground(p, 'llama', .62, .5)
+    h = 150
+    q = h / 800
+    ram, fox = (100, 206, -17), (259, 186, 13)
+
+    def on(who, wide, a, b):
+        u, v = turn((a - wide / 2) * q, (b - 800) * q, who[2])
+        return who[0] + u, who[1] + v
+    R, X = (lambda a, b: on(ram, 698, a, b)), (lambda a, b: on(fox, 712, a, b))
+    foot(p, 110, 206, 104)
+    foot(p, 267, 206, 80)
+    a = R(180, 566)
+    shawl(p, [a, (a[0] - 22, a[1] + 11), (a[0] - 38, a[1] - 3), (a[0] - 42, a[1] - 22)], 17, 0, True)
+    fig(p, 'hero_ram', *ram[:2], h, ram[2], oval=False)
+    fig(p, 'hero_fire', *fox[:2], h, fox[2], oval=False)
+    a, b = R(420, 580), X(280, 566)
+    shawl(p, [a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 5), b], 18)
+    shawl(p, [R(146, 556), R(178, 582), R(290, 602), R(404, 586), R(436, 560)], 21, 1, round_=True)
+    shawl(p, [X(252, 540), X(284, 562), X(370, 578), X(452, 566), X(482, 546)], 20, 1, round_=True)
+    for x, y, u, v in ((*R(288, 220), 7.4, 8.4), (*R(396, 222), 4.4, 7.6)):
+        p.oval(x, y, u, v, '#ffe9a6', 2.4)
+        p.oval(x + u * .2, y - v * .1, u * .28, v * .30, INK)
+    for x, y, s in ((56, 203, 12), (40, 207, 7), (166, 207, 7)): puff(p, x, y, s)
+    dashes(p, 196, 88, 0, 3, 20, 13)
+
+
 # ---------------------------------------------------------------- three crowds: who is coming, 352 x 214
 # The game's own monsters, drawn by climb_foes.py itself, but each in a pose of its own, and two Boars from another side. All is moved first and gets its lines
 # after: so these are as wide as in the game, no two in a crowd are alike, and the light comes from the upper right whichever way somebody looks.
 SLATE, BRICK, HOOF = ('2e3850', '435271', '5f7294', '8799b7'), ('6e2434', 'a8413f'), '2a2138'      # the Boar's colours there,
 LEAVES = ('1b4238', '28563f', '3f6b3a', '7c9442')                                                  # and the giant's
 CLOTH = {'mustard': F.COAT, 'ochre': ['684320', '9c6a2a', 'be8835', 'd3a24f'], 'olive': ['5f4920', '94732a', 'b69337', 'cdb054'], 'straw': ['735028', 'ad8036', 'd1a046', 'e3bd66']}
-TALL = {'long_coat': 1006, 'thornback_boar': 512, 'thornheart': 492}       # how high the game's picture of each is, in px of its drawing
+TALL = {'long_coat': 1006, 'thornback_boar': 512, 'thornheart': 492, 'bramble_bandit': 462}       # how high the game's picture of each is, in px of its drawing
 
 
 class Posed:
@@ -2798,10 +3087,11 @@ def head(name):
 
 
 # ---------------------------------------------------------------- made into files
-CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger', 'hyena', 'hare', 'mosquito') for n in (1, 2, 3, 4)}
+CARDS = {f'ui_talent_{h}_{n}': (f'{h}_{n}', 310, 196) for h in ('stone', 'ram', 'frost', 'fire', 'thorn', 'ranger', 'hyena', 'hare', 'mosquito', 'llama') for n in (1, 2, 3, 4)}
 CARDS.update({'ui_deed_' + n: (f, 352, 214) for n, f in (('thunder', 'thunder'), ('pan', 'pancakes'), ('lantern', 'lantern'), ('crossbow', 'crossbow'), ('hook', 'hook'), ('rod', 'rod'),
                                                         ('seeds', 'seeds'), ('ram', 'ram_storm'), ('frost', 'frost_all'), ('thorn', 'thorn_heal'), ('hyena', 'pasted'), ('box', 'boxed'),
-                                                        ('hare', 'sealed'), ('bell', 'runaway'), ('mosquito', 'zigzag'), ('straw', 'dry'), ('crowd_coats', 'coats'), ('crowd_boars', 'boars'),
+                                                        ('hare', 'sealed'), ('bell', 'runaway'), ('mosquito', 'zigzag'), ('straw', 'dry'), ('llama', 'knitted'), ('scarf', 'dragged'),
+                                                        ('crowd_coats', 'coats'), ('crowd_boars', 'boars'),
                                                         ('crowd_giant', 'giant'))})
 FOES = ('sprout', 'mossling', 'bramble_bandit', 'thornback_boar', 'thornheart', 'tadpole', 'mire_toad', 'bog_lurker', 'sunken_revenant', 'bogmother', 'long_coat')
 PAGES = {'bg_road_shop': shop_table, 'bg_road_map': map_table, 'bg_road_heroes': heroes_table}
@@ -2954,6 +3244,38 @@ def mosquito():
     out.save(FROM / 'foe_mossling_dry.webp', quality=94, method=5)
 
 
+def llama():
+    """He is drawn in climb_llama.py, the hats he knits and his ball of wool in climb_llama_things.py."""
+    import climb_hyena as H
+    import climb_llama as L
+    import climb_llama_things as T
+
+    def whole(im, name):
+        b, on = im.getbbox(), Image.new('RGBA', im.size)
+        r = H.rimmed(im, 14 * .6)
+        q = int(14 * .6 + 6)
+        on.alpha_composite(r, (max(0, b[0] - q), max(0, b[1] - q)), (max(0, q - b[0]), max(0, q - b[1])))
+        on.save(FROM / f'{name}.webp', quality=94, method=5)
+    whole(L.hero(.6, chew=True), 'llama_chews')
+    # the Boar pulled up as the hyena's others have him, but both his forelegs held out together: there the wool goes round them
+    def tied(t):
+        def arm(hip, to, c, w):
+            a, long = math.degrees(math.atan2(to[1] - hip[1], to[0] - hip[0])) - 90, math.dist(hip, to) + 40
+            return lambda t: boar_leg(F.Put(t, lambda q: F.turned(q, a, at=(0, 0), to=to)), 0, 0, c, w, long)
+        H_reared(Instead(t, {'far fore leg': arm((500, 206), (668, 306), 0, 1.0), 'near fore leg': arm((420, 238), (622, 350), 2, 1.14)}))
+    H_reared, H.reared = H.reared, tied
+    on = Image.new('RGBA', (1500, 1300))
+    H.mobbed(on, 1240, 1150, 760, .001)
+    H.reared = H_reared
+    on = on.crop(on.getbbox())
+    on = H.to_high(H.rimmed(on, .0147 * on.height), 800)
+    on.save(FROM / 'foe_boar_tied.webp', quality=94, method=5)
+    for n in ('road_hat', 'road_hat_big', 'road_ball'): T.picture(n).save(FROM / f'{n[5:]}.webp', quality=96, method=5)
+    if (f := ART / 'ui_block_llama@2x.webp').exists():
+        im = Image.open(f).convert('RGBA')
+        im.crop(im.getbbox()).save(FROM / 'block_llama_1.webp', quality=94, method=5)
+
+
 def take(folder=None):
     """The inked pictures small enough to be kept with the script: the monsters and blocks as the game has them now, or whatever a folder has."""
     FROM.mkdir(exist_ok=True)
@@ -2970,7 +3292,7 @@ def take(folder=None):
             im = Image.open(ART / f'ui_block_{n}@2x.webp').convert('RGBA')
             im.crop(im.getbbox()).save(FROM / f'block_{n}_1.webp', quality=94, method=5)
         return
-    if folder in ('hyena', 'hare', 'mosquito'): return globals()[folder]()
+    if folder in ('hyena', 'hare', 'mosquito', 'llama'): return globals()[folder]()
     f = Path(folder)
     for n in sorted([*f.glob('hero_*.png'), *f.glob('foe_*.png'), *f.glob('block_*_1.png')]):
         im = Image.open(n).convert('RGBA')

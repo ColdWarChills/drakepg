@@ -9,7 +9,7 @@ game gives it its colour. Everything else of the menus (boards, buttons, the str
   python scripts/climb_kit.py quake sap     only these; a line sign by its whole name: ln_forward
   python scripts/climb_kit.py look out.png  the whole set on one sheet, big and as small as they are used
   python scripts/climb_kit.py shapes        whoever is not his yet: ui_shape_<mask>, the outline of ui_face_<mask> (scripts/climb_flat.py) in the dark; `shapes hyena`: only him
-  python scripts/climb_kit.py face          ui_face_hyena, _hare and _mosquito, each from its own program (the other six are pressed by climb_flat.py); `face mosquito`: only him
+  python scripts/climb_kit.py face          ui_face_hyena, _hare, _mosquito and _llama, each from its own program (the other six are pressed by climb_flat.py); `face mosquito`: only him
 
 A sign is drawn on a field of 48 x 48; the picture shows one more on every side, so that no line is cut.
 """
@@ -321,9 +321,63 @@ IC["drinks"] = ("<g transform=\"translate(0 .900)\">" + sip("M12 4L20 26", "#ffd
                 F("M10.300 26H16.500L18 45H12.800Z", PLUM) + L("M33.500 30L32.200 40", "#ffffff", 2.2) + P("M7.500 18H40.500L36.500 46.500H11.500Z", "none") + "</g>")
 IC["life"] = f'<g transform="translate(-1 -1.500)">{IC["heart"]}</g>' + drop(35.5, 20.5, 1.52)
 
+# The Llama's: everything of his is blue and white wool. The hat he puts on them, the scarf, and what the thread does.
+ROYAL, NAVY, WOOL, SHADY = "#1533ff", "#0a1eb8", "#fff8ea", "#cfc6da"
+
+
+def bobble(x, y, r, n=9, line=2.8):
+    """A ball of wool ends, bump by bump."""
+    p = [(x + r * .88 * math.cos(2 * math.pi * i / n - 1.4), y + r * .88 * math.sin(2 * math.pi * i / n - 1.4)) for i in range(n)]
+    q = r * .88 * math.sin(math.pi / n) * 1.04
+    d = f"M{p[-1][0]:.2f} {p[-1][1]:.2f}" + "".join(f"A{q:.2f} {q:.2f} 0 0 1 {u:.2f} {v:.2f}" for u, v in p) + "Z"
+    return (P(d, WOOL, line) + F(f"M{x - r * .1:.2f} {y - r * .82:.2f}C{x - r * .6:.2f} {y - r * .3:.2f} {x - r * .5:.2f} {y + r * .5:.2f} {x + r * .1:.2f} {y + r * .86:.2f}C{x - r * .5:.2f} {y + r * .9:.2f} {x - r * .9:.2f} {y + r * .4:.2f} {x - r * .84:.2f} {y - r * .1:.2f}C{x - r * .8:.2f} {y - r * .5:.2f} {x - r * .5:.2f} {y - r * .8:.2f} {x - r * .1:.2f} {y - r * .82:.2f}Z", SHADY) +
+            L(f"M{x + r * .1:.2f} {y - r * .3:.2f}Q{x + r * .4:.2f} {y - r * .5:.2f} {x + r * .55:.2f} {y - r * .1:.2f}M{x + r * .05:.2f} {y + r * .45:.2f}Q{x + r * .25:.2f} {y + r * .15:.2f} {x + r * .5:.2f} {y + r * .4:.2f}", "#7a719a", r * .17))
+
+
+def cap(x, y, s=1.0, turn=0, line=3.0, high=1.0):
+    """His woollen hat, the middle of its brim's lower edge at (x, y); 44 wide and 45 high at 1. `high`: less than 1, pulled down."""
+    return (f'<g transform="translate({x} {y}) rotate({turn}) scale({s} {s * high:.3f})">' +
+            P("M-17 -10C-17.500 -25 -10 -35 0 -35C10 -35 17.500 -25 17 -10Z", ROYAL, line / s) + F("M-15.600 -11C-16 -24 -10 -32.500 -4 -33.400C-9 -27 -9.500 -19 -9 -11Z", NAVY) +
+            P("M-16.500 -18.500C-6 -21.500 6 -21.500 16.500 -18.500L14.300 -26.500C5 -29 -5 -29 -14.300 -26.500Z", WOOL, line * .72 / s) + F("M-15.300 -19.900C-13 -20.600 -11 -21 -8.900 -21.300L-8.200 -27C-10 -26.700 -12 -26.300 -13.500 -25.800Z", SHADY) +
+            L("M-3.600 -17L-.6 -13L2.400 -17M6.200 -16.600L9 -12.800L11.600 -16.200", "#0b1560", 2.2) +
+            P("M-18.500 -13.500C-21.500 -13.500 -22 -10 -21.800 -6.500C-21.600 -3 -20.500 -1.600 -18 -1.200C-7 .400 7 .400 18 -1.200C20.500 -1.600 21.600 -3 21.800 -6.500C22 -10 21.500 -13.500 18.500 -13.500C7 -11.500 -7 -11.500 -18.500 -13.500Z", WOOL, line / s) +
+            F("M-18.200 -12.200C-20.400 -12.200 -20.700 -9.500 -20.500 -6.500C-20.300 -3.700 -19.500 -2.800 -17.800 -2.500C-15.500 -2.100 -13.500 -1.900 -11.500 -1.700L-11.500 -11.100C-14 -11.400 -16 -11.700 -18.200 -12.200Z", SHADY) +
+            L("M-15 -10L-15.200 -4.400M-9 -9.200L-9.100 -3.400M-3 -8.800V-3M3 -8.800V-3M9 -9.200L9.100 -3.400M15 -10L15.200 -4.400", "#4a4468", 1.9) + bobble(.5, -37.500, 8.4, 9, line * .94 / s) + "</g>")
+
+
+def yarn(d, wide=3.6, ink=3.6, dash=3.0):
+    """His thread along a line: white and blue by turns in an ink line."""
+    return L(d, INK, wide + ink) + L(d, WOOL, wide) + f'<path d="{d}" fill="none" stroke="{ROYAL}" stroke-width="{wide}" stroke-dasharray="{dash} {dash}"/>'
+
+
+def woven(d, wide, dash, fringe=()):
+    """The scarf along a line, in broad stripes, with fringes where it ends."""
+    ends = "".join(L(q, INK, 5.2) for q in fringe) + "".join(L(q, (ROYAL, WOOL)[i % 2], 2.4) for i, q in enumerate(fringe))
+    return ends + f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{wide + 5}" stroke-linejoin="round"/><path d="{d}" fill="none" stroke="{WOOL}" stroke-width="{wide}"/><path d="{d}" fill="none" stroke="{ROYAL}" stroke-width="{wide}" stroke-dasharray="{dash} {dash}"/>'
+
+
+IC["hat"] = cap(24.5, 46, .94, 5)
+IC["scarf"] = (woven("M24 6C35 6 42 9 42 14.500C42 20.500 35 23 24 23C13 23 6 20.500 6 14.500C6 9 13 6 24 6Z", 8.4, 5.23) + woven("M21 22C20 28 15 31 14.500 38", 8.4, 4.4, ("M11 40V45.500", "M14.300 40.500V46.500", "M17.600 40.500V46")) +
+               woven("M27 22C28 27 34 28 34 35.500", 8.4, 4.4, ("M30.600 38V43.500", "M34 38.500V45", "M37.400 38V43.500")) + P("M18.500 17.500C21 16 28 16 30 17.500C31 20 31 25 30 28C27 29.500 21 29.500 18.500 28C17.500 25 17.500 20 18.500 17.500Z", ROYAL, 2.8) +
+               F("M19.600 18.500C21 17.700 22 17.500 23 17.400C22 21 22 25 23 28C21.500 28 20.500 27.700 19.600 27.200C18.900 24.500 18.900 21 19.600 18.500Z", NAVY))
+# Two ends, each through the bow of the other: his white one lies over at both sides, the blue one in the middle.
+_ONE, _TWO = "M1.500 19.500H14C20 19.500 22 11.500 29.500 11.500C36.500 11.500 39.500 16.500 39.500 24C39.500 31.500 36.500 36.500 29.500 36.500C22 36.500 20 28.500 14 28.500H1.500", "M46.500 19.500H34C28 19.500 26 11.500 18.500 11.500C11.500 11.500 8.500 16.500 8.500 24C8.500 31.500 11.500 36.500 18.500 36.500C26 36.500 28 28.500 34 28.500H46.500"
+_STRAND = lambda d, c: L(d, INK, 8.8) + L(d, c, 4.6)
+IC["knot"] = ('<g transform="rotate(-14 24 24) translate(24 24) scale(.95) translate(-24 -24)">' + _STRAND(_TWO, WOOL) + _STRAND(_ONE, ROYAL) +
+              '<clipPath id="llamaknot"><path d="M-9 -9H15V57H-9ZM33.200 -9H57V57H33.200Z"/></clipPath><g clip-path="url(#llamaknot)" opacity=".999">' + _STRAND(_TWO, WOOL) + "</g></g>")
+IC["thread2"] = yarn("M9 15C13 32 35 32 39 15", 4, 3.8, 3.2) + yarn("M7 15C8 48 40 48 41 15", 4, 3.8, 3.2) + bobble(9, 12, 8.6) + bobble(39, 12, 8.6)
+# Two arms of a big one, crossed at the wrists, and the wool goes round both.
+_ARM = lambda c: (P("M-6.500 36L-5 2H5L6.500 36Z", c[0]) + F("M-5 34.500L-3.700 3H-.8L-1 34.500Z", c[1]) + "".join(P(f"M{q - 2.4} -10.500L{q * 1.25} -17L{q + 2.4} -10.500Z", "#fffbe6", 2.2) for q in (-6, 0, 6)) +
+                  P("M-9 -7.500C-9 -12.500 9 -12.500 9 -7.500V-1C9 5 -9 5 -9 -1Z", c[0]) + F("M-7.600 -7.500C-7.600 -9.700 -4.500 -10.300 -2.500 -10.200C-4.500 -6 -4.500 -1 -2.500 2C-5.500 1.800 -7.600 1 -7.600 -1Z", c[1]) + L("M-3 -10V-5M3 -10V-5", INK, 2.2))
+IC["hands"] = (f'<g transform="translate(24 25.500) scale(.88) translate(-24 -26)"><g transform="translate(37 14.500) rotate(41)">{_ARM(BALL[0])}</g><g transform="translate(11 14.500) rotate(-41)">{_ARM(BALL[0])}</g>' +
+               "".join(P(f"M{13.5 + w} {y}C18 {y + 2.4} 30 {y + 2.4} {34.5 - w} {y}C36.800 {y + 1.5} 36.800 {y + 4.5} {34.5 - w} {y + 6}C30 {y + 8.4} 18 {y + 8.4} {13.5 + w} {y + 6}C11.200 {y + 4.5} 11.200 {y + 1.5} {13.5 + w} {y}Z", c, 2.8) for y, w, c in ((20.5, 0, WOOL), (26, .9, ROYAL), (31.5, 0, WOOL))) + "</g>")
+IC["blind"] = (P("M24 15C36.500 15 43.500 22 43.500 31C43.500 40.500 36.500 47 24 47C11.500 47 4.500 40.500 4.500 31C4.500 22 11.500 15 24 15Z", BALL[1][0]) + F("M12 19C8 22 6 26.500 6 31C6 39.500 12.500 45.500 24 45.500C28 45.500 31.500 44.800 34 43.500C19 43 10 34 12 19Z", BALL[1][1]) +
+               P("M11 43.500C11.500 37.500 16 34.800 22.500 34.800C29 34.800 33.500 37.500 34 43.500C30.500 41.400 26.500 40.800 22.500 40.800C18.500 40.800 14.500 41.400 11 43.500Z", "#2a1530", 2.4) + "".join(P(d, "#fffbe6", 1.8) for d in ("M14.200 37.500L16.600 41.800L18.700 35.600Z", "M20.200 35.200L22.400 40.200L24.800 35.200Z", "M26.300 35.600L28.400 41.800L30.800 37.500Z")) +
+               cap(23.800, 31.500, .84, -5, high=.76))
+
 # These reach over their field: a little smaller, so that no line is cut.
 for _n, _k, _x, _y in (("coldskin", .94, -.3, .8), ("nailed", .93, 0, 1.4), ("resist", .96, -.4, 0), ("sap", .96, 0, -.4), ("secondwall", .96, 0, .4), ("wildfire", .92, .2, -.3),
-                       ("bell", .95, .4, -.8), ("earsup", .95, 0, 0), ("little", .95, -.2, 0)):
+                       ("bell", .95, .4, -.8), ("earsup", .95, 0, 0), ("little", .95, -.2, 0), ("scarf", .95, 0, -.4), ("knot", .93, 0, 0), ("thread2", .96, .1, 0), ("hands", .89, 0, 1.2)):
     IC[_n] = f'<g transform="translate({24 - 24 * _k + _x:.2f} {24 - 24 * _k + _y:.2f}) scale({_k})">{IC[_n]}</g>'
 # The menus' own.
 IC["left"] = P("M22 6V16H44V32H22V42L3 24Z", "#f5c65a") + F("M20.500 38L5 24H42.500V30.500H20.500Z", "#c17c22")
@@ -388,8 +442,8 @@ def whole(im):
 
 
 def face(names=()):
-    """The heads of the three drawn by hand alone, as big and with the same line round them as the six have theirs; the hare's is the one awake, the mosquito's the proud one."""
-    for key in names or ("hyena", "hare", "mosquito"):
+    """The heads of the four drawn by hand alone, as big and with the same line round them as the six have theirs; the hare's is the one awake, the mosquito's the proud one."""
+    for key in names or ("hyena", "hare", "mosquito", "llama"):
         if key == "hyena":
             from climb_flat import face as head
             im = head(Image.open(ART / "hero_hyena@2x.webp").convert("RGBA"), "hyena")
@@ -400,7 +454,7 @@ def face(names=()):
 
 def shapes(names=()):
     """A head as a dark shape with a thin lighter edge."""
-    for key in names or ("stone", "fire", "ranger", "ram", "frost", "thorn", "hyena", "hare", "mosquito"):
+    for key in names or ("stone", "fire", "ranger", "ram", "frost", "thorn", "hyena", "hare", "mosquito", "llama"):
         out = Image.open(ART / f"ui_face_{key}@2x.webp").convert("RGBA").getchannel("A")
         deep = out.filter(ImageFilter.MinFilter(7))
         im = Image.new("RGBA", out.size, (92, 84, 110, 0))
