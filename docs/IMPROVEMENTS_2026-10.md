@@ -3029,3 +3029,47 @@ So one swap is enough, and there is more than one that does it. The old three st
 **Left as it is:** the three are not in "All fights open", for that stands in the first climb. On the map the second one lies in the wood, though it is fought on the round deck. In the first two climbs the coat is still called "Stranger". Raccoons who go down with their giant leave no paper. In the small picture on the board "Next" one sees coats and hats, no longer the three faces in each.
 
 **Where:** rules `Rules/RoadClimbs.cs` (`Own`: who comes and every number; `RoadStop.Named`; `RoadGains.Waiting`: who is next, wherever that is said), `RoadKits.cs` (`HelpMost`, `Pays`), `RoadCoat.cs` (the row they stand in); pages `Ui/RoadCrowd.cs` (names, picture, the board), `Ui/RoadEnd.cs`, `Ui/RoadFightsPage.cs`, `Ui/RoadSummit.cs`, `Ui/RoadStay.cs`, `Ui/RoadDock.cs`; numbers `Ui/RoadNumbers.cs` (`Free`); pictures `scripts/climb_cards.py`; tests `ClimbRoadOwnTests.cs`.
+
+## The mosquito, a ninth hero who needs the others (2026-12-27, evening; the designer's "it's often about the combination. Also I'd like one speedy hero, with life steal on hits")
+
+A vain little fencer who flies from one monster to the next, twice as fast as anybody else, and drinks with every sting. **To take him in:** Play, Tree, "Take Mosquito". In the designer's progress a blossom is open now with the hare and the mosquito in it, and the next one right after. He joins at level 10 there.
+
+- **The rule that makes a combination out of him:** whoever cannot hit back is free for him. A block of his has 5, 12 or 26 stings (one, two, three joined, all in less than half a second), and on top of that every monster in sight that cannot hit back gets one more. A small one is empty at that, a raccoon at three. What counts: in ice, on a hook, dizzy, thrown up, on its back, pressed flat, under the bell, nailed to the road, busy with the hyena's face or box, and .9 seconds after its blow was stopped. That is always another hero's work, never his own.
+- **Life:** every sting gives health, first to himself. What he does not need fills his belly, one sees it grow, and goes over in gulps to whoever of the three has the smallest share left.
+- **One sees whose work it was:** "Feast!" in the colour of the hero who held them.
+- **Second weapon, a drinking straw** (70 paper): he sits down on the head of the biggest one, wherever it stands, and drinks 2, 6 or 14 gulps. His round block is a swarm that stings everybody four times.
+- **Talents:** at level 3 "Itch" (a single block makes them scratch themselves, and the others' blocks hit twice as hard there) or "Still thirsty" (joined blocks: one more sting for each one that falls); at level 7 "Slap" (a single block while the ring is gold, and the big one slaps itself; not the giants) or "Drinks for all" (after joined blocks every hit of all three gives health for a few seconds).
+- **Whoever he has emptied** lies there folded like a juice carton somebody has sucked flat, nine kinds of them.
+- **He breaks no ring** by himself ("Slap" does), and he strikes all around, so he is good on the round deck.
+- **The tree blossoms a sixth time,** at 3000 paper, and he is on offer once four have joined. Every page has room for nine. From the third climb on the big one can resist him too, in fights 4 to 10; the first two climbs resist as before.
+
+**Who is a partner, looked at one by one:** Frost with the sword, Ram with the chain hook, whoever stops a big one's blow (Ranger, Stone, Hyena, Ram), Thorn's "Fresh sap", Fire through "Drinks for all". Little is seen beside Frost's fishing rod, Stone's pan and Thorn's seed bag, which is what the designer wears now; changing weapons is free.
+
+**How strong,** by Claude's own hand on the rules, everybody at level 10, the third climb's three crowds, only two fights each and before the last repairs:
+
+| | Coats | Boars | Giant |
+|---|---|---|---|
+| Stone, Hyena, Thorn (the designer's three) | 1 of 2 won | 2 of 2 | 0 of 2 |
+| Stone, Hyena, Mosquito | 2 | 2 | 2 |
+| Stone, Frost with the sword, Mosquito | 2 | 2 | 2 |
+| Ram with the hook, Frost with the sword, Mosquito | 2 | 2 | 2 |
+| Ram with the hook, Mosquito, Thorn | 2 | 0 | 2 |
+
+**The eight others fight as before:** 155 fights played with the rules of before and of now, 152 the same to the last number, the other three differed only by who was resisted, and that was put back for the second climb.
+
+**Four fresh readers tried to break it** (the rules, the fight as one sees it, the pages and words, the way from the tree to the first fight). Eighteen faults mended, and a handful more that only showed in Unity. The ones a player would have noticed:
+
+- He flew to and fro when others felled those he was heading for. Now he goes through them once, from the nearest to the farthest, on the round deck once around.
+- What lit up before a "Slap" was not always what was stung.
+- "Itch" held up a blow that would have hit the monster's own crowd.
+- Two blocks of his in quick succession counted and drew as one.
+- Whoever he emptied in the air or in the water stayed hanging there. They fall and sink now.
+- Two words said at the same moment both stepped aside for each other, and one ended up under a board. That was so for all heroes.
+- The line round a hero was cut off straight at a thin tip, at his feathers for one. That was so for all heroes too.
+- The same word stood there twice when one pressed twice quickly, and a growing number was cut off at the edge of a board.
+
+**Checked:** 2,182 tests in Unity, 139 more than before. One failed at first, an old one that lists the heroes still to come; its list has him now, and nothing fails (3 skipped as always). Looked at in Play, on copies of the designer's progress: road, round deck, coats, the giant that calls raccoons, the mammoth, both giants, how he falls, every page from the tree to the first fight. Smooth: 1,948 and 1,662 pictures, 13.3 ms on average, the longest 17.9 and 17.8, none over 20. Both progress files are as they were. Windows build at the end, not started.
+
+**Left as it is:** his three sounds have been measured, not heard: about as loud as the hare's. In the town his beak touches Stone's face, and on his page the straw's hop ends behind the hero cards at the top.
+
+**Where:** rules `Rules/RoadMosquito.cs` (`Helpless`: who is free) and `RoadStraw.cs`; his flight `Fx/RoadFly.cs`, line, drops, swarm and words `Fx/RoadFxMosquito.cs`, whoever is empty `Fx/RoadFoeDry.cs`, poses `RoadPose.cs`; words that make room for each other `Ui/RoadNumbers.cs`; pictures `scripts/climb_mosquito.py` and `climb_mosquito_things.py`; tests `ClimbRoadMosquitoTests.cs`.
