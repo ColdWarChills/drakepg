@@ -2980,3 +2980,52 @@ The designer's own idea of that evening, after playing: "If we have a chaser mas
 **Left as it is:** his free leap and one of his own blocks pressed at the same moment look alike; on the round deck his ears leave the picture for a blink at the top of a leap to the back; the little hares are not explained; tongues of a Toad that are already out when the bell lands still finish; after Stone's wall, or when nobody at all is in the picture, he still waits.
 
 **Where:** rules `Rules/RoadHare.cs` (leaps, waking, the chase, talents) and `RoadBell.cs`; drawing `Fx/RoadRide.cs` (how he stands on what he rides), `Fx/RoadFxHare.cs`, `Fx/RoadFxBell.cs`, `Fx/RoadFoeFlat.cs`, `Fx/RoadScene.cs` (`Clears`, `Finds`); his helper on the training road `Rules/RoadYard.cs` (`Partner`); words `Ui/RoadTold.cs`, `Ui/RoadTownThing.cs`, `Ui/RoadSheet.cs`; art `scripts/climb_hare.py`, `scripts/climb_hare_things.py`; tests `ClimbRoadHareTests.cs`, `ClimbRoadYardTests.cs`.
+
+## Three crowds: the third climb begins with fights of its own (2026-12-27, noon; the designer's "Build them")
+
+The designer had won all ten fights of the second climb at the first try with Stone, Hyena and Thorn, and changed nothing in between. So here are three fights in which those three are not always enough. **To play them:** Play, the red banner in the town ("Climb 3"), then "Climb 3" once more.
+
+- **Raccoons in coats** (wood). Thirty-five coats with three raccoons in each, up to five at once, one behind the other, and four raccoons beside them. One block knocks one raccoon out of a coat, two joined two, three joined or a round block the whole coat.
+- **Boars from all sides** (the round deck). Twelve Boars over the four bridges, up to three at once, and two hundred Tadpoles out of the water, which stick on their backs. Whoever strikes only forward has the others behind him.
+- **The giant calls raccoons** (wood, before the gate). Thornheart, and every two and a half seconds one more coat, until five of them stand there. They stand before him and take what was meant for him.
+- **No new rule and no new monster.** Each takes away something a team lives on, not only more health. Nobody is resisted in these three. Fights 4 to 10 of that climb, and the first two climbs, are as they were (but for the hyena's box, below). From the fourth climb on the three come again, harder like the rest.
+- **Who comes is seen before one chooses:** a picture and three words, never an advice. On the red banner, on a board "Next" beside a won fight, on the map with a button "Change team" under it, under "Who goes home?" ("Next fight: Raccoons in coats"), and at the end of a climb.
+- **The coats stand in a row now** with room between them, and three of them reach the one in front: laid over each other, as they were, nobody could have counted them. The old sixth fight, where one coat comes alone, is as it was but for the hyena's box (below).
+
+**How hard they are,** by Claude's own hand on the rules, everybody at level 10, three fights for each team (no sweep; the same hand kept 81 percent of the health over the second climb's ten fights, the designer 86):
+
+| | Coats | Boars | Giant |
+|---|---|---|---|
+| Stone, Hyena, Thorn | 1 of 3 won | 3 of 3, twice with two down | 0 of 3 |
+| Frost for the hyena | 3 of 3, 70 to 97 % health left | 3 of 3, 73 to 75 % | 3 of 3, 80 to 100 % |
+| Ram for the hyena | 3 of 3, 56 to 78 % | 3 of 3, 73 to 83 % | 3 of 3, 36 to 92 % |
+| Ranger for the hyena | 3 of 3, 19 to 70 % | 2 of 3 | 2 of 3 |
+| Fire for the hyena | 3 of 3, 54 to 97 % | 3 of 3, 29 to 44 % | 1 of 3 |
+| Hare for the hyena | 3 of 3, 35 to 90 % | 3 of 3, 27 to 75 % | 2 of 3 |
+
+So one swap is enough, and there is more than one that does it. The old three still win fights 4, 5, 8 and 10 of that climb.
+
+**They pay** 109, 144 and about 122 paper; the last one more the longer the giant stands. **Paper still has no use for somebody who has bought everything:** stronger heroes to save for are the next job (`docs/PLANS.md`).
+
+**The pictures** are drawn by a script with the monsters' own tools (`scripts/climb_cards.py ui_deed_crowd`): by one helper, then looked at by a second who had not seen how they were made, then drawn anew by a third. The first ones were the monsters as they are, copied side by side, all with the same faces and hardly a shadow, and the raccoons seemed to run away from the giant. Now each has a pose of its own, the Boars close in on the lit middle of the deck, and the giant points the way. All 59 older pictures of that script came out as they were.
+
+**Found on the way:**
+
+- The board "Next" lay over the heroes on the round deck; it stands lower there now. After a lost fight there is only the small sign with how many are left, for they still stand there themselves.
+- The map said the giant's fight pays about 77, it was 131: the raccoons he calls are counted now.
+- "Stopped!" and the number of the same press lay on each other at the upper edge of the round deck. There the word steps aside for the number now, and an older number for a newer one. That was so in fight 8 too.
+
+**Four fresh readers tried to break it** (the rules, the fight as one sees it, the pages, the way through the climb), and one more for each checked what they said by trying to refute it. Mended:
+
+- **The hyena's box did nothing at all where only coats stood:** nobody lit up, nobody was hurt. It strikes a coat beside it like any block now, also the one coat of the sixth fight in every climb. (The designer's own hyena carries that box.)
+- From the ninth coat on all of them stood on one spot, those the giant calls one by one stood right behind each other at one height, and so did some of a wave that ran into the end of the one before it. Each has a place of its own now, a step beside the one before it and the one behind it. (The first mend of this put every second coat behind the giant, where nobody saw it. The one who checked the mend found that; before a giant they all stand nearer than he does now.)
+- A third coat with loose raccoons before it struck into the empty air.
+- On the round deck a tadpole that came off a Boar alive was drawn on the other side of the three and flew back through them.
+- Five to nine coats that go over at once were five to nine booms laid on each other: one now, also when a giant takes everybody with him.
+- Turned nearer with the wheel, the board "Next" hid the winners' heads: with that board the view goes back to the usual distance. "Who goes home?" did not name the next climb's first crowd. The raccoons were called "Bandits" on the map. From the third climb on the map tells of no "Stranger" beside them.
+
+**Checked:** 2,043 tests in Unity, none failed (3 skipped as always); 48 more than before. The older fights play as before, tick by tick with the rules of before and of now: 105 fights of the first two climbs and the mountain, and 70 of the later climbs' fights 4 to 10, are the same to the last number; with the box in the hyena's hand 1 of 105 is not, a sixth fight where it stood beside the coat. Looked at in Play, on copies of the designer's own progress: all three fights, the first with the hyena's box too, the last one also lost with the designer's own three, and every page on the way there. Smooth: 1,795, 1,448 and 1,697 pictures, 13.34 ms on average, the longest 19, 19 and 22. (In three runs of the giant's fight one picture took 50 ms, each time at another second and outside the game's own code, while helpers were compiling and drawing on the same PC; without them it did not come.)
+
+**Left as it is:** the three are not in "All fights open", for that stands in the first climb. On the map the second one lies in the wood, though it is fought on the round deck. In the first two climbs the coat is still called "Stranger". Raccoons who go down with their giant leave no paper. In the small picture on the board "Next" one sees coats and hats, no longer the three faces in each.
+
+**Where:** rules `Rules/RoadClimbs.cs` (`Own`: who comes and every number; `RoadStop.Named`; `RoadGains.Waiting`: who is next, wherever that is said), `RoadKits.cs` (`HelpMost`, `Pays`), `RoadCoat.cs` (the row they stand in); pages `Ui/RoadCrowd.cs` (names, picture, the board), `Ui/RoadEnd.cs`, `Ui/RoadFightsPage.cs`, `Ui/RoadSummit.cs`, `Ui/RoadStay.cs`, `Ui/RoadDock.cs`; numbers `Ui/RoadNumbers.cs` (`Free`); pictures `scripts/climb_cards.py`; tests `ClimbRoadOwnTests.cs`.
