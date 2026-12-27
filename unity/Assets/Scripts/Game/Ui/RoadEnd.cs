@@ -127,15 +127,14 @@ namespace Drakepg
             else if (dull.Count > 0) go.Say(next, to, line: "Again", shrugged: dull);
             else go.Say(next, to, "Fight again");
 
-            // Beside it, at the upper right: who comes next, if it is a crowd with a picture of its own; after a lost fight what was left.
-            bool giant = !won && fight.Boss != null;
-            int many = fight.Many - fight.Fell;
-            float part = Mathf.Clamp01(1 - (float)fight.Done);
-            string left = won ? null : giant ? $"{RoadScreen.Percent(part)}% left" : many == 1 ? "1 monster left" : $"{many} monsters left";
-            if (to.Named > 0) RoadCrowd.Board(all, to, 1242, Y, left);
-            else if (!won)
+            // Beside it: who comes next, if it is a crowd with a picture of its own. After a lost fight they still stand there themselves, and only how many is said.
+            if (won && to.Named > 0) RoadCrowd.Board(all, to, 1242, fight.Around ? Y + H : Y, fight.Around);
+            if (!won)
             {
-                var foe = new RoadFoeBoard(all, 1242 - RoadFoeBoard.Wide(giant), Y, fight.Stop, giant) { Left = left };
+                bool giant = fight.Boss != null;
+                int left = fight.Many - fight.Fell;
+                float part = Mathf.Clamp01(1 - (float)fight.Done);
+                var foe = new RoadFoeBoard(all, 1242 - RoadFoeBoard.Wide(fight.Stop, giant), Y, fight.Stop, giant) { Left = giant ? $"{RoadScreen.Percent(part)}% left" : left == 1 ? "1 monster left" : $"{left} monsters left" };
                 if (giant) foe.Set(part, 9);
             }
             Step(0);

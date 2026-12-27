@@ -28,17 +28,17 @@ namespace Drakepg
             RoadKit.Pic(on, Key(stop), x + ink, y + ink, w - 2 * ink, h - 2 * ink).style.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
         }
 
-        /// <summary>The small board beside the one after a fight, its right edge at `right`: who comes next. `left`: after a lost one, what was left of them.</summary>
-        public static void Board(VisualElement on, RoadStop stop, float right, float y, string left)
+        /// <summary>The small board beside the one after a won fight, its right edge at `right`: who comes next. `low`: `y` is its lower edge (on the round deck the three stand
+        /// where its upper place is).</summary>
+        public static void Board(VisualElement on, RoadStop stop, float right, float y, bool low)
         {
             const float pad = 15, w = 300, wide = w + 2 * pad;
-            float high = High(w);
-            var box = RoadKit.Frame(on, right - wide, y, wide, pad + high + (left != null ? 72 : 48));
+            float high = High(w), all = pad + high + 48;
+            var box = RoadKit.Frame(on, right - wide, low ? y - all : y, wide, all);
             box.name = "road-crowd";
             Picture(box, stop, pad, pad, w, high);
             RoadKit.Name(box, pad, pad + high + 6, Name(stop), 24, RoadKit.Text);
-            if (left != null) RoadKit.Say(box, pad, pad + high + 38, left, 17, RoadKit.Dim);
-            else new RoadKit.Tag(box, wide * .5f, -12).Word = "Next";
+            new RoadKit.Tag(box, wide * .5f, -12).Word = "Next";
         }
     }
 }

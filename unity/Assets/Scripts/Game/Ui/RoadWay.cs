@@ -81,8 +81,8 @@ namespace Drakepg
     internal sealed class RoadFoeBoard
     {
         public const float W = 356, H = 82, Bare = 440;
-        /// <summary>Without a bar of health it is shorter.</summary>
-        public static float Wide(bool health) => health ? W : 262;
+        /// <summary>Without a bar of health it is shorter; what a whole crowd is called is a longer word.</summary>
+        public static float Wide(RoadStop stop, bool health) => health ? W : RoadCrowd.Name(stop) != null ? 304 : 262;
         static readonly Color Light = Design.Hex(0x4a3a58), Dark = Design.Hex(0x332842), Blood = Design.Hex(0xb8362e);
         readonly VisualElement box;
         readonly RoadBar bar;
@@ -92,7 +92,7 @@ namespace Drakepg
 
         public RoadFoeBoard(VisualElement on, float x, float y, RoadStop fight, bool health, bool bare = false)
         {
-            float w = bare ? Bare : Wide(health);
+            float w = bare ? Bare : Wide(fight, health);
             box = bare ? RoadCut.Part(on, x, y, w, H) : RoadKit.Frame(on, x, y, w, H);
             box.usageHints = UsageHints.DynamicTransform;
             if (bare)
@@ -113,7 +113,7 @@ namespace Drakepg
             }
             RoadCut.Part(box, 15, 14, 54, 54, ctx => RoadKit.PaintTile(ctx, 54, 54, Light, Dark));
             RoadKit.Pic(box, RoadDock.FoeArt(fight), 17, 16, 50, 50);
-            RoadKit.Name(box, 82, 13, RoadDock.Foe(fight), 24, RoadKit.Text);
+            RoadKit.Name(box, 82, 13, (health ? null : RoadCrowd.Name(fight)) ?? RoadDock.Foe(fight), 24, RoadKit.Text);
             left = RoadKit.Right(box, 82, health ? 18 : 45, w - 82 - 18, "", 17, health ? RoadKit.Text : RoadKit.Dim, health);
             if (!health) { left.style.unityTextAlign = TextAnchor.UpperLeft; return; }
             bar = new RoadBar(box, w - 82 - 18, 14);
