@@ -102,7 +102,7 @@ namespace Drakepg
             ground.pickingMode = PickingMode.Position;
             Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && Ready) Home(); }, TrickleDown.TrickleDown);
             var bars = RoadCut.Part(Root, 0, 0, 1280, 720);
-            // The road is darker behind the eight, so that the words over them can be read: most under the strip, nothing any more a little below them.
+            // The road is darker behind the nine, so that the words over them can be read: most under the strip, nothing any more a little below them.
             RoadCut.Part(Root, 0, 40, 1280, VeilFoot - 40, ctx => RoadCut.Fade(ctx, 1280, VeilFoot - 40, new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .64f), new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, 0)));
             var layer = RoadCut.Part(Root, 0, 0, 1280, 720);
             scene.Write(bars, layer);
@@ -532,7 +532,7 @@ namespace Drakepg
             skills.Under = true;
         }
 
-        /// <summary>It is to be seen in the row of the eight: the two leap past each other, and under each stands what has become of him.</summary>
+        /// <summary>It is to be seen in the row of the nine: the two leap past each other, and under each stands what has become of him.</summary>
         void Swaps(int comes, int stays)
         {
             if (leaving || panel == null) return;

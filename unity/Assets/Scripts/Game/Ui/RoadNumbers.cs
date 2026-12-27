@@ -317,6 +317,7 @@ namespace Drakepg
             n.Age = 0;
             n.Text.Says = text;
             Stand(n, text, Told, RoadHue.Of(kind), new Vector2(Faces.center.x, Heads - 74));
+            if (Heads - 74 < Highest - 8 && First > float.MinValue) n.At.x = n.Now.x = First + n.Box.x * .5f;
             Front(n);
         }
 
@@ -582,6 +583,25 @@ namespace Drakepg
                 if (free) break;
             }
             if (way <= most) return (way, 0);
+            // (What is said of the three stands under the other one then, a line below a line.)
+            if (!Theirs(n))
+            {
+                float down = 0;
+                for (int turn = 0; turn < 3; turn++)
+                {
+                    bool free = true;
+                    foreach (var o in all)
+                    {
+                        if (o == n || !o.Live || !Yields(n, o) || Mathf.Abs(o.Now.x - n.Now.x) >= (o.Box.x + n.Box.x) * .5f) continue;
+                        float high = (o.Box.y + n.Box.y) * .5f, at = Mathf.Max(o.Now.y, line);
+                        if (Mathf.Abs(y + down - at) >= high - 1) continue;
+                        down = at + high - y;
+                        free = false;
+                    }
+                    if (free) break;
+                }
+                return (-down, 0);
+            }
             for (int turn = 0; turn < 3; turn++)
             {
                 bool free = true;
@@ -632,10 +652,11 @@ namespace Drakepg
             this.stage = stage;
             zoom = stage.Zoom;
             Settle();
+            // (All of them first: of two that were said at the same moment each took the other for the newer one, and both stepped aside.)
+            foreach (var n in all) if (n.Live) n.Age += dt;
             foreach (var n in all)
             {
                 if (!n.Live) continue;
-                n.Age += dt;
                 n.Beat += dt;
                 n.Up += dt;
                 float life = n.Life;
@@ -654,9 +675,9 @@ namespace Drakepg
                 if (n.Who != null)
                 {
                     var over = Above(n.Who);
-                    // (No room over his ears: beside them.)
+                    // (No room over his ears: beside them, and beside the board for whoever flies, or he goes right through it.)
                     bool tight = over.y < Highest - 8;
-                    if (tight) over = new Vector2(over.x + 52 + n.Box.x * .5f, Highest);
+                    if (tight) over = new Vector2(n.Who.Fly != null && First > float.MinValue ? First + n.Box.x * .5f : over.x + 52 + n.Box.x * .5f, Highest);
                     bool off = n.Who.Of.Leap != null && !n.Who.Of.Leap.Home && n.Who.Of.Leap != n.In;
                     // (Where it cannot go along over him he would leap right through it.)
                     if (off) n.Life = Mathf.Min(n.Life, n.Age + (tight ? .06f : Leaves));
