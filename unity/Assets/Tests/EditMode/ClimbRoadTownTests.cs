@@ -1001,6 +1001,43 @@ namespace Drakepg.Tests
                 (w, gap) = RoadChoice.Size(n, true);
                 if (n <= 3) Assert.LessOrEqual(n * w + (n - 1) * gap, 1280 - 2 * 40);
             }
+            // The map: everybody who can strike all around with the right weapon and talent, in one row beside the words.
+            int round = RoadKits.All.Count(k => Enumerable.Range(0, k.Arms).Any(arm => Enumerable.Range(0, 3).Any(pick => RoadFight.AllAround(k.Kind, arm, pick))));
+            Assert.GreaterOrEqual(round, 7);
+            for (int n = 1; n <= round; n++)
+            {
+                var (size, gap) = RoadFightsPage.Faces(n);
+                Assert.LessOrEqual(n * size + (n - 1) * gap, RoadFightsPage.FacesW, n + " faces");
+            }
+        }
+
+        /// <summary>Beside the three on a hero's own page there is one place: whoever has just been sent home, and then the next one the page is about, never lie on top of each other (2026-12-27).</summary>
+        [Test]
+        public void OnlyOneStandsBesideTheThree()
+        {
+            // (Its plates are Unity's own things: only in the editor.)
+            Assert.IsNotEmpty(UnityEngine.Application.unityVersion);
+            var g = new RoadGains { Home = 9999 };
+            g.Mend();
+            while (g.Open && g.Take(g.Offered[0])) { }
+            int goes = g.Team[0], comes = g.Rest.First(g.Owns), other = g.Rest.Last(g.Owns);
+            Assert.AreNotEqual(comes, other);
+            var on = new UnityEngine.UIElements.VisualElement();
+            var row = new RoadRoster(on, g, goes, () => true, (kind, from) => { }, () => { });
+            Assert.AreEqual(0, row.Extra);
+            Assert.IsTrue(g.Swap(comes, goes));
+            row.Change(comes, goes);
+            row.Say(comes);
+            row.Tells(goes, "Stays home", 3);
+            row.Step(.5f);
+            Assert.AreEqual(1, row.Extra, "whoever has gone home stands there as long as that is said");
+            row.Say(other);
+            Assert.AreEqual(1, row.Extra, "the next one at once in his place");
+            for (int i = 0; i < 60; i++) row.Step(.1f);
+            Assert.AreEqual(1, row.Extra);
+            row.Say(comes);
+            for (int i = 0; i < 60; i++) row.Step(.1f);
+            Assert.AreEqual(0, row.Extra, "all three are in their places again");
         }
 
         /// <summary>The heroes' page says how much he has; the town does not count the same paper up once more, but its tree still grows by it.</summary>

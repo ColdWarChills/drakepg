@@ -191,7 +191,7 @@ namespace Drakepg
                 case Hyena: return one ? arm == 1 ? "A single block\nthrows two boxes" : "A single block\npastes two faces" : arm == 1 ? "Joined blocks:\nthe box hops on" : "Joined blocks:\nthe face jumps on";
                 case Hare: return one ? "Awake, one block\nlands like three" : "Joined blocks:\nthe fallen fly on";
                 case Mosquito: return one ? "A single block:\nothers hit double" : arm == 1 ? "Joined blocks:\n+1 gulp a kill" : "Joined blocks:\n+1 sting a kill";
-                case Llama: return one ? arm == 1 ? "A single block\ncounts like two" : "A single block:\nthey all trip" : arm == 1 ? "Joined blocks:\nboth go twice" : "Joined blocks:\n2 blocks hit all";
+                case Llama: return one ? arm == 1 ? "A single block\ncounts like two" : "A single block:\nthey all trip" : "Joined blocks: it\nlasts two blocks";
                 default: return one ? "Five arrows in\none: it explodes" : arm == 1 ? "Two bolts\ninstead of one" : "Twice the arrows,\nall over them";
             }
         }

@@ -45,8 +45,9 @@ namespace Drakepg
             public bool Live, Burst;
             /// <summary>What a hero got back.</summary>
             public bool Back;
-            /// <summary>The word that is said over the three (Give).</summary>
+            /// <summary>The word that is said over the three (Give), and by whom.</summary>
             public string Given;
+            public int Giver;
             // What one press did here: which press, on which side of the three, from where to where along the road, on the giant (his number, 0 the crowd).
             public int Press, Side, Giant;
             public float Left, Right;
@@ -318,6 +319,8 @@ namespace Drakepg
             if (Faces.width <= 0) return;
             // (Said again while it is still there it is one word all the same.)
             foreach (var o in all) if (o.Live && o.Given == text && o.Age < o.Life - Goes) { o.Age = 0; Again(o); return; }
+            // (What the same one has said before goes now: "Both go!" stood on top of "Tied together!" and read as one line.)
+            foreach (var o in all) if (o.Live && o.Given != null && o.Giver == kind) o.Life = Mathf.Min(o.Life, o.Age + Goes);
             var n = Next(true);
             n.Sum = 0;
             n.Foe = 0;
@@ -326,8 +329,9 @@ namespace Drakepg
             n.Age = 0;
             n.Text.Says = text;
             Stand(n, text, Told, RoadHue.Word(kind), new Vector2(Faces.center.x, Heads - 74));
-            if (Heads - 74 < Highest - 8 && First > float.MinValue) n.At.x = n.Now.x = First + n.Box.x * .5f;
-            n.Given = text;
+            // (No room over his head on his own page: beside the board, or on the other side if he is so tall that it would lie on his ears there.)
+            if (Heads - 74 < Highest - 8 && First > float.MinValue) n.At.x = n.Now.x = (Highest + n.Box.y * .5f > Heads + 6 ? Faces.xMax : First) + n.Box.x * .5f;
+            (n.Given, n.Giver) = (text, kind);
             Front(n);
         }
 

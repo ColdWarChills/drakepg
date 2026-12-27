@@ -74,6 +74,8 @@ namespace Drakepg
         internal static float PlateX(int i) => Left + 2 * AllW + Gap + Apart + (W + Gap) * i + (i >= Beside ? Apart - Gap : 0);
 
         Card Of(int kind) => cards.Find(c => c.Kind == kind);
+        /// <summary>So many plates lie beside the three.</summary>
+        internal int Extra => cards.FindAll(c => c.At == Beside && !c.Goes).Count;
         /// <summary>Who stands in this place now, or null.</summary>
         Card Stands(int at) => cards.Find(c => c.At == at && !c.Goes);
         /// <summary>He is not his yet, and the tree offers him now.</summary>
@@ -153,6 +155,8 @@ namespace Drakepg
         {
             var c = Of(kind);
             if (c?.Tag == null) return;
+            // (Whoever has just been sent home and is not whom the page is about was on his way out already.)
+            if (c.Goes && Stands(c.At) == null) { c.Goes = false; Head(); }
             c.Tag.Word = what;
             c.Told = time;
             c.Pop = 1;

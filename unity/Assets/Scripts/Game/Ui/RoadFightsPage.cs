@@ -121,6 +121,10 @@ namespace Drakepg
 
         // --- The board ---
 
+        /// <summary>The place of the faces beside "Strike all around", and how big so many of them are there and how far apart: with ten heroes seven strike that way, and their faces lay on the words.</summary>
+        internal const float FacesX = 146, FacesW = 226;
+        internal static (float size, float gap) Faces(int many) => many > 6 ? (28, 4) : many > 5 ? (32, 5) : (36, 6);
+
         void Say()
         {
             board.Clear();
@@ -175,9 +179,9 @@ namespace Drakepg
             {
                 RoadKit.Line(board, 20, 370, 352);
                 RoadKit.Say(board, 20, 383, "Strike all around", 17, RoadKit.Dim);
-                // (All ten his, and seven of them strike that way: smaller, or their faces lie on the words.)
                 var round = RoadStrikes.Round(gains);
-                RoadResist.Faces(RoadKit.Row(board, 152, 375, 220, 40, Justify.FlexEnd), round, round.Count > 6 ? 28 : round.Count > 5 ? 32 : 36, 6);
+                var (size, gap) = Faces(round.Count);
+                RoadResist.Faces(RoadKit.Row(board, FacesX, 375, FacesW, 40, Justify.FlexEnd), round, size, gap);
             }
             RoadKit.Line(board, 20, 420, 352);
 
