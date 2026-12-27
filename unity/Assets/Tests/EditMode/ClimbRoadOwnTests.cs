@@ -159,6 +159,22 @@ namespace Drakepg.Tests
             }
         }
 
+        /// <summary>The map says "about 109" before he goes: so much it is, and where a giant's helpers bring some of it never less (the longer he stands, the more of them come).</summary>
+        [Test]
+        public void TheMapSaysAboutWhatTheyPay([Values(0, 1, 2)] int fight)
+        {
+            var f = Of(Own(fight), 3, Stone, Frost, Thorn);
+            for (int i = 0; i < 60 * 240 && !f.Won; i++)
+            {
+                f.Step(Tick);
+                f.Events.Clear();
+                if (i % 60 == 0 && f.Row.Count > 0) f.Play(f.Row[0].Id);
+            }
+            Assert.IsTrue(f.Won);
+            if (fight < 2) Assert.AreEqual(RoadKits.Pays(Own(fight)), f.Paper, 1);
+            else Assert.Greater(f.Paper, RoadKits.Pays(Own(fight)) - 25, $"after {f.Time:0} s");
+        }
+
         [Test]
         public void WhoComesIsToldWithTheCoatsAndTheHelpers()
         {

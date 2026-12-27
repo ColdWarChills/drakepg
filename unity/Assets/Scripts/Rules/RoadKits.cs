@@ -139,7 +139,8 @@ namespace Drakepg.Rules
             return null;
         }
 
-        /// <summary>So much paper falls in this fight when all of them are felled (0 the first one). Whoever runs to a giant's help leaves a little more.</summary>
+        /// <summary>So much paper falls in this fight when all of them are felled (0 the first one). Whoever runs to a giant's help leaves a little more; where his helpers
+        /// are the crowd itself (RoadStop.HelpMost), about three times as many come as stand there at most (in the real game 131 paper after 58 s).</summary>
         public static int Pays(int fight) => Pays(Road[fight]);
         public static int Pays(RoadStop stop)
         {
@@ -148,6 +149,7 @@ namespace Drakepg.Rules
             foreach (var wave in stop.Waves)
                 foreach (var (kind, many) in wave)
                     if (Foes[kind].Small) small += many * stop.Scraps; else big += many * Foes[kind].Paper;
+            if (stop.HelpMost > 0) foreach (var (kind, many) in stop.Help) big += 3 * stop.HelpMost * many * Foes[kind].Paper;
             return big + (int)(small + 1e-6);
         }
 
