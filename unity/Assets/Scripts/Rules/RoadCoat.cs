@@ -32,6 +32,26 @@ namespace Drakepg.Rules
         /// <summary>How many coats have been toppled so far.</summary>
         public int Timbers { get; private set; }
 
+        /// <summary>Several coats come one behind the other like people in a queue, so far apart on the way, and stand so close before the three, px.</summary>
+        const double CoatApart = 190, CoatRoom = 78;
+        /// <summary>So many of them reach the one in front.</summary>
+        const int CoatsBite = 3;
+        // Not one before the other's face: each a step further back or nearer than the one before it.
+        static readonly double[] CoatLanes = { 1.1, -.2, .7, -.6 };
+
+        /// <summary>The so-manieth coat of its wave: its place behind the others.</summary>
+        static void Queues(RoadUnit coat, int nth)
+        {
+            coat.X += nth * CoatApart * Hurry;
+            coat.Lane = CoatLanes[nth % CoatLanes.Length];
+        }
+
+        /// <summary>How far behind the front it stands with so many before it, so many of them in coats.</summary>
+        static double InQueue(int before, int coats) => Math.Min(before - coats, 6) * Rank + Math.Min(coats, 8) * CoatRoom;
+
+        /// <summary>So many coats stand there now with somebody in them.</summary>
+        int Coats { get { int n = 0; foreach (var f in Foes) if (!f.Down && !f.doomed && f.Stack > 1) n++; return n; } }
+
         /// <summary>Three of the raccoons of this wave, in one coat.</summary>
         RoadUnit Dressed()
         {

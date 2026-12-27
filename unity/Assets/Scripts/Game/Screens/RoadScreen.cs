@@ -84,10 +84,7 @@ namespace Drakepg
             Sfx.WarmUpNow();
             Root.AddToClassList(FeltPass.Keep);
             PaperMonster.Inked(true);
-            var kinds = new HashSet<int>();
-            foreach (var w in Fight.Stop.Waves) foreach (var (kind, _) in w) kinds.Add(kind);
-            if (Fight.Stop.Help != null) foreach (var (kind, _) in Fight.Stop.Help) kinds.Add(kind);
-            if (Fight.Stop.Coat) kinds.Add(RoadKits.Coat);
+            var kinds = Fight.Stop.Comes();
             foreach (int k in kinds) RoadFoe.Preload(k);
             if (RoadKits.Foes[Fight.Stop.Face].Boss) Art.Preload(RoadStage.GateArt(Fight.Stop.Place));
             lead = (float)Fight.Heroes[0].X;
@@ -100,14 +97,15 @@ namespace Drakepg
             paper = new RoadPaper(Root, Stage, -1);
             var layer = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             layer.pickingMode = PickingMode.Ignore;
-            scene.Write(hud, layer, 32, 12);
+            // (Where raccoons come in coats, whole rows of them are hurt at once.)
+            scene.Write(hud, layer, 32, Fight.Stop.Coat ? 24 : 12);
             paper.Ahead(48);
             foreach (var h in Fight.Heroes) scene.Bring(h);
             scene.Ahead(kinds, lead - 3000);
             Row = new RoadRow(Root, Fight);
             MakeHud();
             // (Where the banner goes after it: on, to the one he has reached, or to the first of the next climb.)
-            RoadEnd.Ahead(Fight, Number, Mathf.Min(Number + 1, RoadKits.Road.Length - 1), gains.Next, 0);
+            RoadEnd.Ahead(Fight, Fight.Stop, gains.Stop(Mathf.Min(Number + 1, RoadKits.Road.Length - 1)), gains.Stop(gains.Next), RoadClimbs.Stop(0, gains.Climb + 1));
             Step(0);
             // What is no longer needed goes now, behind the black: in the middle of a fight the last step of it held one picture up to 37 ms in Unity's window.
             System.GC.Collect();

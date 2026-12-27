@@ -778,8 +778,8 @@ namespace Drakepg.Rules
             }
             if (Stop.Help == null || Boss == null || Boss.Down) return;
             help -= dt;
-            if (help > 0) return;
-            help += Stop.HelpEvery;
+            if (help > 0 || Stop.HelpMost > 0 && Coats >= Stop.HelpMost) return;
+            help = Stop.HelpMost > 0 ? Stop.HelpEvery : help + Stop.HelpEvery;
             Come(Stop.Help);
         }
 
@@ -796,6 +796,7 @@ namespace Drakepg.Rules
             // Behind every Toad run as many small ones as it swallows: they overtake it as it comes into the picture.
             int food = 0;
             foreach (var (kind, many) in who) food += RoadKits.Foes[kind].Gulps * many;
+            int coats = 0;
             foreach (var (kind, many) in who)
             {
                 var k = RoadKits.Foes[kind];
@@ -803,13 +804,14 @@ namespace Drakepg.Rules
                 // The big ones come behind the small ones: those are there already when the first ring closes.
                 double apart = k.Boss ? 0 : big ? 330 : k.Small ? Apart : 110, behind = big && !k.Boss ? 420 : 0;
                 int first = random.Next(3) * 2, ahead = k.Small ? Math.Max(0, many - food) : many;
-                // (In the sixth fight the first three raccoons of a wave come in one coat.)
-                int dressed = Stop.Coat && kind == RoadKits.Bandit && many >= RoadKits.Foes[RoadKits.Coat].Coat ? RoadKits.Foes[RoadKits.Coat].Coat - 1 : 0;
+                // (Where they have coats, the first three raccoons of each lot come in one: three lots of three are three coats, one behind the other.)
+                int dressed = Stop.Dresses(kind, many) ? RoadKits.Foes[RoadKits.Coat].Coat - 1 : 0;
                 for (int i = 0; i < many - dressed; i++)
                 {
                     var f = dressed > 0 && i == 0 ? Dressed() : Fresh(kind);
                     f.X = from + k.Wide + behind + ((k.Small ? i / 2 : i) + (random.NextDouble() - .5) * .3) * apart * Hurry;
-                    f.Lane = k.Boss ? 0 : big ? (i % 2 == 0 ? -.25 : .3) : f.Stack > 1 ? 1.1 : Lanes[(i + first) % Lanes.Length];
+                    f.Lane = k.Boss ? 0 : big ? (i % 2 == 0 ? -.25 : .3) : Lanes[(i + first) % Lanes.Length];
+                    if (f.Stack > 1) Queues(f, coats++);
                     f.Cool = .1 + .3 * random.NextDouble();
                     f.Fast = (big ? 1 : .99 + .02 * random.NextDouble()) * (Stop.Fast ? FastFoes : 1);
                     if (i >= ahead) f.X = from + k.Wide + 420 + FoodAt(i - ahead) + 40 * random.NextDouble();
@@ -1306,10 +1308,10 @@ namespace Drakepg.Rules
                 return;
             }
             // Whoever comes later stands a little behind the ones already there; a big one goes through them to the front.
-            int before = 0;
+            int before = 0, coats = 0;
             bool big = f.Of.HeavyEvery > 0;
             if (!Around) foreach (var o in Foes)
-                if (o != f && !o.Down && o.Air <= 0 && o.Rolls <= 0 && big == o.Of.HeavyEvery > 0 && (o.X - o.Wide < f.X - f.Wide || o.X - o.Wide == f.X - f.Wide && o.Id < f.Id)) before++;
+                if (o != f && !o.Down && o.Air <= 0 && o.Rolls <= 0 && big == o.Of.HeavyEvery > 0 && (o.X - o.Wide < f.X - f.Wide || o.X - o.Wide == f.X - f.Wide && o.Id < f.Id)) { before++; if (o.Of.Coat > 0) coats++; }
             if (f.Of.Charge > 0 && f.way == 0 && gap < (Around ? RingCharges : Charges))
             {
                 // It has not charged yet: from where it comes into the picture, as soon as it is its turn. Until then it creeps nearer, and once it is near it walks up
@@ -1330,7 +1332,7 @@ namespace Drakepg.Rules
                 }
                 if (gap > HeavyFar) f.creeps = Creep * Math.Max(.35, Math.Min(1, gap / HeavyFar - 1));
             }
-            double stop = Around ? Nears(f, big, dt, out before) : Sheltered(f, Keeps(big) + f.Of.Reach + Math.Min(before, 15) * (big ? f.Of.Room : Rank));
+            double stop = Around ? Nears(f, big, dt, out before) : Sheltered(f, Keeps(big) + f.Of.Reach + (f.Of.Coat > 0 ? InQueue(before, coats) : Math.Min(before, 15) * (big ? f.Of.Room : Rank)));
             if (gap > stop)
             {
                 f.Hurries = !f.Creeps && gap > (Around ? RingYonder : Yonder);
@@ -1346,7 +1348,7 @@ namespace Drakepg.Rules
             f.queues = big && before > 0 && gap >= f.Of.Far && gap - stop <= 14;
             if (big && f.HeavyIn <= 0 && (gap < f.Of.Far || f.queues) && !Eats(f) && ItsTurn(f)) { Rear(f, f.Of.HeavyWind); return; }
             // (On the heroes' page they bite only to show what comes of it. Whoever walks in a big one's lee has nobody before him to bite.)
-            if (f.Herd != null && gap > f.Of.Reach + Biters * Rank || gap - stop > 14 || before >= Biters || f.Cool > 0 || f.Might <= 0 || Yard && (Skin <= 0 || !f.Of.Small)) return;
+            if (f.Herd != null && gap > f.Of.Reach + Biters * Rank || gap - stop > 14 || before >= Biters || coats >= CoatsBite && f.Of.Coat > 0 || f.Cool > 0 || f.Might <= 0 || Yard && (Skin <= 0 || !f.Of.Small)) return;
             Begin(f, RoadAct.Blow, f.Of.Wind, .3);
             f.Cool = f.Of.Every;
         }

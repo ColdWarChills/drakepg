@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Drakepg.Rules
 {
     /// <summary>One hero of the road (his "follow Crusaders Quest and build from it", 2026-12-23): a mask. His number is his
@@ -86,11 +88,26 @@ namespace Drakepg.Rules
         public (int kind, int many)[][] Waves;
         /// <summary>A fast fight: the row, their feet and the waves are quicker (RoadFight.FastEvery).</summary>
         public bool Fast;
-        /// <summary>Three of a wave's raccoons come in one coat (RoadCoat.cs).</summary>
+        /// <summary>The first three raccoons of each lot in a wave come in one coat (RoadCoat.cs).</summary>
         public bool Coat;
         /// <summary>Who runs to the giant's help as long as he stands, and how often.</summary>
         public (int kind, int many)[] Help;
         public double HelpEvery = 4;
+        /// <summary>While so many coats stand there nobody else comes (0: however many).</summary>
+        public int HelpMost;
+
+        /// <summary>Of so many of this kind in one lot of a wave the first three come in one coat.</summary>
+        public bool Dresses(int kind, int many) => Coat && kind == RoadKits.Bandit && many >= RoadKits.Foes[RoadKits.Coat].Coat;
+
+        /// <summary>Every kind that comes in it: the giant's helpers and the coat too.</summary>
+        public SortedSet<int> Comes()
+        {
+            var kinds = new SortedSet<int>();
+            foreach (var wave in Waves) foreach (var (kind, _) in wave) kinds.Add(kind);
+            if (Help != null) foreach (var (kind, _) in Help) kinds.Add(kind);
+            if (Coat) kinds.Add(RoadKits.Coat);
+            return kinds;
+        }
     }
 
     public static class RoadKits

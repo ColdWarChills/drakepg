@@ -50,7 +50,7 @@ namespace Drakepg
             Step(0);
         }
 
-        static bool Giant(int i) => RoadKits.Foes[RoadKits.Road[i].Face].Boss;
+        bool Giant(int i) => RoadDock.Giant(gains.Stop(i));
         bool Past(int i) => i < gains.Won;
         bool Ahead(int i) => i > gains.Won;
 
@@ -58,9 +58,10 @@ namespace Drakepg
 
         Place Make(int i)
         {
+            var stop = gains.Stop(i);
             bool giant = Giant(i), next = i == gains.Won, later = Ahead(i);
-            // `far`: how far what is painted reaches, a giant's ring of rust too.
-            float r = giant ? 44 : 33, far = giant ? 51 : 34.5f, s = giant ? 80 : 58;
+            // `far`: how far what is painted reaches, a giant's ring of rust too: on the map it lies round the fifth and the tenth place, also when others wait there.
+            float r = giant ? 44 : 33, far = i == 4 || i == 9 ? 51 : r + 1.5f, s = giant ? 80 : 58;
             var p = new Place();
             // Its middle is (80, 80) of what moves.
             p.Lifts = RoadCut.Part(page, At[i].x - 80, At[i].y - 80, 160, 160);
@@ -80,11 +81,11 @@ namespace Drakepg
                 RoadCut.Fill(ctx, RoadCut.Circle(mid, r - ring), RoadKit.Ink);
                 RoadCut.Fill(ctx, RoadCut.Circle(mid, r - ring - 1.2f), later ? RoadKit.ShutDark : RoadKit.Card);
             });
-            var head = RoadKit.Pic(p.Lifts, RoadDock.FoeArt(i), 80 - s * .5f, 80 - s * .5f, s, s);
+            var head = RoadKit.Pic(p.Lifts, RoadDock.FoeArt(stop), 80 - s * .5f, 80 - s * .5f, s, s);
             if (later) head.style.unityBackgroundImageTintColor = Shut;
             // The last one's name is longer than there is room for beside the map's edge.
             p.Name = new RoadKit.NamePlate(p.Lifts, i == 9 ? 66 : 80, 80 + far + (giant ? 9 : 8));
-            p.Name.Say($"<color=#a9a096>{i + 1}</color> {RoadDock.Foes[i]}");
+            p.Name.Say($"<color=#a9a096>{i + 1}</color> {RoadDock.Foe(stop)}");
             if (next) new RoadKit.Tag(p.Lifts, 80, 80 - far - 31.5f) { Word = "Next" };
             else
             {
@@ -130,15 +131,21 @@ namespace Drakepg
             Color light = later ? RoadKit.ShutLight : Design.Hex(wood ? 0x3d5c44 : 0x3a5f66), dark = later ? RoadKit.ShutDark : Design.Hex(wood ? 0x2a4334 : 0x27454d),
                 floor = later ? RoadKit.ShutFloor : Design.Hex(wood ? 0x1d2f28 : 0x1a3038);
             RoadCut.Part(board, 20, 20, 352, high, ctx => RoadKit.Pool(ctx, 352, high, light, dark, new Vector2(176, high * .48f), high * .47f, floor, high - 40));
-            var head = RoadKit.Pic(board, RoadDock.FoeArt(i), 196 - s * .5f, 30, s, s);
-            if (later) { head.style.unityBackgroundImageTintColor = Shut; RoadKit.Icon(board, "lock", 334, 32, 26); }
+            // A crowd with a name of its own has its picture there instead of a head; as long as it is far off, its head in the dark like the others.
+            string crowd = RoadCrowd.Name(stop);
+            if (crowd != null && !later) RoadCrowd.Picture(board, stop, 20, 20, 352, high);
+            else
+            {
+                var head = RoadKit.Pic(board, RoadDock.FoeArt(stop), 196 - s * .5f, 30, s, s);
+                if (later) { head.style.unityBackgroundImageTintColor = Shut; RoadKit.Icon(board, "lock", 334, 32, 26); }
+            }
             RoadKit.Name(board, 20, 258 - up, $"Fight {i + 1}", 28, RoadKit.Text);
             // On the same line right behind its number: 82 px at the most, for the tenth has none.
-            string sort = RoadDock.Kind(stop);
+            string sort = crowd == null ? RoadDock.Kind(stop) : null;
             if (sort != null) RoadKit.Say(board, 114, 268.4f - up, sort, 17, RoadKit.Text);
             var who = RoadKit.Row(board, 140, 257 - up, 232, 36, Justify.FlexEnd);
-            who.Add(RoadKit.In(RoadDock.Foes[i], 20, RoadKit.Text, true));
-            if (Giant(i)) who.Add(RoadKit.In("Giant", 17, RoadKit.Dim, false, 8));
+            who.Add(RoadKit.In(crowd ?? RoadDock.Foe(stop), 20, RoadKit.Text, true));
+            if (Giant(i) && crowd == null) who.Add(RoadKit.In("Giant", 17, RoadKit.Dim, false, 8));
             RoadKit.Line(board, 20, 302 - up, 352);
 
             // The weakest of the three is the one that counts.
@@ -184,6 +191,8 @@ namespace Drakepg
         /// <summary>Who comes along with the one the fight is named after: their heads and names, the small ones first; up to five in a harder climb.</summary>
         void Others(RoadStop stop)
         {
+            // (A crowd with a picture of its own: all of them are to be seen there.)
+            if (stop.Named > 0) return;
             var kinds = new SortedSet<int>();
             foreach (var wave in stop.Waves) foreach (var (kind, _) in wave) if (kind != stop.Face) kinds.Add(kind);
             // (Three of the raccoons in one coat: nobody is to notice.)

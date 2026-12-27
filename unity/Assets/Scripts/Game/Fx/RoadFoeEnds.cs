@@ -161,22 +161,33 @@ namespace Drakepg
             while (halvesReady.Count < 2 * (MostFlung + 1)) halvesReady.Push(NewHalf(world));
             while (pivotsReady.Count < MostFlung + 1) pivotsReady.Push(NewPivot(world, "flung"));
             // The waves run into each other, and the last ones still fall as the next ones come: as many as four in a row bring, or a giant's helpers.
-            const int InRow = 4, MostSmall = 120, MostBig = 12;
+            const int InRow = 4, MostSmall = 120, MostBig = 12, MostCoats = 20;
             var most = new Dictionary<int, int>();
             void Need(int kind, int many) => most[kind] = Mathf.Max(many, most.TryGetValue(kind, out int had) ? had : 0);
             for (int i = 0; i < stop.Waves.Length; i++)
             {
                 var now = new Dictionary<int, int>();
+                void Also(int kind, int many) => Need(kind, now[kind] = many + (now.TryGetValue(kind, out int had) ? had : 0));
                 for (int k = i; k < Mathf.Min(i + InRow, stop.Waves.Length); k++)
-                    foreach (var (kind, many) in stop.Waves[k]) Need(kind, now[kind] = many + (now.TryGetValue(kind, out int had) ? had : 0));
+                    foreach (var (kind, many) in stop.Waves[k])
+                    {
+                        Also(kind, many);
+                        if (stop.Dresses(kind, many)) Also(RoadKits.Coat, 1);
+                    }
             }
-            if (stop.Help != null) foreach (var (kind, many) in stop.Help) Need(kind, InRow * many);
-            if (stop.Coat) Need(RoadKits.Coat, 2);
+            // (Where a giant's helpers come in coats: as many as may stand there, and those who are just falling.)
+            if (stop.Help != null) foreach (var (kind, many) in stop.Help)
+            {
+                int lots = Mathf.Max(InRow, stop.HelpMost + 3);
+                Need(kind, lots * many);
+                if (stop.Dresses(kind, many)) Need(RoadKits.Coat, lots);
+            }
             int all = 0;
             foreach (var kv in most)
             {
                 var of = RoadKits.Foes[kv.Key];
-                int many = of.Boss ? 1 : Mathf.Min(of.Small ? MostSmall : MostBig, kv.Value);
+                // Each coat has three raccoons in it, and they are there from the start: where they come in coats they are a crowd, though none of them is small.
+                int many = of.Boss ? 1 : Mathf.Min(of.Small || stop.Coat && kv.Key == RoadKits.Bandit ? MostSmall : of.Coat > 0 ? MostCoats : MostBig, kv.Value);
                 Bodies(world, of.Art, many);
                 if (of.Gulps > 0 && Art.Has(FullArt(of))) Bodies(world, FullArt(of), many);
                 if (of.Hoops > 0 && Art.Has(HoopArt(of))) Bodies(world, HoopArt(of), many);

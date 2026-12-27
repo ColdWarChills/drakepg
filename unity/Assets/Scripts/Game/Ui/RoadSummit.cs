@@ -15,6 +15,8 @@ namespace Drakepg
     {
         internal const float X = 40, Y = 62, W = 1200, H = 628, In = 34, Wide = 128;
         const float Still = .45f;
+        /// <summary>So wide is the picture of who comes.</summary>
+        const float Seen = 222;
         readonly VisualElement all, falls;
         readonly VisualElement[] everybody = new VisualElement[RoadKits.All.Length];
         readonly RoadGo go;
@@ -65,14 +67,18 @@ namespace Drakepg
             Tells(0, "Fights", gains.Fights);
             Tells(1, "Paper won", gains.Home);
             Tells(2, "Heavy blows stopped", stops);
-            Line(0, $"Climb {gains.Climb + 2}: the ten fights again, harder");
-            Line(1, "In every fight the big ones resist two heroes");
+            var to = RoadClimbs.Stop(0, gains.Climb + 1);
+            bool own = to.Named > 0, news = gains.Climb + 1 == RoadClimbs.OwnFrom;
+            Line(0, !own ? $"Climb {gains.Climb + 2}: the ten fights again, harder" : news ? $"Climb {gains.Climb + 2} begins with three new fights" : $"Climb {gains.Climb + 2}: the same ten, harder");
+            Line(1, own ? "You see who comes before you choose your team" : "In every fight the big ones resist two heroes");
             Line(2, "You keep heroes, levels, weapons and paper");
+            // Who waits in its first one, over the banner that goes there.
+            if (own) RoadCrowd.Picture(all, to, X + W - In - Seen, Y + 390, Seen, RoadCrowd.High(Seen));
 
             const float foot = Y + H - 94;
             RoadKit.Button(all, X + In, foot + 8, 180, 48, RoadKit.Push.Plain, "Stay in town", 20, "road-home", () => { if (time > Still) town(); });
             go = new RoadGo(all, X + W - In - RoadGo.W, foot, "road-again", () => { if (time > Still) { Sfx.Play("click"); again(); } });
-            go.Say(0, $"Climb {gains.Climb + 2}", "Begin");
+            go.Say(0, to, $"Climb {gains.Climb + 2}", RoadCrowd.Name(to) ?? "Begin");
             Step(0);
         }
 

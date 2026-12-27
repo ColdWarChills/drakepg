@@ -13,7 +13,14 @@ namespace Drakepg
     /// </summary>
     internal static class RoadStay
     {
-        const string Three = "Only three can fight", Paper = "At home they still earn paper";
+        const string Three = "Only three can fight";
+
+        /// <summary>The line under the cards: which crowd waits, if it has a name; else that nobody is at home for nothing.</summary>
+        static (string words, string sign) Under(RoadGains gains)
+        {
+            string crowd = gains.Top ? null : RoadCrowd.Name(gains.Stop(gains.Next));
+            return crowd != null ? ($"Next fight: {crowd}", "fights") : ("At home they still earn paper", "paper");
+        }
 
         static RoadChoice.Card Of(RoadGains gains, int kind, string button, Action press) => new RoadChoice.Card
         {
@@ -50,7 +57,8 @@ namespace Drakepg
             // From left to right as they stand on the road: the one in front is the last.
             var three = gains.Three();
             for (int i = three.Length - 1; i >= 0; i--) { int kind = three[i].Kind; cards.Add(Of(gains, kind, go, () => stays(kind))); }
-            return Strikes(new RoadChoice(on, "Who goes home?", Paper, cards, back, 0, Three, "paper", anew), gains, cards);
+            var under = Under(gains);
+            return Strikes(new RoadChoice(on, "Who goes home?", under.words, cards, back, 0, Three, under.sign, anew), gains, cards);
         }
 
         /// <summary>`goes`, one of the three, goes home: one of those who are there fights instead.</summary>
@@ -58,7 +66,8 @@ namespace Drakepg
         {
             var cards = new List<RoadChoice.Card>();
             foreach (int k in gains.Rest) if (gains.Owns(k)) { int kind = k; cards.Add(Of(gains, kind, "Take along", () => comes(kind))); }
-            return Strikes(new RoadChoice(on, $"Who fights for {ClimbBook.MaskNames[goes]}?", Paper, cards, back, 0, $"{ClimbBook.MaskNames[goes]} goes home", "paper"), gains, cards);
+            var under = Under(gains);
+            return Strikes(new RoadChoice(on, $"Who fights for {ClimbBook.MaskNames[goes]}?", under.words, cards, back, 0, $"{ClimbBook.MaskNames[goes]} goes home", under.sign), gains, cards);
         }
     }
 }

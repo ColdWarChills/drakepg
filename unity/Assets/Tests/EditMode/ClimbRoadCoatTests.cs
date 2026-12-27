@@ -53,6 +53,7 @@ namespace Drakepg.Tests
             Assert.AreEqual(coat.Wears.Sum(o => o.MaxHp), coat.MaxHp, 1e-6, "the health of three");
             for (int i = 0; i < RoadKits.Road.Length; i++) Assert.AreEqual(i == 5, RoadKits.Road[i].Coat, "only in the sixth fight");
             Assert.IsTrue(RoadClimbs.Stop(5, 1).Coat, "and there again in the next climb");
+            Assert.IsTrue(RoadClimbs.Stop(0, 2).Coat && RoadClimbs.Stop(2, 2).Coat, "the third one begins with whole rows of them");
         }
 
         [Test]

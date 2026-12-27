@@ -25,12 +25,12 @@ namespace Drakepg
         static readonly string[] Names = { "Town", "Heroes", "Shop", "Tree", "Map" }, Ids = { "road-home", "road-heroes", "road-shop", "road-tree", "road-earlier" }, Signs = { "town", "heroes", "shop", "tree", "fights" };
         /// <summary>What the monsters are called, by their kind (RoadKits.Foes).</summary>
         public static readonly string[] Foes = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother", "Stranger", "Penguins", "Mammoth" };
-        /// <summary>Who waits in a fight, counted from 0, and his head.</summary>
-        public static string Foe(int fight) => Foes[RoadKits.At(fight).Face];
-        public static string FoeArt(int fight) => "ui_foe_" + (RoadKits.At(fight).Face + 1);
+        /// <summary>Who waits in a fight, and his head. (Always asked of the fight itself, RoadGains.Stop: the same number is another fight in another climb.)</summary>
+        public static string Foe(RoadStop stop) => Foes[stop.Face];
+        public static string FoeArt(RoadStop stop) => "ui_foe_" + (stop.Face + 1);
+        public static bool Giant(RoadStop stop) => RoadKits.Foes[stop.Face].Boss;
         /// <summary>What kind of fight it is, where it is not one like the others: the one place that says it.</summary>
         public static string Kind(RoadStop stop) => stop.Around ? "From all sides" : stop.Fast ? "Fast" : null;
-        static bool Giant(int fight) => RoadKits.Foes[RoadKits.Road[fight].Face].Boss;
 
         readonly RoadGains gains;
         readonly Func<bool> ready;
@@ -166,8 +166,9 @@ namespace Drakepg
             here.style.display = shown > 9 ? DisplayStyle.None : DisplayStyle.Flex;
             road.MarkDirtyRepaint();
             climb.text = RoadTry.On ? "All fights open" : gains.Climb > 0 ? $"Climb {gains.Climb + 1}" : "";
-            if (gains.Top) fight.Say(0, $"Climb {gains.Climb + 2}", "Harder");
-            else fight.Say(gains.Next, shrugged: RoadResist.Of(gains.Stop(gains.Next), gains.Team));
+            var next = gains.Top ? RoadClimbs.Stop(0, gains.Climb + 1) : gains.Stop(gains.Next);
+            if (gains.Top) fight.Say(0, next, $"Climb {gains.Climb + 2}", RoadCrowd.Name(next) ?? "Harder");
+            else fight.Say(gains.Next, next, shrugged: RoadResist.Of(next, gains.Team));
         }
 
         void Ink(int i)
@@ -190,8 +191,8 @@ namespace Drakepg
             for (int i = 0; i < 10; i++)
             {
                 if (i == next) continue;
-                // The two giants can be seen from afar.
-                float r = Giant(i) ? 9.5f : 5.4f;
+                // The giants can be seen from afar.
+                float r = Giant(gains.Stop(i)) ? 9.5f : 5.4f;
                 RoadCut.Fill(ctx, Diamond(X(i), RoadY, r + 2.6f), RoadKit.Ink);
                 RoadCut.Fill(ctx, Diamond(X(i), RoadY, r), i < next || moves <= 0 && gains.Won > i ? won : later);
             }
@@ -269,20 +270,20 @@ namespace Drakepg
             RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) return; e.StopPropagation(); down = 1; act?.Invoke(); });
         }
 
-        /// <summary>`fight`: counted from 0. `words`: instead of "Fight 5", as "Climb 2"; `line`: instead of what kind of fight it is, or of who waits
-        /// there if it is one like the others (his head says that too). `shrugged`: those of the three whom
+        /// <summary>`fight`: counted from 0, and `stop` that fight itself. `words`: instead of "Fight 5", as "Climb 2"; `line`: instead of what the crowd there is called, what kind
+        /// of fight it is, or who waits there if it is one like the others (his head says that too). `shrugged`: those of the three whom
         /// the big one there resists; they stand at its right end.</summary>
-        public void Say(int fight, string words = null, string line = null, List<int> shrugged = null)
+        public void Say(int fight, RoadStop stop, string words = null, string line = null, List<int> shrugged = null)
         {
             title.text = words ?? $"Fight {fight + 1}";
-            who.text = line ?? RoadDock.Kind(RoadKits.At(fight)) ?? RoadDock.Foe(fight);
+            who.text = line ?? RoadCrowd.Name(stop) ?? RoadDock.Kind(stop) ?? RoadDock.Foe(stop);
             dull.Clear();
             if (shrugged != null && shrugged.Count > 0)
             {
                 RoadKit.Mid(dull, 0, 7, 72, "Resists", 16, Design.Hex(0xf0c9a0));
                 RoadResist.Faces(RoadKit.Row(dull, 0, 28, 72, 30), shrugged, 30, 0);
             }
-            var art = Art.Get(RoadDock.FoeArt(fight));
+            var art = Art.Get(RoadDock.FoeArt(stop));
             head.style.backgroundImage = art != null ? new StyleBackground(art) : new StyleBackground(StyleKeyword.None);
             head.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
             head.style.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);

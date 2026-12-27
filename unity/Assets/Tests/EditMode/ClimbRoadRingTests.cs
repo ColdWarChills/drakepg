@@ -94,10 +94,10 @@ namespace Drakepg.Tests
         // --- Where they are and who comes ---
 
         [Test]
-        public void OnlyTheEighthFightIsRoundInEveryClimb()
+        public void TheEighthFightIsRoundInEveryClimbAndTheSecondFromTheThirdOn()
         {
             for (int climb = 0; climb < 5; climb++)
-                for (int i = 0; i < 10; i++) Assert.AreEqual(i == 7, RoadClimbs.Stop(i, climb).Around, "climb " + (climb + 1) + ", fight " + (i + 1));
+                for (int i = 0; i < 10; i++) Assert.AreEqual(i == 7 || i == 1 && climb >= RoadClimbs.OwnFrom, RoadClimbs.Stop(i, climb).Around, "climb " + (climb + 1) + ", fight " + (i + 1));
             Assert.IsFalse(Eighth.Fast);
         }
 

@@ -11,9 +11,12 @@ namespace Drakepg.Rules
         public int[] Dull = Array.Empty<int>();
         /// <summary>The level it is made for.</summary>
         public int Level = 1;
+        /// <summary>A crowd with a name and a picture of its own (RoadClimbs.Coats, Boars, Caller; 0: none), shown before he decides who goes.</summary>
+        public int Named;
 
         /// <summary>This mask is one of those its big one shrugs off.</summary>
         public bool Shrugs(int mask) => Array.IndexOf(Dull, mask) >= 0;
+        internal RoadStop Copy() => (RoadStop)MemberwiseClone();
     }
 
     /// <summary>
@@ -38,6 +41,48 @@ namespace Drakepg.Rules
             RoadKits.Boar, RoadKits.Boar, RoadKits.Mossling, RoadKits.Boar, RoadKits.Revenant
         };
 
+        /// <summary>The crowds that have a name (RoadStop.Named).</summary>
+        public const int Coats = 1, Boars = 2, Caller = 3;
+        /// <summary>From this climb on (0 the first one) it begins with three fights of its own.</summary>
+        public const int OwnFrom = 2;
+
+        static (int, int)[] W(int coats, int loose = 0)
+        {
+            var w = new (int, int)[coats + (loose > 0 ? 1 : 0)];
+            for (int i = 0; i < coats; i++) w[i] = (RoadKits.Bandit, 3);
+            if (loose > 0) w[coats] = (RoadKits.Bandit, loose);
+            return w;
+        }
+
+        /// <summary>
+        /// The three fights the third climb begins with (2026-12-27, the designer's "Build them"). Up to here the same three heroes win everything; each of these takes away
+        /// something they live on, and one other hero is enough to have an answer: coats in a row, so whoever strikes only the first one is too slow; small ones and Boars
+        /// from all sides, so whoever strikes to one side only leaves the rest; a giant with coats before him that keep coming, so whoever cannot reach past them never gets
+        /// done. Nobody is resisted in them: it is their crowd that asks.
+        /// </summary>
+        static readonly RoadStop[] Own =
+        {
+            new RoadStop
+            {
+                Named = Coats, Place = 0, Face = RoadKits.Coat, Coat = true, Strong = 4.6, Crowd = 5.5, Calm = 2, Scraps = .3, Waves = new[]
+                { W(2), W(3), W(3, 2), W(4), W(4), W(4, 2), W(5), W(5), W(5) }
+            },
+            new RoadStop
+            {
+                Named = Boars, Place = 1, Around = true, Face = RoadKits.Boar, Strong = 5, Crowd = 6.5, Calm = 1.4, Scraps = .3, Waves = new[]
+                {
+                    new[] { (RoadKits.Tadpole, 24), (RoadKits.Boar, 1) }, new[] { (RoadKits.Tadpole, 26), (RoadKits.Boar, 1) }, new[] { (RoadKits.Tadpole, 28), (RoadKits.Boar, 1) },
+                    new[] { (RoadKits.Tadpole, 28), (RoadKits.Boar, 2) }, new[] { (RoadKits.Tadpole, 30), (RoadKits.Boar, 2) }, new[] { (RoadKits.Tadpole, 30), (RoadKits.Boar, 2) },
+                    new[] { (RoadKits.Tadpole, 34), (RoadKits.Boar, 3) }
+                }
+            },
+            new RoadStop
+            {
+                Named = Caller, Place = 0, Face = RoadKits.Thornheart, Coat = true, Strong = 7, Crowd = 5, Calm = 2, Scraps = .35, Help = W(1), HelpEvery = 2.5, HelpMost = 5, Waves = new[]
+                { W(2, 2), W(3), new[] { (RoadKits.Thornheart, 1) } }
+            }
+        };
+
         /// <summary>A fight of the road, from 0, in this climb: 0 the first one (RoadKits.Road itself), 1 the second.</summary>
         public static RoadStop Stop(int fight, int climb)
         {
@@ -45,6 +90,16 @@ namespace Drakepg.Rules
             var of = RoadKits.Road[fight];
             if (climb <= 0) return of;
             double more = 1 + .25 * (climb - 1);
+            if (climb >= OwnFrom && fight < Own.Length)
+            {
+                var own = Own[fight].Copy();
+                own.Level = RoadGains.Levels;
+                // (As much harder from climb to climb as the other seven.)
+                double on = more / (1 + .25 * (OwnFrom - 1));
+                own.Strong *= on;
+                own.Crowd *= on;
+                return own;
+            }
             var waves = new List<(int, int)[]>();
             for (int i = 0, small = 0; i < of.Waves.Length; i++)
             {

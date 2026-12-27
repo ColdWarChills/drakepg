@@ -57,7 +57,7 @@ namespace Drakepg
             var word = RoadKit.NameIn(won ? "Victory" : "Defeat", 60, won ? RoadKit.Gold : Lost);
             word.style.marginTop = -4;
             head.Add(word);
-            var which = RoadKit.In($"{(gains.Climb > 0 ? $"Climb {gains.Climb + 1}, fight" : "Fight")} {number + 1}{(number < RoadKits.Road.Length ? $" of {RoadKits.Road.Length}" : "")}, {RoadDock.Foe(number)}", 20, RoadKit.Dim, off: 22);
+            var which = RoadKit.In($"{(gains.Climb > 0 ? $"Climb {gains.Climb + 1}, fight" : "Fight")} {number + 1}{(number < RoadKits.Road.Length ? $" of {RoadKits.Road.Length}" : "")}, {RoadCrowd.Name(fight.Stop) ?? RoadDock.Foe(fight.Stop)}", 20, RoadKit.Dim, off: 22);
             which.style.marginTop = 39;
             head.Add(which);
             RoadKit.Line(all, X + In, Y + 96, W - 2 * In, RoadKit.Bronze);
@@ -118,19 +118,24 @@ namespace Drakepg
             RoadKit.Button(all, X + In + 162, Foot + 8, 150, 48, look, "Heroes", 20, "road-heroes", () => If(heroes));
             new RoadKit.Tag(all, X + In + 237, Foot - 8).Word = waits ? "New talent" : rises ? "Level up" : null;
             go = new RoadGo(all, End - RoadGo.W, Foot, "road-go", () => If(on));
-            var dull = RoadResist.Of(gains.Stop(next), gains.Team);
-            if (won && gains.Ends(number)) go.Say(0, $"Climb {gains.Climb + 2}", "Harder");
-            else if (next != number) go.Say(next, shrugged: dull);
+            bool ends = won && gains.Ends(number);
+            var to = ends ? RoadClimbs.Stop(0, gains.Climb + 1) : gains.Stop(next);
+            var dull = RoadResist.Of(to, gains.Team);
+            if (ends) go.Say(0, to, $"Climb {gains.Climb + 2}", RoadCrowd.Name(to) ?? "Harder");
+            else if (next != number) go.Say(next, to, shrugged: dull);
             // Where the faces of those it resists stand, "Fight again" would run into them.
-            else if (dull.Count > 0) go.Say(next, line: "Again", shrugged: dull);
-            else go.Say(next, "Fight again");
+            else if (dull.Count > 0) go.Say(next, to, line: "Again", shrugged: dull);
+            else go.Say(next, to, "Fight again");
 
-            if (!won)
+            // Beside it, at the upper right: who comes next, if it is a crowd with a picture of its own; after a lost fight what was left.
+            bool giant = !won && fight.Boss != null;
+            int many = fight.Many - fight.Fell;
+            float part = Mathf.Clamp01(1 - (float)fight.Done);
+            string left = won ? null : giant ? $"{RoadScreen.Percent(part)}% left" : many == 1 ? "1 monster left" : $"{many} monsters left";
+            if (to.Named > 0) RoadCrowd.Board(all, to, 1242, Y, left);
+            else if (!won)
             {
-                bool giant = fight.Boss != null;
-                int left = fight.Many - fight.Fell;
-                float part = Mathf.Clamp01(1 - (float)fight.Done);
-                var foe = new RoadFoeBoard(all, 1242 - RoadFoeBoard.Wide(giant), Y, number, giant) { Left = giant ? $"{RoadScreen.Percent(part)}% left" : left == 1 ? "1 monster left" : $"{left} monsters left" };
+                var foe = new RoadFoeBoard(all, 1242 - RoadFoeBoard.Wide(giant), Y, fight.Stop, giant) { Left = left };
                 if (giant) foe.Set(part, 9);
             }
             Step(0);
@@ -164,14 +169,18 @@ namespace Drakepg
         const float Tall = 162;
 
         /// <summary>What it will need is read in while they fight, so that nothing stands still as it comes.</summary>
-        public static void Ahead(RoadFight fight, params int[] banners)
+        public static void Ahead(RoadFight fight, params RoadStop[] banners)
         {
             foreach (var h in fight.Heroes)
             {
                 RoadBody.Portrait(h.Kind, h.Arm, Tall);
                 Art.Preload("ui_face_" + RoadKit.Key(h.Kind));
             }
-            foreach (int i in banners) Art.Preload(RoadDock.FoeArt(i));
+            foreach (var stop in banners)
+            {
+                Art.Preload(RoadDock.FoeArt(stop));
+                RoadCrowd.Ahead(stop);
+            }
             Art.Preload("ui_ic_paper");
         }
 

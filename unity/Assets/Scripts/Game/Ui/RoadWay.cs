@@ -50,9 +50,9 @@ namespace Drakepg
                 foreach (float u in marks) RoadKit.Flat(ctx, 1.4f + (BarW - 2.8f) * u / sum - .9f, 1.4f, 1.8f, BarH - 2.8f, Design.Hex(0x7a5836));
             });
             float s = giant ? 50 : 46;
-            RoadKit.Pic(way, RoadDock.FoeArt(number), BarX + BarW + 8, BarY + BarH * .5f - s * .5f, s, s);
+            RoadKit.Pic(way, RoadDock.FoeArt(fight.Stop), BarX + BarW + 8, BarY + BarH * .5f - s * .5f, s, s);
             if (!giant) return;
-            foe = new RoadFoeBoard(this, 640 - RoadFoeBoard.Bare * .5f, 4, number, true, true) { Shown = 0 };
+            foe = new RoadFoeBoard(this, 640 - RoadFoeBoard.Bare * .5f, 4, fight.Stop, true, true) { Shown = 0 };
             foe.Resists(fight.Stop, fight.Heroes);
             // Its bar in its own red from the start, so that nothing of it is made only when he comes.
             foe.Set(1, 0);
@@ -90,7 +90,7 @@ namespace Drakepg
         /// <summary>The middle of what he resists, and its top.</summary>
         readonly Vector2 under;
 
-        public RoadFoeBoard(VisualElement on, float x, float y, int fight, bool health, bool bare = false)
+        public RoadFoeBoard(VisualElement on, float x, float y, RoadStop fight, bool health, bool bare = false)
         {
             float w = bare ? Bare : Wide(health);
             box = bare ? RoadCut.Part(on, x, y, w, H) : RoadKit.Frame(on, x, y, w, H);

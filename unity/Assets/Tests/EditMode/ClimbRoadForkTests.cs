@@ -284,7 +284,8 @@ namespace Drakepg.Tests
         public void TheSecondClimbIsTheSameTenHarderWithGuests([Values(1, 2, 5)] int climb)
         {
             double before = 0;
-            for (int i = 0; i < 10; i++)
+            // (From the third climb on its first three fights are its own: ClimbRoadOwnTests.)
+            for (int i = climb < RoadClimbs.OwnFrom ? 0 : 3; i < 10; i++)
             {
                 RoadStop of = RoadKits.Road[i], stop = RoadClimbs.Stop(i, climb);
                 Assert.AreSame(of, RoadClimbs.Stop(i, 0));
