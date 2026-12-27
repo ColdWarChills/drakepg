@@ -40,9 +40,9 @@ namespace Drakepg
         readonly int w, h;
         bool still;
 
-        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare, Mosquito; then with the other weapon in his hand (RoadGains.Holds).
-        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null, "hyena", "hare", "mosquito" },
-            Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null, "hyena_box", "hare_bell", "mosquito_straw" };
+        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare, Mosquito, Llama; then with the other weapon in his hand (RoadGains.Holds).
+        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null, "hyena", "hare", "mosquito", "llama" },
+            Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null, "hyena_box", "hare_bell", "mosquito_straw", "llama_scarf" };
 
         /// <summary>The name of his sheet with this weapon in his hand; null: he has no body.</summary>
         public static string Name(int kind, int arm)
@@ -346,9 +346,9 @@ namespace Drakepg
             }
         }
 
-        /// <summary>The piece that is seen in this place: laughing he has another head, and full another belly; null: he has none there.</summary>
+        /// <summary>The piece that is seen in this place: laughing he has another head, full another belly, without his wool another body; null: he has none there.</summary>
         static RoadDoll.Piece Laid(RoadDoll doll, RoadPose pose, int part) => part >= RoadDoll.Parts ? doll.Wing : part == RoadDoll.Head && pose.Laughs && doll.Laugh != null ? doll.Laugh
-            : part == RoadDoll.Back && pose.Round && doll.Full != null ? doll.Full : doll.Of[part];
+            : part == RoadDoll.Back && pose.Round && doll.Full != null ? doll.Full : part == RoadDoll.Body && pose.Bare && doll.Bare != null ? doll.Bare : doll.Of[part];
         RoadDoll.Piece Now(int part) => Laid(doll, Pose, part);
 
         void Piece(int part)
@@ -367,7 +367,7 @@ namespace Drakepg
                 Box(part, x0, y0, x1, Pose.Sits > .5f ? Mathf.Min(y1, doll.Of[part].Pin.y + StrawIn) : y1);
                 return;
             }
-            if (Thrown && part == RoadDoll.Arm && doll.Laugh != null)
+            if (Thrown && part == RoadDoll.Arm && kind == RoadFight.Hyena)
             {
                 // The hyena's box hangs under his fist: the arm as far as the elbow, what is over the box up to the wrist, and the fist.
                 var box = doll.Of[part].Tip + doll.Of[part].Pin;

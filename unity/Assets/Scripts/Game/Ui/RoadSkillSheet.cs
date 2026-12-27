@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -182,7 +183,7 @@ namespace Drakepg
             /// <summary>Their middle, on the dark earth under the road: right of the left board, left of the hero's feet. How big they are beside those on the board; seconds to come up and to be
             /// gone; px they rise as they go.</summary>
             const float MidX = 346, MidY = 662, Big = 1.2f, UpTime = .18f, OffTime = .20f, Rise = 14;
-            readonly VisualElement[] all = new VisualElement[2];
+            readonly VisualElement[] all;
             int seen;
             float t;
             bool off, told;
@@ -190,11 +191,13 @@ namespace Drakepg
             /// <summary>So many joined lie there now (0: none).</summary>
             public int Size { get; private set; }
 
-            public Mate(VisualElement parent, int kind)
+            /// <summary>`left`: they begin there and not round MidX, up to so many joined.</summary>
+            public Mate(VisualElement parent, int kind, float left = -1, int most = 2)
             {
+                all = new VisualElement[most];
                 for (int n = 1; n <= all.Length; n++)
                 {
-                    var part = all[n - 1] = RoadCut.Part(parent, MidX - PieceW * n * .5f, MidY - PieceH * .5f, PieceW * n, PieceH);
+                    var part = all[n - 1] = RoadCut.Part(parent, (left < 0 ? MidX : left + PieceW * n * Big * .5f) - PieceW * n * .5f, MidY - PieceH * .5f, PieceW * n, PieceH);
                     part.usageHints = UsageHints.DynamicTransform;
                     Blocks(part, n, kind);
                     Away(part);
@@ -245,6 +248,101 @@ namespace Drakepg
                 part.style.opacity = lit;
                 part.style.translate = new Translate(0, -up);
                 part.style.scale = new Scale(Vector3.one * Big * big);
+            }
+        }
+
+        /// <summary>The llama's scarf round two of these: it hangs between them, and is drawn straight as the two go off together (RoadScarf.cs).</summary>
+        public sealed class Tie
+        {
+            /// <summary>Where the second one's blocks begin; the scarf's own place on the page; half as wide as it is.</summary>
+            public const float Second = 452;
+            const float X = 306, Y = 634, W = 320, H = 84, Half = 6.5f, From = 14, Gap = 70;
+            readonly VisualElement part;
+            readonly List<Vector2> path = new List<Vector2>(40);
+            int size;
+            float t, tight;
+            bool off;
+
+            public Tie(VisualElement parent)
+            {
+                part = RoadCut.Part(parent, X, Y, W, H, Draws);
+                part.usageHints = UsageHints.DynamicTransform;
+                Hide();
+            }
+
+            /// <summary>Round one block and round so many joined of the other's.</summary>
+            public void Lies(int joined)
+            {
+                (size, t, off, tight) = (joined, 0, false, 0);
+                part.style.translate = new Translate(0, 0);
+                part.MarkDirtyRepaint();
+            }
+            public void Goes() { if (size > 0) (t, off) = (0, true); }
+            public void Hide()
+            {
+                size = 0;
+                part.style.opacity = 0;
+                part.style.translate = new Translate(-2000, 0);
+            }
+
+            public void Step(float dt)
+            {
+                if (size == 0) return;
+                t += dt;
+                if (off && t > .30f) { Hide(); return; }
+                part.style.opacity = off ? 1 - Mathf.Pow(t / .30f, 3) : Mathf.Clamp01((t - .06f) / .1f);
+                float now = off ? Mathf.Clamp01(t / .05f) : 0;
+                if (now == tight) return;
+                tight = now;
+                part.MarkDirtyRepaint();
+            }
+
+            void Draws(MeshGenerationContext ctx)
+            {
+                if (size == 0) return;
+                float one = PieceW * 1.2f, y = 40, a = From + one, b = From + one + Gap, end = b + one * size - 6;
+                path.Clear();
+                path.Add(new Vector2(From - 2, y));
+                for (int i = 0; i <= 14; i++) { float u = i / 14f; path.Add(new Vector2(Mathf.Lerp(a, b, u), y + (1 - tight) * 24 * 4 * u * (1 - u))); }
+                path.Add(new Vector2(end, y));
+                // Its end hangs down from the last one.
+                path.Add(new Vector2(end + 5, y + 3));
+                path.Add(new Vector2(end + 8, y + 32 - 10 * tight));
+                var p = ctx.painter2D;
+                p.lineJoin = LineJoin.Round;
+                p.lineCap = LineCap.Butt;
+                void Line(Color ink, float wide)
+                {
+                    p.strokeColor = ink;
+                    p.lineWidth = wide;
+                    p.BeginPath();
+                    p.MoveTo(path[0]);
+                    for (int i = 1; i < path.Count; i++) p.LineTo(path[i]);
+                    p.Stroke();
+                }
+                Line(Design.Hex(0x1a1322), 2 * Half + 5);
+                Line(Design.Hex(0x3a5cff), 2 * Half);
+                // White stripes across, every so many px of its length.
+                float s = 0, next = 9;
+                p.strokeColor = Design.Hex(0xfff8ea);
+                p.lineWidth = 6;
+                for (int i = 1; i < path.Count; i++)
+                {
+                    var way = path[i] - path[i - 1];
+                    float far = way.magnitude;
+                    if (far < .01f) continue;
+                    way /= far;
+                    for (; next <= s + far; next += 17)
+                    {
+                        var at = path[i - 1] + way * (next - s);
+                        var side = new Vector2(-way.y, way.x) * Half;
+                        p.BeginPath();
+                        p.MoveTo(at - side);
+                        p.LineTo(at + side);
+                        p.Stroke();
+                    }
+                    s += far;
+                }
             }
         }
 

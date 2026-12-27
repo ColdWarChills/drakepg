@@ -38,7 +38,7 @@ namespace Drakepg
             if (now == belled) return now;
             belled = now;
             Seen(!now);
-            if (now) { White(false); Tint(Color.white); Unface(true); }
+            if (now) { White(false); Tint(Color.white); Strip(true); }
             else if (!Of.Down) squash.Speed += 9;
             return now;
         }

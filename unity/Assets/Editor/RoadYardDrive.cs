@@ -57,9 +57,9 @@ namespace Drakepg.EditorTools
             }
         }
 
-        /// <summary>`kind`: whose mask (10: the hyena, 11: the hare, 12: the mosquito); `arm`: which weapon; `pick`: which card (0 none, 1 and 2 his third level's, 3 and 4 his seventh's); `steps`: his level less
-        /// one. A line of `script` is "cast 3" (1, 2, 3 joined, 4 his round block), "partner 2" (two joined of Ranger's, who is not to be seen: they wake the hare; for the mosquito they are Frost's), "ring" (the big one draws
-        /// back), "hurt" (he has only half his health), "low" (less than a third), "come 5" (five small ones), "tough" (from now on nobody falls), "wait 60" (frames, 60 a second), "keep name"
+        /// <summary>`kind`: whose mask (10: the hyena, 11: the hare, 12: the mosquito, 13: the llama); `arm`: which weapon; `pick`: which card (0 none, 1 and 2 his third level's, 3 and 4 his seventh's); `steps`: his level less
+        /// one. A line of `script` is "cast 3" (1, 2, 3 joined, 4 his round block), "partner 2" (two joined of Ranger's, who is not to be seen: they wake the hare and pull at the llama's thread; for the mosquito they are Frost's), "ring" (the big one draws
+        /// back), "hurt" (he has only half his health), "low" (less than a third), "come 5" (five small ones), "tough" (from now on nobody falls), "stout" (the small ones who stand there are as tough as in the later fights), "wait 60" (frames, 60 a second), "keep name"
         /// (a picture, 1920 by 1080), or "strip name 3 20 0 180 860 400" (a sheet of 20 small pictures, one every 3 frames, of this part of the 1280 by 720 view: x, y, width, height).</summary>
         public static string Run(string folder, int kind, int arm, int pick, int steps, params string[] script)
         {
@@ -132,6 +132,7 @@ namespace Drakepg.EditorTools
                     else if (word[0] == "low") fight.Stands.Hp = fight.Stands.MaxHp * .3;
                     else if (word[0] == "come") fight.Come(int.Parse(word[1]));
                     else if (word[0] == "tough") s.Tough = true;
+                    else if (word[0] == "stout") fight.Stout();
                     else if (word[0] == "wait") for (int i = int.Parse(word[1]); i > 0; i--) yield return wait;
                     else if (word[0] == "keep") { yield return wait; File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), RoadDrive.Grab(rt, buffer)); made++; }
                     else if (word[0] == "strip")

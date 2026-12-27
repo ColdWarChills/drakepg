@@ -174,7 +174,7 @@ namespace Drakepg
             if (on != null || cake != Cake.None || Of.Eaten != null)
             {
                 grip = 0;
-                Unface(true);
+                Strip(true);
             }
             // (Whoever sticks on a Boar goes with its body: that one steps him, RoadFoeSpikes.cs.)
             if (on != null) return;
@@ -247,6 +247,8 @@ namespace Drakepg
             StepGang(dt, travel, ref x, ref angle, ref up);
             StepFlat(dt, ref angle, ref up, ref crouch, ref raise, ref hit);
             StepDry(dt, ref x, ref angle, ref crouch);
+            StepBlind(ref x, ref angle);
+            StepTrip(dt, ref x, ref angle, ref up, ref crouch, ref raise, ref hit);
 
             Lift = (float)Of.High;
             if (hoop != null) StepHoop(dt, stands, ref x, ref angle, ref up, ref crouch, ref grow, ref hit);
@@ -317,6 +319,7 @@ namespace Drakepg
                 if (stepsDown > 0) Lift = stepsDown * (1 - u * u);
                 else if (outs) beside = FliesOut(u, x, ref angle, ref grow);
                 else if (slid) Slide(u, ref x, ref angle);
+                else if (yanked) HangsUp(u, ref angle, ref crouch);
                 // One in ice flies as one block with it.
                 else if (Of.Ice <= 0 && !Of.Swung) angle += small ? -360 * Smooth(0, 1, u) : -34 * Mathf.Sin(u * Mathf.PI);
             }
@@ -324,7 +327,7 @@ namespace Drakepg
             {
                 squash.Speed += 7;
                 if (!slid) Puff(x - (float)Of.X, small ? 2 : Of.Of.Boss ? 7 : 4);
-                slid = outs = false;
+                slid = outs = yanked = false;
                 stepsDown = 0;
             }
             wasAir = (float)Of.Air;
@@ -361,6 +364,7 @@ namespace Drakepg
             StepStuck(dt);
             StepCakes(dt);
             StepPoster(dt);
+            StepHat(dt);
             if (!seen) return;
             // In ice it does not breathe either, once its last step and the shudder of a blow have run out.
             if (Of.Ice <= 0 || frost < 1 || hurt > 0 || shook) Fig.Monster?.Pose(dt, travel, Tall, raise, hit, hurt, false);

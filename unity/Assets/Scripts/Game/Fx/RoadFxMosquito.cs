@@ -202,7 +202,11 @@ namespace Drakepg
         readonly List<Thread> threads = new List<Thread>();
 
         /// <summary>The screen is left.</summary>
-        public void Left() { foreach (var l in threads) l.Drop(); }
+        public void Left()
+        {
+            foreach (var l in threads) l.Drop();
+            foreach (var y in new[] { yarn, rear, knit }) y?.Drop();
+        }
         /// <summary>Seconds after a block the line still stands whole, and until it is eaten up.</summary>
         const float LineStays = .10f, LineGoes = .30f;
 

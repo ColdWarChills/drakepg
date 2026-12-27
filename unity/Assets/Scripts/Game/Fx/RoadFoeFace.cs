@@ -261,7 +261,7 @@ namespace Drakepg
             if (!Made) return;
             var body = Fig.Body;
             if (Wheels) Turns(false);
-            Unface(true);
+            Strip(true);
             White(false);
             Tint(Color.white);
             Stains(by, 1);

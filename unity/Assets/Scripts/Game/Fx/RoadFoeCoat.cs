@@ -122,7 +122,7 @@ namespace Drakepg
         void Empty(float x, float wide, float high, float seconds)
         {
             if (!Made) return;
-            Unface(true);
+            Strip(true);
             Bared();
             fx.Unstick(this);
             if (!Art.Has(EmptyArt)) { Drop(); return; }

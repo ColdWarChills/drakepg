@@ -10,7 +10,7 @@ namespace Drakepg.Tests
     /// <summary>What the hyena and the hare show on the heroes' page (Screens/RoadHeroes.cs), played with the page's own beats and the fight's own rules: it has to happen, and where it is seen.</summary>
     public class ClimbRoadYardTests
     {
-        const int Hyena = RoadFight.Hyena, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito, Frost = 5;
+        const int Hyena = RoadFight.Hyena, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito, Llama = RoadFight.Llama, Frost = 5;
         const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public;
         /// <summary>Where he stands on the page, how near it is seen, where the left board ends and where the right one begins.</summary>
         const double Feet = 412, Near = 1.3, Left = 296, Board = 868;
@@ -75,6 +75,7 @@ namespace Drakepg.Tests
                     for (; beat < script.Length && clock >= Of<float>(beat, "At"); beat++)
                     {
                         if (Of<bool>(beat, "Ring")) f.Rears();
+                        if (Of<bool>(beat, "Stout")) f.Stout();
                         if (Of<int>(beat, "Cast") > 0) f.Cast(Of<int>(beat, "Cast"));
                         if (Of<int>(beat, "Come") > 0) f.Come(Of<int>(beat, "Come"));
                         if (Of<int>(beat, "Goes") > 0) f.Partner(Of<int>(beat, "Goes"));
@@ -357,7 +358,8 @@ namespace Drakepg.Tests
             Assert.AreEqual(were + 1, f.Woken);
         }
 
-        /// <summary>Another one's blocks are there only for who needs them: Ranger's for the hare, Frost's for the mosquito (the four blocks are shown without them).</summary>
+        /// <summary>Another one's blocks are there only for who needs them: Ranger's for the hare, Frost's for the mosquito (the four blocks are shown without them), and for everything the llama
+        /// does, whose thread is good for nothing by itself.</summary>
         [Test]
         public void NobodyElseIsShownWithAnothersBlocks()
         {
@@ -367,7 +369,7 @@ namespace Drakepg.Tests
                     {
                         // The four blocks, then the four cards.
                         var script = Script(kit.Kind, arm, n < 4 ? n + 1 : 0, n < 4 ? 0 : n - 3);
-                        bool his = kit.Kind == Hare && (n == 4 || n == 6) || kit.Kind == Mosquito && n >= 4 && n != 6;
+                        bool his = kit.Kind == Hare && (n == 4 || n == 6) || kit.Kind == Mosquito && n >= 4 && n != 6 || kit.Kind == Llama;
                         Assert.AreEqual(his, script.Cast<object>().Any(b => Of<int>(b, "Goes") > 0), $"{kit.Kind}, {arm}, {n}");
                     }
         }
@@ -466,6 +468,104 @@ namespace Drakepg.Tests
                 Assert.GreaterOrEqual(ice.Count, 4);
                 Assert.IsTrue(s.Of(RoadCue.Fed).Exists(e => e.Of.Size == 0 && e.At > ice[0].At), "A green number for what Frost has drunk");
             }
+        }
+
+        // --- The llama ---
+
+        /// <summary>He ties so many of them, they stand there with their hats on for a moment, and then one arrow of Ranger's fells all of the small ones.</summary>
+        [Test]
+        public void EveryBlockOfTheLlamaTiesThemAndOneArrowIsForAllOfThem([Values(0, 1, 2, 3)] int block, [Values(0, 6, 9)] int steps)
+        {
+            foreach (var s in Shows(Llama, 0, block, 0, 16, 0, steps))
+            {
+                var hats = s.Of(RoadCue.Tied).FindAll(e => e.At < .02);
+                Assert.That(hats.Count, Is.InRange(Math.Min(RoadFight.Ties(block > 0 ? block : 2), 10), RoadFight.Ties(block > 0 ? block : 2)), "The number under the block, or as many as there are");
+                Assert.GreaterOrEqual(hats.Count(e => e.X < Board), 7, "Beside the page");
+                Assert.IsTrue(hats.Exists(e => !e.Foe.Of.Small), "The big one too");
+                var pulls = s.Of(RoadCue.Tugged);
+                Assert.IsNotEmpty(pulls);
+                Assert.That(pulls[0].At, Is.InRange(1.15, 1.45), "Not before one has seen the hats");
+                Assert.GreaterOrEqual(pulls[0].Of.Amount, 6, "All the others feel it");
+                Assert.Less(pulls[0].X, Board - 60, "One sees who is struck");
+                Assert.IsEmpty(s.Of(RoadCue.Fall).FindAll(e => e.At < pulls[0].At - .1), "Nobody falls before that");
+                Assert.GreaterOrEqual(s.Of(RoadCue.Fall).Count(e => e.At >= pulls[0].At - .1 && e.At < pulls[0].At + .1), 7, "And then all at once");
+                Assert.AreEqual(1, s.Of(RoadCue.Torn).Count);
+            }
+        }
+
+        [Test]
+        public void TheGreatThreadHoldsTwoArrowsAndWhoeverComes([Values(0, 1)] int arm, [Values(0, 9)] int steps)
+        {
+            foreach (var s in Shows(Llama, arm, RoadFight.Round, 0, 26, 0, steps))
+            {
+                Assert.AreEqual(2, s.Of(RoadCue.Shorn).Count, "His wool is off, and on again");
+                Assert.IsTrue(s.Of(RoadCue.Tied).Exists(e => e.At > 1.2), "Whoever comes later has a hat as well");
+                var pulls = s.Of(RoadCue.Tugged);
+                Assert.IsTrue(pulls.Exists(e => e.At < 2.2) && pulls.Exists(e => e.At > 3.2), "Both arrows go to all of them");
+            }
+        }
+
+        [Test]
+        public void EveryCardOfTheNeedleIsSeenBesideThePage([Values(0, 1, 2)] int worn, [Values(6, 9)] int steps)
+        {
+            // "Tight knot": at the arrow they fall on their noses, and lie there: it does not fell them.
+            foreach (var s in Shows(Llama, 0, 0, 1, 14, 0, steps))
+            {
+                var noses = s.Of(RoadCue.Tripped).FindAll(e => e.Of.Size == 1);
+                Assert.GreaterOrEqual(noses.Count(e => e.X < Board), 6);
+                Assert.Greater(noses[0].At, 1.1);
+            }
+            // "Double thread": two arrows, and it holds the first.
+            foreach (var s in Shows(Llama, 0, 0, 2, 16, 0, steps))
+            {
+                var pulls = s.Of(RoadCue.Tugged);
+                Assert.IsTrue(pulls.Exists(e => e.At < 1.5) && pulls.Exists(e => e.At > 2.1), string.Join(", ", pulls.Select(e => e.At)));
+                Assert.AreEqual(1, s.Of(RoadCue.Torn).Count);
+                Assert.Greater(s.Of(RoadCue.Torn)[0].At, 2.2);
+            }
+            Forks(0, worn, steps);
+        }
+
+        static void Forks(int arm, int worn, int steps)
+        {
+            // "Tied hands": the ring is broken, one sees the wool, and its blow never comes.
+            foreach (var s in Shows(Llama, arm, 0, 3, 14, worn, steps))
+            {
+                Assert.AreEqual(1, s.Of(RoadCue.Bound).Count);
+                Assert.Less(s.Of(RoadCue.Bound)[0].X, Board - 60);
+                Assert.IsEmpty(s.Of(RoadCue.Smash));
+            }
+            // "Over the eyes": for a good while before anybody pulls.
+            foreach (var s in Shows(Llama, arm, 0, 4, 18, worn, steps))
+            {
+                var blind = s.Of(RoadCue.Blinded);
+                Assert.GreaterOrEqual(blind.Count(e => e.X < Board), 7);
+                Assert.IsEmpty(s.Of(RoadCue.Fall).FindAll(e => e.At < 2.3));
+            }
+        }
+
+        /// <summary>With his scarf Ranger's block goes off, and Fire's goes along, as big as the scarf's was.</summary>
+        [Test]
+        public void TheScarfDragsFireAlong([Values(0, 1, 2)] int worn, [Values(0, 6, 9)] int steps)
+        {
+            var f = RoadFight.ForYard();
+            int fire = f.Heroes.Find(h => h.Kind == 1).Seat, bow = f.Heroes.Find(h => h.Kind == 0).Seat;
+            for (int block = 0; block <= 4; block++)
+            {
+                if (block == 4 && steps < 6) continue;
+                // (Four: "Double thread", dragged along twice.)
+                foreach (var s in block < 4 ? Shows(Llama, 1, block, 0, 14, 0, steps) : Shows(Llama, 1, 0, 2, 16, 0, steps))
+                {
+                    var drags = s.Of(RoadCue.Dragged);
+                    Assert.AreEqual(block < 4 ? 1 : 2, drags.Count, $"Block {block}");
+                    Assert.AreEqual(block == 0 || block == 4 ? 2 : block, drags[0].Of.Size, $"Block {block}");
+                    Assert.AreEqual(bow, drags[0].Of.By);
+                    var burns = s.Of(RoadCue.Hurt).FindAll(e => e.Of.By == fire && e.Of.Size > 0 && e.At < drags[0].At + 1.2);
+                    Assert.GreaterOrEqual(burns.Count(e => e.X < Board), 2, $"Block {block}");
+                    Assert.Greater(burns.Min(e => e.At), drags[0].At);
+                }
+            }
+            if (steps >= 6) Forks(1, worn, steps);
         }
 
         [Test]

@@ -1037,7 +1037,7 @@ namespace Drakepg
         public void FlyInto(RoadFoe big, float seconds)
         {
             if (!Made) return;
-            Unface(true);
+            Strip(true);
             White(false);
             Wet(false);
             Tint(Color.white);

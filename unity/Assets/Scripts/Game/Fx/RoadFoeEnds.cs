@@ -21,8 +21,8 @@ namespace Drakepg
             if (!Made) return;
             // (A wheel lets go of itself first.)
             if (Wheels) Turns(false);
-            // (The hyena's poster comes off it and flutters down: RoadFoeFace.cs.)
-            Unface(true);
+            // (The hyena's poster comes off it and flutters down, the llama's hat hops off: RoadFoeFace.cs, RoadFoeHat.cs.)
+            Strip(true);
             White(false);
             Tint(Color.white);
             Stains(by, size);
@@ -541,7 +541,7 @@ namespace Drakepg
                 DropFull();
                 DropTwo();
                 DropHoop();
-                Unface(false);
+                Strip(false);
                 var art = Fig.ArtRoot;
                 if (art != null && art.parent != Fig.transform) art.SetParent(Fig.transform, false);
                 Give(Fig, world);

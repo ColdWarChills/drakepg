@@ -494,7 +494,7 @@ namespace Drakepg
 
         // Every size of letters there is, and what is said with them.
         static readonly float[] Sizes = { Own, Laid, Told, Lost, Given };
-        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Cold skin!", "Stopped!", "Wrong way!", "Me too!", "Feast! Sore spot!", "Drinks for all!" };
+        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Cold skin!", "Stopped!", "Wrong way!", "Me too!", "Feast! Sore spot!", "Drinks for all!", "All of them!", "Tangled!", "Whoa!" };
 
         /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
         public void Ahead(int n)

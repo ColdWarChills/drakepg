@@ -707,6 +707,49 @@ namespace Drakepg
                     m.Tone(0.15, Wave.Triangle, 650 * v, 420 * v, 0.10, 0.070);
                     m.Hiss(0, 0.12, 0.08, Pass.Bandpass, 1500 * v, 3200, 1.3);
                     return true;
+                case "knits":
+                    // The llama's needle whips over: two clicks of wood, and wool that runs off its ball.
+                    m.Tone(0, Wave.Triangle, 540 * v, 470 * v, 0.045, 0.20);
+                    m.Tone(0.052, Wave.Triangle, 690 * v, 610 * v, 0.045, 0.17);
+                    m.Hiss(0.02, 0.200, 0.13, Pass.Bandpass, 620 * v, 1900 * v, 1.5);
+                    return true;
+                case "twangs":
+                    // His thread is drawn tight in one jerk: a thick string, low, and it hums on for a moment.
+                    m.Hiss(0, 0.014, 0.20, Pass.Bandpass, 2300 * v, 1300, 1.2);
+                    m.Tone(0, Wave.Triangle, 232 * v, 196 * v, 0.24, 0.27);
+                    m.Tone(0, Wave.Triangle, 466 * v, 394 * v, 0.13, 0.12);
+                    m.Tone(0, Wave.Sine, 116 * v, 98 * v, 0.17, 0.18);
+                    m.Tone(0.004, Wave.Sawtooth, 699 * v, 590 * v, 0.05, 0.035);
+                    return true;
+                case "tears":
+                    // It is torn: wool, no paper, so dull and short, and the ends flick back.
+                    m.Hiss(0, 0.055, 0.17, Pass.Bandpass, 1500 * v, 700, 1.3);
+                    m.Tone(0.012, Wave.Triangle, 300 * v, 560 * v, 0.045, 0.10);
+                    m.Tone(0.050, Wave.Triangle, 380 * v, 700 * v, 0.040, 0.07);
+                    return true;
+                case "spits":
+                    // He spits, without even looking.
+                    m.Hiss(0, 0.026, 0.22, Pass.Bandpass, 2100 * v, 900, 1.3);
+                    m.Tone(0.003, Wave.Sine, 460 * v, 210 * v, 0.048, 0.13);
+                    return true;
+                case "wool":
+                    // All his wool off him, or on him again: one soft pop.
+                    m.Tone(0, Wave.Sine, 142 * v, 330 * v, 0.070, 0.24);
+                    m.Hiss(0, 0.105, 0.12, Pass.Lowpass, 1000 * v, 320, 1);
+                    m.Tone(0.052, Wave.Sine, 420 * v, 380 * v, 0.040, 0.05);
+                    return true;
+                case "trips":
+                    // One comes down on its nose.
+                    m.Tone(0, Wave.Sine, 210 * v, 92 * v, 0.075, 0.20);
+                    m.Hiss(0, 0.024, 0.11, Pass.Lowpass, 1100 * v, 320, 1);
+                    m.Tone(0.070, Wave.Sine, 150 * v, 84 * v, 0.045, 0.08);
+                    return true;
+                case "whips":
+                    // His scarf flies round two necks, or is drawn tight: cloth through the air, and it claps to.
+                    m.Hiss(0, 0.100, 0.21, Pass.Bandpass, 640 * v, 2500 * v, 1.4);
+                    m.Hiss(0.094, 0.022, 0.22, Pass.Bandpass, 1500 * v, 800, 1.1);
+                    m.Tone(0.094, Wave.Sine, 190 * v, 120 * v, 0.055, 0.13);
+                    return true;
                 case "bonk":
                     // One hops at the one with the face: small and dull, there are many of them.
                     m.Tone(0, Wave.Sine, 188 * v, 78 * v, 0.07, 0.21);

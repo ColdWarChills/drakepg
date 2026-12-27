@@ -50,6 +50,9 @@ namespace Drakepg.EditorTools
         /// the mosquito's blocks "sting1" to "sting3", "straw1" to "straw3" and "swarm", "feast" (somebody has held at least five of them for him), "feasts" (by himself among those who cannot hit back),
         /// "stinggiant", "strawgiant", "swarmgiant", "itch", "sore" (a block of another one finds that spot), "slap", "treat" and "pours" (out of his belly to one of the others), "downs12" (he falls;
         /// any hero by his number),
+        /// the llama's thread "knits1" to "knits3", "knits4" (his round one), "knitsgiant" (from the moment he ties them), "tugs1" to "tugs3" (another one's block pulls at it), "tugarrow" (one arrow of
+        /// Ranger's), "tugs4" (at the great one), "tugsgiant" (a giant hangs on it), "alone" (only one does), "noses", "blinded", "bound", and his scarf "scarf1" to "scarf3", "drags1" to "drags3" (hand 6 ties
+        /// them first and then presses the smallest block there is of another one's),
         /// the Mammoth's "inhale" (its ring begins), "sneeze" (over the three; hand 0), "sneezeown" (its head is knocked round; hand 4), "sneezewall" (the wall sends it back; hand 3 with a team without
         /// Ranger), "sneezefooled" (it wears or seeks the hyena's face) and "deflate" (only the air goes out; hand 1); number 10 = the mountain. Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
@@ -292,7 +295,7 @@ namespace Drakepg.EditorTools
                 while (GameRoot.I.Screen != s) yield return wait;
                 var f = s.Fight;
                 float next = 1.2f;
-                int sent = 0, bursts = 0, bowled = 0, woken = 0, slapped = 0, flurry = 0;
+                int sent = 0, bursts = 0, bowled = 0, woken = 0, slapped = 0, flurry = 0, thread = -1, laid = 0, scarfed = 0, dragged = 0;
                 double shared = 0;
                 RoadUnit about = null;
                 Vector2? place = null;
@@ -402,6 +405,34 @@ namespace Drakepg.EditorTools
                                 Start(goes.Swarm ? "swarm" : (goes.Straw ? "straw" : "sting") + goes.Size, goes.Next);
                             }
                             if (stings.Doing == RoadAct.Blow && f.Foes.FindAll(RoadFight.Helpless).Count > 4) Start("feasts");
+                        }
+                        if (f.Heroes.Exists(o => o.Kind == RoadFight.Llama))
+                        {
+                            if (f.Thread is RoadThread t)
+                            {
+                                bool giant = t.On.Exists(o => o.Of.Boss);
+                                if (t.Pulled >= 0 && t.Pulled < .03 && t.PulledBy >= 0)
+                                {
+                                    var by = f.Heroes[t.PulledBy];
+                                    if (t.On.Count == 1) Start("alone", t.On[0]);
+                                    if (by.Kind == 0 && by.Size == 1) Start("tugarrow");
+                                    if (giant) Start("tugsgiant");
+                                    Start("tugs" + (t.Great > 0 ? 4 : by.Size));
+                                }
+                                if (t.Id != thread || t.Hats > laid)
+                                {
+                                    (thread, laid) = (t.Id, t.Hats);
+                                    if (giant) Start("knitsgiant");
+                                    Start("knits" + (t.Great > 0 ? 4 : t.Size));
+                                }
+                            }
+                            if (f.Foes.Exists(o => o.Nose)) Start("noses", f.Foes.Find(o => o.Nose));
+                            if (f.Foes.Exists(o => o.Blind > 0)) Start("blinded");
+                            if (f.Foes.Exists(o => o.Bound > 0)) Start("bound", f.Foes.Find(o => o.Bound > 0));
+                            int scarf = f.Scarf?.Size ?? 0;
+                            if (scarf > scarfed) Start("scarf" + scarf);
+                            if (f.Dragged > dragged) Start("drags" + Math.Max(1, scarfed));
+                            (scarfed, dragged) = (scarf, f.Dragged);
                         }
                         foreach (var b in f.Bells)
                         {
@@ -569,13 +600,34 @@ namespace Drakepg.EditorTools
                 if (his >= 0 && close >= 4) return his;
                 return giant && f.Row.Count < 9 ? -1 : other;
             }
+            // The hand that ties first: the llama's block as soon as there is a crowd, and then the smallest one of the others', Ranger's before all.
+            if (hand == 6)
+            {
+                bool tied = f.Thread != null && f.Thread.On.Count > 0 || f.Scarf != null;
+                int his = -1, other = -1;
+                double least = 99;
+                for (int i = 0; i < f.Row.Count; i++)
+                {
+                    int kind = f.Heroes[f.Row[i].Seat].Kind, size = f.PieceAt(i).size;
+                    if (kind == RoadFight.Llama)
+                    {
+                        if (f.Row[i].Round) { if (!tied && crowd >= 6) return i; }
+                        else if (his < 0 || size > f.PieceAt(his).size) his = i;
+                        continue;
+                    }
+                    double costs = size + (f.Row[i].Round ? 9 : 0) + (kind == 0 ? 0 : .5);
+                    if (costs < least) (least, other) = (costs, i);
+                }
+                if (tied) return other;
+                return his >= 0 && crowd >= 6 ? his : f.Row.Count >= 8 ? other : -1;
+            }
             for (int i = 0; i < f.Row.Count; i++)
             {
                 int kind = f.Heroes[f.Row[i].Seat].Kind, size = f.PieceAt(i).size;
                 bool round = f.Row[i].Round;
                 if (hand != 1 && !round && c != null && f.Wall <= 0 && kind == 6 && left < .42 && (!c.Of.Boss || size == 3)) return i;
                 if (!round) continue;
-                if (kind == 6 ? c != null && left < 1 && f.Wall <= 0 : kind == 1 || kind == RoadFight.Hyena || kind == RoadFight.Hare || kind == RoadFight.Mosquito ? crowd >= 6 : c != null && c.Of.Boss || f.Boss == null && crowd > 0) return i;
+                if (kind == 6 ? c != null && left < 1 && f.Wall <= 0 : kind == 1 || kind == RoadFight.Hyena || kind == RoadFight.Hare || kind == RoadFight.Mosquito || kind == RoadFight.Llama ? crowd >= 6 : c != null && c.Of.Boss || f.Boss == null && crowd > 0) return i;
             }
             if (hand == 1) { for (int i = 0; i < f.Row.Count; i++) if (!f.Row[i].Round) return i; return -1; }
             int best = -1, bestSize = 0;

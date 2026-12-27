@@ -14,7 +14,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadScene
     {
-        const int Thorn = 3, Frost = 5, Stone = 6, Hyena = 10, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito;
+        const int Thorn = 3, Frost = 5, Stone = 6, Hyena = 10, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito, Llama = RoadFight.Llama;
         public readonly RoadFight Fight;
         public readonly RoadStage Stage;
         public readonly RoadFx Fx;
@@ -332,10 +332,13 @@ namespace Drakepg
                     if (hero == null) break;
                     // (What comes once more by itself takes the light from nobody.)
                     bool again = e.By >= 0;
-                    if (!again) foreach (var h in Heroes) if (h != hero) h.Yields();
-                    sore = false;
+                    // (Neither does whoever is only dragged along by the llama's scarf: both of them are at it.)
+                    bool along = !again && dragged == e.Who;
+                    dragged = 0;
+                    if (!again && !along) foreach (var h in Heroes) if (h != hero) h.Yields();
+                    sore = strung = false;
                     hero.Skill(e.Size, again);
-                    Numbers?.Pressed(hero.Of.Kind, again);
+                    Numbers?.Pressed(hero.Of.Kind, again || along);
                     Fx.Act(hero, e.Size, (float)e.Amount);
                     break;
                 case RoadCue.Hurt:
@@ -350,11 +353,14 @@ namespace Drakepg
                     {
                         foe.Struck(e.Amount, e.Size, by);
                         if (by == Hare && e.Look == RoadLook.Stamp) foe.Stamped();
+                        // (What runs along the llama's thread is the same press, and the same number.)
+                        bool passed = Fx.Strung(foe, e);
                         Fx.Hit(foe, e);
                         if (e.Size > 0 && by >= 0 && by != Mosquito && foe.Of.Itches > 0) Sore(foe, e.By);
                         // A block's number counts everybody it hit. What they strike by themselves is written on those that still stand: whoever falls is seen to fall.
-                        // (On the training road only his own numbers: the arrows that wake the hare there are not what the page is about. But where it itches Frost's hits twice as hard, and that is.)
-                        if (e.By >= 0 && (Fight.Stands == null || Fight.Stands.Seat == e.By || foe.Of.Itches > 0) && (e.Size > 0 || by != Mosquito && !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst && !(by == Hare && e.Look == RoadLook.Stamp), e.Dull);
+                        // (On the training road only his own numbers: the arrows that wake the hare there are not what the page is about. But where it itches Frost's hits twice as hard, and that is.
+                        // So is everything another one does for the llama.)
+                        if (e.By >= 0 && (Fight.Stands == null || Fight.Stands.Seat == e.By || Fight.Stands.Kind == Llama || foe.Of.Itches > 0) && (e.Size > 0 || by != Mosquito && !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst && !passed && !(by == Hare && e.Look == RoadLook.Stamp), e.Dull);
                     }
                     break;
                 case RoadCue.Land: Fx.Land(e.Look, e.X, e.Z, e.Size); break;
@@ -521,6 +527,30 @@ namespace Drakepg
                 case RoadCue.Itchy: if (foe != null && foe.Made) Fx.Itches(foe); break;
                 case RoadCue.Slapped: if (foe != null && foe.Made) Fx.Slapped(foe); break;
                 case RoadCue.Treat: Gives(Mosquito, "Drinks for all!"); break;
+                // The llama's thread, whoever hangs on it, and his scarf (RoadFxLlama.cs, RoadFoeHat.cs; how they fall over it is seen on their bodies: RoadFoe.StepTrip).
+                case RoadCue.Tied: if (foe != null && foe.Made) Fx.Tied(foe); break;
+                case RoadCue.Tugged:
+                    Fx.Tugged(foe, by, e.Size, (int)e.Amount, e.By);
+                    if (strung || foe == null) break;
+                    strung = true;
+                    // (Whoever pulls at it is the stronger for the llama's work.)
+                    if (e.Size > 0) HeroOf(Fight.Heroes[e.By].Id)?.Given(Llama);
+                    if (e.Amount < 1) { if (tangles++ < FirstTurns && foe.Made) Numbers?.Say(foe, "Tangled!", Llama); }
+                    else if (e.Amount > 2 && e.Size > 0 && strings++ < FirstTurns && foe.Made) Numbers?.Say(foe, "All of them!", Llama);
+                    break;
+                case RoadCue.Torn: Fx.Torn(e.By >= 0); break;
+                case RoadCue.Untied: if (foe != null && foe.Made) Fx.Untied(foe); break;
+                case RoadCue.Bound: if (foe != null && foe.Made) Fx.Bound(foe); break;
+                case RoadCue.Blinded: if (foe != null && foe.Made) Fx.Blinded(foe); break;
+                case RoadCue.Shorn: Fx.Shorn(hero, e.Amount > 0); break;
+                case RoadCue.Scarfed: if (hero != null) Fx.Scarfed(); break;
+                case RoadCue.Dragged:
+                    if (hero == null) break;
+                    dragged = e.Who;
+                    Fx.Dragged(by);
+                    hero.Given(by);
+                    if (whoas++ < FirstTurns) Numbers?.Hey(hero, "Whoa!", by);
+                    break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
         }
@@ -528,6 +558,10 @@ namespace Drakepg
         /// <summary>So often in a fight he says that he comes along: by then one knows him.</summary>
         const int FirstTurns = 3;
         int turns;
+
+        // The llama: this press has pulled at his thread already; so often one of them, or all of them, felt it; whom his scarf drags along right now, and how often it did.
+        bool strung;
+        int strings, tangles, dragged, whoas;
 
         RoadHero Rider
         {

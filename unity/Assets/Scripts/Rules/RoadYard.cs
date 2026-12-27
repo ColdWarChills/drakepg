@@ -189,6 +189,13 @@ namespace Drakepg.Rules
             return true;
         }
 
+        /// <summary>The small ones who stand there are as tough as in the later fights: one arrow of another one's does not fell them. (Where it is about how they lie on their noses, or about the
+        /// second block that pulls at the llama's thread.)</summary>
+        public void Stout()
+        {
+            foreach (var f in Foes) if (!f.Down && f.Of.Small) f.Hp = f.MaxHp = Math.Round(2 * f.Of.Hp * RoadGains.Power(Stands.Steps));
+        }
+
         /// <summary>So many small ones come running now, for what waits on the road for them; never more than two crowds stand there.</summary>
         public void Come(int many)
         {

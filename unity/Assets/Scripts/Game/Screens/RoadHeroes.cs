@@ -22,7 +22,7 @@ namespace Drakepg
         const float Near = 1.3f, FeetX = 412, FeetY = 540, Apart = 1500, Lane = .10f, VeilFoot = RoadRoster.Foot + 32;
         /// <summary>Where the view looks from him, so that he stands there (RoadStage goes ahead of that by its own Ahead).</summary>
         float Shift => (640 - FeetX) / Near - scene.Stage.Ahead;
-        const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8, Hyena = 10, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito;
+        const int Stone = 6, Fire = 1, Thorn = 3, Frost = 5, Ram = 8, Hyena = 10, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito, Llama = RoadFight.Llama;
 
         readonly RoadGains gains = RoadStore.Gains;
         internal readonly RoadFight Fight = RoadFight.ForYard();
@@ -31,8 +31,10 @@ namespace Drakepg
         RoadRoster roster;
         RoadSheet sheet;
         RoadSkillSheet skills;
-        /// <summary>The blocks of another one beside the road, without whom this one is nothing (RoadFight.PartnerOf): Ranger's wake the hare, Frost's hold them still for the mosquito.</summary>
-        RoadSkillSheet.Mate mate;
+        /// <summary>The blocks of another one beside the road, without whom this one is nothing (RoadFight.PartnerOf): Ranger's wake the hare and pull at the llama's thread, Frost's hold them
+        /// still for the mosquito. With the llama's scarf Fire's lie beside Ranger's, tied to it.</summary>
+        RoadSkillSheet.Mate mate, fellow;
+        RoadSkillSheet.Tie tie;
         readonly Dictionary<int, RoadSkillSheet.Mate> mates = new Dictionary<int, RoadSkillSheet.Mate>();
         RoadPaper paper;
         RoadDock dock;
@@ -104,6 +106,8 @@ namespace Drakepg
             scene.Top = RoadRoster.Foot;
             Bring();
             foreach (var k in RoadKits.All) if (RoadFight.PartnerOf(k.Kind) is int with && with >= 0) mates[k.Kind] = new RoadSkillSheet.Mate(Root, with);
+            fellow = new RoadSkillSheet.Mate(Root, Fire, RoadSkillSheet.Tie.Second, 3);
+            tie = new RoadSkillSheet.Tie(Root);
             mate = Beside();
             sheet = new RoadSheet(Root, gains, Pay, Team, () => { if (Ready) Leave(new RoadTown(RoadPlace.Tree, false, gains.Open && gains.Offered.Contains(about)), .12f); });
             skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Choice);
@@ -171,7 +175,7 @@ namespace Drakepg
             comes = chooses = trying = -1;
             on = (0, 0);
             script = null;
-            mate.Hide();
+            Clears();
             tries = -1;
             about = kind;
             mate = Beside();
@@ -189,6 +193,12 @@ namespace Drakepg
         bool Mated => RoadFight.PartnerOf(about) >= 0;
         /// <summary>Whose blocks come up beside him. (Whoever needs nobody has somebody's, and they never come.)</summary>
         RoadSkillSheet.Mate Beside() => mates[Mated ? about : Hare];
+        void Clears()
+        {
+            mate.Hide();
+            fellow?.Hide();
+            tie?.Hide();
+        }
 
         /// <summary>He has another weapon in his hand: that is another body, in the same place.</summary>
         void Dress()
@@ -202,7 +212,7 @@ namespace Drakepg
         void Holds()
         {
             script = null;
-            mate.Hide();
+            Clears();
             scene.Send(hero);
             Fight.Enter(about, Steps, Arm, Worn, at, Forked);
             Bring();
@@ -220,7 +230,7 @@ namespace Drakepg
 
         /// <summary>One moment of what he shows, `At` seconds after its beginning: the big one draws back, health is taken from him, he does his block of
         /// this size, so many come running; so many joined blocks of his partner's come up beside the road, and they go off. `Stand`: so many small ones have to stand there first.</summary>
-        struct Beat { public float At; public bool Ring, Low; public int Hurt, Cast, Come, Lies, Goes, Stand; }
+        struct Beat { public float At; public bool Ring, Low, Stout; public int Hurt, Cast, Come, Lies, Goes, Stand; }
         Beat[] script;
         int beat;
         float clock, idle;
@@ -232,6 +242,8 @@ namespace Drakepg
         static Beat Hurts(int size, float at = 0) => new Beat { At = at, Hurt = size };
         /// <summary>He is nearly down.</summary>
         static Beat Low() => new Beat { Low = true };
+        /// <summary>The small ones who stand there are tough ones.</summary>
+        static Beat Tough(int stand) => new Beat { Stout = true, Stand = stand };
         static Beat Do(int size, float at = 0, int stand = 0) => new Beat { At = at, Cast = size, Stand = stand };
         static Beat Come(int many, float at) => new Beat { At = at, Come = many };
         /// <summary>His partner's blocks: first one sees them lie there, then they go off.</summary>
@@ -255,7 +267,19 @@ namespace Drakepg
             if (kind == Hare) return one ? new[] { Ring(0, 9), Lies(1, .15f), Goes(1, .75f) } : new[] { Do(3, 0, 9) };
             // His single one while the ring is gold. After his joined ones it is Frost's blows that give health.
             if (kind == Mosquito) return one ? new[] { Ring(), Do(1, 1.0f) } : new[] { Do(2), Lies(1, .35f), Goes(1, .95f) };
+            // His single one stops the big one's blow with a handful of wool. After his joined ones they feel their way for a while before anybody pulls at it.
+            if (kind == Llama) return one ? new[] { Ring(), Do(1, .75f), Lies(1, 1.4f), Goes(1, 2) } : new[] { Do(2, 0, 9), Lies(1, 1.9f), Goes(1, 2.5f) };
             return one ? new[] { Ring(), Do(1, .75f) } : new[] { Do(2), Come(5, .5f) };
+        }
+
+        /// <summary>The llama ties them, and one block of Ranger's shows what that is good for: it strikes one, and all of them feel it. With his scarf Fire goes along with that block.</summary>
+        static Beat[] Knits(bool scarf, int block, int card)
+        {
+            if (block == RoadFight.Round) return new[] { Do(block, 0, 9), Come(8, .9f), Lies(1, 1.2f), Goes(1, 1.8f), Lies(1, 2.7f), Goes(1, 3.3f) };
+            // (Greeting, two joined.)
+            if (card == 0) return scarf ? new[] { Do(block > 0 ? block : 2, 0, 6), Lies(1, .25f), Goes(1, 1.15f) } : new[] { Do(block > 0 ? block : 2, 0, 9), Lies(1, .55f), Goes(1, 1.15f) };
+            if (card == 1) return scarf ? new[] { Do(1, 0, 6), Lies(1, .25f), Goes(1, 1.15f) } : new[] { Tough(9), Do(1), Lies(1, .55f), Goes(1, 1.15f) };
+            return scarf ? new[] { Do(2, 0, 6), Lies(1, .25f), Goes(1, 1.1f), Lies(1, 1.75f), Goes(1, 2.35f) } : new[] { Tough(9), Do(2), Lies(1, .5f), Goes(1, 1.05f), Lies(1, 1.65f), Goes(1, 2.2f) };
         }
 
         /// <summary>What shows this block, or this card, best.</summary>
@@ -288,6 +312,7 @@ namespace Drakepg
             // while they are held every one he empties is one sting more, for whoever has come meanwhile.
             if (kind == Mosquito && card == 0) return block > 0 ? new[] { Do(block, 0, 6) } : new[] { Lies(1, 0, 6), Goes(1, .6f), Do(arm == 1 ? 3 : 1, 1.0f) };
             if (kind == Mosquito) return one ? new[] { Lies(1, 0, 6), Do(1, .45f), Goes(1, 1.0f) } : new[] { Lies(1, 0, 6), Come(8, .1f), Goes(1, .6f), Do(arm == 1 ? 3 : 2, 1.0f) };
+            if (kind == Llama) return Knits(arm == 1, block, card);
             // The crossbow has its five in somebody with the second one; an arrow of the bow stops the big one's blow.
             if (one && arm == 1) return new[] { Do(3), Do(3, .5f) };
             return card == 0 && arm == 0 && block < RoadFight.Round ? new[] { Ring(), Do(block, .75f) } : new[] { Do(card == 0 ? block : 3) };
@@ -298,7 +323,7 @@ namespace Drakepg
 
         void Show(int block, int card, bool again)
         {
-            mate.Hide();
+            Clears();
             script = Script(about, Arm, block, card);
             shown = (block, card);
             loops = again;
@@ -323,12 +348,22 @@ namespace Drakepg
             if (!Ready) return;
             greets = -1;
             softly = more = false;
-            mate.Hide();
+            Clears();
             Wears(0);
             // There has to be something to heal.
             if (about == Thorn && (Arm == 0 || size == RoadFight.Round) && Worn != 2) Lacks(size);
             Fight.Cast(size);
             skills.Pops(size);
+            // (What the llama has tied is good for nothing by itself: another one's block follows.)
+            if (about == Llama)
+            {
+                script = Script(about, Arm, size, 0);
+                shown = (size, 0);
+                loops = on == shown;
+                beat = 1;
+                idle = clock = 0;
+                return;
+            }
             // And shows it again in a while, if the pointer stays.
             if (script == null) return;
             beat = script.Length;
@@ -384,10 +419,21 @@ namespace Drakepg
                 if (b.Ring) Fight.Rears();
                 if (b.Hurt > 0) Lacks(b.Hurt);
                 if (b.Low) Fight.Stands.Hp = Fight.Stands.MaxHp * .3;
+                if (b.Stout) Fight.Stout();
                 if (b.Cast > 0) { Fight.Cast(b.Cast); skills.Pops(b.Cast); }
                 if (b.Come > 0) Fight.Come(b.Come);
-                if (b.Lies > 0) mate.Lies(b.Lies);
-                if (b.Goes > 0) { mate.Goes(); Fight.Partner(b.Goes); }
+                bool two = about == Llama && Fight.Scarf != null;
+                if (b.Lies > 0)
+                {
+                    mate.Lies(b.Lies);
+                    if (two) { fellow.Lies(Fight.Scarf.Size); tie.Lies(Fight.Scarf.Size); }
+                }
+                if (b.Goes > 0)
+                {
+                    mate.Goes();
+                    if (two) { fellow.Goes(); tie.Goes(); }
+                    Fight.Partner(b.Goes);
+                }
             }
             if (beat < script.Length) return;
             if (!loops) { script = null; return; }
@@ -634,6 +680,8 @@ namespace Drakepg
             sheet.Step(dt);
             skills.Step(dt);
             foreach (var m in mates.Values) m.Step(dt);
+            fellow.Step(dt);
+            tie.Step(dt);
             paper.Step(dt);
             dock.Step(dt);
             panel?.Step(dt);

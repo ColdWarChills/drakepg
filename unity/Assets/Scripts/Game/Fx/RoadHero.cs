@@ -63,8 +63,8 @@ namespace Drakepg
         public readonly RoadFly Fly;
         /// <summary>His middle now, stage px, and the floor under him; how high he is drawn.</summary>
         public Vector2 At { get; private set; }
-        /// <summary>So far his ears or his feelers stand up over where the others' heads end, px (the hare, the mosquito): what hangs over a head hangs so much higher over his.</summary>
-        public float Ears => Of.Kind == RoadFight.Hare ? 40 : Of.Kind == RoadFight.Mosquito ? 42 : 0;
+        /// <summary>So far his ears or his feelers stand up over where the others' heads end, px (the hare, the mosquito, the llama): what hangs over a head hangs so much higher over his.</summary>
+        public float Ears => Of.Kind == RoadFight.Hare ? 40 : Of.Kind == RoadFight.Mosquito ? 42 : Of.Kind == RoadFight.Llama ? 46 : 0;
         /// <summary>His middle, for his health and the words over him: the mosquito's stay at his own place while he is out among them.</summary>
         public Vector2 Place => Fly == null || body == null ? At : new Vector2(HomeX, Floor - (RoadFly.High + Side * .5f + body.Pose.Hop) * Big - Air);
         public float Floor { get; private set; }
@@ -192,6 +192,9 @@ namespace Drakepg
 
         /// <summary>A spot of his head now (px of the sheet he is drawn on, heroes.json).</summary>
         public Vector2 Head(Vector2 sheet) => body != null ? By(body.Pose.Put(RoadDoll.Head, sheet)) : At;
+        /// <summary>His neck, right under his chin, and half as wide as that is, stage px: there the llama's scarf lies.</summary>
+        public Vector2 Neck => body != null ? By(body.Pose.Neck) : At + new Vector2(0, Side * .25f);
+        public float Collar => Of.Kind == 6 || Of.Kind == 8 ? 25 : 20;
         /// <summary>Ram is furious (RoadFx.StepRage), 0 to 1: the edge round him is red-hot.</summary>
         public float Heat;
         static readonly int InkId = Shader.PropertyToID("_Ink");

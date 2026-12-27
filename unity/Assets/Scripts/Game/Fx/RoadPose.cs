@@ -34,6 +34,8 @@ namespace Drakepg
         public readonly Piece Laugh;
         /// <summary>The mosquito's: his belly when there is something in it (it stands in the back's place), and a wing.</summary>
         public readonly Piece Full, Wing;
+        /// <summary>The llama's body without his wool: it stands in the body's place, and all the rest hangs on it at the same spots.</summary>
+        public readonly Piece Bare;
         /// <summary>The whole figure, and how high his hips are over the road when he stands.</summary>
         public readonly float Tall, Hips;
 
@@ -60,6 +62,7 @@ namespace Drakepg
             Laugh = Read(t["laugh"], Joints[Head]);
             Full = Read(t["full"], Joints[Back]);
             Wing = Read(t["wing"], "wing");
+            Bare = Read(t["bare"], Joints[Body]);
             Hips = Mathf.Max(Of[Leg].Sole.y + Of[Leg].Joint.y, Of[FarLeg].Sole.y + Of[FarLeg].Joint.y);
         }
 
@@ -79,7 +82,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadPose
     {
-        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10, Hare = 11, Mosquito = RoadFight.Mosquito;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10, Hare = 11, Mosquito = RoadFight.Mosquito, Llama = RoadFight.Llama;
         /// <summary>px his hip goes on over a flat foot before the foot begins to roll.</summary>
         const float Flat = 3.5f;
 
@@ -164,7 +167,7 @@ namespace Drakepg
         /// both hanging they looked beaten. 0 to 1; it goes while he walks.</summary>
         public float Resting;
         /// <summary>So far down he holds it then, with this weapon (less than 0: up); his body leans back a little, his head more.</summary>
-        static float Holds(int kind, int arm) => kind == Stone ? arm > 0 ? 60 : 62 : kind == Ram ? arm == 1 ? 22 : 46 : kind == Frost ? arm == 1 ? -18 : -22 : kind == Fire ? arm == 1 ? -8 : -18 : kind == Thorn ? arm == 1 ? 22 : -16 : kind == Hyena ? arm == 1 ? 4 : 12 : kind == Hare ? HareArm : arm == 1 ? 42 : 46;
+        static float Holds(int kind, int arm) => kind == Stone ? arm > 0 ? 60 : 62 : kind == Ram ? arm == 1 ? 22 : 46 : kind == Frost ? arm == 1 ? -18 : -22 : kind == Fire ? arm == 1 ? -8 : -18 : kind == Thorn ? arm == 1 ? 22 : -16 : kind == Hyena ? arm == 1 ? 4 : 12 : kind == Hare ? HareArm : kind == Llama ? arm == 1 ? 8 : 14 : arm == 1 ? 42 : 46;
         static float Proud(int kind) => kind == Ram || kind == Fire ? -5 : kind == Stone ? -1 : -3;
         static float Chin(int kind) => kind == Stone || kind == Hare ? 0 : kind == Fire ? -6 : -5;
 
@@ -178,6 +181,8 @@ namespace Drakepg
             if (kind == Thorn) return new Move(-32, -6, -5);
             // The hyena: a flick of the brush, or a big swing with it over his head.
             if (kind == Hyena) return n == 0 ? new Move(-34, -5, -4) : new Move(-86 - 6 * n, -8 - 2 * n, -6 - 2 * n, n, 1 + .06f * n);
+            // The llama spits: he draws himself back, and what he holds has nothing to do with it.
+            if (kind == Llama) return new Move(-5, -7, -6);
             return n == 0 ? new Move(2, -2, -1) : new Move(2, -3 - n, -2 - n, n, 1 + .08f * n);
         }
 
@@ -198,6 +203,7 @@ namespace Drakepg
             if (kind == Thorn) return n == 0 ? new Move(24, 10, 9, 2) : new Move(44 + 3 * n, 9 + 2 * n, 8 + 2 * n, 5 + n, 1 + .09f * n);
             if (kind == Hyena) return n == 0 ? new Move(24, 8, 8, 2) : new Move(40 + 4 * n, 13 + 2 * n, 10 + 2 * n, 5 + n, 1 + .06f * n);
             if (kind == Fire) return n == 0 ? new Move(22, 10, 9, 2) : new Move(24 + n, 10 + 2 * n, 9 + 2 * n, 2 + n, 1 + .09f * n);
+            if (kind == Llama) return new Move(5, 9, 8, 1);
             return n == 0 ? new Move(-3, -8, -6) : new Move(-3 - n, -9 - 3 * n, -7 - 2 * n, n, 1 + .08f * n);
         }
 
@@ -219,7 +225,7 @@ namespace Drakepg
         }
 
         /// <summary>A block of a second weapon goes by what is thrown (Rules/RoadArms.cs): out with the chain or the line, then he hauls; Thorn shakes the
-        /// seeds out of his bag; Stone flicks his pan up, as one tosses a pancake. Null: the others swing theirs like any blow.</summary>
+        /// seeds out of his bag; Stone flicks his pan up, as one tosses a pancake; the llama lets his wool fly. Null: the others swing theirs like any blow.</summary>
         Move? Throws(RoadUnit of, Move rest)
         {
             float t = (float)of.T, big = 1 + .05f * of.Size;
@@ -257,6 +263,21 @@ namespace Drakepg
                 Move low = new Move(30 + 3 * n, 8 + 2 * n, 8 + n, 3 + n, big), over = new Move(-86 - 2 * n, -8 - 2 * n, -5 - 2 * n, 0, big);
                 return t < .16f ? Between(low, over, .02f, .11f) : Between(over, rest, .20f + .02f * n, Mathf.Max(.42f, (float)of.Tail));
             }
+            if (kind == Llama)
+            {
+                int n = Mathf.Min(of.Size, 3);
+                big = 1 + .05f * n;
+                float ends = Mathf.Max(.42f, (float)of.Tail);
+                if (of.Size == RoadFight.Round)
+                {
+                    // All the wool he has goes up along the needle: down into it once, and high over his head he lets it run.
+                    Move into = new Move(20, 8, 4, 6, big), high = new Move(-72, -9, -6, -2, big);
+                    return t < .5f ? Between(into, high, .02f, .12f) : Between(high, rest, .5f, .5f + ends);
+                }
+                // The scarf goes round once over his head and out, as one throws a lasso; the needle comes down from over his shoulder, and the ball runs off it.
+                Move over = new Move(-66 - 4 * n, -8 - 2 * n, -6 - 2 * n, 0, big), down = of.Arm == 1 ? new Move(5 + 2 * n, 11 + 2 * n, 10 + 2 * n, 3 + n, big) : new Move(13 + 4 * n, 10 + 2 * n, 9 + 2 * n, 3 + n, big);
+                return t < .15f ? Between(over, down, .01f, .10f) : Between(down, rest, .19f, ends);
+            }
             if (kind == Thorn) return Between(new Move(26, 9 + of.Size, 9 + of.Size, 2, big), rest, .08f, (float)of.Tail);
             return null;
         }
@@ -278,13 +299,17 @@ namespace Drakepg
                 hop *= hop;
                 m = Move.Mix(m, new Move(Mathf.Lerp(kind == Stone ? -10 : 0, kind == Stone ? -72 : kind == Fire ? -42 : -20, hop), -4 * hop, 0, 0, 1 + .06f * hop), Smooth(0, .4f, cheer));
             }
+            // (Without his wool he holds it higher: there is something to see.)
+            m.Arm -= ShornArm * shorn;
+            drawn = spat = 0;
             // (The hare goes by his leap.)
             if (of.Doing != RoadAct.None && kind != Hare)
             {
                 // He raises it, and the last third of that is the blow: it lands as the rules count it, then he comes back.
                 float g = (float)of.Gather, s = (float)of.Strike, q = Mathf.Clamp01((g - .64f) / .36f), hit = of.Struck ? s * s * (3 - 2 * s) : q * q, raise = Smooth(0, .56f, g) * (1 - hit);
                 int n = Big(of.Doing, of.Size);
-                m = (of.Arm > 0 && of.Size < RoadFight.Round || kind == Hyena) && of.Doing == RoadAct.Skill && Throws(of, m) is Move throws ? throws : m * (1 - raise - hit) + High(n) * raise + Low(n) * hit;
+                if (of.Doing == RoadAct.Blow) (drawn, spat) = (raise, hit);
+                m = (of.Arm > 0 && of.Size < RoadFight.Round || kind == Hyena || kind == Llama) && of.Doing == RoadAct.Skill && Throws(of, m) is Move throws ? throws : m * (1 - raise - hit) + High(n) * raise + Low(n) * hit;
             }
             // Cut short by the next one: he goes on from where he is.
             if (of.Doing != doing || of.T < doneAt) { carry = shown + m * -1; cut = 1; }
@@ -324,6 +349,8 @@ namespace Drakepg
             // Where he comes down his feet stand anew.
             anew = put || raised || leap > 0 || anew && Up > 0;
 
+            Bare = of.Shorn > 0;
+            shorn = Mathf.MoveTowards(shorn, Bare ? 1 : 0, dt * 7);
             var m = Now(dt, of, lit, cheer, walks);
             up = of.Ears > 0 || of.Leap != null;
             Laughing(dt, cheer, walks, ref m, out float shakes, out float nods);
@@ -361,6 +388,7 @@ namespace Drakepg
         {
             shakes = nods = 0;
             if (kind == Hare) { Dozing(dt, cheer, walks, ref m, out nods); return; }
+            if (kind == Llama) { Chewing(out nods); return; }
             if (kind != Hyena) return;
             laugh = Mathf.Max(0, laugh - dt);
             laughs = Mathf.MoveTowards(laughs, laugh > 0 ? 1 : 0, dt * 8);
@@ -378,6 +406,25 @@ namespace Drakepg
             float t = Mathf.Repeat(time + phase * .7f, GiggleEvery), g = (1 - l) * Smooth(0, .10f, t) * (1 - Smooth(GiggleLasts - .25f, GiggleLasts, t)), beat = Mathf.Sin(t * GiggleShakes * Mathf.PI * 2);
             shakes += g * GigglePx * beat * (1 - .5f * walks);
             nods += g * (GiggleNod * beat - 2);
+        }
+
+        // --- He chews (the llama) ---
+
+        /// <summary>So many times a second, so many degrees up and down; after so many seconds he stops for a while and looks as if he had thought of something.</summary>
+        const float Chews = 1.5f, ChewNod = 1.6f, ChewFor = 4.6f, ChewRests = .8f;
+        /// <summary>He spits: so far his head goes back first, and then out, degrees. So much higher he holds his arm without his wool.</summary>
+        const float SpitBack = -13, SpitOut = 11, ShornArm = 14;
+        float shorn, drawn, spat;
+        /// <summary>His wool is off (RoadUnit.Shorn): one sees his other body.</summary>
+        public bool Bare { get; private set; }
+
+        /// <summary>Whatever happens to him, he chews: struck, shorn, or while thirty of them fly through the air. Only to spit he takes a moment off.</summary>
+        void Chewing(out float nods)
+        {
+            float t = Mathf.Repeat(time + phase * .7f, ChewFor + ChewRests) * Chews;
+            bool rests = t > ChewFor * Chews;
+            Laughs = spat > .3f || drawn <= 0 && !rests && Mathf.Repeat(t, 1) > .5f;
+            nods = (rests ? 0 : ChewNod * Mathf.Sin(t * Mathf.PI * 2)) * (1 - drawn) + SpitBack * drawn + SpitOut * spat;
         }
 
         // --- He dozes (the hare) ---
@@ -721,6 +768,8 @@ namespace Drakepg
         /// <summary>The same for a piece that stands in this one's place (RoadDoll.Laugh).</summary>
         public Vector2 Put(int part, RoadDoll.Piece piece, Vector2 sheet) => Whole(at[part] + Turned(sheet - piece.Pin, turn[part]) * size[part]);
 
+        /// <summary>Where his head sits on him, right under his chin.</summary>
+        public Vector2 Neck => Whole(at[RoadDoll.Head]);
         /// <summary>The weapon's tip (the hammer's face, the flame, the bow) and the middle of what he holds.</summary>
         public Vector2 Tip => Whole(at[RoadDoll.Arm] + Turned(doll.Of[RoadDoll.Arm].Tip, turn[RoadDoll.Arm]) * size[RoadDoll.Arm]);
         public Vector2 Middle => Whole(at[RoadDoll.Arm] + Turned(doll.Of[RoadDoll.Arm].Middle, turn[RoadDoll.Arm]) * size[RoadDoll.Arm]);
