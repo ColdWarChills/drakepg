@@ -68,7 +68,7 @@ namespace Drakepg.Rules
         static readonly double[] StingTime = { .22, .32, .46 };
         const double StingHits = 1.5, StingGives = .75, StingMore = .016, StingLongest = .7;
         /// <summary>His round block: so many times through everybody in sight, in so many seconds, that hard each time.</summary>
-        const int SwarmTurns = 4;
+        public const int SwarmTurns = 4;
         const double SwarmTime = 1, SwarmHits = 5;
         /// <summary>By himself: so long he is on his way to the next one at most, and stays with it; never more often than so many seconds apart, whatever makes him faster.</summary>
         const double DartIn = .1, DartStays = .12, DartLeast = .11;
@@ -103,7 +103,7 @@ namespace Drakepg.Rules
         // Until he can give again; a block has just ended (its size): what he has goes out now. What the others have drunk and not got yet; when they get it.
         double pour, treats;
         int pours;
-        readonly double[] owed = new double[3];
+        readonly double[] owed = new double[RoadKits.All.Length];
         // A sting after the first one of the same press: it topples no coat and bursts no Toad a second time.
         bool pricks;
         /// <summary>Somebody he gets to by himself cannot hit back.</summary>
@@ -550,9 +550,11 @@ namespace Drakepg.Rules
                 var o = Heroes[i];
                 double much = owed[i];
                 owed[i] = 0;
+                // (On the heroes' page he is alone: there what his partner's block has drunk is his, all of it.)
+                if (Yard) o = h;
                 if (much <= 0 || o.Down) continue;
-                double got = Math.Min(much, o.MaxHp - o.Hp);
-                o.Hp += got;
+                double got = Yard ? much : Math.Min(much, o.MaxHp - o.Hp);
+                o.Hp = Math.Min(o.MaxHp, o.Hp + got);
                 Drunk += much;
                 Shared += got;
                 h.Carries = Math.Min(h.CarriesMost, h.Carries + much - got);

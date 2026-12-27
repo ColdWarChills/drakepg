@@ -16,7 +16,7 @@ namespace Drakepg.Tests
 
         static int[] Each(int value) => Enumerable.Repeat(value, RoadKits.Kinds).ToArray();
         static RoadUnit Who(RoadFight f, int kind) => f.Heroes.Find(h => h.Kind == kind);
-        static int[] Three(int kind) => kind == Ram || kind == Frost || kind == Thorn ? new[] { Ram, Frost, Thorn } : new[] { Stone, Fire, Bow };
+        static int[] Three(int kind) => kind == RoadFight.Mosquito ? new[] { Stone, Frost, RoadFight.Mosquito } : kind == Ram || kind == Frost || kind == Thorn ? new[] { Ram, Frost, Thorn } : new[] { Stone, Fire, Bow };
         static double Apart(double a, double b) => Math.Abs(RoadFight.Turned(a - b));
         static double Off(RoadUnit f) => Math.Sqrt((f.Gx - Start) * (f.Gx - Start) + f.Gz * f.Gz);
 
@@ -309,7 +309,7 @@ namespace Drakepg.Tests
         public void WhoeverStandsInTheLineTheDeckShowsIsStruck([Values(1, 2, 3, RoadFight.Round)] int size)
         {
             int lines = 0;
-            foreach (var (kind, arm, pick) in new[] { (Stone, 0, 0), (Stone, 1, 0), (Stone, 2, 0), (Thorn, 0, 0), (Thorn, 1, 0), (Frost, 0, 0), (Frost, 1, 0), (Ram, 0, 0), (Ram, 1, 0), (Fire, 0, 0), (Bow, 0, 0), (Bow, 0, 2), (Bow, 1, 0) })
+            foreach (var (kind, arm, pick) in new[] { (Stone, 0, 0), (Stone, 1, 0), (Stone, 2, 0), (Thorn, 0, 0), (Thorn, 1, 0), (Frost, 0, 0), (Frost, 1, 0), (Ram, 0, 0), (Ram, 1, 0), (Fire, 0, 0), (Bow, 0, 0), (Bow, 0, 2), (Bow, 1, 0), (RoadFight.Mosquito, 0, 0), (RoadFight.Mosquito, 1, 0) })
                 foreach (double from in Rounds)
                 {
                     var f = Amid(Three(kind), arm, pick, RoadKits.Bandit, Ring(9, 230, from).Concat(Ring(11, 380, from + .2)).Concat(Ring(13, 560, from + .3)).Concat(Ring(7, 690, from + .1)).ToArray());

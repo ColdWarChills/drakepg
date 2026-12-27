@@ -81,6 +81,8 @@ namespace Drakepg.Rules
                 case Fire: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
                 // (Where he comes down is seen there: RoadLeap.Wide round it.)
                 case Hare: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
+                // (Whom he stings his own line shows. The swarm goes through them all.)
+                case Mosquito: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
                 case Bow: return own ? (RoadSwath.None, 0, 0) : h.Arm == 1 ? (RoadSwath.Lane, BoltEnds(h), BoltLane) : h.Pick == 2 ? (RoadSwath.All, RainEnds(h), 0) : (RoadSwath.Arc, all, ArrowArc);
                 default: return (RoadSwath.None, 0, 0);
             }

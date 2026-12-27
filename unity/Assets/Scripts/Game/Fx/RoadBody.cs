@@ -40,8 +40,9 @@ namespace Drakepg
         readonly int w, h;
         bool still;
 
-        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare; then with the other weapon in his hand (RoadGains.Holds).
-        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null, "hyena", "hare" }, Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null, "hyena_box", "hare_bell" };
+        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare, Mosquito; then with the other weapon in his hand (RoadGains.Holds).
+        static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null, "hyena", "hare", "mosquito" },
+            Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null, "hyena_box", "hare_bell", "mosquito_straw" };
 
         /// <summary>The name of his sheet with this weapon in his hand; null: he has no body.</summary>
         public static string Name(int kind, int arm)
@@ -93,11 +94,12 @@ namespace Drakepg
             var pose = new RoadPose(doll, kind, 0) { Resting = 1 };
             pose.Step(0, new Drakepg.Rules.RoadUnit { Kind = kind, Arm = arm }, 0, 0, true, 0, 0, 0, 0, 0, 0);
             Vector2 low = new Vector2(1e9f, 1e9f), up = -low;
-            for (int i = 0; i < RoadDoll.Parts; i++)
+            foreach (int i in Ahead)
             {
-                if (doll.Of[i] == null) continue;
+                var piece = Laid(doll, pose, i);
+                if (piece == null) continue;
                 // Its outline, not its box: that has air in its corners.
-                foreach (var c in doll.Of[i].Rim) { var p = pose.Put(i, c + doll.Of[i].Pin) - pose.Pan; low = Vector2.Min(low, p); up = Vector2.Max(up, p); }
+                foreach (var c in piece.Rim) { var p = pose.Put(i, piece, c + piece.Pin) - pose.Pan; low = Vector2.Min(low, p); up = Vector2.Max(up, p); }
             }
             float fine = Fine, k = tall / 200;
             var still = new Still { Wide = (up.x - low.x) * k + 2 * CutAir, High = (up.y - low.y) * k + 2 * CutAir, Feet = new Vector2(CutAir - low.x * k, CutAir - low.y * k) };
@@ -110,14 +112,15 @@ namespace Drakepg
                 material.SetPass(dark ? Shadowed : 0);
                 GL.Begin(GL.QUADS);
                 GL.Color(dark ? RoadShape.Dark : Color.white);
-                for (int i = 0; i < RoadDoll.Parts; i++)
+                foreach (int i in Ahead)
                 {
-                    if (doll.Of[i] == null) continue;
-                    var b = doll.Of[i].Box;
+                    var piece = Laid(doll, pose, i);
+                    if (piece == null) continue;
+                    var b = piece.Box;
                     var r = sheet.rect;
                     foreach (var (x, y) in new[] { (b.xMin - Air, b.yMin - Air), (b.xMax + Air, b.yMin - Air), (b.xMax + Air, b.yMax + Air), (b.xMin - Air, b.yMax + Air) })
                     {
-                        var p = pose.Put(i, new Vector2(x, y)) - pose.Pan;
+                        var p = pose.Put(i, piece, new Vector2(x, y)) - pose.Pan;
                         GL.TexCoord2((r.x + x) / sheet.texture.width, (r.yMax - y) / sheet.texture.height);
                         GL.Vertex3((p.x * k + still.Feet.x) * fine, h - (p.y * k + still.Feet.y) * fine, 0);
                     }
@@ -274,8 +277,8 @@ namespace Drakepg
         /// <summary>He looks to the left (RoadHero.Way; the figure is turned over as a whole): his weapon stays in his right hand, and that arm is the far one now. It goes
         /// behind him, and the light still comes from the right.</summary>
         public bool Turned;
-        static readonly int[] Ahead = { RoadDoll.Back, RoadDoll.FarLeg, RoadDoll.Leg, RoadDoll.Body, RoadDoll.Head, RoadDoll.Arm },
-            Over = { RoadDoll.Back, RoadDoll.Arm, RoadDoll.FarLeg, RoadDoll.Leg, RoadDoll.Body, RoadDoll.Head };
+        static readonly int[] Ahead = { RoadDoll.FarWing, RoadDoll.NearWing, RoadDoll.Back, RoadDoll.FarLeg, RoadDoll.Leg, RoadDoll.Body, RoadDoll.Head, RoadDoll.Arm },
+            Over = { RoadDoll.FarWing, RoadDoll.NearWing, RoadDoll.Back, RoadDoll.Arm, RoadDoll.FarLeg, RoadDoll.Leg, RoadDoll.Body, RoadDoll.Head };
 
         /// <summary>What hangs from the end of his weapon is out on the road right now (Ram's hook on its chain): it is not in his hand as well. The hyena's box the same.</summary>
         public bool Thrown;
@@ -289,7 +292,7 @@ namespace Drakepg
             material.mainTexture = sheet.texture;
             foreach (int i in Turned ? Over : Ahead)
             {
-                if (doll.Of[i] == null) continue;
+                if (Now(i) == null) continue;
                 if (!Dark && (i == RoadDoll.Head || i == RoadDoll.Arm && !Turned))
                 {
                     off = Turned ? new Vector2(-Falls.x, Falls.y) : Falls;
@@ -343,8 +346,10 @@ namespace Drakepg
             }
         }
 
-        /// <summary>The piece that is seen in this place: laughing he has another head.</summary>
-        RoadDoll.Piece Now(int part) => part == RoadDoll.Head && Pose.Laughs && doll.Laugh != null ? doll.Laugh : doll.Of[part];
+        /// <summary>The piece that is seen in this place: laughing he has another head, and full another belly; null: he has none there.</summary>
+        static RoadDoll.Piece Laid(RoadDoll doll, RoadPose pose, int part) => part >= RoadDoll.Parts ? doll.Wing : part == RoadDoll.Head && pose.Laughs && doll.Laugh != null ? doll.Laugh
+            : part == RoadDoll.Back && pose.Round && doll.Full != null ? doll.Full : doll.Of[part];
+        RoadDoll.Piece Now(int part) => Laid(doll, Pose, part);
 
         void Piece(int part)
         {
@@ -354,6 +359,12 @@ namespace Drakepg
             {
                 // Only his arm and his fist: what he holds is under him, or out there (RoadFxHare.cs).
                 Box(part, x0, y0, x1, doll.Of[part].Tip.y + doll.Of[part].Pin.y - HareFist);
+                return;
+            }
+            if (part == RoadDoll.Arm && kind == RoadFight.Mosquito)
+            {
+                // On its head his straw goes in where that begins.
+                Box(part, x0, y0, x1, Pose.Sits > .5f ? Mathf.Min(y1, doll.Of[part].Pin.y + StrawIn) : y1);
                 return;
             }
             if (Thrown && part == RoadDoll.Arm && doll.Laugh != null)
@@ -378,6 +389,8 @@ namespace Drakepg
 
         /// <summary>From the lower edge of what the hare holds up to right under his fingers, px of the sheet.</summary>
         const float HareFist = 186;
+        /// <summary>So far under his shoulder the mosquito's straw ends when he sits on a head, px of the sheet.</summary>
+        const float StrawIn = 206;
 
         void Box(int part, float x0, float y0, float x1, float y1)
         {

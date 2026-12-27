@@ -80,7 +80,7 @@ namespace Drakepg
         static readonly Color[] Stones = Inks(Line, 0x6b5f59, 0x9b8e84, 0xcdc1b2, 0x93a045), Ices = Inks(Line, 0x5aa7dd, 0xa9dcf8, 0xe4f8ff, 0xffffff),
             Thorns = Inks(Line, 0x2a6830, 0x4a9e3a, 0x9bd85a), Feathered = Inks(Line, 0x1f5cb8, 0x3f9bf0, 0x9fdcff), Seeds = Inks(Line, 0x4e2c18, 0x8f5a2c, 0xdba360);
 
-        static Color[] Ream(int kind) => kind == Fire ? FireInk : kind == Thorn ? LeafInk : kind == Lightning ? BoltInk : kind == Frost ? ColdInk : kind == Stone ? RockInk : kind == Ram ? RamInk : kind == Hyena ? PinkInk : kind == Hare ? JadeInk : SkyInk;
+        static Color[] Ream(int kind) => kind == Fire ? FireInk : kind == Thorn ? LeafInk : kind == Lightning ? BoltInk : kind == Frost ? ColdInk : kind == Stone ? RockInk : kind == Ram ? RamInk : kind == Hyena ? PinkInk : kind == Mosquito ? VioletInk : kind == Hare ? JadeInk : SkyInk;
         static Color Light(int kind) => RoadHue.Of(kind);
 
         CutPiece Raise(PaperShape shape, float x, float y, float size, Color[] inks, float life, int order, float count = 9, float turn = 0, float wait = 0,
@@ -109,6 +109,7 @@ namespace Drakepg
             }
             FirstFaces(at);
             FirstHare(at);
+            FirstMosquito(at);
             shown = Time.frameCount + 2;
         }
 
@@ -126,9 +127,9 @@ namespace Drakepg
         {
             var had = Joined(PaperShape.Pow, Ream(kind), x, y, size, order);
             if (had != null) return had;
-            // Ranger's is long and thin, as his arrows fly; Frost's has six points; Stone's is blunt, Ram's rough, Thorn's many leaves, the hyena's a star with five, the hare's one with six fat ones.
-            float turn = kind == Bow ? Random.Range(-14f, 14f) : Random.Range(0, 60f), count = kind == Bow ? 4 : kind == Frost ? 6 : kind == Thorn ? 8 : kind == Stone ? 8 : kind == Hyena ? 5 : kind == Hare ? 6 : 10;
-            var more = kind == Bow ? new Vector4(.12f, .80f, 0, .55f) : kind == Frost ? new Vector4(.15f, .66f) : kind == Thorn ? new Vector4(.2f, .52f) : kind == Stone ? new Vector4(.35f, .42f, .15f) : kind == Hyena ? new Vector4(.15f, .52f) : kind == Hare ? new Vector4(.28f, .56f) : new Vector4(.40f, .50f);
+            // Ranger's is long and thin, as his arrows fly; Frost's has six points; Stone's is blunt, Ram's rough, Thorn's many leaves, the hyena's a star with five, the hare's one with six fat ones, the mosquito's four needles.
+            float turn = kind == Bow ? Random.Range(-14f, 14f) : Random.Range(0, 60f), count = kind == Bow ? 4 : kind == Frost ? 6 : kind == Thorn ? 8 : kind == Stone ? 8 : kind == Hyena ? 5 : kind == Hare ? 6 : kind == Mosquito ? 4 : 10;
+            var more = kind == Bow ? new Vector4(.12f, .80f, 0, .55f) : kind == Frost ? new Vector4(.15f, .66f) : kind == Thorn ? new Vector4(.2f, .52f) : kind == Stone ? new Vector4(.35f, .42f, .15f) : kind == Hyena ? new Vector4(.15f, .52f) : kind == Hare ? new Vector4(.28f, .56f) : kind == Mosquito ? new Vector4(.16f, .74f) : new Vector4(.40f, .50f);
             return Noted(Raise(PaperShape.Pow, x, y, size, Ream(kind), life, order, count, turn, wait, more, down: 0));
         }
 
@@ -199,6 +200,8 @@ namespace Drakepg
             if (h.Of.Kind == Hare) { Picked(h, size); return; }
             if (Around) Sweeps(h, size, off);
             Picked(h, size);
+            // (What the mosquito does: Flurries, Pricked.)
+            if (h.Of.Kind == Mosquito) return;
             var at = new Vector2((float)(h.Of.X + h.Of.Wide), RoadStage.Floor);
             if (h.Of.Kind == Ram || h.Of.Kind == Thorn || h.Of.Kind == Frost)
             {
@@ -256,6 +259,8 @@ namespace Drakepg
             if (f.Skittled) return;
             var at = f.Heart;
             var who = e.By >= 0 ? fight.Heroes[e.By] : null;
+            if (who != null && fight.Treat > 0) struckAt[who.Seat % 3] = at;
+            if (who != null && who.Kind == Mosquito) return;
             if (who != null && (who.Kind == Ram || who.Kind == Thorn || who.Kind == Frost)) { Taken(f, e, who.Kind); return; }
             if (who != null && who.Kind == Hyena) { Teased(f, e); return; }
             if (who != null && who.Kind == Hare) { Pressed(f, e); return; }
@@ -379,7 +384,8 @@ namespace Drakepg
         static readonly long[][] Dyed =
         {
             new long[] { 0x55abff, 0x2f78c4 }, new long[] { 0xffb52e, 0xd0701c }, new long[] { 0xd9bfff, 0x9678c8 }, new long[] { 0xa4f060, 0x5c9c30 }, new long[] { 0xfff08c, 0xc8a83c }, new long[] { 0x7fecf5, 0x3c9cb8 },
-            new long[] { 0xfff3dc, 0xb8a68c }, new long[] { 0x9ff0d6, 0x4ca48c }, new long[] { 0xff6a48, 0xb03824 }, new long[] { 0xcfe3fa, 0x7c94b4 }, new long[] { 0xff74d0, 0xb8307c }, new long[] { 0x14c8a2, 0x0c7a68 }
+            new long[] { 0xfff3dc, 0xb8a68c }, new long[] { 0x9ff0d6, 0x4ca48c }, new long[] { 0xff6a48, 0xb03824 }, new long[] { 0xcfe3fa, 0x7c94b4 }, new long[] { 0xff74d0, 0xb8307c }, new long[] { 0x14c8a2, 0x0c7a68 },
+            new long[] { 0xc300ff, 0x8a0fc0 }
         };
         // Each monster's own two colours (RoadKits.Foes, in that order).
         static readonly long[][] Skins =
@@ -851,6 +857,7 @@ namespace Drakepg
             StepPan(dt);
             StepFaces(dt);
             StepHares(dt, heroes);
+            StepMosquito(dt, heroes);
             StepColds(dt);
             StepCaps(dt, heroes);
             StepDread();
@@ -865,6 +872,7 @@ namespace Drakepg
                 firstPan = null;
                 foreach (var r in firstFaces) Stow(r);
                 firstFaces.Clear();
+                if (firstThread) { firstThread = false; threads[0].Stop(); }
             }
             cuts?.Step(dt);
             StepBits(dt);

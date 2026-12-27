@@ -16,7 +16,7 @@ namespace Drakepg
         /// <summary>The heroes stand in front of everything on the road, the one in front over the ones behind. Attacked from all sides they are as deep in the
         /// picture as they stand.</summary>
         public const int Top = 20950;
-        public int Order => Layer ?? (Of.InRing ? Design.Depth(Ground + (Ride != null ? Ride.Half * Ride.Grow * RoadStage.Lean : 0)) : Top + Mathf.RoundToInt(lane * 20));
+        public int Order => Layer ?? (Fly != null && Fly.Out ? Of.InRing ? Design.Depth(Fly.Shade.y) + 2 : Top - 16 : Of.InRing ? Design.Depth(Ground + (Ride != null ? Ride.Half * Ride.Grow * RoadStage.Lean : 0)) : Top + Mathf.RoundToInt(lane * 20));
         /// <summary>The line under his feet.</summary>
         float Ground => (Stands ?? (Of.InRing ? RoadStage.At(Of.Gx, Of.Gz).y + slip.y + Apart.y : RoadStage.Y(Ride != null ? lane * (1 - Ride.On) : lane))) + Off.y;
 
@@ -28,6 +28,7 @@ namespace Drakepg
             get
             {
                 if (!Of.InRing) return 1;
+                if (Fly != null && Fly.Out) return way = Fly.Way;
                 double c = System.Math.Cos(Of.Turn);
                 if (!Of.Down && System.Math.Abs(c) > .12) way = c > 0 ? 1 : -1;
                 return way;
@@ -58,10 +59,14 @@ namespace Drakepg
         public readonly RoadUnit Of;
         /// <summary>The hare: how he rides on his stamp. Null: it is somebody else.</summary>
         public readonly RoadRide Ride;
+        /// <summary>The mosquito: how he flies. Null: it is somebody else.</summary>
+        public readonly RoadFly Fly;
         /// <summary>His middle now, stage px, and the floor under him; how high he is drawn.</summary>
         public Vector2 At { get; private set; }
-        /// <summary>So far his ears stand up over where the others' heads end, px (the hare): what hangs over a head hangs so much higher over his.</summary>
-        public float Ears => Of.Kind == RoadFight.Hare ? 40 : 0;
+        /// <summary>So far his ears or his feelers stand up over where the others' heads end, px (the hare, the mosquito): what hangs over a head hangs so much higher over his.</summary>
+        public float Ears => Of.Kind == RoadFight.Hare ? 40 : Of.Kind == RoadFight.Mosquito ? 42 : 0;
+        /// <summary>His middle, for his health and the words over him: the mosquito's stay at his own place while he is out among them.</summary>
+        public Vector2 Place => Fly == null || body == null ? At : new Vector2(HomeX, Floor - (RoadFly.High + Side * .5f) * Big - Air);
         public float Floor { get; private set; }
         public readonly float Side;
         readonly Transform root;
@@ -78,6 +83,7 @@ namespace Drakepg
         {
             Of = of;
             if (of.Kind == RoadFight.Hare) Ride = new RoadRide(of);
+            if (of.Kind == RoadFight.Mosquito) Fly = new RoadFly(of);
             lane = of.Seat == 0 ? .10f : of.Seat == 1 ? -.55f : .40f;
             phase = of.Seat * 1.9f;
             breath = 2.1f + .33f * of.Seat;
@@ -151,7 +157,8 @@ namespace Drakepg
         public bool Bodied => body != null;
 
         /// <summary>Where he stands, or where Ram is out on the road. (On his stamp the hare walks round its knob as he turns, he is not on its other side at once.)</summary>
-        float X => (float)Of.Gx + Off.x + slip.x + Apart.x + (Ride != null ? Ride.Beside - turn * Ride.Behind : 0);
+        float X => HomeX + (Ride != null ? Ride.Beside - turn * Ride.Behind : 0) + (Fly != null ? Fly.Beside : 0);
+        float HomeX => (float)Of.Gx + Off.x + slip.x + Apart.x;
         /// <summary>The spot of the ground the hare's stamp is over, and where his soles are, stage px.</summary>
         public Vector2 Under => new Vector2(X + turn * Ride.Behind + Way * Ride.Ahead, Floor);
         public Vector2 Soles => Design.FromWorld(root.position);
@@ -292,7 +299,7 @@ namespace Drakepg
             float was = arc;
             arc = u > .5 && u < 1 ? Mathf.Sin((float)(u - .5) * 2 * Mathf.PI) * (46 + 26 * Of.Size) : 0;
             falls = was - arc > 30 ? was - arc : Mathf.MoveTowards(falls, 0, dt * 1100);
-            leap = (wink > 0 && wink < WinkTime ? 17 * Mathf.Sin(Mathf.PI * wink / WinkTime) : 0) + arc + falls + (Ride?.Soles ?? 0);
+            leap = (wink > 0 && wink < WinkTime ? 17 * Mathf.Sin(Mathf.PI * wink / WinkTime) : 0) + arc + falls + (Ride?.Soles ?? 0) + (Fly?.Soles ?? 0);
             return put;
         }
 
@@ -447,6 +454,7 @@ namespace Drakepg
             turn = Mathf.MoveTowards(turn, Way, dt * 32);
             float side = turn < 0 ? Mathf.Min(turn, -.35f) : Mathf.Max(turn, .35f);
             body.Turned = side < 0;
+            Fly?.Step(dt, new Vector2(HomeX, Floor), body.Pose, Big);
             lift = Mathf.MoveTowards(lift, lit ? 1 : 0, dt * 8);
             sore = Mathf.Max(0, sore - dt * 4.5f);
             if (cheer > 0) cheer += dt;
@@ -490,7 +498,8 @@ namespace Drakepg
             }
             // Where he lies there is more of him to throw it.
             float lies = Smooth(.25f, .7f, fallen);
-            Oval(shade, x + Way * (shoved - 26 * lies) * Big, Floor, Side * (.62f + .34f * lies) * Big * wide, leap * Big + Air, Ride != null ? 1 - Ride.On : 1);
+            if (Fly != null && fallen <= 0) Oval(shade, x + Way * shoved * Big, Fly.Shade.y, Side * .5f * Big * wide, Fly.Shade.y - Floor + leap + Air, 1);
+            else Oval(shade, x + Way * (shoved - 26 * lies) * Big, Floor, Side * (.62f + .34f * lies) * Big * wide, leap * Big + Air, Ride != null ? 1 - Ride.On : 1);
         }
 
         /// <summary>What everybody has under him on the road: one flat dark oval, `across` px wide. The higher he is off the road (`up` px), the smaller

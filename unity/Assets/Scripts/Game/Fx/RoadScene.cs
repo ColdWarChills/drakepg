@@ -14,7 +14,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadScene
     {
-        const int Thorn = 3, Frost = 5, Stone = 6, Hyena = 10, Hare = RoadFight.Hare;
+        const int Thorn = 3, Frost = 5, Stone = 6, Hyena = 10, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito;
         public readonly RoadFight Fight;
         public readonly RoadStage Stage;
         public readonly RoadFx Fx;
@@ -38,7 +38,7 @@ namespace Drakepg
             this.world = world;
             Fight = fight;
             Stage = new RoadStage(world, lead, place, fight.Yard, fight.Around);
-            Fx = new RoadFx(world, fight, RoadStage.Look(place)) { Find = FoeOf, Sky = () => Stage.Middle - 360 / Stage.Zoom };
+            Fx = new RoadFx(world, fight, RoadStage.Look(place)) { Find = FoeOf, Sky = () => Stage.Middle - 360 / Stage.Zoom, Gets = (h, much) => Numbers?.Heal(h, much) };
         }
 
         /// <summary>Where the bars and the numbers are written: the bars under everything else, the numbers over it. So many of both, and of the signs, are made at
@@ -157,6 +157,7 @@ namespace Drakepg
             {
                 h.Fine = 1 / Stage.Zoom;
                 if (h.Ride != null) Finds(h);
+                if (h.Fly != null) Seeks(h);
                 h.Step(dt, h.Of.Seat == seat);
                 if (h.Of.Seat == AimedBy) aims = h.Of.Kind;
             }
@@ -211,12 +212,13 @@ namespace Drakepg
             {
                 // (Ram out on the road is not where they stand.)
                 if (h.Of.Down || Math.Abs(h.Of.Out) > 30) continue;
-                left = Mathf.Min(left, h.At.x - 46);
-                right = Mathf.Max(right, h.At.x + 46);
+                // (The mosquito's place stays his while he is out.)
+                left = Mathf.Min(left, h.Place.x - 46);
+                right = Mathf.Max(right, h.Place.x + 46);
                 // (With his health over him: a number right above a head was taken for that hero's.)
-                top = Mathf.Min(top, h.At.y - h.Side * .5f - h.Ears - Bars);
+                top = Mathf.Min(top, h.Place.y - h.Side * .5f - h.Ears - Bars);
                 foot = Mathf.Max(foot, h.Floor - 8);
-                chin = Mathf.Max(chin, h.At.y + h.Side * .1f);
+                chin = Mathf.Max(chin, h.Place.y + h.Side * .1f);
             }
             Numbers.Faces = right > left ? Rect.MinMaxRect(left, top, right, foot) : default;
             // Whoever leaps down among them has his own place there as well, from the moment he is over it. If he goes on at once, also until he is up: what he has just done there
@@ -230,12 +232,19 @@ namespace Drakepg
                 Numbers.Rides = rider.Ride.Half;
                 Numbers.Leaper = rider.Of.Kind;
             }
+            // The mosquito on somebody's head: what he takes there stands beside him.
+            else if (Flier is RoadHero flier && flier.Fly.Sits)
+            {
+                Numbers.Out = Rect.MinMaxRect(flier.At.x - 58, flier.At.y - flier.Side * .5f - flier.Ears, flier.At.x + 58, flier.At.y + flier.Side * .5f);
+                Numbers.Rides = Mathf.Max(58, flier.Fly.Goal?.Wide ?? 0);
+                Numbers.Leaper = Mosquito;
+            }
             lands = Numbers.Out.width > 0 ? Rect.MinMaxRect(Numbers.Out.xMin - 8, Numbers.Out.yMin, Numbers.Out.xMax + 8, Numbers.Out.yMax + 150) : default;
             if (Rider is RoadHero leaves && leaves.Of.Leap is RoadLeap off && off.Home && off.T < .45 * off.Time)
                 lands = Rect.MinMaxRect(leaves.At.x - 90, leaves.At.y - leaves.Side * .5f - leaves.Ears, leaves.At.x + 90, leaves.At.y + leaves.Side * .5f + 150);
             Numbers.Heads = top + Bars;
             heads = right > left ? Rect.MinMaxRect(left, top + Bars - 22, right, chin) : default;
-            // (On the heroes' page all eight are in it, and one stands there.)
+            // (On the heroes' page all of them are in it, and one stands there.)
             double blow = 0;
             int many = 0;
             foreach (var u in Fight.Heroes) if (!Fight.Yard || !u.Down) { blow += u.Might; many++; }
@@ -312,6 +321,7 @@ namespace Drakepg
                     // (What comes once more by itself takes the light from nobody.)
                     bool again = e.By >= 0;
                     if (!again) foreach (var h in Heroes) if (h != hero) h.Yields();
+                    sore = false;
                     hero.Skill(e.Size, again);
                     Numbers?.Pressed(hero.Of.Kind, again);
                     Fx.Act(hero, e.Size, (float)e.Amount);
@@ -329,9 +339,10 @@ namespace Drakepg
                         foe.Struck(e.Amount, e.Size, by);
                         if (by == Hare && e.Look == RoadLook.Stamp) foe.Stamped();
                         Fx.Hit(foe, e);
+                        if (e.Size > 0 && by >= 0 && by != Mosquito && foe.Of.Itches > 0) Sore(foe, e.By);
                         // A block's number counts everybody it hit. What they strike by themselves is written on those that still stand: whoever falls is seen to fall.
-                        // (On the training road only his own numbers: the arrows that wake the hare there are not what the page is about.)
-                        if (e.By >= 0 && (Fight.Stands == null || Fight.Stands.Seat == e.By) && (e.Size > 0 || !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst && !(by == Hare && e.Look == RoadLook.Stamp), e.Dull);
+                        // (On the training road only his own numbers: the arrows that wake the hare there are not what the page is about. But where it itches Frost's hits twice as hard, and that is.)
+                        if (e.By >= 0 && (Fight.Stands == null || Fight.Stands.Seat == e.By || foe.Of.Itches > 0) && (e.Size > 0 || by != Mosquito && !(foe.Of.Of.Small && (foe.Of.Down || foe.Of.Aloft && foe.Of.Hp < 1)))) Numbers.Add(foe, e.Amount, by, e.Size, e.Burst && !(by == Hare && e.Look == RoadLook.Stamp), e.Dull);
                     }
                     break;
                 case RoadCue.Land: Fx.Land(e.Look, e.X, e.Z, e.Size); break;
@@ -478,6 +489,20 @@ namespace Drakepg
                     foreach (var f in Foes) if (f.Made && f.Freed) f.Spills();
                     Fx.Tipsover(e);
                     break;
+                // The mosquito, whom whoever cannot hit back costs nothing (RoadFly.cs, RoadFxMosquito.cs, RoadFoeDry.cs).
+                case RoadCue.Darts: darts = (int)e.Amount; break;
+                case RoadCue.Flurry: if (hero != null) Fx.Flurries(hero, e); break;
+                case RoadCue.Stung: if (foe != null && foe.Made && Flier is RoadHero stings) Fx.Pricked(stings, foe, e); break;
+                case RoadCue.Feast:
+                    if (hero == null) break;
+                    // (Whoever held them for him: in that one's colour.)
+                    if (by >= 0) hero.Given(by);
+                    if (feasts++ < FirstTurns) Numbers?.Hey(hero, "Feast!");
+                    break;
+                case RoadCue.Fed: if (hero != null) Fx.Feeds(Flier, hero, e.Size, e.Amount); break;
+                case RoadCue.Itchy: if (foe != null && foe.Made) Fx.Itches(foe); break;
+                case RoadCue.Slapped: if (foe != null && foe.Made) Fx.Slapped(foe); break;
+                case RoadCue.Treat: Gives(Mosquito, "Drinks for all!"); break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
         }
@@ -493,6 +518,50 @@ namespace Drakepg
                 foreach (var h in Heroes) if (h.Ride != null) return h;
                 return null;
             }
+        }
+
+        // --- The mosquito ---
+
+        RoadHero Flier
+        {
+            get
+            {
+                foreach (var h in Heroes) if (h.Fly != null) return h;
+                return null;
+            }
+        }
+        // Whom he has set out for by himself; so many feasts he has had; this block has found a sore spot already, and so many times one was found.
+        int darts, feasts, sores;
+        bool sore;
+
+        /// <summary>Whom he flies at right now, where that is, and with what.</summary>
+        void Seeks(RoadHero h)
+        {
+            var fly = h.Fly;
+            RoadFlurry now = null;
+            fly.Swarm = false;
+            foreach (var f in Fight.Flurries) if (f.By == h.Of.Seat) { if (f.Swarm) fly.Swarm = true; else now = f; }
+            fly.Block = now != null;
+            fly.Straw = now != null && now.Straw;
+            bool blow = h.Of.Doing == RoadAct.Blow;
+            // (After the last one of a block he keeps to the one he is at.)
+            int id = now != null ? now.Next?.Id ?? fly.GoalId : blow ? darts : 0;
+            if (id != 0 && FoeOf(id) is RoadFoe foe && foe.Made && foe.Fig != null)
+            {
+                fly.GoalId = id;
+                fly.Goal = new RoadFly.Mark { Heart = foe.Heart, Crest = foe.Crest, Feet = foe.Feet.y, Wide = (float)foe.Of.Wide };
+            }
+            // (Whoever is gone while he is on his way there: to where that was.)
+            else if (now == null && !blow) fly.Goal = null;
+        }
+
+        /// <summary>"Itch": this block of one of the others has found the spot, and hits twice as hard there: he lights up in the mosquito's colour, and the first times a word says why.</summary>
+        void Sore(RoadFoe foe, int seat)
+        {
+            if (sore) return;
+            sore = true;
+            HeroOf(Fight.Heroes[seat].Id)?.Given(Mosquito);
+            if (sores++ < FirstTurns) Numbers?.Say(foe, "Sore spot!", Mosquito);
         }
 
         // On whose head he comes down: asked from the moment he begins to fall until he is there (small ones may still get under the bell). Then he keeps to that head, wherever it goes.

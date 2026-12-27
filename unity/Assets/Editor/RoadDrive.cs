@@ -47,6 +47,8 @@ namespace Drakepg.EditorTools
         /// his box "box1", "box2", "box3", "boxsprung" (from the moment it ducks), "passedon" (the face or the box goes on to the next ones), "creeps" (a big one that waits for its turn),
         /// the hare's own "leap1" to "leap4", "wakes" (from the moment another one's joined blocks wake him), "chase2" and "chase3" (he leaps for it), "leaphead" (he comes down on a giant's head), "planes", "littles",
         /// "bell1" to "bell3" (from the moment it has come down), "belltips", "bellhead",
+        /// the mosquito's blocks "sting1" to "sting3", "straw1" to "straw3" and "swarm", "feast" (somebody has held at least five of them for him), "feasts" (by himself among those who cannot hit back),
+        /// "itch", "sore" (a block of another one finds that spot), "slap", "treat" and "pours" (out of his belly to one of the others),
         /// the Mammoth's "inhale" (its ring begins), "sneeze" (over the three; hand 0), "sneezeown" (its head is knocked round; hand 4), "sneezewall" (the wall sends it back; hand 3 with a team without
         /// Ranger), "sneezefooled" (it wears or seeks the hyena's face) and "deflate" (only the air goes out; hand 1); number 10 = the mountain. Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
@@ -289,7 +291,8 @@ namespace Drakepg.EditorTools
                 while (GameRoot.I.Screen != s) yield return wait;
                 var f = s.Fight;
                 float next = 1.2f;
-                int sent = 0, bursts = 0, bowled = 0, woken = 0;
+                int sent = 0, bursts = 0, bowled = 0, woken = 0, slapped = 0, flurry = 0;
+                double shared = 0;
                 RoadUnit about = null;
                 Vector2? place = null;
                 var from = cut.x < 0 ? new Rect(400, 210, cut.width, cut.height) : cut;
@@ -383,6 +386,20 @@ namespace Drakepg.EditorTools
                             Start((l.By < 0 ? "leap" : "chase") + l.Size, null, spot);
                         }
                         if (f.Littles.Count > 0) Start("littles", null, RoadStage.At(f.Littles[0].X1, f.Littles[0].Z1));
+                        if (f.Heroes.Find(o => o.Kind == RoadFight.Mosquito) is RoadUnit stings)
+                        {
+                            if (f.Slapped > slapped) { slapped = f.Slapped; Start("slap", f.Foes.Find(o => o.Reels > 0)); }
+                            if (f.Shared > shared) { shared = f.Shared; Start("pours"); }
+                            if (f.Foes.Exists(o => o.Itches > 0)) Start(f.Foes.Exists(o => o.Itches > 0 && o.Ice > 0) ? "sore" : "itch", f.Foes.Find(o => o.Itches > 0));
+                            if (f.Flurries.Count > 0 && f.Flurries[f.Flurries.Count - 1] is RoadFlurry goes && goes.Id != flurry)
+                            {
+                                flurry = goes.Id;
+                                if (f.Treat > 0 && goes.Size > 1 && !goes.Swarm && stings.Fork == 2) Start("treat");
+                                if (goes.Many - RoadFight.Pricks(goes.Size, stings.Arm) >= 5 && !goes.Swarm) Start("feast", goes.Next);
+                                Start(goes.Swarm ? "swarm" : (goes.Straw ? "straw" : "sting") + goes.Size, goes.Next);
+                            }
+                            if (stings.Doing == RoadAct.Blow && f.Foes.FindAll(RoadFight.Helpless).Count > 4) Start("feasts");
+                        }
                         foreach (var b in f.Bells)
                         {
                             var spot = RoadStage.At(b.X, b.Z);
@@ -527,7 +544,7 @@ namespace Drakepg.EditorTools
                 {
                     int kind = f.Heroes[f.Row[i].Seat].Kind;
                     if (f.Row[i].Round) continue;
-                    if (kind != 0 && kind != 5 && kind != 8 && kind != RoadFight.Hyena && kind != RoadFight.Hare) { if (other < 0) other = i; continue; }
+                    if (kind != 0 && kind != 5 && kind != 8 && kind != RoadFight.Hyena && kind != RoadFight.Hare && (kind != RoadFight.Mosquito || f.Heroes[f.Row[i].Seat].Fork != 1)) { if (other < 0) other = i; continue; }
                     had++;
                     if (breaks < 0 && (c == null || !c.Of.Boss || f.PieceAt(i).size == 3)) breaks = i;
                 }
@@ -555,7 +572,7 @@ namespace Drakepg.EditorTools
                 bool round = f.Row[i].Round;
                 if (hand != 1 && !round && c != null && f.Wall <= 0 && kind == 6 && left < .42 && (!c.Of.Boss || size == 3)) return i;
                 if (!round) continue;
-                if (kind == 6 ? c != null && left < 1 && f.Wall <= 0 : kind == 1 || kind == RoadFight.Hyena || kind == RoadFight.Hare ? crowd >= 6 : c != null && c.Of.Boss || f.Boss == null && crowd > 0) return i;
+                if (kind == 6 ? c != null && left < 1 && f.Wall <= 0 : kind == 1 || kind == RoadFight.Hyena || kind == RoadFight.Hare || kind == RoadFight.Mosquito ? crowd >= 6 : c != null && c.Of.Boss || f.Boss == null && crowd > 0) return i;
             }
             if (hand == 1) { for (int i = 0; i < f.Row.Count; i++) if (!f.Row[i].Round) return i; return -1; }
             int best = -1, bestSize = 0;

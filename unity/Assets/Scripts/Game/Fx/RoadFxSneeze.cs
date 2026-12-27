@@ -297,7 +297,8 @@ namespace Drakepg
         static readonly Dictionary<int, Vector3> Crowns = new Dictionary<int, Vector3>
         {
             { Stone, new Vector3(225, 74, 430) }, { Bow, new Vector3(778, 116, 420) }, { Fire, new Vector3(286, 186, 330) }, { Ram, new Vector3(385, 104, 300) },
-            { Thorn, new Vector3(318, 122, 440) }, { Frost, new Vector3(292, 150, 360) }, { Hyena, new Vector3(392, 176, 330) }, { Hare, new Vector3(431, 339, 340) }
+            { Thorn, new Vector3(318, 122, 440) }, { Frost, new Vector3(292, 150, 360) }, { Hyena, new Vector3(392, 176, 330) }, { Hare, new Vector3(431, 339, 340) },
+            { Mosquito, new Vector3(365, 318, 380) }
         };
 
         static Sprite capArt;

@@ -39,6 +39,8 @@ namespace Drakepg
             public double Sum;
             public int Foe, Kind, Size;
             public bool Live, Burst;
+            /// <summary>What a hero got back.</summary>
+            public bool Back;
             // What one press did here: which press, on which side of the three, from where to where along the road, on the giant (his number, 0 the crowd).
             public int Press, Side, Giant;
             public float Left, Right;
@@ -308,7 +310,7 @@ namespace Drakepg
             Front(n);
         }
 
-        static Vector2 Above(RoadHero hero) => new Vector2(hero.At.x, hero.At.y - hero.Side * .5f - 46 - hero.Ears);
+        static Vector2 Above(RoadHero hero) => new Vector2(hero.Place.x, hero.Place.y - hero.Side * .5f - 46 - hero.Ears);
 
         /// <summary>What one of them says himself, over his head. As he leaps it goes along, and is gone before he comes down: left behind it hung over another one's head, as if
         /// that one had said it.</summary>
@@ -344,18 +346,27 @@ namespace Drakepg
             Front(n);
         }
 
-        /// <summary>What Thorn gave a hero back, green, over him.</summary>
+        /// <summary>What Thorn or the mosquito gave a hero back, green, over him; what comes right after it counts up in the same number.</summary>
         public void Heal(RoadHero hero, double amount)
         {
-            var n = Next(true);
-            n.Sum = amount;
-            n.Foe = hero.Of.Id;
-            n.Kind = -1;
-            n.Size = 2;
+            One n = null;
+            foreach (var o in all) if (o.Live && o.Back && o.Foe == hero.Of.Id && o.Age < .7f) n = o;
+            bool fresh = n == null;
+            if (fresh)
+            {
+                n = Next(true);
+                n.Sum = 0;
+                n.Foe = hero.Of.Id;
+                n.Kind = -1;
+                n.Size = 2;
+            }
+            n.Sum += amount;
             n.Age = 0;
-            string text = "+" + Math.Max(1, (int)Math.Round(amount));
-            n.Text.Says = text;
-            Stand(n, text, Given, Gain, Above(hero));
+            if (!fresh) Again(n);
+            string text = "+" + Math.Max(1, (int)Math.Round(n.Sum));
+            Grows(n, text);
+            if (fresh) Stand(n, text, Given, Gain, Above(hero));
+            n.Back = true;
             Front(n);
         }
 
@@ -376,6 +387,7 @@ namespace Drakepg
         void Stand(One n, string text, float letters, Color ink, Vector2 at, float loud = 1)
         {
             if (n.Kind == -1 || n.Kind == -2) n.Over = null;
+            n.Back = false;
             n.Who = null;
             n.In = null;
             letters *= Nearer;
@@ -459,7 +471,7 @@ namespace Drakepg
 
         // Every size of letters there is, and what is said with them.
         static readonly float[] Sizes = { Own, Laid, Told, Lost, Given };
-        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Ice guard!", "Stopped!", "Wrong way!", "Me too!" };
+        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Ice guard!", "Stopped!", "Wrong way!", "Me too!", "Feast! Sore spot!", "Drinks for all!" };
 
         /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
         public void Ahead(int n)

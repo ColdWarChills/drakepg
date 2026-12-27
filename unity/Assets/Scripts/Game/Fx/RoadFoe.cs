@@ -124,7 +124,7 @@ namespace Drakepg
         /// <summary>A small one is all of it, a big one keeps its own drawing, and of the giant one sees no more than that he was hit.</summary>
         float Dyes => small ? 1 : Of.Of.Boss ? .42f : Of.Of.Coat > 0 ? .45f : .62f;
 
-        static void Hue(SpriteRenderer r, Color c, float much)
+        internal static void Hue(SpriteRenderer r, Color c, float much)
         {
             r.GetPropertyBlock(hues);
             hues.SetVector(HueId, new Vector4(c.r, c.g, c.b, much));
@@ -246,6 +246,7 @@ namespace Drakepg
             StepSneeze(dt, ref x, ref angle, ref crouch, ref grow, ref raise, ref hit);
             StepGang(dt, travel, ref x, ref angle, ref up);
             StepFlat(dt, ref angle, ref up, ref crouch, ref raise, ref hit);
+            StepDry(dt, ref x, ref angle, ref crouch);
 
             Lift = (float)Of.High;
             if (hoop != null) StepHoop(dt, stands, ref x, ref angle, ref up, ref crouch, ref grow, ref hit);
@@ -299,7 +300,7 @@ namespace Drakepg
                 // The road's dust behind it.
                 if ((dusty += Mathf.Abs((float)Of.X - dragged)) > (small ? 150 : 80) && (!small || Of.Id % 3 == 0)) { dusty = 0; Puff(x - (float)Of.X + 14, small ? 2 : 4); }
             }
-            dazed = Mathf.MoveTowards(dazed, !Of.Dragged && Of.Air <= 0 && Of.Ice <= 0 ? Mathf.Clamp01((float)Of.Daze * 4) : 0, dt * 20);
+            dazed = Mathf.MoveTowards(dazed, !Of.Dragged && Of.Air <= 0 && Of.Ice <= 0 ? Mathf.Clamp01((float)System.Math.Max(Of.Daze, Of.Reels) * 4) : 0, dt * 20);
             if (dazed > 0)
             {
                 // It does not know where it is.
@@ -354,7 +355,7 @@ namespace Drakepg
             art.localPosition = new Vector3(pivot * Mathf.Sin(rad), up + Lift + pivot * (1 - Mathf.Cos(rad)), 0) / (Design.PixelsPerUnit * Fig.transform.localScale.y);
             art.localRotation = Quaternion.Euler(0, 0, own);
             grow += .05f * lit;
-            art.localScale = new Vector3(About * grow * (1 + crouch * .7f), grow * (1 - crouch), 1);
+            art.localScale = new Vector3(About * grow * (1 + crouch * .7f) * Slim, grow * (1 - crouch), 1);
             if (Wheels) Spins(up, crouch);
             shown = angle;
             StepStuck(dt);

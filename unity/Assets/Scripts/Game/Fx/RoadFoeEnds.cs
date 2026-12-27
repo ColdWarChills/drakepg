@@ -30,6 +30,8 @@ namespace Drakepg
             else if (bursting) Pop();
             // Under the raccoons' coat (RoadFoeCoat.cs).
             else if (pressed) Flatten();
+            // Emptied by the mosquito, in ice too (RoadFoeDry.cs).
+            else if (by == RoadFight.Mosquito && DryArt is Sprite empty) Dries(empty);
             else if (slid && by == Frost) SlipOut();
             else if (frost > .2f) Shatter();
             // Out of the hare's bell it flies head over heels; under his stamp it stays where it is, flat (RoadFoeFlat.cs).

@@ -10,7 +10,7 @@ namespace Drakepg.Tests
     /// <summary>What the hyena and the hare show on the heroes' page (Screens/RoadHeroes.cs), played with the page's own beats and the fight's own rules: it has to happen, and where it is seen.</summary>
     public class ClimbRoadYardTests
     {
-        const int Hyena = RoadFight.Hyena, Hare = RoadFight.Hare;
+        const int Hyena = RoadFight.Hyena, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito, Frost = 5;
         const BindingFlags Any = BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public;
         /// <summary>Where he stands on the page, how near it is seen, where the left board ends and where the right one begins.</summary>
         const double Feet = 412, Near = 1.3, Left = 296, Board = 868;
@@ -357,9 +357,9 @@ namespace Drakepg.Tests
             Assert.AreEqual(were + 1, f.Woken);
         }
 
-        /// <summary>Ranger's blocks are there for the hare alone.</summary>
+        /// <summary>Another one's blocks are there only for who needs them: Ranger's for the hare, Frost's for the mosquito (the four blocks are shown without them).</summary>
         [Test]
-        public void NobodyElseIsShownWithRangersBlocks()
+        public void NobodyElseIsShownWithAnothersBlocks()
         {
             foreach (var kit in RoadKits.All)
                 for (int arm = 0; arm < 3; arm++)
@@ -367,9 +367,105 @@ namespace Drakepg.Tests
                     {
                         // The four blocks, then the four cards.
                         var script = Script(kit.Kind, arm, n < 4 ? n + 1 : 0, n < 4 ? 0 : n - 3);
-                        bool his = kit.Kind == Hare && (n == 4 || n == 6);
+                        bool his = kit.Kind == Hare && (n == 4 || n == 6) || kit.Kind == Mosquito && n >= 4 && n != 6;
                         Assert.AreEqual(his, script.Cast<object>().Any(b => Of<int>(b, "Goes") > 0), $"{kit.Kind}, {arm}, {n}");
                     }
+        }
+
+        // --- The mosquito ---
+
+        [Test]
+        public void EveryBlockOfTheMosquitoFellsMoreThanTheOneBefore([Values(0, 6, 9)] int steps)
+        {
+            int before = 0;
+            for (int block = 1; block <= 3; block++)
+            {
+                int least = 99;
+                foreach (var s in Shows(Mosquito, 0, block, 0, 10, 0, steps))
+                {
+                    var stings = s.Of(RoadCue.Stung).FindAll(e => e.Of.Size > 0);
+                    Assert.AreEqual(RoadFight.Pricks(block, 0), stings.Count, "The number under the block");
+                    Assert.AreEqual(0, stings.Min(e => e.At), .02, "At once");
+                    Assert.Less(stings.Max(e => e.At), .5);
+                    Assert.IsTrue(stings.TrueForAll(e => e.X > Feet && e.X < Board), $"Block {block} is seen beside the page");
+                    var fell = s.Of(RoadCue.Fall).FindAll(e => e.At < .55);
+                    least = Math.Min(least, fell.Count);
+                }
+                Assert.Greater(least, before, $"Block {block}");
+                before = least;
+            }
+            foreach (var s in Shows(Mosquito, 0, RoadFight.Round, 0, 12, 0, steps)) Assert.GreaterOrEqual(s.Of(RoadCue.Fall).Count(e => e.At < 1.05), 10, "The swarm gets them all");
+        }
+
+        [Test]
+        public void TheStrawIsAboutTheBigOne([Values(0, 6, 9)] int steps)
+        {
+            for (int block = 1; block <= 3; block++)
+                foreach (var s in Shows(Mosquito, 1, block, 0, 10, 0, steps))
+                {
+                    var gulps = s.Of(RoadCue.Stung).FindAll(e => e.Of.Size > 0);
+                    Assert.AreEqual(RoadFight.Pricks(block, 1), gulps.Count, "The number under the block");
+                    // (Shown a few times running it is empty at last: what is left of that block goes on to the next one.)
+                    Assert.IsTrue(gulps.TrueForAll(e => e.Of.Look == RoadLook.Straw && e.X < Board - 60), $"Block {block}");
+                    Assert.IsTrue(!gulps[0].Foe.Of.Small && (gulps[0].Foe.Down || gulps.TrueForAll(e => e.Foe == gulps[0].Foe)), $"Block {block}");
+                }
+        }
+
+        /// <summary>Why one takes him along: Frost's one block holds them, and a single one of his empties them all; the straw drinks the big one dry.</summary>
+        [Test]
+        public void HeGreetsWithFrostsIceAndItIsEverybody([Values(0, 1)] int arm, [Values(0, 6, 9)] int steps)
+        {
+            foreach (var s in Shows(Mosquito, arm, 0, 0, 14, 0, steps))
+            {
+                var ice = s.Of(RoadCue.Frozen);
+                Assert.GreaterOrEqual(ice.Count, 9);
+                var feast = s.Of(RoadCue.Feast);
+                Assert.AreEqual(1, feast.Count);
+                Assert.Greater(feast[0].At, ice.Max(e => e.At));
+                Assert.Less(feast[0].At, 1.1);
+                Assert.GreaterOrEqual(s.Of(RoadCue.Stung).Count(e => e.Of.Size > 0 && e.X < Board), arm == 1 ? 14 : 9, "Beside the page, not behind it");
+                var fell = s.Of(RoadCue.Fall).FindAll(e => e.At >= feast[0].At && e.At < feast[0].At + .75);
+                if (arm == 0) Assert.GreaterOrEqual(fell.Count, 8, "All the small ones");
+                else Assert.IsTrue(fell.Exists(e => !e.Foe.Of.Small), "The big one is empty");
+                Assert.IsTrue(s.Of(RoadCue.Fed).Exists(e => e.Of.Amount > 0), "And one reads how much he has drunk");
+            }
+        }
+
+        [Test]
+        public void EveryCardOfTheMosquitoIsSeenBesideThePage([Values(0, 1)] int arm, [Values(0, 1, 2)] int worn, [Values(6, 9)] int steps)
+        {
+            double Ice(Shown s, bool sore) => s.All.FindAll(e => e.Of.Cue == RoadCue.Hurt && e.Of.By >= 0 && e.Of.By != s.Seat && e.Of.Size > 0).Select(e => e.Of.Amount).DefaultIfEmpty(0).Aggregate(sore ? Math.Max : (Func<double, double, double>)Math.Min);
+            // "Itch": first he, then Frost, whose block takes twice as much where he has stung.
+            foreach (var s in Shows(Mosquito, arm, 0, 1, 12, 0, steps))
+            {
+                // (One may have fallen of its sting.)
+                Assert.GreaterOrEqual(s.Of(RoadCue.Itchy).Count, arm == 1 ? 1 : 4);
+                Assert.IsTrue(s.Of(RoadCue.Itchy).TrueForAll(e => e.X < Board));
+                Assert.AreEqual(2 * Ice(s, false), Ice(s, true), 1e-6);
+            }
+            // "Still thirsty": many more than the number under the block, and more of them fall than were held.
+            foreach (var s in Shows(Mosquito, arm, 0, 2, 12, 0, steps))
+            {
+                int size = arm == 1 ? 3 : 2, held = arm == 1 ? 0 : (int)s.Of(RoadCue.Feast).Sum(e => e.Of.Amount);
+                Assert.GreaterOrEqual(s.Of(RoadCue.Stung).Count(e => e.Of.Size > 0) - held, RoadFight.Pricks(size, arm) + (arm == 1 ? 3 : 6));
+            }
+            // "Slap": the ring is gold, it hits itself, and its blow never comes.
+            foreach (var s in Shows(Mosquito, arm, 0, 3, 14, worn, steps))
+            {
+                Assert.AreEqual(1, s.Of(RoadCue.Slapped).Count);
+                Assert.Less(s.Of(RoadCue.Slapped)[0].X, Board - 60);
+                Assert.IsEmpty(s.Of(RoadCue.Smash));
+            }
+            // "Drinks for all": after his two joined ones Frost's block gives health as well.
+            foreach (var s in Shows(Mosquito, arm, 0, 4, 12, worn, steps))
+            {
+                var treat = s.Of(RoadCue.Treat);
+                Assert.AreEqual(1, treat.Count);
+                var ice = s.Of(RoadCue.Frozen);
+                Assert.IsTrue(ice.TrueForAll(e => e.At > treat[0].At && e.At < treat[0].At + treat[0].Of.Amount));
+                Assert.GreaterOrEqual(ice.Count, 4);
+                Assert.IsTrue(s.Of(RoadCue.Fed).Exists(e => e.Of.Size == 0 && e.At > ice[0].At), "A green number for what Frost has drunk");
+            }
         }
 
         [Test]

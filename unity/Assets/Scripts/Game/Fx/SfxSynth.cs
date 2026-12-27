@@ -686,6 +686,27 @@ namespace Drakepg
                     m.Tone(0.002, Wave.Triangle, 746 * v, 729 * v, 0.19, 0.10);
                     m.Tone(0, Wave.Square, 1210 * v, 1160 * v, 0.045, 0.035);
                     return true;
+                case "stings":
+                    // The mosquito's rapier goes in: a needle through paper, small and dry, for there may be thirty of them in half a second.
+                    m.Hiss(0, 0.010, 0.13, Pass.Bandpass, 3900 * v, 2500, 1.4);
+                    m.Tone(0, Wave.Triangle, 880 * v, 1160 * v, 0.016, 0.12);
+                    m.Tone(0.012, Wave.Sine, 1160 * v, 640 * v, 0.042, 0.12);
+                    return true;
+                case "slurps":
+                    // The last of it through a straw: air and drops, rising.
+                    m.Hiss(0, 0.105, 0.24, Pass.Bandpass, 430 * v, 1500 * v, 3.2);
+                    m.Tone(0, Wave.Sine, 168 * v, 330 * v, 0.080, 0.17);
+                    m.Tone(0.046, Wave.Sine, 262 * v, 500 * v, 0.045, 0.11);
+                    m.Tone(0.078, Wave.Sine, 210 * v, 400 * v, 0.038, 0.08);
+                    return true;
+                case "buzzes":
+                    // His wings as he is off: two thin notes that rub on each other, up and away.
+                    m.Tone(0, Wave.Square, 238 * v, 322 * v, 0.17, 0.040);
+                    m.Tone(0, Wave.Triangle, 476 * v, 644 * v, 0.17, 0.090);
+                    m.Tone(0, Wave.Triangle, 492 * v, 668 * v, 0.17, 0.075);
+                    m.Tone(0.15, Wave.Triangle, 650 * v, 420 * v, 0.10, 0.070);
+                    m.Hiss(0, 0.12, 0.08, Pass.Bandpass, 1500 * v, 3200, 1.3);
+                    return true;
                 case "bonk":
                     // One hops at the one with the face: small and dull, there are many of them.
                     m.Tone(0, Wave.Sine, 188 * v, 78 * v, 0.07, 0.21);

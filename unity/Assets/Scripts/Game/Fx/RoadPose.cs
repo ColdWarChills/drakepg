@@ -13,6 +13,8 @@ namespace Drakepg
     {
         /// <summary>The pieces, from back to front. The arm with the weapon is his own right one: nearest to us, over all the rest.</summary>
         public const int Back = 0, FarLeg = 1, Leg = 2, Body = 3, Head = 4, Arm = 5, Parts = 6;
+        /// <summary>The mosquito's wings, behind all the rest: one piece, laid twice.</summary>
+        public const int FarWing = 6, NearWing = 7, All = 8;
         static readonly string[] Names = { "back", "farLeg", "leg", "body", "head", "arm" }, Joints = { "tail", "farHip", "hip", "pin", "neck", "shoulder" };
 
         public sealed class Piece
@@ -30,6 +32,8 @@ namespace Drakepg
         public readonly Piece[] Of = new Piece[Parts];
         /// <summary>A second head, laughing (the hyena's): it stands in the head's place. Null: he has none.</summary>
         public readonly Piece Laugh;
+        /// <summary>The mosquito's: his belly when there is something in it (it stands in the back's place), and a wing.</summary>
+        public readonly Piece Full, Wing;
         /// <summary>The whole figure, and how high his hips are over the road when he stands.</summary>
         public readonly float Tall, Hips;
 
@@ -54,6 +58,8 @@ namespace Drakepg
             }
             for (int i = 0; i < Parts; i++) Of[i] = Read(t[Names[i]], Joints[i]);
             Laugh = Read(t["laugh"], Joints[Head]);
+            Full = Read(t["full"], Joints[Back]);
+            Wing = Read(t["wing"], "wing");
             Hips = Mathf.Max(Of[Leg].Sole.y + Of[Leg].Joint.y, Of[FarLeg].Sole.y + Of[FarLeg].Joint.y);
         }
 
@@ -73,7 +79,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadPose
     {
-        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10, Hare = 11;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10, Hare = 11, Mosquito = RoadFight.Mosquito;
         /// <summary>px his hip goes on over a flat foot before the foot begins to roll.</summary>
         const float Flat = 3.5f;
 
@@ -108,8 +114,8 @@ namespace Drakepg
         /// <summary>How high he hops, px.</summary>
         public float Up { get; private set; }
 
-        readonly Vector2[] at = new Vector2[RoadDoll.Parts];
-        readonly float[] turn = new float[RoadDoll.Parts], size = new float[RoadDoll.Parts];
+        readonly Vector2[] at = new Vector2[RoadDoll.All];
+        readonly float[] turn = new float[RoadDoll.All], size = new float[RoadDoll.All];
         double walked = -1;
         float time, still = 1, pace, go, run, step, swing, rise, shove, chin;
         // Which foot is in the air (-1: none), and whether it only comes home because he has stopped.
@@ -310,6 +316,8 @@ namespace Drakepg
             rise = Mathf.MoveTowards(rise, Mathf.Abs(Mathf.Sin(step * Mathf.PI)) * walks, 25 * dt);
             float breath = Mathf.Sin(time * (2.1f + .12f * phase) + phase) * (1 - walks);
             Up = leap + (cheer > 0 ? Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 32 * Smooth(0, .4f, cheer) : 0);
+            // (He has no feet on the road to go by.)
+            if (kind == Mosquito) { Hovers(dt, of, lit, cheer, push, tilt, walks, k); return; }
             // Where he comes down his feet stand anew.
             anew = put || raised || leap > 0 || anew && Up > 0;
 
@@ -395,6 +403,106 @@ namespace Drakepg
             m.Lean += asleep * (1.5f * Mathf.Sin(time * 1.15f + phase) + 2 * walks);
             // Up he leans back, down he leans over it.
             if (Rides > 0) m = Move.Mix(m, new Move(RideArm, 7 * Falls, 0), Rides);
+        }
+
+        // --- He flies (the mosquito) ---
+
+        /// <summary>How he holds himself in the air: every turn as it is seen, not one on top of the other.</summary>
+        struct Held
+        {
+            public float Arm, Lean, Head, Back, Leg, Far, Near, Wide;
+            public Held(float arm, float lean, float head, float back, float leg, float far, float near, float wide) { Arm = arm; Lean = lean; Head = head; Back = back; Leg = leg; Far = far; Near = near; Wide = wide; }
+            public static Held Mix(Held a, Held b, float u)
+            {
+                if (u <= 0) return a;
+                float M(float x, float y) => x + (y - x) * u;
+                return new Held(M(a.Arm, b.Arm), M(a.Lean, b.Lean), M(a.Head, b.Head), M(a.Back, b.Back), M(a.Leg, b.Leg), M(a.Far, b.Far), M(a.Near, b.Near), M(a.Wide, b.Wide));
+            }
+        }
+        // (As scripts/climb_mosquito.py has tried them, WAYS. The straw stands upright in his fist: with it he does not point ahead.)
+        static readonly Held Idle = new Held(0, 0, 0, 0, 13, -7, 12, -20), Ahead = new Held(12, 32, 12, 50, 60, 46, 55, 28), Out = new Held(-10, -15, -7, -15, -16, -34, -24, -54),
+            Thrusts = new Held(0, 20, 9, 22, 52, 30, 48, 18), Raised = new Held(-70, -6, -7, -4, 18, -4, 14, -26), Seated = new Held(0, 0, 0, 26, -66, -78, -6, -34);
+        /// <summary>Wing beats a second at rest and on his way, and so many degrees to each side; how small his belly begins.</summary>
+        const float Beats = 12, BeatsFast = 16, Beaten = 24, Least = .33f;
+
+        /// <summary>What RoadFly has him do, each 0 to 1: on his way ahead, and back again; his rapier in one of them (so many degrees down); up (his swarm goes off); he sits on its head.</summary>
+        public float Goes, Leaves, Stabs, Aim, Raises, Sits;
+        float round;
+        MaskClimbScreen.Spring belly;
+        /// <summary>His round belly is to be seen, not the thin one.</summary>
+        public bool Round => round > .05f;
+
+        /// <summary>The tip of his rapier with body and arm turned so, px from the road under him.</summary>
+        public Vector2 Points(float lean, float arm) => new Vector2(0, -doll.Hips * unit) + Turned(doll.Of[RoadDoll.Arm].Joint, lean) * unit + Turned(doll.Of[RoadDoll.Arm].Tip, arm) * unit;
+        /// <summary>So far his body leans as he stabs.</summary>
+        public static float StabLean => Thrusts.Lean;
+        /// <summary>So many degrees his arm goes down until the tip is `down` px under his shoulder: he never holds it steeper, or it would leave his picture.</summary>
+        public float Dips(float down)
+        {
+            var tip = doll.Of[RoadDoll.Arm].Tip;
+            return Mathf.Clamp((Mathf.Asin(Mathf.Clamp(down / (tip.magnitude * unit), -1, 1)) - Mathf.Atan2(tip.y, tip.x)) * Mathf.Rad2Deg, -14, 38);
+        }
+
+        void Hovers(float dt, RoadUnit of, float lit, float cheer, float push, float tilt, float walks, float k)
+        {
+            bool straw = of.Arm == 1;
+            float idle = 1 - Mathf.Max(Goes, Mathf.Max(Leaves, Mathf.Max(Stabs, Sits))), rests = Resting * (1 - walks);
+            var m = Idle;
+            // At ease he has the point of his rapier down before him, as others lean on a stick. (The straw stands on its own end.)
+            m.Arm = (straw ? 0 : 24) * rests - 5 * lit;
+            m.Lean = -3 * rests;
+            m.Head = -4 * rests;
+            // Going along with the others he lies on the air a little, running more.
+            m = Held.Mix(m, Ahead, (.24f + .22f * run) * walks);
+            m = Held.Mix(m, Ahead, Goes);
+            m = Held.Mix(m, Out, Leaves);
+            var stab = Thrusts;
+            stab.Arm = Aim;
+            m = Held.Mix(m, stab, Stabs);
+            m = Held.Mix(m, Raised, Mathf.Max(Raises, cheer > 0 ? Smooth(0, .3f, cheer) : 0));
+            m = Held.Mix(m, Seated, Sits);
+            if (straw) m.Arm *= 1 - .7f * Goes;
+            // His legs dangle, a little later than the rest of him.
+            float sway = Mathf.Sin(time * 2.3f + phase), late = Mathf.Sin(time * 2.3f + phase - .9f);
+            m.Lean += idle * 1.6f * sway - tilt;
+            m.Head += idle * 1.4f * Mathf.Sin(time * 1.7f + phase) - .4f * tilt;
+            m.Leg += 4 * late * (1 - Sits);
+            m.Far += 5 * Mathf.Sin(time * 2.3f + phase - 1.5f) * (1 - Sits);
+            if (Raises < .5f) m.Arm += idle * 1.8f * late;
+            // What he has drunk makes him round, and it wobbles.
+            float full = belly.Step(dt, (float)of.Full, 13, .32f);
+            round = dt > 0 ? Mathf.Clamp(full, 0, 1.12f) : (float)of.Full;
+            laugh = Mathf.Max(0, laugh - dt);
+            Laughs = laugh > 0 || cheer > 0 || Sits > .5f;
+            // A drinker nods with every gulp.
+            float gulps = Sits * Mathf.Sin(time * 34);
+
+            var hips = new Vector2(push, .8f * gulps - doll.Hips * k - Up);
+            Set(RoadDoll.Body, hips, m.Lean, k);
+            Vector2 Joint(RoadDoll.Piece p) => hips + Turned(p.Joint, m.Lean) * k;
+            Set(RoadDoll.Head, Joint(doll.Of[RoadDoll.Head]) + new Vector2(0, 1.6f * gulps), m.Head + 2 * gulps, k);
+            Set(RoadDoll.Arm, Joint(doll.Of[RoadDoll.Arm]), m.Arm, k);
+            Set(RoadDoll.Leg, Joint(doll.Of[RoadDoll.Leg]), m.Leg, k);
+            Set(RoadDoll.FarLeg, Joint(doll.Of[RoadDoll.FarLeg]), m.Far, k);
+            // (Full it is heavy: it hangs, and swings after him.)
+            float heavy = Mathf.Clamp01(round);
+            Set(RoadDoll.Back, Joint(doll.Of[RoadDoll.Back]), tail.Step(dt, m.Back * (1 - .5f * heavy) + 3 * sway, 9, .4f), k * Swells);
+            Wings(dt * Mathf.Lerp(Beats, BeatsFast, Mathf.Max(Goes, Mathf.Max(Stabs, Leaves))) * (1 - .4f * Sits), hips, m.Lean, m.Near, m.Wide, k);
+        }
+
+        /// <summary>So big the belly is that is drawn, part of its picture.</summary>
+        float Swells => Round ? Mathf.LerpUnclamped(Least, 1, round) : 1;
+
+        // How far the beat has come: it gets faster and slower without a jerk.
+        float beat;
+        void Wings(float goes, Vector2 hips, float lean, float near, float far, float k)
+        {
+            if (doll.Wing == null) return;
+            beat = Mathf.Repeat(beat + goes, 1);
+            var pin = hips + Turned(doll.Wing.Joint, lean) * k;
+            float up = Mathf.Sin(beat * Mathf.PI * 2);
+            Set(RoadDoll.NearWing, pin, near + Beaten * up, k);
+            Set(RoadDoll.FarWing, pin, far + Beaten * .9f * up, k);
         }
 
         void Set(int part, Vector2 where, float turned, float big) { at[part] = where; turn[part] = turned; size[part] = big; }
@@ -521,6 +629,7 @@ namespace Drakepg
             Laughs = false;
             spin = -70;
             flat = 1;
+            Goes = Leaves = Stabs = Raises = Sits = 0;
             for (int i = 0; i < RoadDoll.Parts; i++) { from[i] = at[i]; fromTurn[i] = turn[i]; }
             heel = new Vector2(at[RoadDoll.Leg].x + doll.Of[RoadDoll.Leg].Heel.x * unit, 0);
         }
@@ -535,6 +644,8 @@ namespace Drakepg
             shown = Rest(0);
             cut = 0;
             walked = -1;
+            round = 0;
+            belly = default;
         }
 
         // Backwards over his heels; he bounces once and stays on his back, the weapon beside him.
@@ -558,6 +669,13 @@ namespace Drakepg
                 if (doll.Of[i] == null) continue;
                 float to = i == RoadDoll.Arm ? kind == Stone || kind == Ram ? 122 : kind == Bow ? 172 : 138 : i == RoadDoll.Leg ? 9 : i == RoadDoll.FarLeg ? -5 : i == RoadDoll.Head ? -5 : i == RoadDoll.Back ? 12 : 0;
                 Set(i, Vector2.Lerp(from[i], i == RoadDoll.Body ? hips : hips + doll.Of[i].Joint * unit, u), Mathf.Lerp(fromTurn[i], to, i == RoadDoll.Arm ? Smooth(.10f, .56f, fallen) : u), unit);
+            }
+            if (kind == Mosquito)
+            {
+                // The air goes out of his belly, and his wings lie still.
+                round = Mathf.MoveTowards(round, 0, dt * 4);
+                size[RoadDoll.Back] = unit * Swells;
+                Wings(0, at[RoadDoll.Body], turn[RoadDoll.Body], 8, -16, unit);
             }
             flat = 1 - .24f * Down;
             thrown = -24 * Smooth(0, .5f, fallen);

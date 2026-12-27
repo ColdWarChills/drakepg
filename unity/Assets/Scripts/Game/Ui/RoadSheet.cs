@@ -47,9 +47,9 @@ namespace Drakepg
             var board = RoadKit.Frame(on, X, Y, W, high);
             RoadKit.Name(board, In, 14, ClimbBook.MaskNames[kind], 32, RoadKit.Text);
             RoadKit.Icon(board, RoadKit.RoleSign(kind), In, 54, 18);
-            // (The hare's one word would tell nobody what to do with him. This line is 200 px wide, its room 215.)
-            bool hare = kind == RoadFight.Hare;
-            RoadKit.Say(board, In + 25, 53, hare ? "Leaps in when others join blocks" : RoadKit.Role(kind), hare ? 16 : 17, RoadKit.Dim);
+            // (One word would tell nobody what to do with the hare, nor what the mosquito is good for. The hare's line is 200 px wide, its room 215.)
+            string line = kind == RoadFight.Hare ? "Leaps in when others join blocks" : kind == RoadFight.Mosquito ? "Every sting heals the team" : null;
+            RoadKit.Say(board, In + 25, 53, line ?? RoadKit.Role(kind), line != null ? 16 : 17, RoadKit.Dim);
             return board;
         }
 

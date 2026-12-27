@@ -214,6 +214,7 @@ namespace Drakepg
             else if (kind == Stone) { Block(); if (arm == 2) PanArt(); }
             else if (kind == Hyena) PaintFace();
             else if (kind == Hare) PaintHare();
+            else if (kind == Mosquito) PaintMosquito();
             else if (arm != 1) return;
             else if (kind == Ram) { _ = Link; _ = LinkSide; _ = HookArt; }
             else if (kind == Frost) { _ = HookArt; _ = Cord; _ = Floater; }
@@ -238,6 +239,7 @@ namespace Drakepg
             AheadPan();
             AheadFaces();
             AheadHare();
+            AheadMosquito();
             AheadToads();
             AheadColds();
         }
