@@ -211,13 +211,15 @@ namespace Drakepg
             return new RoadHero(World, u) { Rests = true };
         }
 
-        /// <summary>He stands at this place: the one in front before the others.</summary>
+        /// <summary>He stands at this place: whoever stands nearer is before the others (the llama's needle reaches as far as the next one).</summary>
         static void Stand(RoadHero hero, int seat)
         {
             hero.Of.X = RoadTownStage.Stand[seat];
             hero.Stands = RoadTownStage.Floor(seat);
             hero.Big = RoadTownStage.Big;
-            hero.Layer = RoadHero.Top + 30 - 10 * seat;
+            int before = 0;
+            for (int i = 0; i < RoadTownStage.Stand.Length; i++) if (RoadTownStage.Floor(i) < RoadTownStage.Floor(seat)) before++;
+            hero.Layer = RoadHero.Top + 10 + 10 * before;
         }
 
         /// <summary>The top of whoever stands at this place, the hare's ears too.</summary>

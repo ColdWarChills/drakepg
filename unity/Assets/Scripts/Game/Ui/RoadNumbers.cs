@@ -31,6 +31,8 @@ namespace Drakepg
             public float Age, Letters, Life;
             /// <summary>So far it has made way for a newer one, px: upwards, and at the upper edge to the side.</summary>
             public float Way, Aside;
+            /// <summary>So far the hat on the head of whom it stands over had lifted that one's bar already, px (Step).</summary>
+            public float Raised;
             /// <summary>How big it is now. Age is its life, which every further hit begins again; the pop has a clock of its own (Beat, from the size From), and so has
             /// the height (Up), or a number that counts up would shrink and drop with each hit.</summary>
             public float Pop, Beat, From, Up;
@@ -441,6 +443,7 @@ namespace Drakepg
             // (What he does there has the first place: the older ones make way for it, Crowded.)
             n.At = n.Now = his && !Covers(at, n.Box) && !Hangs(at, n.Box) ? new Vector2(at.x, Mathf.Max(at.y, Highest)) : Free(at, n.Box, n.Foe, clear);
             n.Way = n.Aside = n.Beat = n.Up = 0;
+            n.Raised = n.Over != null ? n.Over.Raised : 0;
             n.Pop = n.From = .7f;
             // Step, later in this same frame, puts it there and shows it.
             n.Live = true;
@@ -683,9 +686,12 @@ namespace Drakepg
                     var along = n.Over.Crown - new Vector2(0, 30 + n.Over.Sign / zoom);
                     if (!Covers(along, n.Box)) n.At = along;
                 }
-                // A hat has just come down on its head and lifts its bar: the number goes up before that. (A giant's stands on its body.)
-                else if (n.Over != null && n.Over.Raised > 1 && (!n.Over.Of.Of.Boss || n.Over.Of.Faced > 0))
-                    n.At.y = Mathf.Min(n.At.y, n.Over.Crown.y - (n.Kind == -3 ? 62 : n.Size > 0 ? 26 : 12) - n.Over.Sign / zoom);
+                // A hat has just come down on its head and lifts its bar: all that is written over it goes up as far. (A giant's stands on its body.)
+                else if (n.Over != null && n.Over.Raised > n.Raised && (!n.Over.Of.Of.Boss || n.Over.Of.Faced > 0))
+                {
+                    n.At.y = Mathf.Max(n.At.y - (n.Over.Raised - n.Raised), Mathf.Min(n.At.y, Highest));
+                    n.Raised = n.Over.Raised;
+                }
                 if (n.Who != null)
                 {
                     var over = Above(n.Who);
