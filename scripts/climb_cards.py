@@ -2424,27 +2424,27 @@ def shop_table(p):
 
 
 def heroes_table(p):
-    """The same table and the same cloth, wide enough for all heroes (2026-12-27): two rows of cards lie on it, sorted by their kinds (RoadHeroesPage.cs), so nothing here follows a card's edge:
+    """The same table, and on it a cloth wide enough for all heroes (2026-12-27), dark as slate, not as blue as the shop's: two rows of cards lie on it, sorted by their kinds (RoadHeroesPage.cs), so nothing here follows a card's edge:
     how many there are of a kind changes. Along the foot the bare planks, for the three who fight and the banner."""
     boards(p, 4)
     r = random.Random(29)
-    x0, y0, x1, y1 = 10, 58, 1270, 612
+    x0, y0, x1, y1 = 10, 58, 1270, 605
     e = edge(x0, y0, x1, y1, r, 96, 2.4)
     under(p, e, 9)
-    p.path(poly(e), '#2c4358')
+    p.path(poly(e), '#2b3747')
     c = p.clip(poly(e))
     p.raw(f'<g clip-path="url(#{c})">')
     # two long folds it was laid in, hardly to be seen
-    for x, b in ((432, 5), (850, -6)):
-        for o, w, ink in ((0, 6, '#283e52'), (4.2, 1.6, '#345068')): p.path(f'M{x + o} {y0 - 6}Q{x + o + b} {(y0 + y1) / 2} {x + o} {y1 + 6}', 'none', w, ink, cap='butt')
+    for x, b in ((264, 2), (1011, -2)):
+        for o, w, ink in ((0, 6, '#263140'), (4.2, 1.6, '#354356')): p.path(f'M{x + o} {y0 - 6}Q{x + o + b} {(y0 + y1) / 2} {x + o} {y1 + 6}', 'none', w, ink, cap='butt')
     # the weave, only here and there
     for _ in range(260):
         x, y = r.uniform(30, 1250), r.uniform(72, 600)
-        if r.random() < .5: p.path(f'M{x:.1f} {y:.1f}h{r.uniform(7, 16):.1f}', 'none', 1.2, '#314a60')
-        else: p.path(f'M{x:.1f} {y:.1f}v{r.uniform(6, 13):.1f}', 'none', 1.2, '#283d51')
+        if r.random() < .5: p.path(f'M{x:.1f} {y:.1f}h{r.uniform(7, 16):.1f}', 'none', 1.2, '#323f51')
+        else: p.path(f'M{x:.1f} {y:.1f}v{r.uniform(6, 13):.1f}', 'none', 1.2, '#26313f')
     # the hem: its shade side and its lit side
-    p.path(poly([(x0 - 6, y0), (x0 + 4, y0), (x0 + 4, y1 - 4), (x1, y1 - 4), (x1, y1 + 8), (x0 - 6, y1 + 8)]), '#1f3143')
-    p.path(f'M{x0} {y0 + 3}H{x1 - 3}V{y1}', 'none', 3, '#456079')
+    p.path(poly([(x0 - 6, y0), (x0 + 4, y0), (x0 + 4, y1 - 4), (x1, y1 - 4), (x1, y1 + 8), (x0 - 6, y1 + 8)]), '#1e2733')
+    p.path(f'M{x0} {y0 + 3}H{x1 - 3}V{y1}', 'none', 3, '#47586d')
     p.raw('</g>')
     p.path(poly(e), 'none', 3)
 

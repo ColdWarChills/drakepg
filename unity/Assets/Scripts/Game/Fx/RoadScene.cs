@@ -429,7 +429,7 @@ namespace Drakepg
                 case RoadCue.Quake: Fx.Quake((float)e.X); break;
                 case RoadCue.Second: Fx.Second(); break;
                 // (What one hero's joined blocks give all three, the talents of level 7, is said once in a word, and lies at their feet as long as it lasts.)
-                case RoadCue.Skin: Fx.Skinned(Heroes); Gives(Frost, "Ice guard!"); break;
+                case RoadCue.Skin: Fx.Skinned(Heroes); Gives(Frost, "Cold skin!"); break;
                 case RoadCue.Sap: Fx.Sapped(Heroes); Gives(Thorn, "Faster!"); break;
                 case RoadCue.Toppled: if (foe != null && foe.Made) Fx.Toppled(foe, (float)e.Amount); break;
                 case RoadCue.Nailed: if (foe != null) Fx.Nail(foe); break;

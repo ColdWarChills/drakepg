@@ -75,10 +75,11 @@ namespace Drakepg
 
         public RoadTown() : this(RoadPlace.Town) { }
 
-        /// <summary>It opens in this place: from the heroes' screen he goes straight to the shop. `summit`: the end of the climb opens at once.</summary>
-        internal RoadTown(RoadPlace at, bool summit = false)
+        /// <summary>It opens in this place: from the heroes' screen he goes straight to the shop. `summit`: the end of the climb opens at once. `asks`: at the tree it is asked at once whom to
+        /// choose (he comes from the page of one it offers).</summary>
+        internal RoadTown(RoadPlace at, bool summit = false, bool asks = false)
         {
-            first = at;
+            (first, this.asks) = (at, asks);
             // By itself only once, when what the last fight brought has flown to the tree.
             if (gains.Climbed && summit || gains.Top && gains.Told == 0) ends = gains.Told == 0 ? 2.4f : .3f;
         }

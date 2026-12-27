@@ -105,7 +105,7 @@ namespace Drakepg
             Bring();
             foreach (var k in RoadKits.All) if (RoadFight.PartnerOf(k.Kind) is int with && with >= 0) mates[k.Kind] = new RoadSkillSheet.Mate(Root, with);
             mate = Beside();
-            sheet = new RoadSheet(Root, gains, Pay, Team, () => Go(RoadPlace.Tree));
+            sheet = new RoadSheet(Root, gains, Pay, Team, () => { if (Ready) Leave(new RoadTown(RoadPlace.Tree, false, gains.Open && gains.Offered.Contains(about)), .12f); });
             skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Choice);
             roster = new RoadRoster(Root, gains, about, () => Ready, Choose, () => Go(RoadPlace.Heroes));
             dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, () => Leave(gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(gains.Next), .24f), Menu) { Deeper = true };

@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// Over one hero's own page, under the strip: the way back to all of them (RoadHeroesPage), then the three who fight, the one in front first, and a little apart whoever the page is about,
+    /// Over one hero's own page, under the strip: the way back to all of them (RoadHeroesPage) and on to the next one, then the three who fight, the one in front first, and a little apart whoever the page is about,
     /// if he is none of the three: at home, or he can join, or he is locked. (Until 2026-12-27 all of them stood here in one row; now they have a page of their own, sorted by what they are.)
     /// Each is a small plate of slate: his face on his ground, his name, his level under it; a green arrow behind the level says that he can be made stronger now or has a talent to choose, a dark
     /// shape that he is not his yet, with a lock or, once he can join, a green tick. The one the page is about has a gold line. When the three change, the two leap past each other, and a green
@@ -16,7 +16,7 @@ namespace Drakepg
     internal sealed class RoadRoster
     {
         /// <summary>The words over the plates stand under the green labels that hang from the strip (RoadDock), down to 71.</summary>
-        internal const float Left = 20, Y = 96, Words = 73, W = 83, H = 94, Gap = 6, Apart = 16, In = 9, AllW = 92;
+        internal const float Left = 20, Y = 96, Words = 73, W = 83, H = 94, Gap = 6, Apart = 16, In = 9, AllW = 88;
         const float LeapTime = .6f, FieldW = W - 8, FieldH = 46, FaceS = 43;
         /// <summary>The lower edge of all of it.</summary>
         public const float Foot = Y + H;
@@ -43,7 +43,7 @@ namespace Drakepg
         readonly bool[] over = new bool[Beside + 1];
         int chosen = -1;
 
-        /// <summary>`about`: whom the page is about. `ready`: a press counts now. `press`: somebody is chosen, `all`: back to all of them.</summary>
+        /// <summary>`about`: whom the page is about. `ready`: a press counts now. `press`: somebody is chosen, `all`: back to all of them. On to the next one goes as they lie on the page of all.</summary>
         public RoadRoster(VisualElement parent, RoadGains gains, int about, Func<bool> ready, Action<int> press, Action all)
         {
             (this.gains, this.ready) = (gains, ready);
@@ -51,6 +51,10 @@ namespace Drakepg
             var back = new RoadKit.Knob(parent, Left, Y, AllW, H, RoadKit.Push.Plain, "road-all", all);
             RoadKit.Mark(back.Face, "heroes", (AllW - 32) * .5f, 17, 32, RoadKit.Text);
             RoadKit.Mid(back.Face, 0, 57, AllW, "All heroes", 17, RoadKit.Text, true);
+            var on1 = new RoadKit.Knob(parent, Left + AllW + Gap, Y, AllW, H, RoadKit.Push.Plain, "road-next", () => { if (ready()) press(RoadHeroesPage.After(chosen)); });
+            // (An arrowhead: the sign with a shaft says which way somebody strikes.)
+            RoadCut.Part(on1.Face, (AllW - 32) * .5f, 17, 32, 32, ctx => RoadKit.Fill(ctx, RoadKit.Text, 9, 4, 14, 4, 25, 16, 14, 28, 9, 28, 19, 16));
+            RoadKit.Mid(on1.Face, 0, 57, AllW, "Next hero", 17, RoadKit.Text, true);
             RoadKit.Hard(RoadKit.Say(heads, PlateX(0) + 1, Words, "In the team", 16, RoadKit.Text));
             beside = RoadKit.Hard(RoadKit.Say(heads, PlateX(Beside) + 1, Words, "", 16, RoadKit.Text));
             row = RoadCut.Part(parent, 0, 0, 1280, 220);
@@ -66,7 +70,7 @@ namespace Drakepg
         }
 
         /// <summary>The left edge of the plate with this number: the three, and one beside them.</summary>
-        internal static float PlateX(int i) => Left + AllW + Apart + (W + Gap) * i + (i >= Beside ? Apart - Gap : 0);
+        internal static float PlateX(int i) => Left + 2 * AllW + Gap + Apart + (W + Gap) * i + (i >= Beside ? Apart - Gap : 0);
 
         Card Of(int kind) => cards.Find(c => c.Kind == kind);
         /// <summary>Who stands in this place now, or null.</summary>

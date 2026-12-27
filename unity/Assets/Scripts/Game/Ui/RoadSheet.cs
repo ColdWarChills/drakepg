@@ -48,7 +48,7 @@ namespace Drakepg
             RoadKit.Name(board, In, 14, ClimbBook.MaskNames[kind], 32, RoadKit.Text);
             RoadKit.Mark(board, RoadKit.RoleMark(kind), In, 54, 18, RoadKit.Dim);
             // (One word would tell nobody what to do with the hare, nor what the mosquito is good for. There are 215 px for it.)
-            string line = kind == RoadFight.Hare ? ", leaps in when others join" : kind == RoadFight.Mosquito ? ", every sting heals the team" : null;
+            string line = kind == RoadFight.Hare ? ", others' blocks wake him" : kind == RoadFight.Mosquito ? ", every sting heals the team" : null;
             RoadKit.Say(board, In + 25, 53, RoadKit.Role(kind) + line, line != null ? 16 : 17, RoadKit.Dim);
             return board;
         }

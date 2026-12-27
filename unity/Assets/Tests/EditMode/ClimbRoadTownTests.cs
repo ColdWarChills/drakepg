@@ -950,7 +950,7 @@ namespace Drakepg.Tests
         {
             int all = RoadKits.All.Length, last = all - 1;
             // Over one hero's own page: the way back, the three and whoever the page is about. Its lower edge is the one the page counts on.
-            Assert.GreaterOrEqual(RoadRoster.PlateX(0), RoadRoster.Left + RoadRoster.AllW + 12);
+            Assert.GreaterOrEqual(RoadRoster.PlateX(0), RoadRoster.Left + 2 * RoadRoster.AllW + RoadRoster.Gap + 12);
             Assert.GreaterOrEqual(RoadRoster.PlateX(1) - RoadRoster.PlateX(0) - RoadRoster.W, 6);
             Assert.Greater(RoadRoster.PlateX(3) - RoadRoster.PlateX(2), RoadRoster.PlateX(1) - RoadRoster.PlateX(0) + 6);
             Assert.LessOrEqual(RoadRoster.PlateX(3) + RoadRoster.W, RoadSkillSheet.X - 12);
@@ -965,7 +965,7 @@ namespace Drakepg.Tests
                 var (from, to, _) = RoadHeroesPage.Place(RoadKit.Sort(k.Kind));
                 Assert.That(x, Is.InRange(from, to - card), ClimbBook.MaskNames[k.Kind]);
                 Assert.That(x + card, Is.LessThanOrEqualTo(RoadHeroesPage.Right));
-                Assert.That(y + RoadHeroesPage.CardH, Is.LessThanOrEqualTo(610), "over the foot of the cloth");
+                Assert.That(y + RoadHeroesPage.CardH, Is.LessThanOrEqualTo(597), "over the foot of the cloth");
                 foreach (var o in RoadKits.All)
                 {
                     if (o == k) continue;
