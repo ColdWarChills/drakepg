@@ -949,11 +949,30 @@ namespace Drakepg.Tests
         public void EveryPageHasRoomForAllOfThem()
         {
             int all = RoadKits.All.Length, last = all - 1;
-            // The strip on the heroes' page: who is in the team, at home, can join, is locked, so four groups at the most. Its lower edge is the one the page counts on.
-            Assert.GreaterOrEqual(RoadRoster.PlateX(1, 0) - RoadRoster.PlateX(0, 0) - RoadRoster.W, 6);
-            Assert.Greater(RoadRoster.PlateX(1, 1), RoadRoster.PlateX(1, 0) + 6);
-            Assert.LessOrEqual(RoadRoster.PlateX(last, 3) + RoadRoster.W, RoadSkillSheet.X - 12);
+            // Over one hero's own page: the way back, the three and whoever the page is about. Its lower edge is the one the page counts on.
+            Assert.GreaterOrEqual(RoadRoster.PlateX(0), RoadRoster.Left + RoadRoster.AllW + 12);
+            Assert.GreaterOrEqual(RoadRoster.PlateX(1) - RoadRoster.PlateX(0) - RoadRoster.W, 6);
+            Assert.Greater(RoadRoster.PlateX(3) - RoadRoster.PlateX(2), RoadRoster.PlateX(1) - RoadRoster.PlateX(0) + 6);
+            Assert.LessOrEqual(RoadRoster.PlateX(3) + RoadRoster.W, RoadSkillSheet.X - 12);
             Assert.AreEqual(190, RoadRoster.Foot);
+            // The page of all heroes: everybody has one kind and one card, wide enough for a name and "In the team" under it, inside the cloth and over the bar with the three.
+            float card = RoadHeroesPage.CardW;
+            Assert.GreaterOrEqual(card, 190);
+            CollectionAssert.AreEquivalent(RoadKits.All.Select(k => k.Kind), RoadHeroesPage.Rows.SelectMany(r => r).SelectMany(RoadHeroesPage.Of));
+            foreach (var k in RoadKits.All)
+            {
+                var (x, y) = RoadHeroesPage.CardAt(k.Kind);
+                var (from, to, _) = RoadHeroesPage.Place(RoadKit.Sort(k.Kind));
+                Assert.That(x, Is.InRange(from, to - card), ClimbBook.MaskNames[k.Kind]);
+                Assert.That(x + card, Is.LessThanOrEqualTo(RoadHeroesPage.Right));
+                Assert.That(y + RoadHeroesPage.CardH, Is.LessThanOrEqualTo(610), "over the foot of the cloth");
+                foreach (var o in RoadKits.All)
+                {
+                    if (o == k) continue;
+                    var (a, b) = RoadHeroesPage.CardAt(o.Kind);
+                    Assert.IsTrue(System.Math.Abs(x - a) >= card + 12 || System.Math.Abs(y - b) >= RoadHeroesPage.CardH + 12, k.Kind + " and " + o.Kind);
+                }
+            }
             // The shop: two rows on the cloth, a price under every card.
             for (int i = 0; i < all; i++)
             {

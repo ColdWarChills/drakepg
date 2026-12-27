@@ -13,8 +13,8 @@ namespace Drakepg
     /// kindergarden project ... it's not clear and it's confusing"). It is built the way those games do it: a town in the last sun, everybody with his name and
     /// level under him, along the top a thin strip with the five places, and at the lower right how far he is and the red banner that goes to the next fight (RoadDock).
     /// The buildings can be pressed themselves. The great tree in the middle grows with all paper ever brought home and brings the new heroes (RoadTownTree,
-    /// RoadTownBud); who stays at home stands by it (RoadTownWork). The shop, the tree and the fights are pages over it (IRoadPage), the heroes a screen of
-    /// their own (RoadHeroes) with the same strip.
+    /// RoadTownBud); who stays at home stands by it (RoadTownWork). All heroes, the shop, the tree and the fights are pages over it (IRoadPage), one hero's own page is a
+    /// screen of its own (RoadHeroes) with the same strip.
     /// </summary>
     public sealed class RoadTown : GameScreen
     {
@@ -180,6 +180,7 @@ namespace Drakepg
             foreach (int k in RoadFight.YardFoes) RoadFoe.Preload(k);
             Art.Preload("bg_road_shop");
             Art.Preload("bg_road_map");
+            Art.Preload("bg_road_heroes");
             // The crowds that have a picture: the map shows those he has reached, the end of a climb the first one of the next.
             for (int i = 0; i <= gains.Next; i++) RoadCrowd.Ahead(gains.Stop(i));
             RoadCrowd.Ahead(gains.Waiting);
@@ -262,7 +263,6 @@ namespace Drakepg
         /// <summary>The strip leads there.</summary>
         void To(RoadPlace at)
         {
-            if (at == RoadPlace.Heroes) { Heroes(-1); return; }
             Open(at);
             if (at == RoadPlace.Tree) Join();
         }
@@ -273,18 +273,17 @@ namespace Drakepg
             page?.Drop();
             dock.At = at;
             page = at == RoadPlace.Shop ? new RoadShopPage(pages, gains, paper, () => Ready, Bought, Look, () => dock.Press(RoadPlace.Tree)) : at == RoadPlace.Tree ? new RoadTreePage(pages, gains, () => bud.Open, Join)
-                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => dock.Press(RoadPlace.Heroes)) : (IRoadPage)null;
+                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => dock.Press(RoadPlace.Heroes)) : at == RoadPlace.Heroes ? new RoadHeroesPage(pages, gains, () => Ready, Look) : (IRoadPage)null;
             // What lies in the shop has been seen now.
             dock.Say();
             if (title != null && page != null) { title.RemoveFromHierarchy(); title = null; }
         }
 
-        /// <summary>He is pressed: the heroes' screen opens on him.</summary>
-        void Look(int kind) { if (!Ready) return; Sfx.Play("page"); Heroes(kind); }
-
-        /// <summary>-1: on whoever has something to choose, or leads.</summary>
-        void Heroes(int kind)
+        /// <summary>He is pressed, in the street or on a page: his own page opens.</summary>
+        void Look(int kind)
         {
+            if (!Ready) return;
+            Sfx.Play("page");
             leaving = true;
             GameRoot.I.Go(new RoadHeroes(kind), .12f);
         }
@@ -311,7 +310,7 @@ namespace Drakepg
                 int kind = k;
                 cards.Add(new RoadChoice.Card
                 {
-                    Id = "road-take-" + kind, Name = ClimbBook.MaskNames[kind], Small = RoadKit.Role(kind), SmallSign = RoadKit.RoleSign(kind), Does = RoadTownThing.Brings(kind), Key = "ui_deed_" + RoadKit.Key(kind), Kind = kind, Turns = true,
+                    Id = "road-take-" + kind, Name = ClimbBook.MaskNames[kind], Small = RoadKit.Role(kind), SmallMark = RoadKit.RoleMark(kind), Does = RoadTownThing.Brings(kind), Key = "ui_deed_" + RoadKit.Key(kind), Kind = kind, Turns = true,
                     Mark = "Free", Button = offered.Count > 1 ? "Choose" : "Take " + ClimbBook.MaskNames[kind], Press = () => Take(kind)
                 });
             }
@@ -465,7 +464,7 @@ namespace Drakepg
                 return;
             }
             if (!Ready) return;
-            if (keys.hKey.wasPressedThisFrame) { Look(-1); return; }
+            if (keys.hKey.wasPressedThisFrame) { dock.Press(RoadPlace.Heroes); return; }
             // Alt and Enter together are the window's, not his answer.
             if (page == null && !keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Onward();
         }

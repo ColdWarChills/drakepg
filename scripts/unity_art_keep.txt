@@ -368,7 +368,6 @@ ui_ic_arrow
 ui_ic_back
 ui_ic_bolt
 ui_ic_brambles
-ui_ic_breaker
 ui_ic_check
 ui_ic_clock
 ui_ic_coldskin
@@ -385,7 +384,6 @@ ui_ic_heal
 ui_ic_heart
 ui_ic_hunger
 ui_ic_iceroad
-ui_ic_leaf
 ui_ic_left
 ui_ic_lock
 ui_ic_more
@@ -408,7 +406,6 @@ ui_ic_shop
 ui_ic_star
 ui_ic_swap
 ui_ic_sword
-ui_ic_target
 ui_ic_team
 ui_ic_throw
 ui_ic_topple
@@ -519,6 +516,7 @@ ui_deed_frost
 ui_deed_thorn
 bg_road_shop
 bg_road_map
+bg_road_heroes
 # kit, 2026-12-25
 bg_road_town
 ui_town_shop
@@ -534,6 +532,11 @@ ui_ln_shop
 ui_ln_tree
 ui_ln_fights
 ui_ln_lock
+# the four kinds of heroes, 2026-12-27
+ui_ln_melee
+ui_ln_ranged
+ui_ln_magic
+ui_ln_support
 # which way a hero strikes, 2026-12-25
 ui_ln_forward
 ui_ln_around

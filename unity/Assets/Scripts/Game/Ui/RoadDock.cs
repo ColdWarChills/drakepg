@@ -132,6 +132,9 @@ namespace Drakepg
             Say();
         }
 
+        /// <summary>The page lies one deeper than its place, as a hero's own page under all of them: the word that is lit leads back up there.</summary>
+        public bool Deeper;
+
         /// <summary>Which place he is in: another page of the same screen has been opened.</summary>
         public RoadPlace At { get => at; set { at = value; Say(); } }
 
@@ -140,7 +143,7 @@ namespace Drakepg
         {
             if (!ready()) return;
             if (to == RoadPlace.Shop && !gains.Shops) { Sfx.Play("denied"); shake = 1; told = 2.6f; Say(); return; }
-            if (to == at) return;
+            if (to == at && !Deeper) return;
             Sfx.Play("page");
             go(to);
         }

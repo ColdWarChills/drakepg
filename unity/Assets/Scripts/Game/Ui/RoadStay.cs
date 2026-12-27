@@ -24,7 +24,7 @@ namespace Drakepg
 
         static RoadChoice.Card Of(RoadGains gains, int kind, string button, Action press) => new RoadChoice.Card
         {
-            Id = "road-stay-" + kind, Kind = kind, Arm = gains.Holds[kind], Name = ClimbBook.MaskNames[kind], Small = $"{RoadKit.Role(kind)}, level {gains.StepsOf(kind) + 1}", SmallSign = RoadKit.RoleSign(kind),
+            Id = "road-stay-" + kind, Kind = kind, Arm = gains.Holds[kind], Name = ClimbBook.MaskNames[kind], Small = $"{RoadKit.Role(kind)}, level {gains.StepsOf(kind) + 1}", SmallMark = RoadKit.RoleMark(kind),
             // No sentence of its own: only the room for one, for a sign goes before these words (Strikes).
             Does = RoadStrikes.Shown(gains) ? "" : null, Button = button, Press = press
         };

@@ -8,8 +8,9 @@ using UnityEngine.UIElements;
 namespace Drakepg
 {
     /// <summary>
-    /// The heroes (2026-12-24, his "a more general interface to see all the unlocked heroes and locked ones"; built anew 2026-12-25 after his six pictures of
-    /// games that "are really clear"): all nine under the strip (RoadRoster); on the left who he is and what the next level makes of him (RoadSheet), on the right what
+    /// One hero's own page, under the page of all of them (RoadHeroesPage; 2026-12-24, the designer's "a more general interface to see all the unlocked heroes and locked
+    /// ones"; built anew 2026-12-25 after six pictures of games that "are really clear"): under the strip the way back to all of them, and the three who fight
+    /// (RoadRoster); on the left who he is and what the next level makes of him (RoadSheet), on the right what
     /// he can do (RoadSkillSheet); between the two he stands on the fight's own road, a crowd before him, and does what is pressed or pointed at. It is the
     /// fight's rules and the fight's picture (RoadFight.ForYard, RoadScene), so what is seen here is what it does there. Another one stands a little farther along the
     /// road, and the view runs there. Who is not his yet is a dark shape. Along the top lies the strip that leads everywhere else (RoadDock); the foot is the
@@ -50,18 +51,8 @@ namespace Drakepg
         /// <summary>The greeting of one who needs a partner comes again by itself (`more`: the next one will): then one hears it only from afar, somebody may be reading.</summary>
         bool softly, more;
 
-        /// <summary>Whom it opens on (-1: whoever has a talent to choose, else the weakest of the three who can be made stronger, else the one in front).</summary>
-        public RoadHeroes(int kind = -1) => about = kind >= 0 ? kind : First();
-
-        int First()
-        {
-            var three = gains.Three();
-            foreach (var k in three) if (gains.Waits(k.Kind)) return k.Kind;
-            foreach (int k in gains.Rest) if (gains.Waits(k)) return k;
-            int weak = -1;
-            foreach (var k in three) if (gains.CanGive(k.Kind) && (weak < 0 || gains.StepsOf(k.Kind) < gains.StepsOf(weak))) weak = k.Kind;
-            return weak >= 0 ? weak : three[0].Kind;
-        }
+        /// <summary>Whom it is about when it opens.</summary>
+        public RoadHeroes(int kind) => about = kind;
 
         /// <summary>A press means something here now.</summary>
         bool Ready => Bare && InputEnabled && time > quiet;
@@ -96,13 +87,13 @@ namespace Drakepg
             scene.Stage.Quick = 7.5f;
             scene.Stage.See(Near, FeetY);
             scene.Draw(0, -1, at + Shift);
-            // Everything that is not a thing on it is the road: the right button leads to the town, the left one means nothing.
+            // Everything that is not a thing on it is the road: the right button leads back to all of them, the left one means nothing.
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             ground.name = "road-ground";
             ground.pickingMode = PickingMode.Position;
-            Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && Ready) Home(); }, TrickleDown.TrickleDown);
+            Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && Ready) Up(); }, TrickleDown.TrickleDown);
             var bars = RoadCut.Part(Root, 0, 0, 1280, 720);
-            // The road is darker behind the nine, so that the words over them can be read: most under the strip, nothing any more a little below them.
+            // The road is darker behind their plates, so that the words over them can be read: most under the strip, nothing any more a little below them.
             RoadCut.Part(Root, 0, 40, 1280, VeilFoot - 40, ctx => RoadCut.Fade(ctx, 1280, VeilFoot - 40, new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .64f), new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, 0)));
             var layer = RoadCut.Part(Root, 0, 0, 1280, 720);
             scene.Write(bars, layer);
@@ -116,8 +107,8 @@ namespace Drakepg
             mate = Beside();
             sheet = new RoadSheet(Root, gains, Pay, Team, () => Go(RoadPlace.Tree));
             skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Choice);
-            roster = new RoadRoster(Root, gains, () => Ready, Choose);
-            dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, () => Leave(gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(gains.Next), .24f), Menu);
+            roster = new RoadRoster(Root, gains, about, () => Ready, Choose, () => Go(RoadPlace.Heroes));
+            dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, () => Leave(gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(gains.Next), .24f), Menu) { Deeper = true };
             paper = new RoadPaper(Root, null, gains.Paper);
             RoadTown.Read(gains);
             Turn(0);
@@ -532,7 +523,7 @@ namespace Drakepg
             skills.Under = true;
         }
 
-        /// <summary>It is to be seen in the row of the nine: the two leap past each other, and under each stands what has become of him.</summary>
+        /// <summary>It is to be seen in the row over the road: the two leap past each other, and under each stands what has become of him.</summary>
         void Swaps(int comes, int stays)
         {
             if (leaving || panel == null) return;
@@ -595,10 +586,12 @@ namespace Drakepg
 
         void Go(RoadPlace place) { if (Ready) Leave(new RoadTown(place), .12f); }
 
-        void Home()
+        /// <summary>Back to all of them.</summary>
+        void Up()
         {
+            if (!Ready) return;
             Sfx.Play("page", .9f);
-            Go(RoadPlace.Town);
+            Go(RoadPlace.Heroes);
         }
 
         void Leave(GameScreen to, float fade)
@@ -618,7 +611,7 @@ namespace Drakepg
                 if (settings != null) settings.Close();
                 else if (panel != null) panel.Back();
                 else if (menu != null) Back();
-                else if (Ready) Home();
+                else Up();
             }
             Step(Mathf.Min(dt, .05f));
         }

@@ -76,7 +76,8 @@ namespace Drakepg
             RoadCut.Part(all, X + In, Top + 28, 250, 194, ctx => RoadKit.Pool(ctx, 250, 194, light, dark, new Vector2(stands, 92), 84, floor, 152));
             RoadTownThing.Picture(all, X + In + 125, Top + 198, 230, Tall, best.Kind, best.Arm);
             RoadKit.Name(all, X + In, Top + 230, ClimbBook.MaskNames[best.Kind], 26, RoadKit.Text);
-            RoadKit.Say(all, X + In, Top + 262, RoadKit.Role(best.Kind), 17, RoadKit.Dim);
+            RoadKit.Mark(all, RoadKit.RoleMark(best.Kind), X + In, Top + 263, 18, RoadKit.Dim);
+            RoadKit.Say(all, X + In + 25, Top + 262, RoadKit.Role(best.Kind), 17, RoadKit.Dim);
 
             // What it brought.
             brought = fight.Paper;

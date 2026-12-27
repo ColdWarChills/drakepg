@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using Drakepg.Rules;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Drakepg
+{
+    /// <summary>
+    /// All heroes on one page, sorted by what they are (2026-12-27, the designer's "can we have like a proper menu for heroes, where we can see if they are melee, ranged, magic or whatever
+    /// fits our heroes, like support"): on the shop's cloth lie their cards in two rows, under a line for each kind, everybody as he stands on the road with what he holds; on a card his name, his level
+    /// with a green arrow if he can be made stronger or has a talent to choose, and in its corner whether he is in the team. Who is not his yet is a dark shape on a dark card, with a lock or,
+    /// once the tree offers him, a green tick. Along the foot, beside the banner that leads to the fight, stand the three who go there and what kind each of them is. A press on anybody opens
+    /// his own page (RoadHeroes). It counts nothing and advises nothing: what is missing in a team is seen.
+    /// </summary>
+    internal sealed class RoadHeroesPage : IRoadPage
+    {
+        /// <summary>Which kinds lie beside each other (RoadKit.Sorts), row by row.</summary>
+        internal static readonly int[][] Rows = { new[] { 0, 1 }, new[] { 2, 3 } };
+        /// <summary>The cards lie between these two; so far apart, and the kinds in one row farther; a row's words, then its cards, then the next row.</summary>
+        internal const float Left = 24, Right = 1256, Gap = 14, Part = 30, Top = 60, HeadH = 36, CardH = 228, Step1 = 276;
+        /// <summary>At least so many are thought of in a row: with fewer the cards would only grow wider.</summary>
+        const int Least = 5;
+        const float Pad = 9, PicH = 161, BarX = 20, BarY = 626, BarW = 950, BarH = 78, One = 264;
+        static readonly Color Has = Design.Hex(0x47701f);
+
+        sealed class Card
+        {
+            public VisualElement Lifts, Lit;
+            public bool Over;
+            public float Lift;
+        }
+
+        readonly RoadGains gains;
+        readonly Func<bool> ready;
+        readonly Action<int> look;
+        readonly VisualElement page;
+        readonly List<Card> cards = new List<Card>();
+        float shown;
+
+        /// <summary>`ready`: a press counts now. `look`: to this one's own page.</summary>
+        public RoadHeroesPage(VisualElement on, RoadGains gains, Func<bool> ready, Action<int> look)
+        {
+            (this.gains, this.ready, this.look) = (gains, ready, look);
+            page = RoadTitle.Ground(on, "bg_road_heroes");
+            foreach (var row in Rows) foreach (int sort in row) Head(sort);
+            foreach (var k in RoadKits.All) cards.Add(Make(k.Kind));
+            Team();
+            Step(0);
+        }
+
+        // --- Where they lie ---
+
+        /// <summary>Those of this kind, in the order in which they are met.</summary>
+        internal static List<int> Of(int sort)
+        {
+            var some = new List<int>();
+            foreach (var k in RoadKits.All) if (RoadKit.Sort(k.Kind) == sort) some.Add(k.Kind);
+            return some;
+        }
+
+        /// <summary>How wide every card is: the fullest row fills the cloth.</summary>
+        internal static float CardW
+        {
+            get
+            {
+                float least = float.MaxValue;
+                foreach (var row in Rows)
+                {
+                    int n = 0;
+                    foreach (int sort in row) n += Of(sort).Count;
+                    n = Mathf.Max(n, Least);
+                    least = Mathf.Min(least, (Right - Left - Part * (row.Length - 1) - Gap * (n - row.Length)) / n);
+                }
+                return Mathf.Floor(least);
+            }
+        }
+
+        /// <summary>Where this kind begins and ends, and the top of its words. The last one of a row goes on to the cloth's edge: there is room for another one.</summary>
+        internal static (float x, float to, float y) Place(int sort)
+        {
+            float w = CardW;
+            for (int r = 0; r < Rows.Length; r++)
+            {
+                float x = Left;
+                for (int i = 0; i < Rows[r].Length; i++)
+                {
+                    int n = Of(Rows[r][i]).Count;
+                    float to = x + n * w + (n - 1) * Gap;
+                    if (Rows[r][i] == sort) return (x, i == Rows[r].Length - 1 ? Right : to, Top + r * Step1);
+                    x = to + Part;
+                }
+            }
+            return default;
+        }
+
+        /// <summary>The upper left of his card.</summary>
+        internal static (float x, float y) CardAt(int kind)
+        {
+            int sort = RoadKit.Sort(kind);
+            var (x, _, y) = Place(sort);
+            return (x + Of(sort).IndexOf(kind) * (CardW + Gap), y + HeadH);
+        }
+
+        // --- What is seen ---
+
+        /// <summary>What they are, and a line over all of them.</summary>
+        void Head(int sort)
+        {
+            var (x, to, y) = Place(sort);
+            var row = RoadKit.Row(page, x + 2, y + 2, to - x - 2, 28, Justify.FlexStart);
+            row.Add(RoadKit.MarkIn(RoadKit.Marks[sort], 21, RoadKit.Gold));
+            row.Add(RoadKit.In(RoadKit.Sorts[sort], 21, RoadKit.Text, true, 8));
+            var line = new VisualElement { pickingMode = PickingMode.Ignore };
+            line.style.flexGrow = 1;
+            line.style.height = 3;
+            line.style.marginLeft = 14;
+            line.style.marginTop = 3;
+            line.generateVisualContent += ctx =>
+            {
+                float w = line.contentRect.width;
+                if (w < 2) return;
+                RoadKit.Flat(ctx, 0, 1.6f, w, 1.4f, RoadKit.Ink);
+                RoadKit.Flat(ctx, 0, 0, w, 1.8f, RoadKit.Bronze);
+            };
+            row.Add(line);
+        }
+
+        Card Make(int kind)
+        {
+            var (x, y) = CardAt(kind);
+            float w = CardW, pw = w - 2 * Pad, foot = PicH - 11;
+            bool his = gains.Owns(kind), joins = !his && gains.Open && gains.Offered.Contains(kind);
+            var c = new Card { Lifts = RoadCut.Part(page, x, y, w, CardH) };
+            c.Lifts.usageHints = UsageHints.DynamicTransform;
+            var sheet = RoadKit.Paper(c.Lifts, 0, 0, w, CardH, his ? RoadKit.Card : RoadKit.ShutDark);
+            Color light = his ? RoadKit.Ground(kind, true) : RoadKit.ShutLight, dark = his ? RoadKit.Ground(kind, false) : RoadKit.Panel, floor = his ? RoadKit.Floor(kind) : RoadKit.ShutFloor;
+            int arm = gains.Holds[kind];
+            float off = RoadTownThing.Light(kind, arm, pw - 16, PicH - 24);
+            var hold = RoadCut.Part(sheet, Pad, Pad, pw, PicH, ctx => RoadKit.Pool(ctx, pw, PicH, light, dark, new Vector2(pw * .5f + off, PicH * .52f), 72, floor, PicH - 27));
+            RoadTownThing.Picture(hold, pw * .5f, foot, pw - 16, PicH - 24, kind, arm, !his);
+            RoadKit.Name(sheet, Pad + 5, 173, ClimbBook.MaskNames[kind], 25, his ? RoadKit.Dark : joins ? RoadKit.Text : RoadKit.Dim);
+            // Under his name how far he is, and in the corner beside it how he stands to the team.
+            var low = RoadKit.Row(sheet, Pad + 5, 201, pw - 10, 20, Justify.FlexStart);
+            low.Add(RoadKit.In(his ? $"Level {gains.StepsOf(kind) + 1}" : "Locked", 17, his ? RoadKit.Brown : RoadKit.Dim));
+            if (his && (gains.CanGive(kind) || gains.Waits(kind))) low.Add(RoadKit.SignIn("up", 15, 7));
+            var end = RoadKit.Row(sheet, Pad + 5, 201, pw - 10, 20, Justify.FlexEnd);
+            if (gains.Goes(kind)) Says(end, "check", "In the team", Has);
+            else if (joins) { low.style.display = DisplayStyle.None; Says(RoadKit.Row(sheet, Pad + 5, 201, pw - 10, 20, Justify.FlexStart), "check", "Can join", RoadKit.Green); }
+            else if (!his) RoadKit.Icon(sheet, "lock", w - Pad - 5 - 26, 186, 27);
+            c.Lit = RoadCut.Part(c.Lifts, 0, 0, w, CardH, ctx => RoadKit.PaintChosen(ctx, w, CardH, RoadKit.Lit));
+            Feels(page, x, y, w, CardH, "road-who-" + kind, kind, o => c.Over = o);
+            return c;
+        }
+
+        static void Says(VisualElement row, string sign, string word, Color ink)
+        {
+            row.Add(RoadKit.SignIn(sign, 17));
+            row.Add(RoadKit.In(word, 17, ink, true, 6));
+        }
+
+        /// <summary>The three who go to the next fight, the one in front first, and what each of them is.</summary>
+        void Team()
+        {
+            var bar = RoadKit.Frame(page, BarX, BarY, BarW, BarH);
+            RoadKit.Name(bar, 20, 22, "Your team", 26, RoadKit.Text);
+            var three = gains.Three();
+            for (int i = 0; i < three.Length; i++)
+            {
+                int kind = three[i].Kind;
+                float x = BarW - One * (three.Length - i) + 12;
+                RoadKit.Tile(bar, kind, x, 9, 60, 60);
+                var name = RoadKit.Say(bar, x + 73, 13, ClimbBook.MaskNames[kind], 21, RoadKit.Text, true);
+                RoadKit.Mark(bar, RoadKit.RoleMark(kind), x + 74, 41, 18, RoadKit.Dim);
+                RoadKit.Say(bar, x + 99, 40, RoadKit.Role(kind), 17, RoadKit.Dim);
+                Feels(bar, x - 6, 3, One - 12, BarH - 6, "road-mate-" + i, kind, o => name.style.color = o ? RoadKit.Gold : RoadKit.Text);
+            }
+        }
+
+        void Feels(VisualElement on, float x, float y, float w, float h, string id, int kind, Action<bool> over) =>
+            RoadCut.Feels(on, x, y, w, h, id, o => { over(o); if (o) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
+
+        // --- The page ---
+
+        public bool Back() => false;
+        public void Drop() => page.RemoveFromHierarchy();
+
+        public void Step(float dt)
+        {
+            if (shown < 1) { shown = Mathf.MoveTowards(shown, 1, dt / .15f); page.style.opacity = shown; }
+            foreach (var c in cards)
+            {
+                float to = Mathf.MoveTowards(c.Lift, c.Over && ready() ? 1 : 0, dt * 9);
+                if (to == c.Lift && dt > 0) continue;
+                c.Lift = to;
+                c.Lit.style.opacity = to;
+                c.Lifts.style.translate = new Translate(0, -4 * to);
+            }
+        }
+    }
+}

@@ -33,9 +33,15 @@ namespace Drakepg
 
         // --- Masks ---
 
-        /// <summary>Nine masks walk this road; what each is, in one word, and the sign beside it.</summary>
-        public static string Role(int kind) => kind == 0 ? "Shooter" : kind == 1 ? "Striker" : kind == 3 ? "Healer" : kind == 5 ? "Freezer" : kind == 6 ? "Defender" : kind == 10 ? "Trickster" : kind == 11 ? "Chaser" : kind == 12 ? "Stinger" : "Charger";
-        public static string RoleSign(int kind) => kind == 0 ? "target" : kind == 1 ? "flame" : kind == 3 ? "leaf" : kind == 5 ? "flake" : kind == 6 ? "shield" : kind == 10 ? "laugh" : kind == 11 ? "earsup" : kind == 12 ? "sting" : "breaker";
+        /// <summary>The kinds of heroes (2026-12-27, the designer's "a proper menu for heroes, where we can see if they are melee, ranged, magic or whatever fits our heroes, like
+        /// support"), as such games name them: who strikes from near, who from afar, who by magic, who is there for the others. Three who had only seen their pictures and one line
+        /// each sorted them all alike. It is a word to choose by, and no rule asks for it.</summary>
+        public static readonly string[] Sorts = { "Melee", "Ranged", "Magic", "Support" };
+        public static int Sort(int kind) => kind == 0 ? 1 : kind == 1 || kind == 5 ? 2 : kind == 3 || kind == 10 ? 3 : 0;
+        public static string Role(int kind) => Sorts[Sort(kind)];
+        /// <summary>And its line sign (scripts/climb_kit.py).</summary>
+        public static string RoleMark(int kind) => Marks[Sort(kind)];
+        public static readonly string[] Marks = { "melee", "ranged", "magic", "support" };
         /// <summary>The ground behind him: the pool of light he stands in, or the field round it.</summary>
         public static Color Ground(int kind, bool light) => Design.Hex(kind == 0 ? light ? 0x3f6fb0 : 0x233f70 : kind == 1 ? light ? 0x9c3a2a : 0x5a2026 : kind == 3 ? light ? 0x4f7a42 : 0x28493a :
             kind == 5 ? light ? 0x4f8fb8 : 0x28557a : kind == 6 ? light ? 0x6f6b80 : 0x45414f : kind == 10 ? light ? 0x8a4474 : 0x4e2648 : kind == 11 ? light ? 0x2b7f7c : 0x17474d : kind == 12 ? light ? 0x8672b4 : 0x443668 : light ? 0x9c7142 : 0x5d3d28);
@@ -469,6 +475,20 @@ namespace Drakepg
         public static VisualElement Mark(VisualElement on, string name, float x, float y, float s, Color c)
         {
             var e = Pic(on, "ui_ln_" + name, x, y, s, s);
+            e.style.unityBackgroundImageTintColor = c;
+            return e;
+        }
+
+        /// <summary>And for a row.</summary>
+        public static VisualElement MarkIn(string name, float s, Color c, float off = 0)
+        {
+            var e = new VisualElement { pickingMode = PickingMode.Ignore };
+            Ui.Size(e, s, s);
+            e.style.marginLeft = off;
+            e.style.flexShrink = 0;
+            var art = Art.Get("ui_ln_" + name);
+            if (art != null) e.style.backgroundImage = new StyleBackground(art);
+            e.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
             e.style.unityBackgroundImageTintColor = c;
             return e;
         }

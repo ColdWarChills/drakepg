@@ -15,9 +15,9 @@ namespace Drakepg
     {
         internal sealed class Card
         {
-            /// <summary>`Small`: one line under its name, `SmallSign` the sign before it; `Does`: one sentence; `Sign`: the sign before its name, the same as on the
+            /// <summary>`Small`: one line under its name, `SmallMark` the line sign before it; `Does`: one sentence; `Sign`: the sign before its name, the same as on the
             /// heroes' page; `Mark`: a green word that hangs from its upper edge.</summary>
-            public string Id, Name, Small, SmallSign, Does, Button = "Choose", Sign, Mark;
+            public string Id, Name, Small, SmallMark, Does, Button = "Choose", Sign, Mark;
             /// <summary>Its picture by its key, or a hero as he stands.</summary>
             public string Key;
             public int Kind = -1, Arm;
@@ -109,8 +109,8 @@ namespace Drakepg
             if (c.Small != null)
             {
                 var row = RoadKit.Row(sheet, 0, named + 35, w, 24);
-                if (c.SmallSign != null) row.Add(RoadKit.SignIn(c.SmallSign, 20));
-                row.Add(RoadKit.In(c.Small, 17, RoadKit.Brown, false, c.SmallSign != null ? 6 : 0));
+                if (c.SmallMark != null) row.Add(RoadKit.MarkIn(c.SmallMark, 18, RoadKit.Brown));
+                row.Add(RoadKit.In(c.Small, 17, RoadKit.Brown, false, c.SmallMark != null ? 7 : 0));
             }
             if (c.Does != null)
             {
