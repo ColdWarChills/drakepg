@@ -10,8 +10,9 @@ namespace Drakepg
     /// All heroes on one page, sorted by what they are (2026-12-27, the designer's "can we have like a proper menu for heroes, where we can see if they are melee, ranged, magic or whatever
     /// fits our heroes, like support"): on the shop's cloth lie their cards in two rows, under a line for each kind, everybody as he stands on the road with what he holds; on a card his name, his level
     /// with a green arrow if he can be made stronger, "New talent" if he has one to choose, and in its corner whether he is in the team. Who is not his yet is a dark shape on a dark card, with a lock or,
-    /// once the tree offers him, the tree's own sign. Pointed at, a card says in one line what his block does. Along the foot, beside the banner that leads to the fight, stand the three who go there and what kind each of them is. A press on anybody opens
-    /// his own page (RoadHeroes). It counts nothing and advises nothing: what is missing in a team is seen.
+    /// once the tree offers him, the tree's own sign. Pointed at, a card says in one line what his block does. Along the foot, beside the banner that leads to the fight, stand the three who go there, what kind each of
+    /// them is, and "Swap" beside each: then it is asked who of those at home fights instead (RoadStay.Instead). Any press on somebody else leads to his own page (RoadHeroes). It counts nothing and advises
+    /// nothing: what is missing in a team is seen.
     /// </summary>
     internal sealed class RoadHeroesPage : IRoadPage
     {
@@ -21,7 +22,7 @@ namespace Drakepg
         internal const float Left = 24, Right = 1256, Gap = 14, Top = 65, HeadH = 36, CardH = 220, Step1 = 272;
         /// <summary>At least so many are thought of in a row: with fewer the cards would only grow wider.</summary>
         const int Least = 5;
-        const float Pad = 9, PicH = 153, ToldH = 46, BarX = 20, BarY = 626, BarW = 950, BarH = 78, One = 264;
+        const float Pad = 9, PicH = 153, ToldH = 46, BarX = 20, BarY = 626, BarW = 950, BarH = 78, One = 264, SwapW = 74;
         /// <summary>The line under a name.</summary>
         const float Low = 193;
         static readonly Color Has = Design.Hex(0x47701f), Told = new Color(.07f, .058f, .09f, .93f);
@@ -35,15 +36,18 @@ namespace Drakepg
 
         readonly RoadGains gains;
         readonly Func<bool> ready;
-        readonly Action<int> look;
+        readonly Action<int> look, swap;
         readonly VisualElement page;
         readonly List<Card> cards = new List<Card>();
-        float shown;
+        // Who has just come into the team (-1: nobody): his place there and the word on his card leap once.
+        readonly int joined;
+        readonly List<VisualElement> leaps = new List<VisualElement>();
+        float shown, since;
 
-        /// <summary>`ready`: a press counts now. `look`: to this one's own page.</summary>
-        public RoadHeroesPage(VisualElement on, RoadGains gains, Func<bool> ready, Action<int> look)
+        /// <summary>`ready`: a press counts now. `look`: to this one's own page; `swap`: this one of the three is to go home, somebody else fights instead.</summary>
+        public RoadHeroesPage(VisualElement on, RoadGains gains, Func<bool> ready, Action<int> look, Action<int> swap, int joined)
         {
-            (this.gains, this.ready, this.look) = (gains, ready, look);
+            (this.gains, this.ready, this.look, this.swap, this.joined) = (gains, ready, look, swap, joined);
             page = RoadTitle.Ground(on, "bg_road_heroes");
             foreach (var row in Rows) foreach (int sort in row) Head(sort);
             foreach (var k in RoadKits.All) cards.Add(Make(k.Kind));
@@ -159,15 +163,16 @@ namespace Drakepg
             RoadKit.Name(sheet, Pad + 5, 165, ClimbBook.MaskNames[kind], 25, his ? RoadKit.Dark : joins ? RoadKit.Text : RoadKit.Dim);
             // Under his name how far he is, and in the corner beside it how he stands to the team.
             var low = RoadKit.Row(sheet, Pad + 5, Low, pw - 10, 20, Justify.FlexStart);
-            low.Add(RoadKit.In(his ? $"Level {gains.StepsOf(kind) + 1}" : "Locked", 17, his ? RoadKit.Brown : RoadKit.Dim));
+            low.Add(RoadKit.In(his ? $"Level {gains.StepsOf(kind) + 1}" : "Later at the tree", 17, his ? RoadKit.Brown : RoadKit.Dim));
             if (his && gains.CanGive(kind)) low.Add(RoadKit.SignIn("up", 15, 7));
-            // What the strip said over "Heroes" is found again on whoever it is about.
-            if (his && gains.Waits(kind)) new RoadKit.Tag(sheet, w * .5f, 2, true) { Word = "New talent" };
+            // What the strip said over "Heroes" is found again on whoever it is about: on the card's upper edge, over nobody's head.
+            if (his && gains.Waits(kind)) new RoadKit.Tag(sheet, w * .5f, -13) { Word = "New talent" };
             var end = RoadKit.Row(sheet, Pad + 5, Low, pw - 10, 20, Justify.FlexEnd);
             if (gains.Goes(kind))
             {
                 end.Add(RoadKit.SignIn("check", 17));
                 end.Add(RoadKit.In("In the team", 17, Has, true, 6));
+                if (kind == joined) Leaps(end, 100);
             }
             else if (joins)
             {
@@ -187,16 +192,29 @@ namespace Drakepg
             var bar = RoadKit.Frame(page, BarX, BarY, BarW, BarH);
             RoadKit.Name(bar, 20, 22, "Your team", 26, RoadKit.Text);
             var three = gains.Three();
+            // With nobody at home there is nobody to change with.
+            bool more = Array.Exists(gains.Rest, gains.Owns);
             for (int i = 0; i < three.Length; i++)
             {
                 int kind = three[i].Kind;
-                float x = BarW - One * (three.Length - i) + 12;
-                RoadKit.Tile(bar, kind, x, 9, 60, 60);
-                var name = RoadKit.Say(bar, x + 73, 13, ClimbBook.MaskNames[kind], 21, RoadKit.Text, true);
-                RoadKit.Mark(bar, RoadKit.RoleMark(kind), x + 74, 41, 18, RoadKit.Dim);
-                RoadKit.Say(bar, x + 99, 40, RoadKit.Role(kind), 17, RoadKit.Dim);
+                float x = BarW - One * (three.Length - i) + 6;
+                var one = RoadCut.Part(bar, x, 9, 170, 60);
+                RoadKit.Tile(one, kind, 0, 0, 60, 60);
+                var name = RoadKit.Say(one, 71, 4, ClimbBook.MaskNames[kind], 21, RoadKit.Text, true);
+                RoadKit.Mark(one, RoadKit.RoleMark(kind), 72, 32, 18, RoadKit.Dim);
+                RoadKit.Say(one, 97, 31, RoadKit.Role(kind), 17, RoadKit.Dim);
+                if (kind == joined) Leaps(one, 30);
                 Feels(bar, x - 6, 3, One - 12, BarH - 6, "road-mate-" + i, kind, o => name.style.color = o ? RoadKit.Gold : RoadKit.Text);
+                if (more) RoadKit.Button(bar, x + One - 20 - SwapW, 22, SwapW, 34, RoadKit.Push.Plain, "Swap", 18, "road-swap-" + i, () => { if (ready()) swap(kind); });
             }
+        }
+
+        /// <summary>It leaps once, round the point so many per cent from its left.</summary>
+        void Leaps(VisualElement what, float from)
+        {
+            what.style.transformOrigin = new TransformOrigin(Length.Percent(from), Length.Percent(50));
+            what.usageHints = UsageHints.DynamicTransform;
+            leaps.Add(what);
         }
 
         void Feels(VisualElement on, float x, float y, float w, float h, string id, int kind, Action<bool> over) =>
@@ -210,6 +228,14 @@ namespace Drakepg
         public void Step(float dt)
         {
             if (shown < 1) { shown = Mathf.MoveTowards(shown, 1, dt / .15f); page.style.opacity = shown; }
+            if (leaps.Count > 0)
+            {
+                // (Once the page is there and one looks at it.)
+                since += dt;
+                float u = Mathf.Clamp01((since - .22f) / .34f);
+                foreach (var l in leaps) l.style.scale = new Scale(Vector3.one * (1 + .16f * Mathf.Sin(Mathf.PI * u)));
+                if (u >= 1) leaps.Clear();
+            }
             foreach (var c in cards)
             {
                 float to = Mathf.MoveTowards(c.Lift, c.Over && ready() ? 1 : 0, dt * 9);

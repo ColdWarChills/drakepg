@@ -523,28 +523,34 @@ namespace Drakepg
 
         void StepTreat(float dt, IEnumerable<RoadHero> heroes)
         {
-            double left = fight.Treat;
-            if (left <= 0 && treats.Count == 0) { Array.Clear(struckAt, 0, struckAt.Length); return; }
+            if (fight.Treat <= 0 && treats.Count == 0) Array.Clear(struckAt, 0, struckAt.Length);
+            Feet(treats, Mosquito, fight.Treat, heroes, dt);
+        }
+
+        /// <summary>A ring in this one's colour at the feet of everybody he makes stronger, for so many seconds more (it beats as it runs out). The llama's scarf lies round the other two.</summary>
+        void Feet(Dictionary<RoadHero, Round> all, int giver, double left, IEnumerable<RoadHero> heroes, float dt)
+        {
+            if (left <= 0 && all.Count == 0) return;
+            bool For(RoadHero h) => giver == Llama ? Wears(h) : !h.Of.Down;
             if (left > 0)
                 foreach (var h in heroes)
                 {
-                    if (h.Of.Down || treats.ContainsKey(h) || fight.Yard && h.Of != fight.Stands) continue;
-                    var r = treats[h] = new Round { Ring = Hold(Swath(Mosquito, new Vector2(h.Place.x, h.Floor + 4), 10, 1, 0, new Vector4(4, -20, 0, 0))) };
+                    if (!For(h) || all.ContainsKey(h) || giver != Llama && fight.Yard && h.Of != fight.Stands) continue;
+                    var r = all[h] = new Round { Ring = Hold(Swath(giver, new Vector2(h.Place.x, h.Floor + 4), 10, 1, 0, new Vector4(4, -20, 0, 0))) };
                     if (!Around) r.Ring.Flat = .34f;
                 }
             ended.Clear();
-            foreach (var kv in treats)
+            foreach (var kv in all)
             {
                 var (h, r) = (kv.Key, kv.Value);
-                bool on = left > 0 && !h.Of.Down;
+                bool on = left > 0 && For(h);
                 r.Shown = Mathf.MoveTowards(r.Shown, on ? 1 : 0, dt * 7);
                 if (!on && r.Shown <= 0) { ended.Add(h); continue; }
-                // (It beats as it runs out.)
                 r.Ring.At = new Vector2(h.Place.x, h.Floor + 4);
                 r.Ring.Size = 72 * Soft(0, 1, r.Shown) * (left < .6 ? 1 + .05f * Mathf.Sin(time * 40) : 1);
                 r.Ring.Age = Mathf.Min(r.Ring.Age, .5f);
             }
-            foreach (var h in ended) { treats[h].Ring.Drop(.05f); treats.Remove(h); }
+            foreach (var h in ended) { all[h].Ring.Drop(.05f); all.Remove(h); }
         }
 
         // --- So fast that he is still seen where he has just been ---

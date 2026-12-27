@@ -61,13 +61,14 @@ namespace Drakepg
                 case Hyena: return one ? "This many beat up one, stops a blow" : "Draws and throws this many, stops a blow";
                 case Hare: return one ? "Flattens whoever is under it, stops a blow" : "This many carry it off, stops a blow";
                 case Mosquito: return one ? "Stings this many, plus all who cannot move" : "This many gulps from the biggest one";
-                case Llama: return one ? "Ties this many: the next block hits all" : "Ties two heroes: one goes, both go";
+                case Llama: return one ? "Ties this many: the next block hits all" : "Ties the other two: press one, both go";
                 default: return one ? "Hits the biggest one, stops a heavy blow" : "One bolt goes through this many";
             }
         }
 
-        /// <summary>Which way they go, with this weapon and this talent of his third level (RoadFight.AllAround). Where it is said: RoadStrikes.Shown.</summary>
-        public static string Strikes(bool around) => around ? "Strikes all around" : "Strikes forward";
+        /// <summary>Which way they go, with this weapon and this talent of his third level (RoadFight.AllAround). Where it is said: RoadStrikes.Shown. (The llama strikes nobody: he ties them, and with the
+        /// scarf in his hand there is nothing to say, null.)</summary>
+        public static string Strikes(int kind, int arm, int pick) => kind == Llama ? arm == 0 ? "Ties all around" : null : RoadFight.AllAround(kind, arm, pick) ? "Strikes all around" : "Strikes forward";
 
         /// <summary>The sign beside his blocks' numbers.</summary>
         public static string Sign(int kind, int arm)
@@ -105,8 +106,8 @@ namespace Drakepg
                 case Bow: return arm == 1 ? size == 3 ? "all" : many.ToString() : (pick == 2 ? RoadFight.Rains(size) : many).ToString();
                 case Hare when arm == 1: return many.ToString();
                 case Mosquito: return many.ToString();
-                // With the scarf it is how big the skill of the other one is who goes along.
-                case Llama: return arm == 0 ? many.ToString() : new[] { "small", "medium", "big" }[RoadFight.Scarfs(size, pick) - 1];
+                // With the scarf it is how big the skill of the other one is who goes along: as if so many more had been joined and pressed.
+                case Llama: return arm == 0 ? many.ToString() : RoadFight.Scarfs(size, pick) is int more && more > 1 ? $"+{more} blocks" : "+1 block";
                 default: return N(RoadFight.Does(kind, size, might, arm));
             }
         }
@@ -128,7 +129,7 @@ namespace Drakepg
                 case Frost: return $"Freezes all of them for {S(RoadFight.Ices(Size))} s";
                 case Hyena: return $"They all beat each other up for {hits}";
                 case Hare: return $"Stamps all of them flat for {hits}";
-                case Llama: return $"For {S(RoadFight.GreatTime)} s every block hits all of them";
+                case Llama: return $"For {S(RoadFight.GreatTime)} s every block hits every monster";
                 case Mosquito: return $"A swarm stings them all for {N(RoadFight.SwarmTurns * RoadFight.Does(kind, Size, might))}";
                 default: return $"One huge arrow for {hits}";
             }
@@ -190,7 +191,7 @@ namespace Drakepg
                 case Hyena: return one ? arm == 1 ? "A single block\nthrows two boxes" : "A single block\npastes two faces" : arm == 1 ? "Joined blocks:\nthe box hops on" : "Joined blocks:\nthe face jumps on";
                 case Hare: return one ? "Awake, one block\nlands like three" : "Joined blocks:\nthe fallen fly on";
                 case Mosquito: return one ? "A single block:\nothers hit double" : arm == 1 ? "Joined blocks:\n+1 gulp a kill" : "Joined blocks:\n+1 sting a kill";
-                case Llama: return one ? arm == 1 ? "A single block\ncounts like two" : "A single block:\nthey all trip" : "Joined blocks: it\nholds two blocks";
+                case Llama: return one ? arm == 1 ? "A single block\ncounts like two" : "A single block:\nthey all trip" : arm == 1 ? "Joined blocks:\nboth go twice" : "Joined blocks:\n2 blocks hit all";
                 default: return one ? "Five arrows in\none: it explodes" : arm == 1 ? "Two bolts\ninstead of one" : "Twice the arrows,\nall over them";
             }
         }

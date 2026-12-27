@@ -351,6 +351,104 @@ namespace Drakepg.Tests
             Assert.AreEqual((8, 0), (f.Thread.On.Count, f.Passed));
         }
 
+        [Test]
+        public void TheSecondWallThrowsThemAllUpToo()
+        {
+            var f = Against(who: new[] { (RoadKits.Sprout, 8) });
+            Who(f, Stone).Fork = 2;
+            var s = Crowd(f, 60, 100);
+            Tough(s);
+            Use(f, 1);
+            Run(f, .7);
+            Use(f, 2, Stone);
+            Assert.AreEqual(8, s.Count(u => u.Air > 0), "the first one");
+            int up = -1;
+            for (int i = 0; i < 120 && up < 0; i++)
+            {
+                // They are back on their feet, as far away as before.
+                if (i == 30) Crowd(f, 60, 100);
+                f.Events.Clear();
+                Run(f, Tick);
+                if (f.Events.Any(e => e.Cue == RoadCue.Second)) up = s.Count(u => u.Air > 0);
+            }
+            Assert.AreEqual(8, up, "and the second");
+        }
+
+        [Test]
+        public void WhomTheHornsReachAfterTheJerkFeelsThemToo()
+        {
+            // The first one he strikes draws the thread tight. Then he comes to the others himself: no blow of his is ever for nothing.
+            var f = Against(team: new[] { Ram, Bow, Llama }, who: new[] { (RoadKits.Sprout, 8) });
+            var s = Crowd(f, 60, 30);
+            Tough(s);
+            Use(f, 1);
+            Run(f, .7);
+            var was = Hp(s);
+            Use(f, 1, Ram);
+            Run(f, 1);
+            double one = RoadFight.Does(Ram, 1, Who(f, Ram).Might);
+            CollectionAssert.AreEqual(new[] { 1, 2, 2, 2, 2, 2, 2, 2 }, s.Select((u, i) => (int)Math.Round((was[i] - u.Hp) / one)).ToArray());
+        }
+
+        // --- And the others' tricks ---
+
+        [Test]
+        public void TheMosquitoEmptiesNobodyHeHasJerkedUpHimself([Values(1, 2, 3, 4)] int size, [Values(0, 1)] int arm, [Values(0, 1)] int pick)
+        {
+            var f = Against(team: new[] { Stone, Mosquito, Llama }, pick: pick, who: new[] { (RoadKits.Sprout, 8), (RoadKits.Mossling, 1) });
+            Who(f, Mosquito).Arm = arm;
+            Crowd(f, 60, 40);
+            if (size == 4) Put(f, Big(f), 500);
+            Tough(f.Foes);
+            Use(f, 1);
+            Run(f, .7);
+            Assert.IsFalse(f.Thread.On.Exists(RoadFight.Helpless), "they have found their feet");
+            Use(f, size, Mosquito);
+            Run(f, 2);
+            Assert.AreEqual(0, f.Emptied);
+            // Whoever stumbles over the thread when he comes is held by the llama.
+            Use(f, 1);
+            Use(f, size, Mosquito);
+            Run(f, 2);
+            Assert.Greater(f.Emptied, 0);
+        }
+
+        [Test]
+        public void AToadOnItsNoseEatsNobody()
+        {
+            var f = Against(team: new[] { Stone, Fire, Llama }, pick: 1, who: new[] { (RoadKits.Sprout, 8), (RoadKits.Toad, 1) });
+            Crowd(f, 60, 0);
+            var toad = Put(f, Big(f), 330);
+            Tough(f.Foes);
+            Use(f, 1);
+            Run(f, .7);
+            Use(f, 1, Fire);
+            for (int i = 0; i < 60 && !(toad.Nose && toad.Air <= 0); i++) Run(f, Tick);
+            Assert.IsTrue(toad.Nose);
+            toad.lick = 0;
+            Run(f, .4, () => Assert.AreEqual(0, f.Tongues.Count, "it lies there for so much longer: " + toad.Trip));
+        }
+
+        [Test]
+        public void NobodyRunsToTheHeapStumblingOrOnItsNose([Values(0, 1)] int pick)
+        {
+            var f = Against(team: new[] { Fire, Hyena, Llama }, pick: pick, who: new[] { (RoadKits.Sprout, 12) });
+            var s = Crowd(f, 100, pick == 1 ? 60 : 25);
+            Tough(s);
+            Use(f, 1);
+            Run(f, pick == 1 ? .7 : .1);
+            if (pick == 1) { Use(f, 1, Fire); Run(f, .7); }
+            Assert.IsTrue(s.Exists(u => pick == 1 ? u.Nose : u.Trip > 0));
+            Use(f, 3, Hyena);
+            int ran = 0;
+            Run(f, 1.3, () =>
+            {
+                ran = Math.Max(ran, s.Count(u => u.Walking || u.Brawling));
+                Assert.IsFalse(s.Exists(u => u.Trip > .12 && u.Air <= 0 && (u.Walking || u.Brawling)));
+            });
+            Assert.Greater(ran, 0);
+        }
+
         // --- His round block ---
 
         [Test]
@@ -500,6 +598,24 @@ namespace Drakepg.Tests
             f = Against(arm: 1, pick: 1, who: new[] { (RoadKits.Sprout, 12) });
             Use(f, 1);
             Assert.AreEqual(2, f.Scarf.Size);
+        }
+
+        [Test]
+        public void TheyStayOnTheirNosesHoweverManyArrowsCome([Values(1, 2, 3)] int size)
+        {
+            var f = Against(pick: 1, who: new[] { (RoadKits.Sprout, 12), (RoadKits.Mossling, 1) });
+            Crowd(f, 60);
+            Put(f, Big(f), 400);
+            Tough(f.Foes);
+            Use(f, 1);
+            Run(f, .7);
+            var on = f.Thread.On.Where(u => u.Of.Small).ToList();
+            Use(f, size, Bow);
+            int most = 0;
+            double lie = 0;
+            Run(f, 2, () => { int n = on.Count(u => u.Nose && u.Trip > 0 && u.Air <= 0); most = Math.Max(most, n); if (n > 0) lie += Tick; });
+            Assert.AreEqual(7, most);
+            Assert.Greater(lie, .6);
         }
 
         [Test]

@@ -166,11 +166,12 @@ namespace Drakepg
 
         void Looked() => PlayLog.RoadDeed(tries > 0 ? "tried" : "looked", about, gains);
 
-        void Choose(int kind)
+        /// <summary>`from`: the side he comes from; 0: as they stand in the row.</summary>
+        void Choose(int kind, int from)
         {
             if (!Ready) return;
             if (kind == about) { Greet(); return; }
-            int from = roster.PlaceOf(kind) > roster.PlaceOf(about) ? 1 : -1;
+            if (from == 0) from = roster.PlaceOf(kind) > roster.PlaceOf(about) ? 1 : -1;
             Sfx.Play("page");
             comes = chooses = trying = -1;
             on = (0, 0);

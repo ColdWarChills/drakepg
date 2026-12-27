@@ -10,7 +10,7 @@ namespace Drakepg
 
         /// <summary>What his block does with his first weapon, or what another one makes of it (`arm` from 1 on), by which one chooses.</summary>
         public static string Does(int kind, int arm) => arm > 0
-            ? kind == Llama ? "One hero goes, the other goes too" : kind == Mosquito ? "Drinks the biggest one dry" : kind == Hare ? "They run off under it" : kind == Hyena ? "A box they all fall for" : kind == Ram ? "Pulls them into a heap" : kind == Frost ? "Throws a monster at them" : kind == Thorn ? "Flowers that shoot" : kind == Stone ? arm == 2 ? "Tosses them like pancakes" : "Lightning from his wall" : kind == Fire ? "Leaves fire on the road" : "Shoots through many"
+            ? kind == Llama ? "Ties two heroes: press one, both go" : kind == Mosquito ? "Drinks the biggest one dry" : kind == Hare ? "They run off under it" : kind == Hyena ? "A box they all fall for" : kind == Ram ? "Pulls them into a heap" : kind == Frost ? "Throws a monster at them" : kind == Thorn ? "Flowers that shoot" : kind == Stone ? arm == 2 ? "Tosses them like pancakes" : "Lightning from his wall" : kind == Fire ? "Leaves fire on the road" : "Shoots through many"
             : kind == Llama ? "Ties them up: hit one, hit all" : kind == Mosquito ? "Stings them and heals the team" : kind == Hare ? "Stamps them flat" : kind == Hyena ? "Makes them beat up one of their own" : kind == Ram ? "Storms through them" : kind == Frost ? "Freezes the crowd" : kind == Thorn ? "Heals the others" : kind == Stone ? "A wall that holds them back" : kind == Fire ? "Burns a crowd" : "Arrows that stop a blow";
 
         /// <summary>What one of those who come from the tree brings along: what his blocks do.</summary>

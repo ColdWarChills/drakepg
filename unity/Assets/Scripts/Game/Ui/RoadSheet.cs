@@ -21,6 +21,7 @@ namespace Drakepg
         readonly Action pay, team, tree;
         readonly VisualElement root;
         VisualElement body, foot, most;
+        Label line;
         Figures figures;
         RoadKit.Knob knob;
         RoadKit.Price price;
@@ -37,21 +38,23 @@ namespace Drakepg
         /// <summary>Beside a choice that is about him: who he is and how strong, nothing to press.</summary>
         public static void Still(VisualElement on, RoadGains gains, int kind)
         {
-            var board = Head(on, kind, 212);
+            var board = Head(on, kind, gains.Holds[kind], 212, out _);
             int steps = gains.StepsOf(kind);
             new Figures(board, kind, steps).Say(kind, steps, gains.Holds[kind], false);
         }
 
-        static VisualElement Head(VisualElement on, int kind, float high)
+        static VisualElement Head(VisualElement on, int kind, int arm, float high, out Label line)
         {
             var board = RoadKit.Frame(on, X, Y, W, high);
             RoadKit.Name(board, In, 14, ClimbBook.MaskNames[kind], 32, RoadKit.Text);
             RoadKit.Mark(board, RoadKit.RoleMark(kind), In, 54, 18, RoadKit.Dim);
-            // (One word would tell nobody what to do with the hare, nor what the mosquito and the llama are good for. There are 215 px for it.)
-            string line = kind == RoadFight.Hare ? ", others' blocks wake him" : kind == RoadFight.Mosquito ? ", every sting heals the team" : kind == RoadFight.Llama ? ", hit one and all feel it" : null;
-            RoadKit.Say(board, In + 25, 53, RoadKit.Role(kind) + line, line != null ? 16 : 17, RoadKit.Dim);
+            line = RoadKit.Say(board, In + 25, 53, RoadKit.Role(kind) + More(kind, arm), More(kind, arm) != null ? 16 : 17, RoadKit.Dim);
             return board;
         }
+
+        /// <summary>One word would tell nobody what to do with the hare, nor what the mosquito and the llama are good for. There are 215 px for both together.</summary>
+        static string More(int kind, int arm) => kind == RoadFight.Hare ? ", others' blocks wake him" : kind == RoadFight.Mosquito ? ", every sting heals the team"
+            : kind == RoadFight.Llama ? arm == 1 ? ", two heroes go as one" : ", hit one and all feel it" : null;
 
         /// <summary>His level and what he is worth.</summary>
         sealed class Figures
@@ -113,7 +116,7 @@ namespace Drakepg
             goes = -1;
             figures = null;
             if (!gains.Owns(kind)) { Away(); Step(0); return; }
-            var board = Head(body, kind, H);
+            var board = Head(body, kind, gains.Holds[kind], H, out line);
             steps = gains.StepsOf(kind);
             figures = new Figures(board, kind, steps);
             knob = new RoadKit.Knob(board, In, PayY, Wide, PayH, RoadKit.Push.Pay, "road-pay", pay) { usageHints = UsageHints.DynamicTransform };
@@ -130,7 +133,7 @@ namespace Drakepg
         /// <summary>He is not his yet: where he comes from, and the way there.</summary>
         void Away()
         {
-            var board = Head(body, kind, 196);
+            var board = Head(body, kind, 0, 196, out _);
             // (The hyena only once two others have joined.)
             bool open = gains.Open && gains.Offered.Contains(kind);
             RoadKit.Line(board, In, 84, Wide);
@@ -147,6 +150,7 @@ namespace Drakepg
             if (now > steps) lit = 1;
             steps = now;
             bool full = gains.Full(kind), can = gains.CanGive(kind);
+            line.text = RoadKit.Role(kind) + More(kind, gains.Holds[kind]);
             figures.Say(kind, steps, gains.Holds[kind], !full);
             knob.style.display = full ? DisplayStyle.None : DisplayStyle.Flex;
             most.style.display = full ? DisplayStyle.Flex : DisplayStyle.None;

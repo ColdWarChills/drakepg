@@ -37,10 +37,14 @@ namespace Drakepg
             {
                 // The sentence's room, counted from the card's lower edge: 14 and the button's 44 under it, 14 more to the button, 50 high (RoadChoice.Make).
                 float w = c.Lifts.style.width.value.value, h = c.Lifts.style.height.value.value;
+                int arm = gains.Holds[c.Kind], pick = gains.Picks[c.Kind];
+                string says = RoadTold.Strikes(c.Kind, arm, pick);
+                if (says == null) continue;
                 var row = RoadKit.Row(c.Lifts, 0, h - 122, w, 50);
-                bool around = RoadFight.AllAround(c.Kind, gains.Holds[c.Kind], gains.Picks[c.Kind]);
-                RoadStrikes.Sign(row, around, 20, RoadKit.Dark);
-                row.Add(RoadKit.In(RoadTold.Strikes(around), 19, RoadKit.Dark, false, 7));
+                // (With seven at home the cards are narrower than the words were.)
+                bool narrow = w < 180;
+                RoadStrikes.Sign(row, RoadFight.AllAround(c.Kind, arm, pick), narrow ? 16 : 20, RoadKit.Dark);
+                row.Add(RoadKit.In(says, narrow ? 16 : 19, RoadKit.Dark, false, narrow ? 5 : 7));
             }
             return choice;
         }

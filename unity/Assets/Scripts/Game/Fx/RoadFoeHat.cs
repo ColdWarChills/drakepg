@@ -91,6 +91,7 @@ namespace Drakepg
             if (hat == null)
             {
                 if (hatOver > 0) hatOver = hatOver < .5f ? 0 : hatOver * Mathf.Exp(-dt * 13);
+                hatLow = Mathf.MoveTowards(hatLow, 0, dt * 8);
                 return;
             }
             hatAge += dt;
@@ -164,7 +165,8 @@ namespace Drakepg
         public void Jerked(float hard)
         {
             if (!Made) return;
-            if (wasAir <= 0) yanked = true;
+            // (The one that was struck itself stays on the ground.)
+            if (wasAir <= 0) yanked = Of.Air > 0;
             hatUp.Speed = Mathf.Max(hatUp.Speed, (190 + 90 * Own(11)) * hard);
             hatTilt.Speed += (Own(12) - .5f) * 700 * hard;
         }

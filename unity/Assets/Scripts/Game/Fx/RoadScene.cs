@@ -251,6 +251,7 @@ namespace Drakepg
             if (Rider is RoadHero leaves && leaves.Of.Leap is RoadLeap off && off.Home && off.T < .45 * off.Time)
                 lands = Rect.MinMaxRect(leaves.At.x - 90, leaves.At.y - leaves.Side * .5f - leaves.Ears, leaves.At.x + 90, leaves.At.y + leaves.Side * .5f + 150);
             Numbers.Heads = top + Bars;
+            Numbers.Giant = Fight.Boss is RoadUnit b && !b.Down && FoeOf(b.Id) is RoadFoe g && g.Made ? (g.Heart.x - (float)b.Wide, g.Heart.x + (float)b.Wide) : default;
             heads = right > left ? Rect.MinMaxRect(left, top + Bars - 22, right, chin) : default;
             // (On the heroes' page all of them are in it, and one stands there.)
             double blow = 0;
@@ -532,9 +533,8 @@ namespace Drakepg
                 case RoadCue.Tugged:
                     Fx.Tugged(foe, by, e.Size, (int)e.Amount, e.By);
                     if (strung || foe == null) break;
+                    // (Whoever pulls at it keeps the line of his own colour, or one looks twice for who it was: the hats, the thread and the word say whose help it is.)
                     strung = true;
-                    // (Whoever pulls at it is the stronger for the llama's work.)
-                    if (e.Size > 0) HeroOf(Fight.Heroes[e.By].Id)?.Given(Llama);
                     if (e.Amount < 1) { if (tangles++ < FirstTurns && foe.Made) Numbers?.Say(foe, "Tangled!", Llama); }
                     else if (e.Amount > 2 && e.Size > 0 && strings++ < FirstTurns && foe.Made) Numbers?.Say(foe, "All of them!", Llama);
                     break;
@@ -543,13 +543,19 @@ namespace Drakepg
                 case RoadCue.Bound: if (foe != null && foe.Made) Fx.Bound(foe); break;
                 case RoadCue.Blinded: if (foe != null && foe.Made) Fx.Blinded(foe); break;
                 case RoadCue.Shorn: Fx.Shorn(hero, e.Amount > 0); break;
-                case RoadCue.Scarfed: if (hero != null) Fx.Scarfed(); break;
+                case RoadCue.Scarfed:
+                    if (hero == null) break;
+                    Fx.Scarfed();
+                    foreach (var h in Heroes) if (RoadFx.Wears(h)) h.Given(Llama);
+                    if (ties++ < FirstTurns) Numbers?.Give("Tied together!", Llama);
+                    break;
                 case RoadCue.Dragged:
                     if (hero == null) break;
                     dragged = e.Who;
                     Fx.Dragged(by);
-                    hero.Given(by);
-                    if (whoas++ < FirstTurns) Numbers?.Hey(hero, "Whoa!", by);
+                    hero.Given(Llama);
+                    // (With the third one down he goes twice himself.)
+                    if (drags++ < FirstTurns) Numbers?.Give(e.Who == Fight.Heroes[e.By].Id ? "Twice!" : "Both go!", Llama);
                     break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
@@ -559,9 +565,9 @@ namespace Drakepg
         const int FirstTurns = 3;
         int turns;
 
-        // The llama: this press has pulled at his thread already; so often one of them, or all of them, felt it; whom his scarf drags along right now, and how often it did.
+        // The llama: this press has pulled at his thread already; so often one of them, or all of them, felt it; whom his scarf drags along right now, how often it was thrown and how often it did.
         bool strung;
-        int strings, tangles, dragged, whoas;
+        int strings, tangles, dragged, ties, drags;
 
         RoadHero Rider
         {

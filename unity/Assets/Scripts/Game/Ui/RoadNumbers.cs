@@ -124,6 +124,8 @@ namespace Drakepg
         public Rect Out;
         public float Rides;
         public int Leaper = -1;
+        /// <summary>From where to where the giant stands (0, 0: there is none): what was hit beside him is not written on him.</summary>
+        public (float from, float to) Giant;
         /// <summary>This one goes from one to the next with a block of his (0: nobody): its number goes along with him, or he would fly over it.</summary>
         public int Along;
         /// <summary>He hits this one as he comes down, and it is there with him, not at the other end.</summary>
@@ -254,12 +256,13 @@ namespace Drakepg
                 Grows(n, text);
                 if (fresh)
                 {
-                    // Over the big one that was hit, in a crowd of small ones over the one in its middle.
+                    // Over the big one that was hit, in a crowd of small ones over the one in its middle. (Before the giant only if all of them stand there: two numbers on him, and nobody knew which
+                    // was his.)
                     var over = group[0];
                     float best = float.MinValue;
                     foreach (var h in group)
                     {
-                        float near = (h.Small ? 0 : 1000) - Mathf.Abs(h.At.x - mid.x) - .5f * Mathf.Abs(h.At.y - mid.y);
+                        float near = (h.Small ? 0 : 1000) - Mathf.Abs(h.At.x - mid.x) - .5f * Mathf.Abs(h.At.y - mid.y) - (h.Giant == 0 && h.At.x > Giant.from && h.At.x < Giant.to ? 3000 : 0);
                         if (near > best) { best = near; over = h; }
                     }
                     n.Foe = over.Foe.Of.Id;
@@ -497,7 +500,7 @@ namespace Drakepg
 
         // Every size of letters there is, and what is said with them.
         static readonly float[] Sizes = { Own, Laid, Told, Lost, Given };
-        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Cold skin!", "Stopped!", "Wrong way!", "Me too!", "Feast! Sore spot!", "Drinks for all!", "All of them!", "Tangled!", "Whoa!" };
+        static readonly string[] Words = { "0123456789", "Blocked 10", "-10 +10", "Faster! Cold skin!", "Stopped!", "Wrong way!", "Me too!", "Feast! Sore spot!", "Drinks for all!", "All of them!", "Tangled!", "Tied together!", "Both go! Twice!" };
 
         /// <summary>So many are there before the fight begins, called behind the black: each is laid out there and its letters are drawn, unseen.</summary>
         public void Ahead(int n)

@@ -106,7 +106,12 @@ namespace Drakepg.Rules
                     waits = Closing;
                     alone = false;
                     Events.Add(new RoadEvent(RoadCue.Second, h.Id, Line, second, by: wallSeat));
-                    if (h.Arm != 1) foreach (var f in Within(ShoveFar[second - 1])) Throw(f, ShoveUp[second - 1], 60 + 50 * second, h.Seat);
+                    if (h.Arm != 1)
+                    {
+                        var near = Within(ShoveFar[second - 1]);
+                        foreach (var f in near) Throw(f, ShoveUp[second - 1], 60 + 50 * second, h.Seat);
+                        Yanks(near, ShoveUp[second - 1], 60 + 50 * second, h.Seat);
+                    }
                     second = 0;
                     secondAt = -1;
                 }

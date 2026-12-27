@@ -130,8 +130,10 @@ namespace Drakepg.Rules
         /// <summary>It cannot hit back now: in ice, dizzy or on a hook, flat, nailed down, in the air, on its back, on its nose, with a bell over its head; or its blow has just been stopped; or it is
         /// busy with its own: in a heap, made a fool of, turned the wrong way. (A ring that closes all the same is a blow to come. And whoever only scratches himself, that is his own
         /// doing.)</summary>
-        public static bool Helpless(RoadUnit f) => !f.Down && (f.Ice > 0 || f.Air > 0 || f.Flat > 0 || f.Daze > 0 || f.hook != null || f.line != null || f.Nailed > 0 || f.OnBack > 0 || f.Hooded > 0 || f.Trip > 0
-            || (!f.Big || f.Struck) && (f.Reels > 0 || Busy(f) || f.Fooled > 0 || f.Wrong > 0));
+        public static bool Helpless(RoadUnit f) => !f.Down && (f.Air > 0 || f.Trip > 0 || Pinned(f));
+        /// <summary>By more than being in the air or tripped up: that is all the llama's thread does.</summary>
+        static bool Pinned(RoadUnit f) => f.Ice > 0 || f.Flat > 0 || f.Daze > 0 || f.hook != null || f.line != null || f.Nailed > 0 || f.OnBack > 0 || f.Hooded > 0
+            || (!f.Big || f.Struck) && (f.Reels > 0 || Busy(f) || f.Fooled > 0 || f.Wrong > 0);
 
         /// <summary>"Itch": a block of one of the others finds the spot where he has stung it.</summary>
         bool Sore(RoadUnit f, int by, int size) => f.Itches > 0 && size > 0 && by >= 0 && Heroes[by] != mosquito;
@@ -493,7 +495,9 @@ namespace Drakepg.Rules
             bool first = f.had.Add(to.Id);
             f.last = to;
             pricks = !first;
-            f.got += Sting(h, to, f.Size, f.power, f.gives, f.held.Contains(to.Id) || Helpless(to), f.Straw ? RoadLook.Straw : f.Swarm ? RoadLook.Swarm : RoadLook.Sting, f.Id, f.press);
+            // (Whom this very block has jerked up along the llama's thread nobody else holds for him.)
+            bool held = f.held.Contains(to.Id) || (to.jerked == f.press ? Pinned(to) : Helpless(to));
+            f.got += Sting(h, to, f.Size, f.power, f.gives, held, f.Straw ? RoadLook.Straw : f.Swarm ? RoadLook.Swarm : RoadLook.Sting, f.Id, f.press);
             pricks = false;
             if (first && h.Pick == 1 && f.Size == 1) Itchy(to, h);
         }

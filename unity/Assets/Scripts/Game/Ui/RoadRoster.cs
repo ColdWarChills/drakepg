@@ -43,15 +43,16 @@ namespace Drakepg
         readonly bool[] over = new bool[Beside + 1];
         int chosen = -1;
 
-        /// <summary>`about`: whom the page is about. `ready`: a press counts now. `press`: somebody is chosen, `all`: back to all of them. On to the next one goes as they lie on the page of all.</summary>
-        public RoadRoster(VisualElement parent, RoadGains gains, int about, Func<bool> ready, Action<int> press, Action all)
+        /// <summary>`about`: whom the page is about. `ready`: a press counts now. `press`: somebody is chosen, and from which side he comes (1: the right one, 0: as they stand here); `all`: back to all of them.
+        /// On to the next one goes as they lie on the page of all.</summary>
+        public RoadRoster(VisualElement parent, RoadGains gains, int about, Func<bool> ready, Action<int, int> press, Action all)
         {
             (this.gains, this.ready) = (gains, ready);
             var heads = RoadCut.Part(parent, 0, 0, 1280, Y);
             var back = new RoadKit.Knob(parent, Left, Y, AllW, H, RoadKit.Push.Plain, "road-all", all);
             RoadKit.Mark(back.Face, "heroes", (AllW - 32) * .5f, 17, 32, RoadKit.Text);
             RoadKit.Mid(back.Face, 0, 57, AllW, "All heroes", 17, RoadKit.Text, true);
-            var on1 = new RoadKit.Knob(parent, Left + AllW + Gap, Y, AllW, H, RoadKit.Push.Plain, "road-next", () => { if (ready()) press(RoadHeroesPage.After(chosen)); });
+            var on1 = new RoadKit.Knob(parent, Left + AllW + Gap, Y, AllW, H, RoadKit.Push.Plain, "road-next", () => { if (ready()) press(RoadHeroesPage.After(chosen), 1); });
             // (An arrowhead: the sign with a shaft says which way somebody strikes.)
             RoadCut.Part(on1.Face, (AllW - 32) * .5f, 17, 32, 32, ctx => RoadKit.Fill(ctx, RoadKit.Text, 9, 4, 14, 4, 25, 16, 14, 28, 9, 28, 19, 16));
             RoadKit.Mid(on1.Face, 0, 57, AllW, "Next hero", 17, RoadKit.Text, true);
@@ -63,7 +64,7 @@ namespace Drakepg
             for (int i = 0; i <= Beside; i++)
             {
                 int at = i;
-                RoadCut.Feels(parent, PlateX(i) - Gap * .5f, Y - 4, W + Gap, H + 10, "road-shelf-" + i, on => { over[at] = on; if (on && Stands(at) != null) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready() && Stands(at) is Card c) press(c.Kind); });
+                RoadCut.Feels(parent, PlateX(i) - Gap * .5f, Y - 4, W + Gap, H + 10, "road-shelf-" + i, on => { over[at] = on; if (on && Stands(at) != null) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready() && Stands(at) is Card c) press(c.Kind, 0); });
             }
             Say(about);
             foreach (var c in cards) c.Seen = 1;
@@ -123,8 +124,10 @@ namespace Drakepg
         {
             chosen = kind;
             // Beside the three stands whoever it is about, and nobody longer than there is something to say of him.
-            foreach (var c in cards) if (c.At == Beside && c.Kind != kind && c.Told <= 0) c.Goes = true;
-            if (!gains.Goes(kind) && Of(kind) == null) Make(kind, Beside);
+            // (If it is about another one who does not go, at once: there is one place.)
+            bool needs = !gains.Goes(kind);
+            foreach (var c in cards) if (c.At == Beside && c.Kind != kind && (needs || c.Told <= 0)) c.Goes = true;
+            if (needs) (Of(kind) ?? Make(kind, Beside)).Goes = false;
             Head();
             foreach (var c in cards)
             {

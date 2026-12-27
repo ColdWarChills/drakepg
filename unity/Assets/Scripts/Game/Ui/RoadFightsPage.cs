@@ -175,7 +175,9 @@ namespace Drakepg
             {
                 RoadKit.Line(board, 20, 370, 352);
                 RoadKit.Say(board, 20, 383, "Strike all around", 17, RoadKit.Dim);
-                RoadResist.Faces(RoadKit.Row(board, 152, 375, 220, 40, Justify.FlexEnd), RoadStrikes.Round(gains), 36, 6);
+                // (All ten his, and seven of them strike that way: smaller, or their faces lie on the words.)
+                var round = RoadStrikes.Round(gains);
+                RoadResist.Faces(RoadKit.Row(board, 152, 375, 220, 40, Justify.FlexEnd), round, round.Count > 6 ? 28 : round.Count > 5 ? 32 : 36, 6);
             }
             RoadKit.Line(board, 20, 420, 352);
 

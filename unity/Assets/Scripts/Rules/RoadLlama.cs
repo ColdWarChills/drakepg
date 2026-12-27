@@ -65,15 +65,16 @@ namespace Drakepg.Rules
         public double Blind, Bound;
         /// <summary>The llama: so many seconds more he stands there without his wool.</summary>
         public double Shorn;
-        /// <summary>A hero: which press of the fight his last one was.</summary>
-        internal int press;
+        /// <summary>A hero: which press of the fight his last one was. A monster: which one has jerked it up along the thread, and nobody else held it then.</summary>
+        internal int press, jerked;
     }
 
     /// <summary>
     /// The llama (2026-12-27, the designer's "it's often about the combination", then "do the next"): he knits. By himself he does next to nothing. His block puts woollen hats on so many
     /// of them, the big ones first, then the nearest, and one thread runs from hat to hat. Then another hero's block strikes ONE of them, and they all feel it.
-    ///  - One law, once a press: all who hang on it feel as much of this press as the one who was struck hardest. Whoever was struck too gets only what is missing to that. So it pays for
-    ///    whoever strikes one, arrows, the straw, the pan, and nothing for whoever strikes them all; a thread that had nothing to pass on is not used up.
+    ///  - One law, once a press: all who hang on it feel as much of this press as the one who was struck hardest. Whoever was struck in the same moment gets only what is missing to that
+    ///    (whom the block itself reaches only afterwards, the Ram's horns or a bolt on its way, feels that besides). So it pays for whoever strikes one, arrows, the straw, the pan, and
+    ///    nothing for whoever strikes them all at once; a thread that had nothing to pass on is not used up.
     ///  - Only what a hero's own block does runs along it, and only the harm of it: no ice, no broken ring, no trick, and nothing that lies about on the road afterwards. His wall throws
     ///    them all up together, and the thread holds.
     ///  - It goes off at once, blow by blow; when the press has done all it does the thread is torn and the hats fly.
@@ -299,7 +300,7 @@ namespace Drakepg.Rules
                 Tear(t, g.By);
                 return;
             }
-            if (!t.tugs.Exists(g => g.Passed)) foreach (var f in Hatless(t.Great > 0 ? int.MaxValue : t.Free)) { Hat(t, f); Tightens(t, f); }
+            if ((t.Great > 0 || t.Free > 0) && !t.tugs.Exists(g => g.Passed)) foreach (var f in Hatless(t.Great > 0 ? int.MaxValue : t.Free)) { Hat(t, f); Tightens(t, f); }
             // Every hat of it is gone with whoever wore it.
             if (t.On.Count == 0 && t.Great <= 0 && t.Hats <= 0) Tear(t, -1);
         }
@@ -331,13 +332,16 @@ namespace Drakepg.Rules
         {
             RoadUnit by = Heroes[g.By], his = Heroes[t.By];
             double was = by.Dealt;
+            // From here on it is this press that keeps it from hitting back, unless something else did already.
+            if (!Helpless(o)) o.jerked = g.Press;
             // (Who shrugs the llama off shrugs off what comes along his thread.)
             Hurt(o, much * Part(o, t.By), g.By, g.Size, link: 1);
             // After the fight it is told as the llama's: without his thread nobody else would have felt it.
             his.Dealt += by.Dealt - was;
             by.Dealt = was;
             if (o.Down || o.doomed) return;
-            if (!Busy(o) && o.hook == null && o.line == null && o.helps == null && o.Ice <= 0 && o.Flat <= 0) Throw(o, JerkUp, 0, t.By);
+            // (Whom this press has laid on its nose lies there: its next arrow would have it on its feet again.)
+            if (!Busy(o) && o.hook == null && o.line == null && o.helps == null && o.Ice <= 0 && o.Flat <= 0 && !o.Nose) Throw(o, JerkUp, 0, t.By);
         }
 
         /// <summary>Nobody else hangs on it: it winds itself round this one's legs.</summary>

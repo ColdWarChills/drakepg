@@ -62,6 +62,8 @@ namespace Drakepg
         RoadMenu menu;
         RoadChoice choice;
         IRoadPage page;
+        // Who has come into the team just before this town was made (-1: nobody).
+        int fresh = -1;
         RoadSettings settings;
         int priorRate;
         bool priorLook, leaving, overTree, overShop;
@@ -276,7 +278,8 @@ namespace Drakepg
             page?.Drop();
             dock.At = at;
             page = at == RoadPlace.Shop ? new RoadShopPage(pages, gains, paper, () => Ready, Bought, Look, () => dock.Press(RoadPlace.Tree)) : at == RoadPlace.Tree ? new RoadTreePage(pages, gains, () => bud.Open, Join)
-                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => dock.Press(RoadPlace.Heroes)) : at == RoadPlace.Heroes ? new RoadHeroesPage(pages, gains, () => Ready, Look) : (IRoadPage)null;
+                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => dock.Press(RoadPlace.Heroes)) : at == RoadPlace.Heroes ? new RoadHeroesPage(pages, gains, () => Ready, Look, Swap, fresh) : (IRoadPage)null;
+            fresh = -1;
             // What lies in the shop has been seen now.
             dock.Say();
             if (title != null && page != null) { title.RemoveFromHierarchy(); title = null; }
@@ -289,6 +292,25 @@ namespace Drakepg
             Sfx.Play("page");
             leaving = true;
             GameRoot.I.Go(new RoadHeroes(kind), .12f);
+        }
+
+        /// <summary>"Swap" beside one of the three on the heroes' page: who of those at home fights instead of him.</summary>
+        void Swap(int goes)
+        {
+            if (!Ready) return;
+            Sfx.Play("page");
+            choice = RoadStay.Instead(Root, gains, goes, comes => Swaps(comes, goes), Shut);
+        }
+
+        /// <summary>He has said who. In the street behind the page stand three others now as well: the town is made anew, as on the way back from a hero's own page, and on this one the new one's place leaps.</summary>
+        void Swaps(int comes, int goes)
+        {
+            if (leaving || choice == null || !gains.Swap(comes, goes)) return;
+            RoadStore.Save();
+            PlayLog.RoadDeed("took_along", comes, gains);
+            Sfx.Play("whoosh", 1.1f);
+            leaving = true;
+            GameRoot.I.Go(new RoadTown(RoadPlace.Heroes) { fresh = comes }, .12f);
         }
 
         /// <summary>The tree, its bud or its sign is pressed: its page, or whom to choose if it is in blossom.</summary>

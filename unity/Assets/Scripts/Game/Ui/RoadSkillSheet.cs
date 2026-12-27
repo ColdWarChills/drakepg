@@ -132,7 +132,8 @@ namespace Drakepg
         /// <summary>Which way his blocks strike, once that counts for anything: it goes with the weapon and with the talent.</summary>
         void Way()
         {
-            int now = !RoadStrikes.Shown(gains) ? -1 : RoadFight.AllAround(kind, arm, pick) ? 1 : 0;
+            string says = RoadStrikes.Shown(gains) ? RoadTold.Strikes(kind, arm, pick) : null;
+            int now = says == null ? -1 : RoadFight.AllAround(kind, arm, pick) ? 1 : 0;
             if (now == strikes) return;
             strikes = now;
             way?.RemoveFromHierarchy();
@@ -141,7 +142,7 @@ namespace Drakepg
             title.Add(way = new VisualElement { pickingMode = PickingMode.Ignore });
             way.style.flexDirection = FlexDirection.Row;
             // On the line the name stands on.
-            var words = RoadKit.In(RoadTold.Strikes(now == 1), 17, RoadKit.Text, false, 5);
+            var words = RoadKit.In(says, 17, RoadKit.Text, false, 5);
             RoadStrikes.Sign(way, now == 1, 18, RoadKit.Text, 14, 12.2f);
             words.style.marginTop = 11.1f;
             way.Add(words);

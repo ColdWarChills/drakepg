@@ -347,7 +347,7 @@ namespace Drakepg
         public void Tugged(RoadFoe f, int by, int size, int others, int seat)
         {
             if (fresh.Count > 0) Lays(null);
-            foreach (var k in strand) if (k.In > 0) Hats(k);
+            foreach (var k in strand) if (k.In > 0 && !k.Loose) Hats(k);
             Lead(false);
             // (One blow of a block after the other: it is tight already, and only jerks once more.)
             bool more = pulled < TightFor + .1f && pulledBy == seat;
@@ -392,8 +392,16 @@ namespace Drakepg
             for (int i = 0; i < strand.Count; i++)
             {
                 var k = strand[i];
-                if (k.Loose || k.In > 0 || !k.Of.Hatted) continue;
-                if (k.Of.Of.Blind > .15) { k.Of.Keeps(); if (!hooded.Contains(k.Of)) hooded.Add(k.Of); continue; }
+                if (k.Loose) continue;
+                if (k.Of.Of.Blind > .15)
+                {
+                    // (Torn before the ball has come to this one: it has its hat now.)
+                    if (!k.Of.Hatted) k.Of.PutHat(0);
+                    k.Of.Keeps();
+                    if (k.Of.Hatted && !hooded.Contains(k.Of)) hooded.Add(k.Of);
+                    continue;
+                }
+                if (k.In > 0 || !k.Of.Hatted) continue;
                 k.Of.LosesHat(hard ? Random.Range(560f, 860f) : Random.Range(240f, 340f));
                 if (last == null) continue;
                 if (i > 0) { last.A = true; last.TailA = (strand[i - 1].At + k.At) * .5f; }
@@ -681,7 +689,8 @@ namespace Drakepg
 
         public void Blinded(RoadFoe f)
         {
-            if (f.Hatted) return;
+            // (Whoever is on the thread has a hat, or the ball is on its way to him with it.)
+            if (f.Hatted || KnotOf(f) != null) return;
             f.PutHat(0);
             if (f.Hatted) hooded.Add(f);
         }
@@ -754,7 +763,7 @@ namespace Drakepg
         /// <summary>His wool is off, all of it at once, or it is there again with a pop.</summary>
         public void Shorn(RoadHero h, bool off)
         {
-            if (h == null) return;
+            if (h == null || h.Of.Down) return;
             int many = off ? 15 : 6;
             for (int i = 0; i < many; i++)
             {
@@ -803,6 +812,10 @@ namespace Drakepg
         Color scarfInk = Color.white;
         SpriteRenderer fringe;
         readonly List<RoadHero> pair = new List<RoadHero>(2);
+        readonly Dictionary<RoadHero, Round> tiedFeet = new Dictionary<RoadHero, Round>();
+
+        /// <summary>The scarf goes round this one: he stands there, and he is not the llama himself.</summary>
+        public static bool Wears(RoadHero o) => o.Of.Kind != Llama && o.Bodied && !o.Of.Down && !o.Dark;
 
         public void Scarfed()
         {
@@ -825,8 +838,10 @@ namespace Drakepg
             dragged += dt;
             bool on = fight.Scarf != null || dragged < .26f;
             scarfed = Mathf.MoveTowards(scarfed, on ? 1 : 0, dt * (on ? 7 : 5));
+            // As long as it holds, a ring in his colour lies at their feet.
+            Feet(tiedFeet, Llama, fight.Scarf != null ? 9 : 0, heroes, dt);
             pair.Clear();
-            if (scarfed > 0) foreach (var o in heroes) if (o != h && o.Bodied && !o.Of.Down && !o.Dark && o.Of.Kind != Llama) pair.Add(o);
+            if (scarfed > 0) foreach (var o in heroes) if (Wears(o)) pair.Add(o);
             if (pair.Count == 0) { scarfed = Mathf.Min(scarfed, on ? 1 : 0); Stow(fringe); fringe = null; return; }
             // The one in front first.
             if (pair.Count > 1 && pair[1].At.x > pair[0].At.x) (pair[0], pair[1]) = (pair[1], pair[0]);

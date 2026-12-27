@@ -484,7 +484,8 @@ namespace Drakepg.Rules
                 o.BrawlAt = i;
                 o.Brawling = false;
                 o.Doing = RoadAct.None;
-                o.Ice = o.Nailed = o.Daze = o.Flat = o.Itches = 0;
+                o.Ice = o.Nailed = o.Daze = o.Flat = o.Itches = o.Trip = 0;
+                o.Nose = false;
                 o.home = double.NaN;
                 if (o.Air <= 0) o.Shove = 0;
                 // From the other end of the picture faster, or they would come too late.
