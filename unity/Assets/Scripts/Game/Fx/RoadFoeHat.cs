@@ -54,6 +54,8 @@ namespace Drakepg
         MaskClimbScreen.Spring hatTilt, hatUp;
         // Seconds since it was put on; its spot, turn and size now (px of the road for one of its picture); how much of it is over the eyes.
         float hatAge, hatTurn, hatSize, hatLow;
+        /// <summary>So far the hat stands up over its head (Bare), px, a little late and without its swinging: its bar goes up over it and comes down again (Crown).</summary>
+        float hatOver;
         Vector2 hatAt;
         /// <summary>It wears a hat now, and which thread that belongs to (0: to none, it only sits over its eyes).</summary>
         public bool Hatted => hat != null;
@@ -86,7 +88,11 @@ namespace Drakepg
         /// <summary>After its own step: the hat goes with the head.</summary>
         void StepHat(float dt)
         {
-            if (hat == null) return;
+            if (hat == null)
+            {
+                if (hatOver > 0) hatOver = hatOver < .5f ? 0 : hatOver * Mathf.Exp(-dt * 13);
+                return;
+            }
             hatAge += dt;
             var h = HatSits;
             hatLow = Mathf.MoveTowards(hatLow, Of.Blind > 0 ? 1 : 0, dt * 8);
@@ -104,6 +110,7 @@ namespace Drakepg
             float across = wide * Mathf.Max(.3f, Mathf.Abs(k.x)), high = wide * Mathf.Max(.3f, Mathf.Abs(k.y));
             float rad = hatTurn * Mathf.Deg2Rad;
             Vector2 up = new Vector2(-Mathf.Sin(rad), -Mathf.Cos(rad)), right = new Vector2(Mathf.Cos(rad), -Mathf.Sin(rad));
+            hatOver = Mathf.Lerp(Mathf.Max(0, Bare.y - on.y + (hatArt.Bobble + hatArt.Half) * high / slap * Mathf.Cos(rad)), hatOver, Mathf.Exp(-dt * 13));
             on += up * Mathf.Max(-4, hatUp.Step(dt, 0, 25, .34f));
             hatSize = high;
             hatAt = on + up * (hatArt.Middle * high);
@@ -112,6 +119,15 @@ namespace Drakepg
             fx.Hangs(hat, hatAt, hatTurn, hatArt.Wide * across, HatHigh * high, Fig.Order + HatOver);
         }
         float HatHigh => hatArt.Middle > 60 ? 236 : 108;
+
+        /// <summary>What is at this spot behind it, stage px, one does not see: its body or the hat on it is before that. `edge`: so much of them counts.</summary>
+        public bool Hides(Vector2 at, float edge) => Within(at, Heart, .92f * (float)Of.Wide, .5f * Tall, edge)
+            || hat != null && Within(at, hatAt, .5f * hatArt.Wide * hatSize, .5f * HatHigh * hatSize, edge);
+        public static bool Within(Vector2 at, Vector2 middle, float wide, float high, float edge)
+        {
+            float x = (at.x - middle.x) / Mathf.Max(1, wide), y = (at.y - middle.y) / Mathf.Max(1, high);
+            return x * x + y * y < edge * edge;
+        }
 
         /// <summary>The hat comes off: it flies (`hard`: how fast up, px a second), or it is gone at once.</summary>
         void Unhat(float hard)

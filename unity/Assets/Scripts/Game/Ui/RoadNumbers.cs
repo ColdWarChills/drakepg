@@ -193,7 +193,7 @@ namespace Drakepg
             n.Over = foe;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, Own, Color.Lerp(RoadHue.Of(kind), Dulls, dull ? .65f : .30f), at);
+            Stand(n, text, Own, Color.Lerp(RoadHue.Word(kind), Dulls, dull ? .65f : .30f), at);
         }
 
         /// <summary>What the mosquito does is written on the far side of whom he stings: on this one he is himself.</summary>
@@ -263,7 +263,7 @@ namespace Drakepg
                     n.Foe = over.Foe.Of.Id;
                     // (A big one takes it along when it is thrown far back, and so does one alone; a crowd's stays where that stood.)
                     n.Over = group.Count == 1 || !over.Small ? over.Foe : null;
-                    Stand(n, text, Laid, Color.Lerp(RoadHue.Of(n.Kind), Dulls, n.Dull ? .5f : 0), over.At + beside, n.Want);
+                    Stand(n, text, Laid, Color.Lerp(RoadHue.Word(n.Kind), Dulls, n.Dull ? .5f : 0), over.At + beside, n.Want);
                 }
                 Front(n);
             }
@@ -287,7 +287,7 @@ namespace Drakepg
             Again(held);
             string text = "Blocked " + Math.Max(1, (int)Math.Round(held.Sum));
             Grows(held, text);
-            if (fresh) Stand(held, text, Told, RoadHue.Of(6), at);
+            if (fresh) Stand(held, text, Told, RoadHue.Word(6), at);
             Front(held);
         }
 
@@ -302,7 +302,7 @@ namespace Drakepg
             n.Over = foe;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, Told, RoadHue.Of(kind), !foe.Of.Of.Boss ? foe.Crown - new Vector2(0, 62 + foe.Sign * .5f / zoom)
+            Stand(n, text, Told, RoadHue.Word(kind), !foe.Of.Of.Boss ? foe.Crown - new Vector2(0, 62 + foe.Sign * .5f / zoom)
                 : foe.Of.Faced > 0 ? foe.Crown - new Vector2(0, 96) : new Vector2(foe.Heart.x - 60, foe.Heart.y - 110));
             Front(n);
         }
@@ -320,7 +320,7 @@ namespace Drakepg
             n.Size = 3;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, Told, RoadHue.Of(kind), new Vector2(Faces.center.x, Heads - 74));
+            Stand(n, text, Told, RoadHue.Word(kind), new Vector2(Faces.center.x, Heads - 74));
             if (Heads - 74 < Highest - 8 && First > float.MinValue) n.At.x = n.Now.x = First + n.Box.x * .5f;
             n.Given = text;
             Front(n);
@@ -339,7 +339,7 @@ namespace Drakepg
             n.Size = 2;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, Told, RoadHue.Of(of < 0 ? hero.Of.Kind : of), Above(hero));
+            Stand(n, text, Told, RoadHue.Word(of < 0 ? hero.Of.Kind : of), Above(hero));
             n.Who = hero;
             n.In = hero.Of.Leap;
             Front(n);

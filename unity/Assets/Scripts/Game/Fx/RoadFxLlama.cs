@@ -174,6 +174,10 @@ namespace Drakepg
             public float In, Takes;
             /// <summary>Whoever wore the hat is gone: it is kept only as long as the thread is tight.</summary>
             public bool Loose;
+            /// <summary>One does not see its hat, somebody big stands right before it: the thread goes past it, or a piece of it would hang in the air on that one's belly.</summary>
+            public bool Behind;
+            /// <summary>Attacked from all sides: where it stood round the three when it was tied (Polar).</summary>
+            public Vector2 Round;
         }
         /// <summary>All on the thread in the order it runs; those who were tied in this very moment.</summary>
         readonly List<Knot> strand = new List<Knot>(), fresh = new List<Knot>();
@@ -218,7 +222,7 @@ namespace Drakepg
             if (f == null || KnotOf(f) != null) return;
             var k = knotsReady.Count > 0 ? knotsReady.Pop() : new Knot();
             k.Of = f;
-            k.Loose = false;
+            k.Loose = k.Behind = false;
             k.At = f.Made ? f.Crest : f.Feet;
             k.Foot = f.Feet;
             k.Half = 8;
@@ -245,34 +249,34 @@ namespace Drakepg
             foreach (var k in fresh) if (k.Of.Made) { k.At = k.Of.Crest; k.Foot = k.Of.Feet; }
             if (Around)
             {
-                strand.AddRange(fresh);
-                strand.Sort((a, b) => Polar(a.Foot).x.CompareTo(Polar(b.Foot).x));
+                foreach (var k in fresh) k.Round = Polar(k.Foot);
+                foreach (var k in strand) k.Round = Polar(k.Foot);
+                fresh.Sort((a, b) => a.Round.x.CompareTo(b.Round.x));
                 // It begins behind the widest gap.
                 int first = 0;
                 float widest = -1;
-                for (int i = 0; i < strand.Count; i++)
+                for (int i = 0; i < fresh.Count; i++)
                 {
-                    float gap = Mathf.Repeat(Polar(strand[i].Foot).x - Polar(strand[(i + strand.Count - 1) % strand.Count].Foot).x, 2 * Mathf.PI);
+                    float gap = Mathf.Repeat(fresh[i].Round.x - fresh[(i + fresh.Count - 1) % fresh.Count].Round.x, 2 * Mathf.PI);
                     if (gap > widest) (widest, first) = (gap, i);
                 }
-                for (; first > 0; first--) { strand.Add(strand[0]); strand.RemoveAt(0); }
+                for (; first > 0; first--) { fresh.Add(fresh[0]); fresh.RemoveAt(0); }
             }
-            else
+            else fresh.Sort((a, b) => a.At.x.CompareTo(b.At.x));
+            bool anew = strand.Count == 0;
+            foreach (var k in fresh)
             {
-                fresh.Sort((a, b) => a.At.x.CompareTo(b.At.x));
-                foreach (var k in fresh)
+                int best = strand.Count;
+                float least = strand.Count > 0 ? Apart(strand[strand.Count - 1], k) : 0;
+                if (strand.Count > 0 && Apart(k, strand[0]) < least) (best, least) = (0, Apart(k, strand[0]));
+                for (int i = 1; i < strand.Count; i++)
                 {
-                    int best = strand.Count;
-                    float least = strand.Count > 0 ? Apart(strand[strand.Count - 1], k) : 0;
-                    if (strand.Count > 0 && Apart(k, strand[0]) < least) (best, least) = (0, Apart(k, strand[0]));
-                    for (int i = 1; i < strand.Count; i++)
-                    {
-                        float more = Apart(strand[i - 1], k) + Apart(k, strand[i]) - Apart(strand[i - 1], strand[i]);
-                        if (more < least) (best, least) = (i, more);
-                    }
-                    strand.Insert(best, k);
+                    float more = Apart(strand[i - 1], k) + Apart(k, strand[i]) - Apart(strand[i - 1], strand[i]);
+                    if (more < least) (best, least) = (i, more);
                 }
+                strand.Insert(best, k);
             }
+            if (anew) Straightens();
             if (thrown && h != null)
             {
                 // From his needle past all of them, one after the other.
@@ -300,10 +304,32 @@ namespace Drakepg
             fresh.Clear();
             thrown = false;
         }
-        static float Apart(Knot a, Knot b)
+        /// <summary>So much thread it takes from one to the other (Spans: round the three it runs in a bow).</summary>
+        float Apart(Knot a, Knot b)
         {
+            if (Around) return new Vector2(Between(a.Round.x, b.Round.x) * (a.Round.y + b.Round.y) * .5f, a.Round.y - b.Round.y).magnitude;
             var d = a.At - b.At;
             return new Vector2(d.x, d.y * .8f).magnitude;
+        }
+
+        /// <summary>Wherever it crosses itself the piece between is turned round, until it does so no more (a few times at most): a new thread runs to and fro as little as it can. One that hangs
+        /// there already is left as it is, or it would leap.</summary>
+        void Straightens()
+        {
+            for (int round = 0; round < 4; round++)
+            {
+                bool any = false;
+                for (int i = 0; i < strand.Count - 1; i++)
+                    for (int j = i + 1; j < strand.Count; j++)
+                    {
+                        float was = (i > 0 ? Apart(strand[i - 1], strand[i]) : 0) + (j + 1 < strand.Count ? Apart(strand[j], strand[j + 1]) : 0);
+                        float now = (i > 0 ? Apart(strand[i - 1], strand[j]) : 0) + (j + 1 < strand.Count ? Apart(strand[i], strand[j + 1]) : 0);
+                        if (now > was - 1) continue;
+                        strand.Reverse(i, j - i + 1);
+                        any = true;
+                    }
+                if (!any) return;
+            }
         }
 
         void Hats(Knot k)
@@ -426,6 +452,7 @@ namespace Drakepg
                 else leads = Mathf.Min(leads, RunMost);
             }
             if (strand.Count == 0) return;
+            foreach (var k in strand) k.Behind = k.In <= 0 && !k.Loose && Covered(k, k.Behind);
             float tight = Tight, along = 0;
             // How far along each of them is, and where the one is who was struck.
             float from = 0, near = float.MaxValue;
@@ -455,12 +482,29 @@ namespace Drakepg
                     }
                     continue;
                 }
+                if (k.Behind) continue;
                 if (last != null) Spans(last, k, 0, 1, tight, from, i);
                 last = k;
             }
             if (ball != null && ball.enabled != balled) ball.enabled = balled;
             if (h != null && leads >= 0 && leadsTo != null && leadsTo.In <= 0 && !leadsTo.Loose) Throw(h, leadsTo, runs ? 0 : Mathf.Clamp01((leads - RunMost) / .12f), 1);
         }
+
+        /// <summary>Its bobble is behind the body of a big one that hangs on the thread too, or of one of the three. (`was`: it has been so already, then it takes a little more to come out again.)</summary>
+        bool Covered(Knot k, bool was)
+        {
+            float edge = was ? .92f : .78f;
+            foreach (var b in strand)
+            {
+                if (b == k || b.Loose || b.In > 0 || b.Of.Of.Of.Small || b.Foot.y <= k.Foot.y + 1) continue;
+                if (b.Of.Hides(k.At, edge)) return true;
+            }
+            if (!Around) return false;
+            foreach (var h in three) if (h.Floor > k.Foot.y + 1 && RoadFoe.Within(k.At, new Vector2(h.At.x, h.Floor - 70), 44, 78, edge)) return true;
+            return false;
+        }
+        /// <summary>The three as they stand in this picture (StepLlama).</summary>
+        readonly List<RoadHero> three = new List<RoadHero>(3);
 
         /// <summary>1: drawn tight; 0: it hangs slack.</summary>
         float Tight => pulled < TightFor ? 1 : Mathf.Exp(-(pulled - TightFor) * TightGoes);
@@ -530,7 +574,7 @@ namespace Drakepg
         {
             public SpriteRenderer R;
             public Vector2 At, V, Art, TailA, TailB;
-            public float Turn, Spin, Size, Floor, Age, Rest;
+            public float Turn, Spin, Size, Floor, Age, Rest, Ends;
             public bool A, B;
         }
         readonly List<FlyingHat> hats = new List<FlyingHat>();
@@ -557,6 +601,7 @@ namespace Drakepg
             l.Size = size;
             l.Floor = f.Feet.y + Random.Range(-10f, 14f);
             l.Age = l.Rest = 0;
+            l.Ends = 1;
             l.A = l.B = false;
             hats.Add(l);
         }
@@ -602,21 +647,23 @@ namespace Drakepg
                 Fit(l.R, l.At, l.Turn, l.Art.x * size, l.Art.y * size);
                 bool high = l.Age < .3f || l.At.y < low - 60;
                 l.R.sortingOrder = high ? Level(new Vector2(l.At.x, l.Floor), Over, 4) : Design.Depth(l.Floor) + 3;
-                if (!l.A && !l.B || l.Rest > 0) continue;
-                // The bits of thread that are left at its bobble trail behind it.
+                // The bits of thread that are left at its bobble trail behind it, as long as it is up there: down among them again the thread would lie over those who stand before it.
+                if (!high) l.Ends = Mathf.Max(0, l.Ends - dt * 12);
+                if (!l.A && !l.B || l.Ends <= .05f) continue;
                 float rad = l.Turn * Mathf.Deg2Rad, k = Mathf.Exp(-dt * 13);
                 var bob = l.At + new Vector2(-Mathf.Sin(rad), -Mathf.Cos(rad)) * (.27f * l.Art.y * size);
-                if (l.A) l.TailA = Trails(bob, l.TailA, new Vector2(-15, 26), k);
-                if (l.B) l.TailB = Trails(bob, l.TailB, new Vector2(15, 26), k);
+                if (l.A) l.TailA = Trails(bob, l.TailA, new Vector2(-15, 26), k, l.Ends);
+                if (l.B) l.TailB = Trails(bob, l.TailB, new Vector2(15, 26), k, l.Ends);
             }
         }
 
-        Vector2 Trails(Vector2 bob, Vector2 end, Vector2 hangs, float k)
+        /// <summary>`long_`: how much of it is still there.</summary>
+        Vector2 Trails(Vector2 bob, Vector2 end, Vector2 hangs, float k, float long_)
         {
             end = Vector2.Lerp(bob + hangs, end, k);
             path.Clear();
             var mid = (bob + end) * .5f + new Vector2(0, .12f * (end - bob).magnitude);
-            for (int i = 0; i <= 5; i++) { float u = i / 5f; path.Add((1 - u) * (1 - u) * bob + 2 * u * (1 - u) * mid + u * u * end); }
+            for (int i = 0; i <= 5; i++) { float u = i / 5f * long_; path.Add((1 - u) * (1 - u) * bob + 2 * u * (1 - u) * mid + u * u * end); }
             yarn.Strip(path, null, YarnHalf * .8f, Color.white);
             return end;
         }
@@ -856,7 +903,12 @@ namespace Drakepg
         {
             if (yarn == null || firstYarn) return;
             RoadHero h = null;
-            foreach (var o in heroes) if (o.Of.Kind == Llama) h = o;
+            three.Clear();
+            foreach (var o in heroes)
+            {
+                if (o.Of.Kind == Llama) h = o;
+                if (!o.Of.Down) three.Add(o);
+            }
             yarn.Begin();
             rear.Begin();
             knit.Begin();

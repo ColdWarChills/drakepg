@@ -23,5 +23,9 @@ namespace Drakepg
         /// <summary>The same as light on the ground: there the brown road made the mosquito's violet as pink as the hyena is.</summary>
         public static Color Light(int kind) => kind == Drakepg.Rules.RoadFight.Mosquito ? Violet : Of(kind);
         static readonly Color Violet = new Color(.46f, .12f, 2.1f);
+
+        /// <summary>The same as letters: the llama's blue is so deep that his words were lost before the dark wood (2.1 to 1; now 2.7, and still as far from Ranger's as Frost's from Stone's).</summary>
+        public static Color Word(int kind) => kind == Drakepg.Rules.RoadFight.Llama ? Royal : Of(kind);
+        static readonly Color Royal = Design.Hex(0x5472ff);
     }
 }

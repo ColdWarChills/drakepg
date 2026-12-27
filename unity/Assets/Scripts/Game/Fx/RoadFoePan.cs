@@ -36,7 +36,14 @@ namespace Drakepg
         /// <summary>Over its head, the pile on it not counted; stage px.</summary>
         public Vector2 Bare => new Vector2(Feet.x, Feet.y + sunk - Lift - Tall);
         /// <summary>Over its head and over all that lies on it: there its bar, its sign and its numbers begin.</summary>
-        public Vector2 Crown => heap <= 0 ? Bare : Vector2.Lerp(Bare, new Vector2(headAt.x, Mathf.Min(Bare.y, headAt.y - heap)), Mathf.Clamp01(heap / 26));
+        public Vector2 Crown
+        {
+            get
+            {
+                var hat = Bare - new Vector2(0, hatOver);
+                return heap <= 0 ? hat : Vector2.Lerp(hat, new Vector2(headAt.x, Mathf.Min(hat.y, headAt.y - heap)), Mathf.Clamp01(heap / 26));
+            }
+        }
 
         /// <summary>A number of its own between 0 and 1, always the same one.</summary>
         float Own(int salt) => Mathf.Repeat(Of.Id * .618034f + salt * .3719f, 1);

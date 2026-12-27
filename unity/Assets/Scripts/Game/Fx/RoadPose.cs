@@ -270,8 +270,8 @@ namespace Drakepg
                 float ends = Mathf.Max(.42f, (float)of.Tail);
                 if (of.Size == RoadFight.Round)
                 {
-                    // All the wool he has goes up along the needle: down into it once, and high over his head he lets it run.
-                    Move into = new Move(20, 8, 4, 6, big), high = new Move(-72, -9, -6, -2, big);
+                    // All the wool he has goes up along the needle: down into it once, and far out before him he lets it run. (High over his head the ball sat on his mop like one of his own hats.)
+                    Move into = new Move(26, 10, 4, 7, big), high = new Move(-2, -11, -2, -2, big + .10f);
                     return t < .5f ? Between(into, high, .02f, .12f) : Between(high, rest, .5f, .5f + ends);
                 }
                 // The scarf goes round once over his head and out, as one throws a lasso; the needle comes down from over his shoulder, and the ball runs off it.
@@ -299,8 +299,6 @@ namespace Drakepg
                 hop *= hop;
                 m = Move.Mix(m, new Move(Mathf.Lerp(kind == Stone ? -10 : 0, kind == Stone ? -72 : kind == Fire ? -42 : -20, hop), -4 * hop, 0, 0, 1 + .06f * hop), Smooth(0, .4f, cheer));
             }
-            // (Without his wool he holds it higher: there is something to see.)
-            m.Arm -= ShornArm * shorn;
             drawn = spat = 0;
             // (The hare goes by his leap.)
             if (of.Doing != RoadAct.None && kind != Hare)
@@ -350,7 +348,6 @@ namespace Drakepg
             anew = put || raised || leap > 0 || anew && Up > 0;
 
             Bare = of.Shorn > 0;
-            shorn = Mathf.MoveTowards(shorn, Bare ? 1 : 0, dt * 7);
             var m = Now(dt, of, lit, cheer, walks);
             up = of.Ears > 0 || of.Leap != null;
             Laughing(dt, cheer, walks, ref m, out float shakes, out float nods);
@@ -412,9 +409,9 @@ namespace Drakepg
 
         /// <summary>So many times a second, so many degrees up and down; after so many seconds he stops for a while and looks as if he had thought of something.</summary>
         const float Chews = 1.5f, ChewNod = 1.6f, ChewFor = 4.6f, ChewRests = .8f;
-        /// <summary>He spits: so far his head goes back first, and then out, degrees. So much higher he holds his arm without his wool.</summary>
-        const float SpitBack = -13, SpitOut = 11, ShornArm = 14;
-        float shorn, drawn, spat;
+        /// <summary>He spits: so far his head goes back first, and then out, degrees.</summary>
+        const float SpitBack = -13, SpitOut = 11;
+        float drawn, spat;
         /// <summary>His wool is off (RoadUnit.Shorn): one sees his other body.</summary>
         public bool Bare { get; private set; }
 
