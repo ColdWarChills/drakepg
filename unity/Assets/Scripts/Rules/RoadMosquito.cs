@@ -17,6 +17,8 @@ namespace Drakepg.Rules
         internal List<RoadUnit> at;
         /// <summary>Whom he has stung last.</summary>
         internal RoadUnit last;
+        /// <summary>Which press of the fight it is (RoadLlama.cs).</summary>
+        internal int press;
         /// <summary>Those who had one for nothing: if they are gone by then, that one is not for anybody else.</summary>
         internal readonly HashSet<int> free = new HashSet<int>();
         /// <summary>Who could not hit back when it was pressed: that counts for all of it. Whom it has struck already: only the first sting on each is the press.</summary>
@@ -125,10 +127,10 @@ namespace Drakepg.Rules
 
         // --- Whoever cannot hit back ---
 
-        /// <summary>It cannot hit back now: in ice, dizzy or on a hook, flat, nailed down, in the air, on its back, with a bell over its head; or its blow has just been stopped; or it is
+        /// <summary>It cannot hit back now: in ice, dizzy or on a hook, flat, nailed down, in the air, on its back, on its nose, with a bell over its head; or its blow has just been stopped; or it is
         /// busy with its own: in a heap, made a fool of, turned the wrong way. (A ring that closes all the same is a blow to come. And whoever only scratches himself, that is his own
         /// doing.)</summary>
-        public static bool Helpless(RoadUnit f) => !f.Down && (f.Ice > 0 || f.Air > 0 || f.Flat > 0 || f.Daze > 0 || f.hook != null || f.line != null || f.Nailed > 0 || f.OnBack > 0 || f.Hooded > 0
+        public static bool Helpless(RoadUnit f) => !f.Down && (f.Ice > 0 || f.Air > 0 || f.Flat > 0 || f.Daze > 0 || f.hook != null || f.line != null || f.Nailed > 0 || f.OnBack > 0 || f.Hooded > 0 || f.Trip > 0
             || (!f.Big || f.Struck) && (f.Reels > 0 || Busy(f) || f.Fooled > 0 || f.Wrong > 0));
 
         /// <summary>"Itch": a block of one of the others finds the spot where he has stung it.</summary>
@@ -140,7 +142,7 @@ namespace Drakepg.Rules
         int Holder(RoadUnit f)
         {
             int Seat(int kind) => Heroes.FindIndex(h => h.Kind == kind);
-            int by = f.Ice > 0 || f.line != null ? Seat(Frost) : f.Flat > 0 || f.Hooded > 0 ? Seat(Hare) : f.hook != null || f.Daze > 0 && Seat(Ram) >= 0 ? Seat(Ram) : f.Nailed > 0 ? Seat(Bow)
+            int by = f.Ice > 0 || f.line != null ? Seat(Frost) : f.Flat > 0 || f.Hooded > 0 ? Seat(Hare) : f.hook != null || f.Daze > 0 && Seat(Ram) >= 0 ? Seat(Ram) : f.Nailed > 0 ? Seat(Bow) : f.Trip > 0 ? f.tripBy
                 : Busy(f) || f.Fooled > 0 ? Seat(Hyena) : f.Wrong > 0 ? f.wrongBy : f.Reels > 0 ? f.reelBy : f.lastBy;
             return by >= 0 && Heroes[by] != mosquito ? by : -1;
         }
@@ -228,7 +230,7 @@ namespace Drakepg.Rules
 
         /// <summary>One sting lands. `held`: this one cannot hit back; `of`: which block of his it belongs to, 0: none.</summary>
         /// <returns>What he has drunk from it that he had need of himself.</returns>
-        double Sting(RoadUnit h, RoadUnit f, int size, double power, double gives, bool held, RoadLook look, int of)
+        double Sting(RoadUnit h, RoadUnit f, int size, double power, double gives, bool held, RoadLook look, int of, int pulls = 0)
         {
             // (What is in ice feels twice as much of everything: that is the double for him as well, or it would be four times as much.)
             double feels = Part(f, h.Seat) * (f.Ice > 0 ? 2 : 1);
@@ -237,7 +239,7 @@ namespace Drakepg.Rules
             if (block && f.Of.Small) { power = Math.Max(power, f.Hp / feels); Emptied++; }
             else if (block && Swigged(f)) power = Math.Max(power, f.MaxHp / Swigs / feels);
             Events.Add(new RoadEvent(RoadCue.Stung, f.Id, f.Gx, size, held ? 1 : 0, h.Seat, look, z: f.Gz, block: of));
-            Hurt(f, power, h.Seat, size);
+            Hurt(f, power, h.Seat, size, pulls: pulls);
             return Swallows(h, gives);
         }
 
@@ -402,7 +404,7 @@ namespace Drakepg.Rules
             var f = new RoadFlurry
             {
                 Id = ids++, By = h.Seat, Size = size, Straw = straw, Swarm = swarm, Time = swarm ? SwarmTime : (straw ? DrinkTime : StingTime)[n],
-                power = h.Might * (swarm ? SwarmHits : straw ? DrinkHits : StingHits), gives = h.Might * (straw ? DrinkGives : StingGives)
+                power = h.Might * (swarm ? SwarmHits : straw ? DrinkHits : StingHits), gives = h.Might * (straw ? DrinkGives : StingGives), press = h.press
             };
             var whose = new int[Heroes.Count];
             foreach (var o in Foes) if (Helpless(o)) f.held.Add(o.Id);
@@ -491,7 +493,7 @@ namespace Drakepg.Rules
             bool first = f.had.Add(to.Id);
             f.last = to;
             pricks = !first;
-            f.got += Sting(h, to, f.Size, f.power, f.gives, f.held.Contains(to.Id) || Helpless(to), f.Straw ? RoadLook.Straw : f.Swarm ? RoadLook.Swarm : RoadLook.Sting, f.Id);
+            f.got += Sting(h, to, f.Size, f.power, f.gives, f.held.Contains(to.Id) || Helpless(to), f.Straw ? RoadLook.Straw : f.Swarm ? RoadLook.Swarm : RoadLook.Sting, f.Id, f.press);
             pricks = false;
             if (first && h.Pick == 1 && f.Size == 1) Itchy(to, h);
         }

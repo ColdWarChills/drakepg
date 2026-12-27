@@ -26,7 +26,7 @@ namespace Drakepg.Rules
     /// </summary>
     public static partial class RoadClimbs
     {
-        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = 10, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito, Llama = RoadFight.Llama;
 
         /// <summary>Who shrugs off whom in the second climb, fight by fight; in each one after it the pairs have moved on by three.</summary>
         static readonly int[][] Pairs =
@@ -38,7 +38,7 @@ namespace Drakepg.Rules
         static readonly int[][] Later =
         {
             new[] { Hyena, Ram }, new[] { Stone, Bow }, new[] { Fire, Frost }, new[] { Mosquito, Bow }, new[] { Stone, Thorn },
-            new[] { Hare, Frost }, new[] { Hyena, Fire }, new[] { Bow, Thorn }, new[] { Ram, Hare }, new[] { Mosquito, Fire }
+            new[] { Hare, Frost }, new[] { Hyena, Fire }, new[] { Bow, Thorn }, new[] { Ram, Hare }, new[] { Mosquito, Llama }
         };
         /// <summary>One of these comes along with every second pack of small ones.</summary>
         static readonly int[] Guests =

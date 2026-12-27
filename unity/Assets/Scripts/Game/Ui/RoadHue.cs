@@ -10,12 +10,12 @@ namespace Drakepg
     /// </summary>
     internal static class RoadHue
     {
-        // By the mask's number: Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare, Mosquito.
+        // By the mask's number: Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare, Mosquito, Llama.
         static readonly Color[] Hues =
         {
             Design.Hex(0x55abff), Design.Hex(0xffb52e), Design.Hex(0xd9bfff), Design.Hex(0xa4f060), Design.Hex(0xfff08c), Design.Hex(0x7fecf5),
             Design.Hex(0xfff3dc), Design.Hex(0x9ff0d6), Design.Hex(0xff6a48), Design.Hex(0xcfe3fa), Design.Hex(0xff74d0), Design.Hex(0x14c8a2),
-            Design.Hex(0xc300ff)
+            Design.Hex(0xc300ff), Design.Hex(0x3a5cff)
         };
 
         public static Color Of(int kind) => kind >= 0 && kind < Hues.Length ? Hues[kind] : Color.white;

@@ -152,7 +152,7 @@ namespace Drakepg.Tests
             f.Heroes[1].Might = 40;
             for (int i = 0; i < 300 && b.X - f.Front.X > 300; i++) { Quiet(f); f.Step(Tick); }
             typeof(RoadFight).GetMethod("Hurt", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .Invoke(f, new object[] { b, 50.0, 1, 1, 0, 0.0, false, false });
+                .Invoke(f, new object[] { b, 50.0, 1, 1, 0, 0.0, false, false, 0 });
             Assert.IsTrue(b.Down);
             f.Step(Tick);
             Assert.AreEqual(0, f.Bowled);

@@ -130,11 +130,15 @@ namespace Drakepg.Rules
         /// sting gives health. Whoever cannot hit back is what he lives on, and it is the others who see to that: so nearly everybody leads before him.</summary>
         public static readonly RoadKit Mosquito = new RoadKit { Kind = 12, Place = 2, Leads = 2, Hp = 230, Might = 4, Every = .45, Reach = 330, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70, After = 4 };
 
+        /// <summary>The one who ties them together (2026-12-27, the designer's "it's often about the combination", RoadLlama.cs): he strikes nearly nobody. What another one's block does to
+        /// one of them, all of them feel who hang on his thread. He never leads: without the others' blocks he is nothing.</summary>
+        public static readonly RoadKit Llama = new RoadKit { Kind = 13, Place = 9, Leads = -2, Hp = 240, Might = 6, Every = .9, Reach = 330, Shoots = true, Calls = 5, Arms = 2, ArmPrice = 70, After = 4 };
+
         /// <summary>So many numbers there are for masks on the road (the older climb has the first ten of them, MaskClimb.Kinds): all that is kept by a mask's number is as long.</summary>
-        public const int Kinds = MaskClimb.Kinds + 3;
+        public const int Kinds = MaskClimb.Kinds + 4;
 
         /// <summary>The first team; the ones he can take in; all of them.</summary>
-        public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn, Hyena, Hare, Mosquito }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn, Hyena, Hare, Mosquito };
+        public static readonly RoadKit[] First = { Stone, Fire, Ranger }, Guests = { Ram, Frost, Thorn, Hyena, Hare, Mosquito, Llama }, All = { Stone, Fire, Ranger, Ram, Frost, Thorn, Hyena, Hare, Mosquito, Llama };
 
         /// <summary>The hero with this mask, or null: it walks no road yet.</summary>
         public static RoadKit Of(int kind)

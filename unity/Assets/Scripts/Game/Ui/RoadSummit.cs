@@ -13,7 +13,7 @@ namespace Drakepg
     /// </summary>
     internal sealed class RoadSummit : VisualElement
     {
-        internal const float X = 40, Y = 62, W = 1200, H = 628, In = 34, Wide = 114;
+        internal const float X = 40, Y = 62, W = 1200, H = 628, In = 34, Wide = 102;
         const float Still = .45f;
         /// <summary>So wide is the picture of who comes.</summary>
         const float Seen = 222;

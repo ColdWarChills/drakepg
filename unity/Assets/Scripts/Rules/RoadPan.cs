@@ -16,7 +16,7 @@ namespace Drakepg.Rules
         // Whose head that is; seconds it still lies there; whose block tossed it, how big that was, and as which of them.
         internal RoadUnit onto;
         internal double lies;
-        internal int tossBy, tossSize, tossNth;
+        internal int tossBy, tossSize, tossNth, tossPress;
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ namespace Drakepg.Rules
                 // What it costs him is seen at once, but he only falls where he comes to lie. (Ice counts twice, as ever.)
                 double feels = Part(o, h.Seat) * Tender(o, h.Seat, size), hits = h.Might * TossHits;
                 o.doomed = hits * feels >= o.Hp - 1e-6;
-                Hurt(o, o.doomed ? Math.Max(o.Hp - .5, o.Hp * .5) / feels : hits, h.Seat, size, shown: hits * feels);
+                Hurt(o, o.doomed ? Math.Max(o.Hp - .5, o.Hp * .5) / feels : hits, h.Seat, size, shown: hits * feels, pulls: h.press);
                 Foes.Remove(o);
                 o.Doing = RoadAct.None;
                 o.Walking = false;
@@ -100,6 +100,7 @@ namespace Drakepg.Rules
                 o.Tossed = o.TossedOf = TossIn + TossNext * i;
                 o.tossBy = h.Seat;
                 o.tossSize = size;
+                o.tossPress = h.press;
                 o.tossNth = i;
                 o.onto = onto;
                 o.On = onto?.Id ?? -1;
@@ -161,7 +162,7 @@ namespace Drakepg.Rules
                 Events.Add(new RoadEvent(RoadCue.Splat, o.Id, o.Gx, -1, -1, o.tossBy, z: o.Gz));
                 var under = Beneath((o.Gx, o.Gz));
                 Leaves(o, o.X);
-                if (under != null) Hurt(under, power, o.tossBy, o.tossSize);
+                if (under != null) Hurt(under, power, o.tossBy, o.tossSize, pulls: o.tossPress);
                 return;
             }
             int pile = 0;
@@ -171,7 +172,7 @@ namespace Drakepg.Rules
             o.Pile = pile < PileMost ? pile : -1;
             o.lies = PileTime;
             Events.Add(new RoadEvent(RoadCue.Splat, o.Id, o.Gx, o.Pile, head.Id, o.tossBy, z: o.Gz));
-            Hurt(head, power, o.tossBy, o.tossSize);
+            Hurt(head, power, o.tossBy, o.tossSize, pulls: o.tossPress);
             // No room on that head any more: it slides off at once.
             if (o.Pile < 0) Leaves(o, AfterIt(o, head));
         }

@@ -973,9 +973,9 @@ namespace Drakepg.Tests
                 "\"Eyed\":[1,1,0,0,0,1,2,0,0,0],\"Forks\":[0,0,0,0,0,0,0,0,0,0]}", new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace });
             g.Mend();
             CollectionAssert.AreEqual(new[] { 6, 1, 5 }, g.Team);
-            CollectionAssert.AreEqual(new[] { 3, 8, 0, Hyena, 11, 12 }, g.Rest);
+            CollectionAssert.AreEqual(new[] { 3, 8, 0, Hyena, 11, 12, 13 }, g.Rest);
             foreach (var list in new[] { g.Steps, g.Stops, g.Has, g.Arms, g.Holds, g.Picks, g.Forks, g.News, g.Eyed, g.Caught }) Assert.AreEqual((RoadKits.Kinds, 0), (list.Length, list[Hyena]));
-            CollectionAssert.AreEqual(new[] { 4, 5, 0, 3, 0, 3, 4, 0, 3, 0, 0, 0, 0 }, g.Steps);
+            CollectionAssert.AreEqual(new[] { 4, 5, 0, 3, 0, 3, 4, 0, 3, 0, 0, 0, 0, 0 }, g.Steps);
             Assert.AreEqual((41, 1130, 3, 70), (g.Paper, g.Home, g.Joined, g.Until));
             Assert.IsFalse(g.Owns(Hyena) || g.Open || g.Sells(Hyena));
             CollectionAssert.AreEqual(new[] { Hyena, 11 }, g.Offered);
@@ -989,7 +989,7 @@ namespace Drakepg.Tests
             g.Paper = 70;
             Assert.IsTrue(g.Buy(Hyena) && g.Holds[Hyena] == 1 && g.Paper == 0);
             Assert.IsTrue(g.Swap(Hyena, 6));
-            CollectionAssert.AreEqual(new[] { 3, 8, 0, 6, 11, 12 }, g.Rest);
+            CollectionAssert.AreEqual(new[] { 3, 8, 0, 6, 11, 12, 13 }, g.Rest);
             var read = JsonConvert.DeserializeObject<RoadGains>(JsonConvert.SerializeObject(g), new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace });
             read.Mend();
             CollectionAssert.AreEqual(g.Rest, read.Rest);

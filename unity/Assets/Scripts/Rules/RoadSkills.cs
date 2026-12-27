@@ -76,11 +76,11 @@ namespace Drakepg.Rules
         public static double Ices(int size) => IceTime[Math.Min(size, Round) - 1];
 
         /// <summary>How many a block of one to three joined sends: arrows, flames or flowers; into or through how many it goes: lightning, the bolt; how many the pan tosses; how many
-        /// beat one up for the hyena, or come to his box; how many run off under the hare's bell; stings of the mosquito's.</summary>
+        /// beat one up for the hyena, or come to his box; how many run off under the hare's bell; stings of the mosquito's; how many the llama ties together.</summary>
         public static int Count(int kind, int size, int arm)
         {
             int n = Math.Min(size, 3) - 1;
-            return kind == Stone ? arm == 1 ? StormInto[n] : arm == 2 ? TossMany[n] : 1 : kind == Hare ? arm == 1 ? BellMany[n] : 1 : kind == Mosquito ? Pricks(size, arm) : kind == Fire ? arm == 1 ? Flames[n] : 1 : kind == Bow ? arm == 1 ? BoltThrough[n] : Arrows[n] : kind == Thorn && arm == 1 ? n + 1 : kind == Hyena ? arm == 1 ? BoxMany[n] : FaceMany[n] : 1;
+            return kind == Stone ? arm == 1 ? StormInto[n] : arm == 2 ? TossMany[n] : 1 : kind == Hare ? arm == 1 ? BellMany[n] : 1 : kind == Mosquito ? Pricks(size, arm) : kind == Llama ? arm == 1 ? 1 : Ties(size) : kind == Fire ? arm == 1 ? Flames[n] : 1 : kind == Bow ? arm == 1 ? BoltThrough[n] : Arrows[n] : kind == Thorn && arm == 1 ? n + 1 : kind == Hyena ? arm == 1 ? BoxMany[n] : FaceMany[n] : 1;
         }
 
         // --- Ram ---
@@ -134,7 +134,7 @@ namespace Drakepg.Rules
         void Horns(RoadUnit h, RoadUnit f)
         {
             bool closes = Closes(f, h.Size);
-            Hurt(f, h.Might * RamHits[h.Size - 1], h.Seat, h.Size);
+            Hurt(f, h.Might * RamHits[h.Size - 1], h.Seat, h.Size, pulls: h.press);
             if (closes) Break(f, h.Seat, h.Size);
             else if (!f.Down && !f.Of.Boss) Throw(f, .5, 80 + 40 * Math.Min(3, h.Size));
             else if (f.Down && f.Of.Small) Fling(h, f);
@@ -159,7 +159,7 @@ namespace Drakepg.Rules
         void Roots(RoadUnit h, int size)
         {
             Bed(h, size);
-            foreach (var f in Within(Gets(Thorn, size))) Hurt(f, h.Might * RootHits[size - 1], h.Seat, size);
+            foreach (var f in Within(Gets(Thorn, size))) Hurt(f, h.Might * RootHits[size - 1], h.Seat, size, pulls: h.press);
             if (size == Round)
             {
                 var fallen = Yard ? null : Heroes.Find(o => o.Down);
@@ -201,7 +201,7 @@ namespace Drakepg.Rules
             foreach (var f in Within(Gets(Frost, size)))
             {
                 bool closes = Closes(f, size);
-                Hurt(f, h.Might * IceHits[size - 1], h.Seat, size);
+                Hurt(f, h.Might * IceHits[size - 1], h.Seat, size, pulls: h.press);
                 if (closes) Break(f, h.Seat, size);
                 // Whoever still draws back is a giant, and it was not enough for him. One whose blow has fallen already stands still like the others.
                 if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0 || LastBlow(f)) continue;
@@ -218,7 +218,7 @@ namespace Drakepg.Rules
         /// <summary>Lightning jumps out of the wall into the nearest ones.</summary>
         void Storm(RoadUnit h, int size)
         {
-            foreach (var f in Struck(size)) Hurt(f, h.Might * StormHits, h.Seat, size);
+            foreach (var f in Struck(size)) Hurt(f, h.Might * StormHits, h.Seat, size, pulls: h.press);
         }
 
         List<RoadUnit> Struck(int size)
@@ -319,7 +319,7 @@ namespace Drakepg.Rules
                 s.hit.Add(next.Id);
                 s.left--;
                 bool closes = Closes(next, s.Size);
-                Hurt(next, s.Power, s.By, s.Size);
+                Hurt(next, s.Power, s.By, s.Size, pulls: s.press);
                 if (closes) Break(next, s.By, s.Size);
                 Nail(next, s.By, s.Size);
                 Sticks(next, s.By, s.Size);

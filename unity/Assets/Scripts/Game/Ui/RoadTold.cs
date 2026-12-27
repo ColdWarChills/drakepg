@@ -11,17 +11,17 @@ namespace Drakepg
     /// </summary>
     internal static class RoadTold
     {
-        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = RoadFight.Hyena, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito;
+        const int Bow = 0, Fire = 1, Thorn = 3, Frost = 5, Stone = 6, Ram = 8, Hyena = RoadFight.Hyena, Hare = RoadFight.Hare, Mosquito = RoadFight.Mosquito, Llama = RoadFight.Llama;
 
         /// <summary>What he holds, his first weapon or another one.</summary>
         public static string Weapon(int kind, int arm) => kind == Stone ? arm == 2 ? "Frying pan" : arm == 1 ? "Thunder hammer" : "Hammer" : kind == Fire ? arm == 1 ? "Lantern" : "Torch" :
             kind == Ram ? arm == 1 ? "Chain hook" : "Axe" : kind == Frost ? arm == 1 ? "Fishing rod" : "Sword" : kind == Thorn ? arm == 1 ? "Seed bag" : "Staff" :
-            kind == Hyena ? arm == 1 ? "Jack-in-the-box" : "Paste brush" : kind == Hare ? arm == 1 ? "Bell" : "Stamp" : kind == Mosquito ? arm == 1 ? "Drinking straw" : "Rapier" : arm == 1 ? "Crossbow" : "Bow";
+            kind == Hyena ? arm == 1 ? "Jack-in-the-box" : "Paste brush" : kind == Hare ? arm == 1 ? "Bell" : "Stamp" : kind == Mosquito ? arm == 1 ? "Drinking straw" : "Rapier" : kind == Llama ? arm == 1 ? "Endless scarf" : "Knitting needle" : arm == 1 ? "Crossbow" : "Bow";
 
         /// <summary>And its picture (scripts/climb_weapons.py).</summary>
         public static string WeaponArt(int kind, int arm) => "weapon_" + (kind == Stone ? arm == 2 ? "pan" : arm == 1 ? "thunder" : "hammer" : kind == Fire ? arm == 1 ? "lantern" : "torch" :
             kind == Ram ? arm == 1 ? "hook" : "axe" : kind == Frost ? arm == 1 ? "rod" : "sword" : kind == Thorn ? arm == 1 ? "seeds" : "staff" :
-            kind == Hyena ? arm == 1 ? "box" : "brush" : kind == Hare ? arm == 1 ? "bell" : "stamp" : kind == Mosquito ? arm == 1 ? "straw" : "rapier" : arm == 1 ? "crossbow" : "bow");
+            kind == Hyena ? arm == 1 ? "box" : "brush" : kind == Hare ? arm == 1 ? "bell" : "stamp" : kind == Mosquito ? arm == 1 ? "straw" : "rapier" : kind == Llama ? arm == 1 ? "scarf" : "needle" : arm == 1 ? "crossbow" : "bow");
 
         static string N(double x) => ((int)Math.Round(x)).ToString();
         static string S(double x) => x.ToString("0.#", CultureInfo.InvariantCulture);
@@ -42,6 +42,7 @@ namespace Drakepg
                 case Hyena: return one ? "Silly face" : "Surprise";
                 case Hare: return one ? "Big stamp" : "Runaway bell";
                 case Mosquito: return one ? "Stings" : "Long drink";
+                case Llama: return one ? "Wool thread" : "Team scarf";
                 default: return one ? "Arrows" : "Bolt";
             }
         }
@@ -60,6 +61,7 @@ namespace Drakepg
                 case Hyena: return one ? "This many beat up one, stops a blow" : "Draws and throws this many, stops a blow";
                 case Hare: return one ? "Flattens whoever is under it, stops a blow" : "This many carry it off, stops a blow";
                 case Mosquito: return one ? "Stings this many, plus all who cannot move" : "This many gulps from the biggest one";
+                case Llama: return one ? "Ties this many: the next block hits all" : "Ties two heroes: one goes, both go";
                 default: return one ? "Hits the biggest one, stops a heavy blow" : "One bolt goes through this many";
             }
         }
@@ -81,6 +83,7 @@ namespace Drakepg
                 case Hyena: return "laugh";
                 case Hare: return one ? "stamp" : "bell";
                 case Mosquito: return one ? "sting" : "straw";
+                case Llama: return one ? "hat" : "scarf";
                 default: return "arrow";
             }
         }
@@ -102,13 +105,15 @@ namespace Drakepg
                 case Bow: return arm == 1 ? size == 3 ? "all" : many.ToString() : (pick == 2 ? RoadFight.Rains(size) : many).ToString();
                 case Hare when arm == 1: return many.ToString();
                 case Mosquito: return many.ToString();
+                // With the scarf it is how big the skill of the other one is who goes along.
+                case Llama: return arm == 0 ? many.ToString() : new[] { "small", "medium", "big" }[RoadFight.Scarfs(size, pick) - 1];
                 default: return N(RoadFight.Does(kind, size, might, arm));
             }
         }
 
         // --- His round block ---
 
-        public static string Special(int kind) => kind == Stone ? "Great wall" : kind == Fire ? "Sun" : kind == Ram ? "Herd" : kind == Thorn ? "Great heal" : kind == Frost ? "Deep freeze" : kind == Hyena ? "Big brawl" : kind == Hare ? "Four stamps" : kind == Mosquito ? "Swarm" : "Great arrow";
+        public static string Special(int kind) => kind == Stone ? "Great wall" : kind == Fire ? "Sun" : kind == Ram ? "Herd" : kind == Thorn ? "Great heal" : kind == Frost ? "Deep freeze" : kind == Hyena ? "Big brawl" : kind == Hare ? "Four stamps" : kind == Mosquito ? "Swarm" : kind == Llama ? "Great thread" : "Great arrow";
 
         public static string SpecialDoes(int kind, double might)
         {
@@ -123,6 +128,7 @@ namespace Drakepg
                 case Frost: return $"Freezes all of them for {S(RoadFight.Ices(Size))} s";
                 case Hyena: return $"They all beat each other up for {hits}";
                 case Hare: return $"Stamps all of them flat for {hits}";
+                case Llama: return $"For {S(RoadFight.GreatTime)} s every block hits all of them";
                 case Mosquito: return $"A swarm stings them all for {N(RoadFight.SwarmTurns * RoadFight.Does(kind, Size, might))}";
                 default: return $"One huge arrow for {hits}";
             }
@@ -145,6 +151,7 @@ namespace Drakepg
                 case Hyena: return one ? "Two faces" : "Passed on";
                 case Hare: return one ? "Wide awake" : "Paper planes";
                 case Mosquito: return one ? "Itch" : "Still thirsty";
+                case Llama: return one ? "Tight knot" : "Double thread";
                 default: return one ? "Quills" : "Rain";
             }
         }
@@ -163,6 +170,7 @@ namespace Drakepg
                 case Hyena: return one ? "twofaces" : "passon";
                 case Hare: return one ? "earsup" : "plane";
                 case Mosquito: return one ? "itch" : "thirst";
+                case Llama: return one ? "knot" : "thread2";
                 default: return one ? "quills" : "rain";
             }
         }
@@ -182,6 +190,7 @@ namespace Drakepg
                 case Hyena: return one ? arm == 1 ? "A single block\nthrows two boxes" : "A single block\npastes two faces" : arm == 1 ? "Joined blocks:\nthe box hops on" : "Joined blocks:\nthe face jumps on";
                 case Hare: return one ? "Awake, one block\nlands like three" : "Joined blocks:\nthe fallen fly on";
                 case Mosquito: return one ? "A single block:\nothers hit double" : arm == 1 ? "Joined blocks:\n+1 gulp a kill" : "Joined blocks:\n+1 sting a kill";
+                case Llama: return one ? arm == 1 ? "A single block\ncounts like two" : "A single block:\nthey all trip" : "Joined blocks: it\nholds two blocks";
                 default: return one ? "Five arrows in\none: it explodes" : arm == 1 ? "Two bolts\ninstead of one" : "Twice the arrows,\nall over them";
             }
         }
@@ -199,6 +208,7 @@ namespace Drakepg
                 case Hyena: return one ? "Turncoat" : "Big ones too";
                 case Hare: return one ? "Well done" : "Little ones";
                 case Mosquito: return one ? "Slap" : "Drinks for all";
+                case Llama: return one ? "Tied hands" : "Over the eyes";
                 default: return one ? "Topple" : "Nailed";
             }
         }
@@ -215,6 +225,7 @@ namespace Drakepg
                 case Hyena: return one ? "turncoat" : "bigtoo";
                 case Hare: return one ? "onhead" : "little";
                 case Mosquito: return one ? "slap" : "drinks";
+                case Llama: return one ? "hands" : "blind";
                 default: return one ? "topple" : "nailed";
             }
         }
@@ -231,6 +242,7 @@ namespace Drakepg
                 case Hyena: return one ? "A stopped one hits\nits own 3 times" : "Joined blocks: big\nones join in too";
                 case Hare: return one ? "Stop a blow at gold:\nhe lands on its head" : "Any three joined: two\nlittle ones leap along";
                 case Mosquito: return one ? "One block at gold: it\nslaps itself, no giants" : "After joined blocks\nall hits give health";
+                case Llama: return one ? "A single block stops\na blow, not giants" : "After joined blocks\nthey bite the air";
                 default: return one ? "A stopped one falls on\nothers, not giants" : "Joined blocks nail\nthem, not giants";
             }
         }

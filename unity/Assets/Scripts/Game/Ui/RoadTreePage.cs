@@ -51,7 +51,7 @@ namespace Drakepg
             {
                 // Everybody is here: only who they are.
                 foreach (var guest in RoadKits.Guests) Came(At(place++, Top - 6), guest.Kind);
-                RoadKit.Mid(board, In, high - 44, Wide, "All nine heroes are here", 18, RoadKit.Green, true);
+                RoadKit.Mid(board, In, high - 44, Wide, "All ten heroes are here", 18, RoadKit.Green, true);
                 Step(0);
                 return;
             }

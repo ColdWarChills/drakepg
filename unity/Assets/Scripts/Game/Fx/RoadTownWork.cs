@@ -21,9 +21,10 @@ namespace Drakepg
         const float Head = RoadTownStage.High * Big;
         /// <summary>The places, by his number among those at home (RoadGains.Rest): who goes home gets the number of the one who goes along for him, so everybody
         /// else stays where he is. So far apart that their plates do not meet, and in turn a little nearer and a little farther, so that one's pan before the other's tail looks like
-        /// two who stand together; five from the tree to the end of the stall. Over the last one hangs the sign "Next hero": it is taken only when six are at home, for then all of
-        /// them are here and the sign is gone (PlaceOf).</summary>
-        internal static readonly Vector2[] Places = { new Vector2(858, 530), new Vector2(972, 541), new Vector2(744, 540), new Vector2(1086, 529), new Vector2(1200, 539), new Vector2(600, 537) };
+        /// two who stand together; five from the tree to the end of the stall, two on its other side. Over the last one hangs the sign "Next hero": it is taken only when seven are at
+        /// home, for then all of them are here and the sign is gone (PlaceOf).</summary>
+        internal static readonly Vector2[] Places =
+            { new Vector2(869, 530), new Vector2(980, 541), new Vector2(758, 540), new Vector2(1091, 529), new Vector2(1201, 539), new Vector2(654, 529), new Vector2(550, 540) };
 
         /// <summary>Their names lie on one line, whoever stands a little farther back.</summary>
         const float Plates = 552;

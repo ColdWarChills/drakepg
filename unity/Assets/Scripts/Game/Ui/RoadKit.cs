@@ -37,20 +37,20 @@ namespace Drakepg
         /// support"), as such games name them: who strikes from near, who from afar, who by magic, who is there for the others. Three who had only seen their pictures and one line
         /// each sorted them all alike. It is a word to choose by, and no rule asks for it.</summary>
         public static readonly string[] Sorts = { "Melee", "Ranged", "Magic", "Support" };
-        public static int Sort(int kind) => kind == 0 ? 1 : kind == 1 || kind == 5 ? 2 : kind == 3 || kind == 10 ? 3 : 0;
+        public static int Sort(int kind) => kind == 0 ? 1 : kind == 1 || kind == 5 ? 2 : kind == 3 || kind == 10 || kind == 13 ? 3 : 0;
         public static string Role(int kind) => Sorts[Sort(kind)];
         /// <summary>And its line sign (scripts/climb_kit.py).</summary>
         public static string RoleMark(int kind) => Marks[Sort(kind)];
         public static readonly string[] Marks = { "melee", "ranged", "magic", "support" };
         /// <summary>The ground behind him: the pool of light he stands in, or the field round it.</summary>
         public static Color Ground(int kind, bool light) => Design.Hex(kind == 0 ? light ? 0x3f6fb0 : 0x233f70 : kind == 1 ? light ? 0x9c3a2a : 0x5a2026 : kind == 3 ? light ? 0x4f7a42 : 0x28493a :
-            kind == 5 ? light ? 0x4f8fb8 : 0x28557a : kind == 6 ? light ? 0x6f6b80 : 0x45414f : kind == 10 ? light ? 0x8a4474 : 0x4e2648 : kind == 11 ? light ? 0x2b7f7c : 0x17474d : kind == 12 ? light ? 0x8672b4 : 0x443668 : light ? 0x9c7142 : 0x5d3d28);
+            kind == 5 ? light ? 0x4f8fb8 : 0x28557a : kind == 6 ? light ? 0x6f6b80 : 0x45414f : kind == 10 ? light ? 0x8a4474 : 0x4e2648 : kind == 11 ? light ? 0x2b7f7c : 0x17474d : kind == 12 ? light ? 0x8672b4 : 0x443668 : kind == 13 ? light ? 0x5a66b4 : 0x2c3272 : light ? 0x9c7142 : 0x5d3d28);
         /// <summary>What he stands on.</summary>
-        public static Color Floor(int kind) => Design.Hex(kind == 0 ? 0x16284a : kind == 1 ? 0x35151d : kind == 3 ? 0x183028 : kind == 5 ? 0x1a3550 : kind == 6 ? 0x2c2936 : kind == 10 ? 0x2f1730 : kind == 11 ? 0x0f2c33 : kind == 12 ? 0x261e40 : 0x38241d);
+        public static Color Floor(int kind) => Design.Hex(kind == 0 ? 0x16284a : kind == 1 ? 0x35151d : kind == 3 ? 0x183028 : kind == 5 ? 0x1a3550 : kind == 6 ? 0x2c2936 : kind == 10 ? 0x2f1730 : kind == 11 ? 0x0f2c33 : kind == 12 ? 0x261e40 : kind == 13 ? 0x1a1d46 : 0x38241d);
         /// <summary>The same three for who is not his yet.</summary>
         public static readonly Color ShutLight = Design.Hex(0x332d40), ShutDark = Design.Hex(0x262130), ShutFloor = Design.Hex(0x1b1722);
         /// <summary>The name his pictures go by: ui_face_, ui_shape_, ui_talent_.</summary>
-        public static string Key(int kind) => kind == 0 ? "ranger" : kind == 1 ? "fire" : kind == 3 ? "thorn" : kind == 5 ? "frost" : kind == 6 ? "stone" : kind == 10 ? "hyena" : kind == 11 ? "hare" : kind == 12 ? "mosquito" : "ram";
+        public static string Key(int kind) => kind == 0 ? "ranger" : kind == 1 ? "fire" : kind == 3 ? "thorn" : kind == 5 ? "frost" : kind == 6 ? "stone" : kind == 10 ? "hyena" : kind == 11 ? "hare" : kind == 12 ? "mosquito" : kind == 13 ? "llama" : "ram";
 
         // --- Shapes ---
 

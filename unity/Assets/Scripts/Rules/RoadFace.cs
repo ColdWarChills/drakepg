@@ -19,6 +19,8 @@ namespace Drakepg.Rules
         internal readonly List<RoadUnit> ins = new List<RoadUnit>();
         internal List<RoadUnit> near;
         internal double power;
+        /// <summary>Which press of the fight it comes from (RoadLlama.cs).</summary>
+        internal int press;
         /// <summary>When it is over the face (or the box) jumps on, one size smaller.</summary>
         internal bool passes;
         /// <summary>So many were called away, fell or were knocked out of it by something else: their turn is left out.</summary>
@@ -427,7 +429,7 @@ namespace Drakepg.Rules
 
         RoadBrawl Begins(RoadShot s, double x, double z, double time)
         {
-            var b = new RoadBrawl { Id = ids++, By = s.By, Size = s.Size, Box = s.Look == RoadLook.Box, X = x, Z = z, Time = time, power = s.Power, passes = s.passes, near = s.near };
+            var b = new RoadBrawl { Id = ids++, By = s.By, Size = s.Size, Box = s.Look == RoadLook.Box, X = x, Z = z, Time = time, power = s.Power, passes = s.passes, near = s.near, press = s.press };
             Brawls.Add(b);
             return b;
         }
@@ -454,7 +456,7 @@ namespace Drakepg.Rules
             if (own && !trick) b.Time = Math.Max(b.Time, Turned_(s.By) + .02);
             w.Faced = w.FacedOf = b.Time;
             Events.Add(new RoadEvent(RoadCue.Faced, w.Id, w.Gx, size, b.Time, s.By, z: w.Gz));
-            Wounds(w, s.Power, s.By, size, 0);
+            Wounds(w, s.Power, s.By, size, 0, s.press);
             Pile(b, with);
             if (own) Breaks_(w, b, trick);
             else if (s.fools != null && Closes(s.fools, size)) Breaks_(s.fools, b, Tricks(s.fools) && Ripe(s.fools, size));
@@ -493,14 +495,14 @@ namespace Drakepg.Rules
         }
 
         /// <summary>It hurts this one, but whoever it would fell stays on its feet: it falls when the brawl is over.</summary>
-        void Wounds(RoadUnit w, double hits, int by, int size, int link)
+        void Wounds(RoadUnit w, double hits, int by, int size, int link, int pulls = 0)
         {
             if (w.Down || w.doomed) return;
             // (A block of his knocks one of the raccoons out of their coat as any other: RoadCoat.cs. And whose face has come off already falls at once.)
-            if (w.Of.Coat > 0 || w.worn == null) { Hurt(w, hits, by, size, link); return; }
+            if (w.Of.Coat > 0 || w.worn == null) { Hurt(w, hits, by, size, link, pulls: pulls); return; }
             double feels = Part(w, by) * Tender(w, by, size);
             bool ends = hits * feels >= w.Hp - 1e-6;
-            Hurt(w, ends ? Math.Max(w.Hp - .5, w.Hp * .5) / feels : hits, by, size, link, shown: hits * feels);
+            Hurt(w, ends ? Math.Max(w.Hp - .5, w.Hp * .5) / feels : hits, by, size, link, shown: hits * feels, pulls: pulls);
             if (ends && !w.Down) w.doomed = true;
         }
 
@@ -595,7 +597,7 @@ namespace Drakepg.Rules
             // What he did to a big one before that.
             if (b.on != null && Heavy(b.on)) Wounds(b.on, Heroes[b.By].Might * BeatHits, b.By, b.Size, 1);
             // (The box is the block itself, only later: so it bursts and topples what a block bursts and topples.)
-            Hurt(o, b.power, b.By, b.Size, link: b.Box ? 0 : 1);
+            Hurt(o, b.power, b.By, b.Size, link: b.Box ? 0 : 1, pulls: b.Box ? b.press : 0);
             if (o.Down || o.Rolls > 0 || o.Topples > 0) return;
             if (b.Box) Throw(o, .9, 90); else Throw(o, .5, 130);
         }
@@ -608,7 +610,7 @@ namespace Drakepg.Rules
             foreach (var f in near)
             {
                 if (f.Down) continue;
-                Hurt(f, b.power, b.By, b.Size);
+                Hurt(f, b.power, b.By, b.Size, pulls: b.press);
                 if (!f.Down && !f.Of.Boss) Throw(f, .6, 90);
             }
         }

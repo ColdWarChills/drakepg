@@ -36,6 +36,8 @@ namespace Drakepg.Rules
         internal List<RoadUnit> sure;
         /// <summary>His ring was gold as the hook bit, or it was three joined: what was in his blow turns against his own where he comes down.</summary>
         internal bool ripe;
+        /// <summary>Which press of the fight it is (RoadLlama.cs).</summary>
+        internal int press;
         /// <summary>Seconds until the hook is in him, until he comes down; a jerked one is let go after so many.</summary>
         public const double Bites = .05, Time = .38, Jerk = .24;
 
@@ -262,14 +264,14 @@ namespace Drakepg.Rules
             var f = Fish(size);
             if (f == null) return;
             Face(h, f.Gx, f.Gz);
-            var c = new RoadCatch { Id = ids++, By = h.Seat, Size = size, Of = f, Lifts = Lifts(f, size), X0 = f.Gx, Z0 = f.Gz, High = SlamHigh[size - 1] };
+            var c = new RoadCatch { Id = ids++, By = h.Seat, Size = size, Of = f, Lifts = Lifts(f, size), X0 = f.Gx, Z0 = f.Gz, High = SlamHigh[size - 1], press = h.press };
             Lines.Add(c);
             bool closes = Closes(f, size);
             c.ripe = closes && Ripe(f, size);
             if (!c.Lifts)
             {
                 Events.Add(new RoadEvent(RoadCue.Jerked, f.Id, f.X, size, by: h.Seat));
-                Hurt(f, h.Might * SlamHits[size - 1], h.Seat, size);
+                Hurt(f, h.Might * SlamHits[size - 1], h.Seat, size, pulls: h.press);
                 if (closes) Break(f, h.Seat, size);
                 // It leaves its ice at his feet.
                 if (!f.Down) Ice(f, size);
@@ -328,7 +330,7 @@ namespace Drakepg.Rules
             if (c.ripe && f.Of.Hoops > 0) lasts = f;
             foreach (var o in under)
             {
-                Hurt(o, power, c.By, c.Size);
+                Hurt(o, power, c.By, c.Size, pulls: c.press);
                 if (o == f) Lets(f, c);
                 Ice(o, c.Size);
             }

@@ -23,9 +23,11 @@ namespace Drakepg.Rules
         const int HareCrowd = 16;
         /// <summary>The mosquito strikes by himself here as well: some fall all the time, and a block of his that Frost has frozen them for takes all the others at once.</summary>
         const int MosquitoCrowd = 12;
-        int Fills => Stands == null ? Crowd : Stands.Kind == Hare ? HareCrowd : Stands.Kind == Mosquito ? MosquitoCrowd : Crowd;
+        /// <summary>The llama's thread is about many, and one arrow fells most of those who hang on it.</summary>
+        const int LlamaCrowd = 14;
+        int Fills => Stands == null ? Crowd : Stands.Kind == Hare ? HareCrowd : Stands.Kind == Mosquito ? MosquitoCrowd : Stands.Kind == Llama ? LlamaCrowd : Crowd;
         /// <summary>Whoever falls is followed at once.</summary>
-        bool Always => Stands.Kind == Hare || Stands.Kind == Mosquito || Stands.Kind == Stone && Stands.Arm == 2;
+        bool Always => Stands.Kind == Hare || Stands.Kind == Mosquito || Stands.Kind == Llama || Stands.Kind == Stone && Stands.Arm == 2;
         /// <summary>px before him that are seen beside the page: nobody farther off is aimed at or struck. (Everybody in his place stands nearer.)</summary>
         const double YardSees = 560;
         /// <summary>And Ram runs no farther, his herd aside: he would be gone behind the right board. Everybody who has come stands nearer.</summary>
@@ -119,6 +121,7 @@ namespace Drakepg.Rules
             if (Stands == null) return;
             // Pressed again and again, the next ones still come: they count from the first press of a series.
             if (Time >= cast + Next) cast = Time;
+            Stands.press = ++presses;
             Skill(Stands, size);
             // (The hare's round block goes from place to place along what is seen of the road.)
             var leap = Stands.Leap;
@@ -127,24 +130,42 @@ namespace Drakepg.Rules
             leap.X1 = leap.all[0].x;
         }
 
-        /// <summary>Whose blocks go off here before one of this hero's, because without them he is nothing: Ranger's wake the hare, Frost's hold them still for the mosquito. -1: nobody's.</summary>
-        public static int PartnerOf(int kind) => kind == Hare ? Bow : kind == Mosquito ? Frost : -1;
+        /// <summary>Whose blocks go off here beside this hero's, because without them he is nothing: Ranger's wake the hare and pull at the llama's thread, Frost's hold them still for the
+        /// mosquito. -1: nobody's.</summary>
+        public static int PartnerOf(int kind) => kind == Hare || kind == Llama ? Bow : kind == Mosquito ? Frost : -1;
 
-        /// <summary>So many joined blocks of the other one's go off (PartnerOf). He is not to be seen: for this one moment he stands where the one of this page does, and it is a press
-        /// like any in a fight (Play), whom it is about and whom it wakes with it. Only Ranger's arrows come from farther off.</summary>
+        /// <summary>So many joined blocks of the other one's go off (PartnerOf).</summary>
         public void Partner(int size)
         {
             var h = Stands == null ? null : Heroes.Find(o => o.Kind == PartnerOf(Stands.Kind));
             if (h == null) return;
             if (Time >= cast + Next) cast = Time;
+            Lends(h, size, true);
+        }
+
+        /// <summary>Who goes along with that one here, with the llama's scarf round the two of them.</summary>
+        RoadUnit Second(RoadUnit h) => Heroes.Find(o => o.Kind == (h.Kind == Fire ? Bow : Fire));
+
+        /// <summary>Somebody else's block. He is not to be seen: for this one moment he stands where the one of this page does. `pressed`: it is a press like any in a fight (Play), whom it
+        /// is about and whom it wakes with it. Only what he shoots comes from farther off.</summary>
+        void Lends(RoadUnit h, int size, bool pressed)
+        {
             h.Down = false;
             h.X = Stands.X;
             h.Arm = h.Pick = h.Fork = h.Steps = 0;
             h.Might = h.Kit.Might * RoadGains.Power(Stands.Steps);
             int were = Shots.Count;
-            Row.Clear();
-            for (int i = 0; i < size; i++) Row.Add(new RoadBlock { Id = ids++, Seat = h.Seat });
-            Play(Row[0].Id);
+            if (pressed)
+            {
+                Row.Clear();
+                for (int i = 0; i < size; i++) Row.Add(new RoadBlock { Id = ids++, Seat = h.Seat });
+                Play(Row[0].Id);
+            }
+            else
+            {
+                h.press = ++presses;
+                Skill(h, size);
+            }
             for (int i = were; i < Shots.Count; i++)
             {
                 var s = Shots[i];
@@ -159,7 +180,7 @@ namespace Drakepg.Rules
         /// <summary>The big one draws back and its ring closes. False: nobody is there to do it.</summary>
         public bool Rears()
         {
-            var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None && !Busy(o) && o.Fooled <= 0 && o.Hooded <= 0);
+            var f = Foes.Find(o => !o.Down && o.Of.HeavyEvery > 0 && o.Air <= 0 && o.Ice <= 0 && o.Rolls <= 0 && !o.Walking && o.Doing == RoadAct.None && !Busy(o) && o.Fooled <= 0 && o.Hooded <= 0 && o.Trip <= 0);
             if (f == null || Closing != null) return false;
             // (Ranger's arrow that breaks this ring is not to fell it: the hare is to come down on its head.)
             if (Stands.Kind == Hare) f.Hp = Math.Max(f.Hp, f.MaxHp * .3);
@@ -177,14 +198,15 @@ namespace Drakepg.Rules
         }
 
         /// <summary>How many small ones stand before him, and whether a big one does, all in their places: he can show something. The hare has to be home and asleep again, and
-        /// nothing of his about any more.</summary>
+        /// nothing of his about any more; and nobody pulls at the llama's thread.</summary>
         public bool Ready(int small)
         {
+            if (Thread != null && (Thread.tugs.Count > 0 || Thread.Great > 0) || drags.Count > 0) return false;
             if (Stands?.Kind == Hare && (Stands.Ears > 0 || Bells.Count > 0 || Littles.Count > 0 || Shots.Count > 0) || Flurries.Count > 0) return false;
             bool big = false;
             foreach (var f in Foes)
             {
-                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0 || Busy(f) || f.Fooled > 0 || f.Flat > 0 || f.Hooded > 0) continue;
+                if (f.Down || f.Air > 0 || f.Rolls > 0 || f.hook != null || f.Daze > 0 || Busy(f) || f.Fooled > 0 || f.Flat > 0 || f.Hooded > 0 || f.Trip > 0) continue;
                 if (f.Of.Small) { if (!f.Walking) small--; }
                 else big |= !f.Walking && f.Ice <= 0;
             }
@@ -196,6 +218,7 @@ namespace Drakepg.Rules
         {
             Brawls.Clear();
             ClearBells();
+            ClearLlama();
             Foes.Clear();
             aloft.Clear();
             outs.Clear();
@@ -228,7 +251,7 @@ namespace Drakepg.Rules
                 if (f.Down) continue;
                 if (f.Of.Small) small++; else big = true;
             }
-            // (The pan takes some of them away with every block: before it there are always all of them. And before the hare, and the mosquito.)
+            // (The pan takes some of them away with every block: before it there are always all of them. And before the hare, the mosquito and the llama.)
             if (small <= (Always ? Fills - 1 : Left)) Calls(RoadKits.Sprout, Fills - small, false);
             if (!big) Calls(RoadKits.Mossling, 1, false);
         }
@@ -237,8 +260,8 @@ namespace Drakepg.Rules
         {
             var k = RoadKits.Foes[kind];
             bool big = k.HeavyEvery > 0;
-            // (Before the mosquito they grow with him: alone he fells one with a block, and all of them once somebody holds them, on every level.)
-            double strong = big ? 1.6 * RoadGains.Power(Stands != null ? Stands.Steps : 0) : Stands?.Kind == Mosquito ? RoadGains.Power(Stands.Steps) : 1;
+            // (Before the mosquito and the llama they grow with him: alone he fells one with a block or none, and all of them once somebody helps, on every level.)
+            double strong = big ? 1.6 * RoadGains.Power(Stands != null ? Stands.Steps : 0) : Stands?.Kind == Mosquito || Stands?.Kind == Llama ? RoadGains.Power(Stands.Steps) : 1;
             for (int i = 0; i < many; i++)
             {
                 double hp = Math.Round(k.Hp * strong), x = there ? Line + Keeps(big) + k.Reach + k.Wide + i * Rank : Line + YardFrom + (big ? 120 : i / 2 * 62 + random.NextDouble() * 20);

@@ -16,7 +16,7 @@ namespace Drakepg.Tests
 
         static int[] Each(int value) => Enumerable.Repeat(value, RoadKits.Kinds).ToArray();
         static RoadUnit Who(RoadFight f, int kind) => f.Heroes.Find(h => h.Kind == kind);
-        static int[] Three(int kind) => kind == RoadFight.Mosquito ? new[] { Stone, Frost, RoadFight.Mosquito } : kind == Ram || kind == Frost || kind == Thorn ? new[] { Ram, Frost, Thorn } : new[] { Stone, Fire, Bow };
+        static int[] Three(int kind) => kind == RoadFight.Mosquito ? new[] { Stone, Frost, RoadFight.Mosquito } : kind == RoadFight.Llama ? new[] { Stone, Bow, RoadFight.Llama } : kind == Ram || kind == Frost || kind == Thorn ? new[] { Ram, Frost, Thorn } : new[] { Stone, Fire, Bow };
         static double Apart(double a, double b) => Math.Abs(RoadFight.Turned(a - b));
         static double Off(RoadUnit f) => Math.Sqrt((f.Gx - Start) * (f.Gx - Start) + f.Gz * f.Gz);
 

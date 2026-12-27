@@ -75,8 +75,8 @@ namespace Drakepg
             Step(0);
         }
 
-        /// <summary>How wide each card is and how far apart they lie, `n` of them. Six are the most there can be: all who are at home, for one of the three (RoadStay.Instead).</summary>
-        internal static (float w, float gap) Size(int n, bool drawn) => drawn ? (330, 36) : n > 5 ? (183, 20) : n > 4 ? (224, 20) : n > 3 ? (264, 26) : (288, 26);
+        /// <summary>How wide each card is and how far apart they lie, `n` of them. Seven are the most there can be: all who are at home, for one of the three (RoadStay.Instead).</summary>
+        internal static (float w, float gap) Size(int n, bool drawn) => drawn ? (330, 36) : n > 6 ? (154, 20) : n > 5 ? (183, 20) : n > 4 ? (224, 20) : n > 3 ? (264, 26) : (288, 26);
 
         void Make(Card c, int i, float x, float y, float w, float h, float high, float named, bool only)
         {

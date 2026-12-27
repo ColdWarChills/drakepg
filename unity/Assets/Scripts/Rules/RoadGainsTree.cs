@@ -5,7 +5,7 @@ namespace Drakepg.Rules
 {
     /// <summary>
     /// The great tree in the middle of the town (2026-12-24, his "some other meta loop ... rebuild the world tree ... just gotta have the
-    /// direction"): all paper ever brought home, won or lost, makes it grow, and spending never takes a leaf away. It blossoms six times, and
+    /// direction"): all paper ever brought home, won or lost, makes it grow, and spending never takes a leaf away. It blossoms seven times, and
     /// each time one of the heroes who are not his yet joins him, for nothing, the one he picks; the others come later. The shop sells only weapons,
     /// one after the other for every hero he has, each at a price that never changes ("Choose one chain hook or paper? why is that?", the same evening:
     /// one place, one kind of thing). Who stays at home works by the tree and brings in a little himself ("like what can masks do").
@@ -19,9 +19,9 @@ namespace Drakepg.Rules
         /// <summary>What those at home have brought in since he last came back, by the masks' numbers. Only to be shown.</summary>
         [NonSerialized] public int[] Caught = new int[RoadKits.Kinds];
 
-        /// <summary>So much paper brought home, and it blossoms: the first time behind the second fight, the fourth time about the tenth, the fifth time early in the second climb, the last time early in the third.
+        /// <summary>So much paper brought home, and it blossoms: the first time behind the second fight, the fourth time about the tenth, the fifth time early in the second climb, the sixth early in the third, the last a few fights later.
         /// (With the third one it is as big as it gets: a tree he has already is never smaller for the hero who came later.)</summary>
-        static readonly int[] Ripe = { 100, 310, 700, 1200, 2000, 3000 };
+        static readonly int[] Ripe = { 100, 310, 700, 1200, 2000, 3000, 4000 };
         const int Whole = 700;
 
         /// <summary>So many times it blossoms, and with how much paper brought home (from 0; the last one stays as it is).</summary>
@@ -45,7 +45,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Those of them the tree offers with its next blossom, never more than three: the hyena only once two others have joined, the hare once three have,
-        /// the mosquito once four have (RoadKit.After).</summary>
+        /// the mosquito and the llama once four have (RoadKit.After).</summary>
         public List<int> Offered => Away.FindAll(k => RoadKits.Of(k).After <= Joined);
 
         /// <summary>So many have joined him.</summary>

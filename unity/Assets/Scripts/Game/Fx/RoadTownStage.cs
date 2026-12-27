@@ -12,7 +12,7 @@ namespace Drakepg
         /// <summary>Where the three who fight stand, by their number in the team, the one in front on the right; and how big they are: the town is a place they stand
         /// in, not a board they stand on (2026-12-25, evening: at 1.02 they were as high as a house's door and window together).</summary>
         public const float Big = .86f;
-        public static readonly float[] Stand = { 412, 270, 110 };
+        public static readonly float[] Stand = { 380, 243, 96 };
         public static float Floor(int seat) => seat == 0 ? 558 : seat == 1 ? 530 : 548;
         /// <summary>How high one of them is, horns and all, at the size 1.</summary>
         public const float High = 206;

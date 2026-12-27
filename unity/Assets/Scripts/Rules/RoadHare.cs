@@ -27,6 +27,8 @@ namespace Drakepg.Rules
         /// <summary>His round block: all the places, the so-manieth of them this is.</summary>
         internal (double x, double z, double turn)[] all;
         internal int nth;
+        /// <summary>A block of his own: which press of the fight it is (RoadLlama.cs).</summary>
+        internal int press;
         /// <summary>Whom this press has struck already; how many of them have flown on as planes.</summary>
         internal HashSet<int> had = new HashSet<int>();
         internal int folded;
@@ -416,6 +418,8 @@ namespace Drakepg.Rules
         {
             var was = h.Leap;
             l.Id = ids++;
+            // (Another one's blocks have woken him: that is nobody's press, and pulls at no thread.)
+            l.press = l.call != null ? 0 : h.press;
             (l.X0, l.Z0) = (h.Gx, h.Gz);
             l.Y0 = was != null ? was.High : 0;
             l.Time = seconds;
@@ -612,7 +616,7 @@ namespace Drakepg.Rules
             if (l.By < 0 && !l.Little)
             {
                 bool closes = Closes(f, l.Size);
-                Hurt(f, power, h.Seat, l.Size);
+                Hurt(f, power, h.Seat, l.Size, pulls: l.press);
                 if (closes) Break(f, h.Seat, l.Size);
             }
             else Spares(f, power, h.Seat, l.Size);
