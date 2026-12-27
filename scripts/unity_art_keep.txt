@@ -683,7 +683,6 @@ weapon_straw
 road_gnat_1
 road_gnat_2
 road_drop
-road_long_straw
 road_bump
 road_dry_sprout
 road_dry_tadpole

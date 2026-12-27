@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """What flies and stands round the Mosquito, the ninth hero (2026-12-27, the designer's "I'd like one speedy hero, with life steal on hits"): himself as a dozen little
-ones for his swarm, the drop that flies from him to whoever drinks it, the straw that he sticks into the head of the biggest one, the bump where he has stung, and nine monsters
+ones for his swarm, the drop that flies from him to whoever drinks it, the bump where he has stung, and nine monsters
 that he has drunk dry, like a juice carton that somebody has sucked flat. Drawn by hand here on the table of climb_hare_things.py, in the hand of all the others: flat colours,
 light and shade as planes with hard edges, a dark line round everything, thick outside and thin inside. The nine are the game's own figures, folded up here (DRY); after one of them
 has changed in climb_foes.py or climb_penguins.py its dry one is made anew. The Mosquito himself, his weapons and his blocks: climb_mosquito.py.
@@ -9,9 +9,8 @@ has changed in climb_foes.py or climb_penguins.py its dry one is made anew. The 
   python scripts/climb_mosquito_things.py game road_drop        only these
   python scripts/climb_mosquito_things.py <folder> [name ...]   only to look: every piece big, and as big as in a fight `together.png` and `dry.png`, the nine beside themselves
 
-One design px is one px of the picture. Light from the upper right. The two little ones lie on their picture at the very same place, only their wings go up and down. The
-straw stands upright, its open lower end is the picture's lowest edge (the game puts it into a head), its short end is bent to the right as on the weapon. Whoever is dry looks to
-the left and stands on his picture's lower edge, the middle of his feet in the middle; 2 px for one of the road, 3 for sprout, tadpole, penguin and the bump.
+One design px is one px of the picture. Light from the upper right. The two little ones lie on their picture at the very same place, only their wings go up and down.
+Whoever is dry looks to the left and stands on his picture's lower edge, the middle of his feet in the middle; 2 px for one of the road, 3 for sprout, tadpole, penguin and the bump.
 """
 import cmath
 import math
@@ -34,7 +33,6 @@ from climb_hyena import ART, HOLE, kept, rimmed, rimmed_on, to_high  # noqa: E40
 VIOLET, LIT, SHADE, DEEP = "c300ff", "e29bff", "8a0fc0", "3f0a63"        # his colour, the light on it, in the shade, the deepest
 CREAM, PALE, WING, VEIN = "f3e2bd", "fff6e0", "ede6fb", "b9a3dc"
 DARK, BOOT, STEEL, BRONZE = "2a2233", "7a4a2c", "dfe6f2", "d99a3c"
-DIM = (.70, .64, .80)                                                    # a side in the shade
 
 
 # --- a little one of his swarm, 132 x 108: seen about 50 px wide, so there is nothing on him that is not needed -----------------
@@ -111,51 +109,6 @@ def drop(t):
     keep = t.cover(shape)
     t.lay(curve([(14, 6), (9, 22), (12, 33), (22, 41), (8, 44), (-2, 34), (0, 20)], 10), SHADE, inside=keep)
     t.lay(curve([(20.5, 18), (24, 22), (25.5, 28), (23.6, 30), (21.6, 27), (19.6, 21.5)], 8), "ffffff", inside=keep)
-
-
-# --- the long straw, 190 x 720 ---------------------------------------------------------------------------------------------------
-
-TUBE, PITCH = 50, 88                                                    # how wide it is, how high one turn of its stripe
-
-
-def striped(t, T, y0, y1, shift=0, wide=TUBE):
-    """A tube of paper from y0 down to y1, its middle at x = 0 before `T` puts it there: the stripe runs round and round it, its left side in the shade, one hard light."""
-    w = wide / 2
-    tube = T([(-w, y0), (w, y0), (w, y1), (-w, y1)])
-    t.piece(tube, "fbf4ff", 7)
-    keep = t.cover(tube)
-    x = np.linspace(-w, w, 15)
-    lift = -wide * .62 * (x / w * .5 + .5) - 5 * np.sqrt(np.clip(1 - (x / w) ** 2, 0, 1))        # a line round a tube, seen a little from above
-    y = y0 - PITCH + shift
-    while y < y1 + PITCH:
-        t.lay(T([*zip(x, y + lift), *zip(x[::-1], y + PITCH * .5 + lift[::-1])]), VIOLET, inside=keep)
-        y += PITCH
-    t.plane(T([(-w - 9, y0 - 9), (-w * .42, y0 - 9), (-w * .42, y1 + 9), (-w - 9, y1 + 9)]), DIM, inside=keep)
-    t.plane(T([(w * .34, y0 - 9), (w * .62, y0 - 9), (w * .62, y1 + 9), (w * .34, y1 + 9)]), .45, inside=keep)
-
-
-def long_straw(t):
-    x, top, foot = 44, 150, 708
-    bend, folds, step = 64, 5, 15
-    at, a, rings = np.array((x, float(top))), 0.0, []
-    for i in range(folds):
-        a = bend * (i + .5) / folds
-        at = at + step * np.array((math.sin(math.radians(a)), -math.cos(math.radians(a))))
-        rings.append((at.copy(), a))
-    # the short end lies behind the folds; its mouth is open
-    end = lambda p: turned(np.asarray(p, float)[:, :2], bend, to=at)
-    striped(t, end, -84, 4, 30)
-    t.piece(end(oval(0, -84, TUBE / 2, 9)), PALE, 7)
-    t.lay(end(oval(0, -84, TUBE / 2 - 6, 5)), DEEP)
-    striped(t, lambda p: np.asarray(p, float)[:, :2] + (x, 0), top, foot)
-    for (p, a) in rings:
-        T = lambda q: turned(np.asarray(q, float)[:, :2], a, to=p)
-        w = TUBE / 2 + 3
-        fold = T(curve([(-w, -6), (0, -8.5), (w, -6), (w + 2, 0), (w, 6), (0, 8.5), (-w, 6), (-w - 2, 0)], 6))
-        t.piece(fold, "fbf4ff", 6)
-        t.plane(T([(-w - 9, -20), (-w * .3, -20), (-w * .3, 20), (-w - 9, 20)]), DIM, inside=t.cover(fold))
-    # open below: one looks a little under its edge
-    t.piece(oval(x, foot, TUBE / 2, 7), DEEP, 7)
 
 
 # --- where he has stung, 102 x 78: 3 px for one of the road ----------------------------------------------------------------------
@@ -543,8 +496,7 @@ DRY = {
 
 # --- all of it ------------------------------------------------------------------------------------------------------------------
 
-PIECES = {"road_gnat_1": (gnat_up, (132, 108), 4.4), "road_gnat_2": (gnat_down, (132, 108), 4.4), "road_drop": (drop, (34, 44), 3.5), "road_long_straw": (long_straw, (190, 720), 7),
-          "road_bump": (bump, (102, 78), 8.4)}
+PIECES = {"road_gnat_1": (gnat_up, (132, 108), 4.4), "road_gnat_2": (gnat_down, (132, 108), 4.4), "road_drop": (drop, (34, 44), 3.5), "road_bump": (bump, (102, 78), 8.4)}
 ALL = [*PIECES, *(f"road_dry_{kind}" for kind in DRY)]
 
 
@@ -574,8 +526,6 @@ def together():
         im = sized(f"road_gnat_{1 + i % 2}", 54, rnd.uniform(-22, 22))
         on.alpha_composite(im, (round(20 + i % 7 * 74 + rnd.uniform(-14, 14)), round(20 + i // 7 * 74 + rnd.uniform(-14, 14))))
     for i in range(6): on.alpha_composite(sized("road_drop", 16, -60 + 24 * i), (30 + 46 * i, 280))
-    s = picture("road_long_straw")
-    for x, h in ((330, 200), (420, 300), (620, 430)): on.alpha_composite(sized("road_long_straw", s.width * h / s.height), (x, 460 - h))
     return on
 
 
