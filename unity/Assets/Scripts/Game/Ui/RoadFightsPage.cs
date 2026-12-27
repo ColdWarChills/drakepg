@@ -10,7 +10,8 @@ namespace Drakepg
     /// The ten fights on their map (2026-12-25): in every place the head of who waits there, under it its number and name. Won ones have a small tick, the next one a
     /// gold ring and the word, the later ones lie in the dark with a lock. The chosen one has a thin bright line round it and stands on the board beside the map:
     /// how strong the team should be for it and how strong it is, what it pays, who resists whom, who strikes all around where they come from all sides,
-    /// and for one that is won a button to fight it again. That is a plain one since that evening: red is the Fight banner alone.
+    /// and for one that is won a button to fight it again. That is a plain one since that evening: red is the Fight banner alone. A crowd with a name of its own (RoadCrowd)
+    /// asks who should go: under its picture a button leads to the heroes.
     /// </summary>
     internal sealed class RoadFightsPage : IRoadPage
     {
@@ -32,15 +33,16 @@ namespace Drakepg
         readonly RoadGains gains;
         readonly Func<bool> ready;
         readonly Action<int> fight;
+        readonly Action team;
         readonly VisualElement page, board;
         readonly Place[] places = new Place[10];
         int at;
         float shown;
 
-        /// <summary>`ready`: a press counts now. `fight`: he goes to this one, counted from 0.</summary>
-        public RoadFightsPage(VisualElement on, RoadGains gains, Func<bool> ready, Action<int> fight)
+        /// <summary>`ready`: a press counts now. `fight`: he goes to this one, counted from 0. `team`: he wants to see who could go.</summary>
+        public RoadFightsPage(VisualElement on, RoadGains gains, Func<bool> ready, Action<int> fight, Action team)
         {
-            (this.gains, this.ready, this.fight) = (gains, ready, fight);
+            (this.gains, this.ready, this.fight, this.team) = (gains, ready, fight, team);
             page = RoadTitle.Ground(on, "bg_road_map");
             // (The mountain is not on this map.)
             at = Mathf.Min(gains.Next, places.Length - 1);
@@ -191,8 +193,8 @@ namespace Drakepg
         /// <summary>Who comes along with the one the fight is named after: their heads and names, the small ones first; up to five in a harder climb.</summary>
         void Others(RoadStop stop)
         {
-            // (A crowd with a picture of its own: all of them are to be seen there.)
-            if (stop.Named > 0) return;
+            // (A crowd with a picture of its own: all of them are to be seen there, and it asks who should go.)
+            if (stop.Named > 0) { RoadKit.Button(board, 20, 450, 352, 48, RoadKit.Push.Plain, "Change team", 22, "road-change", () => { if (ready()) team(); }); return; }
             var kinds = new SortedSet<int>();
             foreach (var wave in stop.Waves) foreach (var (kind, _) in wave) if (kind != stop.Face) kinds.Add(kind);
             // (Three of the raccoons in one coat: nobody is to notice.)

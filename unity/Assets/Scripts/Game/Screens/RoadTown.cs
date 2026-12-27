@@ -273,7 +273,7 @@ namespace Drakepg
             page?.Drop();
             dock.At = at;
             page = at == RoadPlace.Shop ? new RoadShopPage(pages, gains, paper, () => Ready, Bought, Look, () => dock.Press(RoadPlace.Tree)) : at == RoadPlace.Tree ? new RoadTreePage(pages, gains, () => bud.Open, Join)
-                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go) : (IRoadPage)null;
+                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => dock.Press(RoadPlace.Heroes)) : (IRoadPage)null;
             // What lies in the shop has been seen now.
             dock.Say();
             if (title != null && page != null) { title.RemoveFromHierarchy(); title = null; }
