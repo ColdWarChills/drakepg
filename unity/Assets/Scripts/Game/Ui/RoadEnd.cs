@@ -32,6 +32,8 @@ namespace Drakepg
 
         /// <summary>A press counts now.</summary>
         public bool Ready => time > Deaf;
+        /// <summary>Beside it stands who comes next, with a picture (RoadCrowd.Board).</summary>
+        public readonly bool Shows;
 
         /// <summary>`number`: which fight it was; `next`: which one the banner goes to, both counted from 0.</summary>
         public RoadEnd(VisualElement root, RoadFight fight, int number, int next, RoadGains gains, Action town, Action heroes, Action on)
@@ -128,7 +130,8 @@ namespace Drakepg
             else go.Say(next, to, "Fight again");
 
             // Beside it: who comes next, if it is a crowd with a picture of its own. After a lost fight they still stand there themselves, and only how many is said.
-            if (won && to.Named > 0) RoadCrowd.Board(all, to, 1242, fight.Around ? Y + H : Y, fight.Around);
+            Shows = won && to.Named > 0;
+            if (Shows) RoadCrowd.Board(all, to, 1242, fight.Around ? Y + H : Y, fight.Around);
             if (!won)
             {
                 bool giant = fight.Boss != null;

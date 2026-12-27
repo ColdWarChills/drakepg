@@ -18,7 +18,7 @@ namespace Drakepg
         /// <summary>The line under the cards: which crowd waits, if it has a name; else that nobody is at home for nothing.</summary>
         static (string words, string sign) Under(RoadGains gains)
         {
-            string crowd = gains.Top ? null : RoadCrowd.Name(gains.Stop(gains.Next));
+            string crowd = RoadCrowd.Name(gains.Waiting);
             return crowd != null ? ($"Next fight: {crowd}", "fights") : ("At home they still earn paper", "paper");
         }
 

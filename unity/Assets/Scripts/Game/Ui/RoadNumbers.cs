@@ -495,16 +495,33 @@ namespace Drakepg
                     var p = at + new Vector2((i < 4 ? i : 3 - i) * side * box.x * .34f, (row <= up ? -row : row - up) * box.y);
                     if (i > 0 && i < 4 && (side > 0 ? p.x + box.x * .5f > ends : p.x - box.x * .5f < begins)) continue;
                     if (clear && (row > 0 || i > 0) && (Covers(p, box) || Hides(p, box)) || Hangs(p, box)) continue;
-                    bool free = true;
-                    foreach (var o in all)
-                    {
-                        if (!o.Live || Mathf.Abs(o.Now.x - p.x) >= (o.Box.x + box.x) * .5f) continue;
-                        float high = (o.Box.y + box.y) * .5f;
-                        if (p.y > o.Now.y - high && p.y < (o.Foe == foe ? o.At.y : o.Now.y) + high) { free = false; break; }
-                    }
-                    if (free) return p;
+                    if (Alone(p, box, foe)) return p;
                 }
-            return at;
+            // Nowhere near it: right beside one of those that are there, at the same height, the nearest such place. (Attacked from all sides "Stopped!" and the number of the
+            // same press lay on each other at the upper edge: no row above it, and below stand the three.)
+            var best = at;
+            float far = 440;
+            foreach (var o in all)
+                for (int s = -1; s <= 1 && o.Live; s += 2)
+                {
+                    var p = new Vector2(o.Now.x + s * ((o.Box.x + box.x) * .5f + 1), at.y);
+                    float off = Mathf.Abs(p.x - at.x);
+                    if (off >= far || p.x + box.x * .5f > ends || p.x - box.x * .5f < begins || clear && (Covers(p, box) || Hides(p, box)) || Hangs(p, box) || !Alone(p, box, foe)) continue;
+                    (best, far) = (p, off);
+                }
+            return best;
+        }
+
+        /// <summary>No other number stands here, nor passes on its way up.</summary>
+        bool Alone(Vector2 p, Vector2 box, int foe)
+        {
+            foreach (var o in all)
+            {
+                if (!o.Live || Mathf.Abs(o.Now.x - p.x) >= (o.Box.x + box.x) * .5f) continue;
+                float high = (o.Box.y + box.y) * .5f;
+                if (p.y > o.Now.y - high && p.y < (o.Foe == foe ? o.At.y : o.Now.y) + high) return false;
+            }
+            return true;
         }
 
         /// <summary>One that goes along with whoever is thrown can come over another: the older of the two makes way, upwards.</summary>

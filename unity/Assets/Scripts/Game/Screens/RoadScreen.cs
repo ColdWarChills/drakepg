@@ -381,6 +381,7 @@ namespace Drakepg
             end = new RoadEnd(Root, Fight, Number, Next, gains, Home, Team, On);
             Stage.Quick = Fight.Around ? 4 : 6;
             if (Fight.Around) Stage.Closer();
+            else if (end.Shows) Stage.Farther();
             paper.Away();
             hud.style.display = DisplayStyle.None;
             scene.Signs = false;

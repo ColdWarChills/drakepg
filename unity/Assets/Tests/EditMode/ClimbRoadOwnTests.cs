@@ -184,6 +184,22 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void WithAllTenWonTheNextClimbsFirstOneWaits()
+        {
+            var gains = new RoadGains { Climb = 1, Won = 10 };
+            Assert.IsTrue(gains.Top);
+            Assert.AreEqual(RoadClimbs.Coats, gains.Waiting.Named, "said wherever the next fight is said, before the climb is begun");
+            Assert.IsTrue(gains.Again());
+            Assert.AreEqual(RoadClimbs.Coats, gains.Waiting.Named);
+            gains.Won = 1;
+            Assert.AreEqual(RoadClimbs.Boars, gains.Waiting.Named);
+            gains.Won = 3;
+            Assert.AreEqual(0, gains.Waiting.Named);
+            Assert.AreEqual(0, new RoadGains { Won = 10 }.Waiting.Named, "the second climb has none");
+            Assert.AreEqual(RoadKits.Mammoth, new RoadGains { Won = 10, Beyond = 1 }.Waiting.Face, "all fights open: the mountain");
+        }
+
+        [Test]
         public void EachHasANameThatFitsOnTheBanner()
         {
             for (int i = 0; i < 10; i++)

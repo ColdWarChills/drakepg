@@ -182,7 +182,7 @@ namespace Drakepg
             Art.Preload("bg_road_map");
             // The crowds that have a picture: the map shows those he has reached, the end of a climb the first one of the next.
             for (int i = 0; i <= gains.Next; i++) RoadCrowd.Ahead(gains.Stop(i));
-            if (gains.Top) RoadCrowd.Ahead(RoadClimbs.Stop(0, gains.Climb + 1));
+            RoadCrowd.Ahead(gains.Waiting);
             // Stone's third weapon and both of the hyena's and of the hare's put things of their own on the road, on the heroes' page too.
             foreach (string thing in new[] { "road_pan", "road_face", "road_box", "road_box_open", "road_box_spring", "road_box_head",
                 "road_stamp_base", "road_stamp_grip", "road_stamp_print", "road_bell", "road_bell_leg", "road_plane", "road_plane_eyes" }) Art.Preload(thing);

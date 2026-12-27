@@ -170,6 +170,8 @@ namespace Drakepg.Rules
         public bool Climbed => Won >= RoadKits.Road.Length;
         /// <summary>All ten are won, and there is nothing behind them: the next way is up again.</summary>
         public bool Top => Climbed && Beyond == 0;
+        /// <summary>Who waits next, wherever that is said: the next fight, and with all of them won the first one of the next climb.</summary>
+        public RoadStop Waiting => Top ? RoadClimbs.Stop(0, Climb + 1) : Stop(Next);
         /// <summary>This fight, just won, was the climb's end.</summary>
         public bool Ends(int fight) => Top || Climbed && fight == RoadKits.Road.Length - 1;
 

@@ -166,7 +166,7 @@ namespace Drakepg
             here.style.display = shown > 9 ? DisplayStyle.None : DisplayStyle.Flex;
             road.MarkDirtyRepaint();
             climb.text = RoadTry.On ? "All fights open" : gains.Climb > 0 ? $"Climb {gains.Climb + 1}" : "";
-            var next = gains.Top ? RoadClimbs.Stop(0, gains.Climb + 1) : gains.Stop(gains.Next);
+            var next = gains.Waiting;
             if (gains.Top) fight.Say(0, next, $"Climb {gains.Climb + 2}", RoadCrowd.Name(next) ?? "Harder");
             else fight.Say(gains.Next, next, shrugged: RoadResist.Of(next, gains.Team));
         }

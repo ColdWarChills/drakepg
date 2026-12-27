@@ -139,6 +139,8 @@ namespace Drakepg
 
         /// <summary>The fight on the round deck is over: nearer to the three, not as quickly as by the wheel, which does nothing any more.</summary>
         public void Closer() => (goal, nears) = (Close, true);
+        /// <summary>A board with a picture stands over those who have won: seen from no nearer than this, or their heads are behind it. The view he likes stays kept.</summary>
+        public void Farther() => (goal, nears) = (Mathf.Min(goal, Far), true);
         bool nears;
 
         /// <summary>One notch of the wheel: nearer (1) or farther off (-1).</summary>
