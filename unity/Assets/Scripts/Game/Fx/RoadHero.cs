@@ -66,7 +66,7 @@ namespace Drakepg
         /// <summary>So far his ears or his feelers stand up over where the others' heads end, px (the hare, the mosquito): what hangs over a head hangs so much higher over his.</summary>
         public float Ears => Of.Kind == RoadFight.Hare ? 40 : Of.Kind == RoadFight.Mosquito ? 42 : 0;
         /// <summary>His middle, for his health and the words over him: the mosquito's stay at his own place while he is out among them.</summary>
-        public Vector2 Place => Fly == null || body == null ? At : new Vector2(HomeX, Floor - (RoadFly.High + Side * .5f) * Big - Air);
+        public Vector2 Place => Fly == null || body == null ? At : new Vector2(HomeX, Floor - (RoadFly.High + Side * .5f + body.Pose.Hop) * Big - Air);
         public float Floor { get; private set; }
         public readonly float Side;
         readonly Transform root;

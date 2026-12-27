@@ -76,8 +76,12 @@ namespace Drakepg
             {
                 var to = At(place++, rest + 6);
                 var shut = RoadCut.Part(board, to.x, to.y, 44, 44, ctx => RoadKit.PaintTile(ctx, 44, 44, RoadKit.ShutLight, RoadKit.ShutDark));
-                RoadKit.Icon(shut, "lock", 11, 11, 22);
-                RoadKit.Say(board, to.x + 56, to.y, "Another", 17, RoadKit.Dim);
+                // (So much paper has come home already: it opens as soon as the one before it is chosen.)
+                bool ready = gains.Home >= RoadGains.Blossom(i);
+                if (ready) RoadKit.Name(shut, 0, 4, "?", 28, RoadKit.Gold, 44, TextAnchor.UpperCenter);
+                else RoadKit.Icon(shut, "lock", 11, 11, 22);
+                RoadKit.Say(board, to.x + 56, to.y, "Another", 17, ready ? RoadKit.Text : RoadKit.Dim);
+                if (ready) { RoadKit.Say(board, to.x + 56, to.y + 21, "Ready too", 17, RoadKit.Green); continue; }
                 var row = RoadKit.Row(board, to.x + 56, to.y + 20, 110, 22, Justify.FlexStart);
                 row.Add(RoadKit.SignIn("tree", 18));
                 row.Add(RoadKit.In($"{RoadGains.Blossom(i)}", 17, RoadKit.Dim, true, 5));

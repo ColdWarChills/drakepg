@@ -58,7 +58,8 @@ namespace Drakepg
         Vector2 at, from;
         float time, t, takes, arch, floor, floorFrom;
         int goal, darts;
-        bool begun;
+        // He hops from one head to the next: he sits all the while.
+        bool begun, seated;
         double doneAt;
 
         static float Smooth(float u) { u = Mathf.Clamp01(u); return u * u * (3 - 2 * u); }
@@ -66,6 +67,7 @@ namespace Drakepg
 
         void Sets(Mode to, float seconds, float high)
         {
+            seated = mode == Mode.Seat && to == Mode.Seat;
             mode = to;
             from = at;
             floorFrom = floor;
@@ -178,8 +180,9 @@ namespace Drakepg
             pose.Goes = To(pose.Goes, Out && !stabs && ahead > 260 ? 1 : 0, dt, .05f);
             pose.Leaves = To(pose.Leaves, mode == Mode.Back && t < .6f * takes ? 1 : 0, dt, .07f);
             pose.Stabs = To(pose.Stabs, stabs ? 1 : 0, dt, stabs ? .035f : .09f);
-            pose.Sits = To(pose.Sits, mode == Mode.Seat && t > .5f * takes ? 1 : 0, dt, .05f);
-            pose.Raises = To(pose.Raises, Swarm ? 1 : 0, dt, .08f);
+            pose.Sits = To(pose.Sits, mode == Mode.Seat && (seated || t > .5f * takes) ? 1 : 0, dt, .05f);
+            // (Out among them with another block he needs it there.)
+            pose.Raises = To(pose.Raises, Swarm && !Out ? 1 : 0, dt, .08f);
         }
     }
 }

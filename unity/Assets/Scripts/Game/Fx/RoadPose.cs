@@ -113,6 +113,8 @@ namespace Drakepg
         public readonly float Tall;
         /// <summary>How high he hops, px.</summary>
         public float Up { get; private set; }
+        /// <summary>So much of that is for joy: they have won.</summary>
+        public float Hop { get; private set; }
 
         readonly Vector2[] at = new Vector2[RoadDoll.All];
         readonly float[] turn = new float[RoadDoll.All], size = new float[RoadDoll.All];
@@ -315,7 +317,8 @@ namespace Drakepg
             swing = Mathf.MoveTowards(swing, Mathf.Sin(step * Mathf.PI) * walks, 25 * dt);
             rise = Mathf.MoveTowards(rise, Mathf.Abs(Mathf.Sin(step * Mathf.PI)) * walks, 25 * dt);
             float breath = Mathf.Sin(time * (2.1f + .12f * phase) + phase) * (1 - walks);
-            Up = leap + (cheer > 0 ? Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 32 * Smooth(0, .4f, cheer) : 0);
+            Hop = cheer > 0 ? Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 32 * Smooth(0, .4f, cheer) : 0;
+            Up = leap + Hop;
             // (He has no feet on the road to go by.)
             if (kind == Mosquito) { Hovers(dt, of, lit, cheer, push, tilt, walks, k); return; }
             // Where he comes down his feet stand anew.

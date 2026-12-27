@@ -545,7 +545,8 @@ namespace Drakepg
             roster.Change(comes, stays);
             Said();
             roster.Tells(stays, "Stays home", 3);
-            roster.Tells(comes, "Joins the team", 3);
+            // (As short as that: the two may stand side by side.)
+            roster.Tells(comes, "In the team", 3);
             Keep(were, stays);
             hero.Wink();
         }

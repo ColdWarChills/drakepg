@@ -100,13 +100,13 @@ namespace Drakepg
                 foreach (var h in heroes)
                 {
                     if (h.Of.Down || all.ContainsKey(h) || fight.Yard && h.Of != fight.Stands) continue;
-                    var r = all[h] = new Round { Ring = Hold(Swath(cold ? Frost : Thorn, new Vector2(h.At.x, h.Floor + 4), 10, 1, 0, new Vector4(4, -20, 0, 0))) };
+                    var r = all[h] = new Round { Ring = Hold(Swath(cold ? Frost : Thorn, new Vector2(h.Place.x, h.Floor + 4), 10, 1, 0, new Vector4(4, -20, 0, 0))) };
                     if (!Around) r.Ring.Flat = .34f;
                     r.P = cold
                         ? new[]
                         {
-                            Hold(Raise(PaperShape.Spikes, h.At.x, h.Floor, 10, Ices, 1, Around ? Rear3 : Design.Depth(h.Floor) + 4, 4, up: .1f, line: 3)),
-                            Hold(Raise(PaperShape.Spikes, h.At.x, h.Floor, 10, Ices, 1, Around ? Rear3 : Design.Depth(h.Floor) + 4, 3, up: .1f, line: 3))
+                            Hold(Raise(PaperShape.Spikes, h.Place.x, h.Floor, 10, Ices, 1, Around ? Rear3 : Design.Depth(h.Floor) + 4, 4, up: .1f, line: 3)),
+                            Hold(Raise(PaperShape.Spikes, h.Place.x, h.Floor, 10, Ices, 1, Around ? Rear3 : Design.Depth(h.Floor) + 4, 3, up: .1f, line: 3))
                         }
                         : new[] { Hold(Raise(PaperShape.Wreath, h.At.x, h.At.y, 10, Thorns, 1, Around ? Rear3 : Behind, 9, up: .1f, line: 3)) };
                 }
@@ -118,13 +118,14 @@ namespace Drakepg
                 r.Shown = Mathf.MoveTowards(r.Shown, on ? 1 : 0, dt * 7);
                 if (!on && r.Shown <= 0) { ended.Add(h); continue; }
                 float u = Soft(0, 1, r.Shown), shake = left < .5 ? Mathf.Sin(time * 70) * 2.5f : 0;
-                r.Ring.At = new Vector2(h.At.x, h.Floor + 4);
+                // (What is on the ground stays at his place while the mosquito is out among them; the leaves go along with him.)
+                r.Ring.At = new Vector2(h.Place.x, h.Floor + 4);
                 r.Ring.Size = 72 * u;
                 r.Ring.Age = Mathf.Min(r.Ring.Age, .5f);
                 if (cold)
                     for (int i = 0; i < 2; i++)
                     {
-                        r.P[i].At = new Vector2(h.At.x + (i == 0 ? 44 : -46) + shake, h.Floor + 9);
+                        r.P[i].At = new Vector2(h.Place.x + (i == 0 ? 44 : -46) + shake, h.Floor + 9);
                         r.P[i].Size = (i == 0 ? 78 : 58) * u;
                     }
                 else
@@ -140,7 +141,7 @@ namespace Drakepg
                 foreach (var p in all[h].P) p.Kill();
                 all[h].Ring.Kill();
                 all.Remove(h);
-                if (cold) Shed(h.At.x + 30, h.Floor - 24, 4, 120, 300, Splinters, Form.Shard);
+                if (cold) Shed(h.Place.x + 30, h.Floor - 24, 4, 120, 300, Splinters, Form.Shard);
                 else Shed(h.At.x, h.At.y, 3, 60, 300, Leaves, Form.Leaf);
             }
         }
@@ -148,7 +149,7 @@ namespace Drakepg
         /// <summary>They stand round them from now on: how it begins.</summary>
         public void Skinned(IEnumerable<RoadHero> heroes)
         {
-            foreach (var h in heroes) if (!h.Of.Down) Glow(new Vector2(h.At.x, h.Floor), Light(Frost), .9f, 240, .5f, 90);
+            foreach (var h in heroes) if (!h.Of.Down) Glow(new Vector2(h.Place.x, h.Floor), Light(Frost), .9f, 240, .5f, 90);
             Sfx.Play("freeze", 1.4f);
         }
 
@@ -157,7 +158,7 @@ namespace Drakepg
             foreach (var h in heroes)
             {
                 if (h.Of.Down) continue;
-                Glow(new Vector2(h.At.x, h.Floor), Light(Thorn), .9f, 240, .5f, 90);
+                Glow(new Vector2(h.Place.x, h.Floor), Light(Thorn), .9f, 240, .5f, 90);
                 Shed(h.At.x, h.At.y, 5, 120, 460, Leaves, Form.Leaf);
             }
         }

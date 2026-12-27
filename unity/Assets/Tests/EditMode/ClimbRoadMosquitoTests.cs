@@ -456,6 +456,60 @@ namespace Drakepg.Tests
             }
         }
 
+        /// <summary>Whom Ranger's arrows are on their way to has his one for nothing and no more: the others are for those who need them.</summary>
+        [Test]
+        public void HeLeavesWhomTheArrowsWillFell()
+        {
+            foreach (bool shot in new[] { false, true })
+            {
+                var f = Against(team: new[] { Stone, Bow, Mosquito }, who: new[] { (RoadKits.Mossling, 1), (RoadKits.Sprout, 12) });
+                var big = Put(f, Big(f), 60);
+                big.Ice = big.IceOf = 3;
+                big.Hp = big.MaxHp * .6;
+                foreach (var u in Crowd(f, 20)) u.Hp = u.MaxHp = 1;
+                if (shot) big.meant = big.Hp + 1;
+                Use(f, 1);
+                var all = Stings(Told(f, .6));
+                int own = all.Count(e => e.Who == big.Id);
+                Assert.IsTrue(shot ? own == 1 : own > 2, $"shot {shot}: {own}");
+            }
+        }
+
+        /// <summary>Whom he is on his way to is never one who is down already, and the sting lands on whom he has flown to.</summary>
+        [Test]
+        public void HeFliesToWhomHeStings([Values(false, true)] bool around, [Values(0, 1)] int arm, [Values(2, 3)] int size)
+        {
+            for (int seed = 0; seed < 12; seed++)
+            {
+                var dice = new Random(seed);
+                var f = Against(around, arm: arm, who: new[] { (RoadKits.Sprout, 14), (RoadKits.Bandit, 4), (RoadKits.Mossling, 2) });
+                foreach (var u in f.Foes) Put(f, u, 10 + 400 * dice.NextDouble(), around ? dice.NextDouble() * 6.28 : 0);
+                Use(f, size);
+                f.Events.Clear();
+                var to = f.Flurries[0].Next;
+                int all = 0;
+                for (int i = 0; i < 60 && f.Flurries.Count > 0; i++)
+                {
+                    // Others fell some of them in the middle of it.
+                    if (i % 5 == 3) { var some = f.Foes.FindAll(u => !u.Down && u.X < 1e4); if (some.Count > 1) some[dice.Next(some.Count)].Down = true; }
+                    bool gone = to != null && to.Down;
+                    Quiet(f);
+                    f.Step(Tick);
+                    var first = f.Events.Find(e => e.Cue == RoadCue.Stung);
+                    if (first.Cue == RoadCue.Stung && first.Size > 0)
+                    {
+                        all++;
+                        Assert.AreNotEqual(0, first.Block);
+                        if (!gone) Assert.AreEqual(to?.Id, first.Who, $"seed {seed}, picture {i}");
+                    }
+                    f.Events.Clear();
+                    to = f.Flurries.Count > 0 ? f.Flurries[0].Next : null;
+                    if (to != null) Assert.IsFalse(to.Down);
+                }
+                Assert.Greater(all, 3);
+            }
+        }
+
         [Test]
         public void HeBreaksNoRing([Values(1, 2, 3, 4)] int size, [Values(0, 1)] int arm)
         {
@@ -761,6 +815,57 @@ namespace Drakepg.Tests
             Rears(f, big, .3);
             Use(f, 1);
             Assert.AreEqual((0, 0), (f.Slapped, f.Broken));
+        }
+
+        /// <summary>Reeling from its own slap it could not hit back, and all the stings went into it: none of the small ones that had lit up.</summary>
+        [Test]
+        public void SlapWhatLightsUpIsWhatItStings([Values(1, 4, 7, 10)] int level, [Values(0, 1, 2)] int pick)
+        {
+            var f = Against(level: level, pick: pick, fork: 1, who: new[] { (RoadKits.Mossling, 1), (RoadKits.Sprout, 8) });
+            var big = Put(f, Big(f), 40);
+            Rears(f, big, .3);
+            Crowd(f, 20, 12);
+            int id = Lay(f, Mosquito, 1);
+            var aim = f.Aim(id);
+            Assert.Greater(aim.Count, 1);
+            f.Events.Clear();
+            Quiet(f);
+            f.Play(id);
+            var all = Told(f, .6);
+            Assert.AreEqual(1, f.Slapped);
+            var hit = Stings(all).Select(e => e.Who).Concat(new[] { big.Id }).Distinct().ToList();
+            CollectionAssert.AreEquivalent(aim, hit);
+        }
+
+        /// <summary>Whoever is about to strike its own does not scratch itself first: that blow comes as soon as without it.</summary>
+        [Test]
+        public void ItchNeverHoldsUpABlowAgainstItsOwn([Values(1, 0)] int fork)
+        {
+            double Falls(int pick)
+            {
+                var f = Against(pick: pick, fork: fork, who: new[] { (RoadKits.Revenant, 1), (RoadKits.Tadpole, 14) });
+                var big = Put(f, Big(f), 40);
+                Tough(f.Foes);
+                Crowd(f, 60, 12);
+                Rears(f, big, .3);
+                if (fork != 1) { big.Big = big.Rams = false; big.Doing = RoadAct.None; big.Wrong = 1.35; }
+                f.Events.Clear();
+                Use(f, 1);
+                var all = new List<RoadEvent>();
+                double at = f.Time;
+                for (int i = 0; i < 180; i++)
+                {
+                    all.AddRange(f.Events);
+                    f.Events.Clear();
+                    if (all.Exists(e => e.Cue == RoadCue.Blunder)) return f.Time - at;
+                    Quiet(f);
+                    f.Step(Tick);
+                }
+                return 99;
+            }
+            double without = Falls(0);
+            Assert.Less(without, 1.2, "it strikes its own");
+            Assert.AreEqual(without, Falls(1), .02);
         }
 
         [Test]

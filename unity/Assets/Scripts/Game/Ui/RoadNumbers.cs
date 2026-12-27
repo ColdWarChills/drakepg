@@ -560,6 +560,14 @@ namespace Drakepg
         {
             // As high as they are drawn: none goes over the line up there.
             float line = Highest - Rise, y = Mathf.Max(n.Now.y, line), most = y - line, way = 0, side = 0;
+            // (What is said of the three waits right under it, if it only touches it from below: it went through the other one and back again.)
+            if (!Theirs(n))
+                foreach (var o in all)
+                {
+                    if (o == n || !o.Live || !Yields(n, o) || Mathf.Abs(o.Now.x - n.Now.x) >= (o.Box.x + n.Box.x) * .5f) continue;
+                    float high = (o.Box.y + n.Box.y) * .5f, under = y - Mathf.Max(o.Now.y, line);
+                    if (under > .4f * high && under < high - 1) return (under - high, 0);
+                }
             for (int turn = 0; turn < 3; turn++)
             {
                 bool free = true;

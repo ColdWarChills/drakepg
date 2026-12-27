@@ -313,7 +313,11 @@ namespace Drakepg
         }
 
         /// <summary>The screen is left.</summary>
-        public void Drop() => Stage.Drop();
+        public void Drop()
+        {
+            Fx.Left();
+            Stage.Drop();
+        }
 
         void Tell(RoadEvent e)
         {
@@ -500,7 +504,13 @@ namespace Drakepg
                 // The mosquito, whom whoever cannot hit back costs nothing (RoadFly.cs, RoadFxMosquito.cs, RoadFoeDry.cs).
                 case RoadCue.Darts: darts = (int)e.Amount; break;
                 case RoadCue.Flurry: if (hero != null) Fx.Flurries(hero, e); break;
-                case RoadCue.Stung: if (foe != null && foe.Made && Flier is RoadHero stings) Fx.Pricked(stings, foe, e); break;
+                case RoadCue.Stung:
+                    if (foe == null || !foe.Made || !(Flier is RoadHero stings)) break;
+                    // (The one he set out for may be down by now: he is at whom he has stung.)
+                    if (e.Size == 0) darts = e.Who;
+                    else (stung, stungBy) = (e.Who, e.Block);
+                    Fx.Pricked(stings, foe, e);
+                    break;
                 case RoadCue.Feast:
                     if (hero == null) break;
                     // (Whoever held them for him: in that one's colour.)
@@ -538,8 +548,9 @@ namespace Drakepg
                 return null;
             }
         }
-        // Whom he has set out for by himself; so many feasts he has had; this block has found a sore spot already, and so many times one was found.
-        int darts, feasts, sores;
+        // Whom he has set out for by himself; whom a block of his has stung last, and which one that was; so many feasts he has had; this block has found a sore spot already, and so many
+        // times one was found.
+        int darts, stung, stungBy, feasts, sores;
         bool sore;
 
         /// <summary>Whom he flies at right now, where that is, and with what.</summary>
@@ -549,11 +560,12 @@ namespace Drakepg
             RoadFlurry now = null;
             fly.Swarm = false;
             foreach (var f in Fight.Flurries) if (f.By == h.Of.Seat) { if (f.Swarm) fly.Swarm = true; else now = f; }
-            fly.Block = now != null;
             fly.Straw = now != null && now.Straw;
             bool blow = h.Of.Doing == RoadAct.Blow;
-            // (After the last one of a block he keeps to the one he is at.)
-            int id = now != null ? now.Next?.Id ?? fly.GoalId : blow ? darts : 0;
+            // (After the last one of a block he keeps to the one he has stung last; if that is empty and nobody else is there he goes home.)
+            var next = now?.Next;
+            int id = next != null ? next.Id : now != null ? stungBy == now.Id ? stung : fly.GoalId : blow ? darts : 0;
+            fly.Block = now != null && (next != null || FoeOf(id) is RoadFoe last && !last.Of.Down);
             if (id != 0 && FoeOf(id) is RoadFoe foe && foe.Made && foe.Fig != null)
             {
                 fly.GoalId = id;

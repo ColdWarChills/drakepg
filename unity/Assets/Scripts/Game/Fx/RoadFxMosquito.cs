@@ -134,6 +134,9 @@ namespace Drakepg
 
             public void Stop() { view.enabled = false; Of = null; }
 
+            /// <summary>The screen is left: what was made in code does not go with it by itself.</summary>
+            public void Drop() { if (mesh != null) UnityEngine.Object.Destroy(mesh); }
+
             /// <summary>`head`: where he is with his rapier right now; `gone`: so much of its length is eaten up, 0 to 1.</summary>
             public void Draw(Vector2? head, int order, float gone = 0)
             {
@@ -197,11 +200,17 @@ namespace Drakepg
             }
         }
         readonly List<Thread> threads = new List<Thread>();
+
+        /// <summary>The screen is left.</summary>
+        public void Left() { foreach (var l in threads) l.Drop(); }
         /// <summary>Seconds after a block the line still stands whole, and until it is eaten up.</summary>
         const float LineStays = .10f, LineGoes = .30f;
 
         void StepThreads(RoadHero h, float dt)
         {
+            // (Two blocks at once: he goes with the later one, RoadScene.Seeks.)
+            RoadFlurry now = null;
+            foreach (var f in fight.Flurries) if (!f.Swarm) now = f;
             foreach (var l in threads)
             {
                 if (!l.On || firstThread) continue;
@@ -209,7 +218,7 @@ namespace Drakepg
                 l.Ended = goes ? -1 : Mathf.Max(0, l.Ended) + dt;
                 float gone = Mathf.Clamp01((l.Ended - LineStays) / LineGoes);
                 if (gone >= 1) { l.Stop(); continue; }
-                l.Draw(goes && !Far(l, h.Tip) ? h.Tip : (Vector2?)null, Over + 3, gone * gone * (3 - 2 * gone));
+                l.Draw(goes && l.Of == now && !Far(l, h.Tip) ? h.Tip : (Vector2?)null, Over + 3, gone * gone * (3 - 2 * gone));
             }
         }
 
@@ -251,16 +260,17 @@ namespace Drakepg
 
         // --- His block, and every sting ---
 
-        // So many stings of the block that goes off now have landed, and how many it has.
-        int stings, stingsOf = 1;
+        // So many stings of a block have landed, and how many it has: the last few blocks, each by itself.
+        struct Count { public int Of, Done, All; }
+        readonly Count[] counts = new Count[8];
+        int counted;
 
         /// <summary>A block of his goes off.</summary>
         public void Flurries(RoadHero h, RoadEvent e)
         {
             RoadFlurry of = null;
             foreach (var f in fight.Flurries) if (f.By == h.Of.Seat && f.Size == e.Size) of = f;
-            stings = 0;
-            stingsOf = Mathf.Max(1, of?.Many ?? 1);
+            if (of != null) counts[counted++ % counts.Length] = new Count { Of = of.Id, All = Mathf.Max(1, of.Many * (of.Swarm ? RoadFight.SwarmTurns : 1)) };
             int big = Mathf.Min(e.Size, 3);
             Sfx.Play("buzzes", 1.2f - .1f * big);
             if (of == null) return;
@@ -276,26 +286,31 @@ namespace Drakepg
         {
             var at = f.Heart;
             bool held = e.Amount > 0, block = e.Size > 0;
-            float nth = block ? stings / (float)stingsOf : 0;
+            // Which one of its block this is, 0 to 1; at most eight drops of a block.
+            float nth = 0;
+            bool drips = true;
+            for (int i = 0; i < counts.Length && block; i++)
+                if (counts[i].Of == e.Block)
+                {
+                    nth = Mathf.Clamp01(counts[i].Done / (float)counts[i].All);
+                    drips = counts[i].Done % Mathf.Max(1, Mathf.CeilToInt(counts[i].All / 8f)) == 0;
+                    counts[i].Done++;
+                }
             if (e.Look == RoadLook.Straw)
             {
                 f.Sips();
                 Drips(f.Crest, h, 1.5f);
                 Sfx.Once("slurps", (.85f + .5f * nth) * (held ? 1.25f : 1), .04f);
-                stings++;
                 return;
             }
             if (e.Look == RoadLook.Swarm) Calls(f);
             else if (block)
                 foreach (var l in threads)
-                    if (l.On && l.Of != null && l.Of.Size == e.Size && l.Ended < 0) { Stitch(l, f); at = l.Last; break; }
+                    if (l.On && l.Of != null && l.Of.Id == e.Block && l.Ended < 0) { Stitch(l, f); at = l.Last; break; }
             float size = (block ? held ? 58 : 44 : held ? 40 : 30) * (f.Of.Of.Small ? .85f : 1);
             Raise(PaperShape.Pow, at.x, at.y, size, PrickInk, block ? .19f : .15f, Level(f.Feet, Over, 5), 4, Random.Range(0, 90f), more: new Vector4(.16f, .74f), down: 0);
             Sfx.Once("stings", (.9f + .55f * nth) * (held ? 1.5f : 1) * (block ? 1 : .85f), block ? .022f : .05f);
-            // At most eight drops of a block.
-            int every = Mathf.Max(1, Mathf.CeilToInt(stingsOf / 8f));
-            if (!block || stings % every == 0) Drips(at, h, block ? 1.15f : .9f);
-            if (block) stings++;
+            if (drips) Drips(at, h, block ? 1.15f : .9f);
         }
 
         // --- What he drinks, and what he hands on ---

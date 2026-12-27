@@ -22,8 +22,15 @@ namespace Drakepg.Rules
         internal double power, gives, got;
 
         public int Many => at.Count;
-        /// <summary>Whom the next one is for (null: that was the last).</summary>
-        public RoadUnit Next => Done < at.Count ? at[Done] : null;
+        /// <summary>Whom the next one is for (null: that was the last). Whoever is down by now he flies past.</summary>
+        public RoadUnit Next
+        {
+            get
+            {
+                for (int i = Done; i < at.Count; i++) if (!at[i].Down) return at[i];
+                return null;
+            }
+        }
     }
 
     public sealed partial class RoadUnit
@@ -211,15 +218,15 @@ namespace Drakepg.Rules
             if (f == null) return;
             Face(h, f.Gx, f.Gz);
             h.stung = f.Id;
-            Sting(h, f, 0, h.Might, h.Might * StingGives, Helpless(f), RoadLook.Sting);
+            Sting(h, f, 0, h.Might, h.Might * StingGives, Helpless(f), RoadLook.Sting, 0);
         }
 
         /// <summary>Neither one of the crowd nor a big one: a raccoon by itself.</summary>
         static bool Swigged(RoadUnit f) => !f.Of.Small && !Heavy(f) && f.Stack <= 1;
 
-        /// <summary>One sting lands. `held`: this one cannot hit back.</summary>
+        /// <summary>One sting lands. `held`: this one cannot hit back; `of`: which block of his it belongs to, 0: none.</summary>
         /// <returns>What he has drunk from it that he had need of himself.</returns>
-        double Sting(RoadUnit h, RoadUnit f, int size, double power, double gives, bool held, RoadLook look)
+        double Sting(RoadUnit h, RoadUnit f, int size, double power, double gives, bool held, RoadLook look, int of)
         {
             // (What is in ice feels twice as much of everything: that is the double for him as well, or it would be four times as much.)
             double feels = Part(f, h.Seat) * (f.Ice > 0 ? 2 : 1);
@@ -227,7 +234,7 @@ namespace Drakepg.Rules
             if (held && f.Ice <= 0) power *= 2;
             if (block && f.Of.Small) { power = Math.Max(power, f.Hp / feels); Emptied++; }
             else if (block && Swigged(f)) power = Math.Max(power, f.MaxHp / Swigs / feels);
-            Events.Add(new RoadEvent(RoadCue.Stung, f.Id, f.Gx, size, held ? 1 : 0, h.Seat, look, z: f.Gz));
+            Events.Add(new RoadEvent(RoadCue.Stung, f.Id, f.Gx, size, held ? 1 : 0, h.Seat, look, z: f.Gz, block: of));
             Hurt(f, power, h.Seat, size);
             return Swallows(h, gives);
         }
@@ -329,6 +336,8 @@ namespace Drakepg.Rules
             left.Sort((a, b) =>
             {
                 int c = (a.brawl != null).CompareTo(b.brawl != null);
+                // (Whom arrows on their way will fell comes after all the others, held or not.)
+                if (c == 0) c = (a.Hp - a.meant <= 0).CompareTo(b.Hp - b.meant <= 0);
                 if (c == 0) c = Easy(b).CompareTo(Easy(a));
                 if (c == 0) c = need[a].CompareTo(need[b]);
                 if (c == 0) c = (a.X - a.Wide).CompareTo(b.X - b.Wide);
@@ -380,7 +389,6 @@ namespace Drakepg.Rules
         /// <summary>A block of his is pressed: the first sting lands in this very moment.</summary>
         void Stings(RoadUnit h, int size)
         {
-            if (Baits(h, size)) Slap(h);
             bool swarm = size >= Round, straw = !swarm && h.Arm == 1;
             int n = Math.Min(size, 3) - 1;
             var f = new RoadFlurry
@@ -391,6 +399,8 @@ namespace Drakepg.Rules
             var whose = new int[Heroes.Count];
             foreach (var o in Foes) if (Helpless(o)) f.held.Add(o.Id);
             f.at = swarm ? Seen().FindAll(Stingable) : Targets(h, size, Pricks(size, h.Arm), f.power, f.held, null, f.free);
+            // (Only now: reeling from its own slap it could not hit back, and drew all the others to itself. What lights up is what is stung.)
+            if (Baits(h, size)) Slap(h);
             int fed = 0, by = -1;
             var had = new HashSet<int>();
             foreach (var o in f.at)
@@ -425,7 +435,7 @@ namespace Drakepg.Rules
             if (!f.Swarm)
             {
                 double apart = f.Time / Math.Max(1, f.Many);
-                while (f.Done < f.Many && f.T >= f.Done * apart - 1e-9) Lands(h, f);
+                while (f.Done < f.Many && f.T >= f.Done * apart - 1e-9) { Aims(h, f); Lands(h, f); }
                 return f.Done < f.Many || f.T < f.Time - 1e-9;
             }
             double turn = SwarmTime / SwarmTurns;
@@ -441,26 +451,37 @@ namespace Drakepg.Rules
             return f.T < f.Time - 1e-9;
         }
 
-        /// <summary>The next sting of this block lands, on whom it was meant for, or on another one if that one is gone.</summary>
+        /// <summary>Somebody it was still to sting is gone (another one has felled it, or thrown it off): from this moment on those stings are for others, and he is on his way to them, not
+        /// to an empty place. What that one was to have for nothing is for nobody.</summary>
+        void Aims(RoadUnit h, RoadFlurry f)
+        {
+            if (f.Swarm) return;
+            aimless.Clear();
+            for (int i = f.Done; i < f.at.Count; i++)
+                if (!Stingable(f.at[i]) && !(f.free.Contains(f.at[i].Id) && f.at.IndexOf(f.at[i], f.Done) == i)) aimless.Add(i);
+            if (aimless.Count == 0) return;
+            var rest = f.at.GetRange(f.Done, f.Many - f.Done);
+            var next = Targets(h, f.Size, aimless.Count, f.power, f.held, rest, null);
+            if (next.Count == 0) next = Targets(h, f.Size, aimless.Count, f.power, f.held, null, null);
+            for (int i = 0; i < aimless.Count && i < next.Count; i++) f.at[aimless[i]] = next[i];
+        }
+        readonly List<int> aimless = new List<int>();
+
+        /// <summary>The next sting of this block lands on whom it is meant for (nobody is there any more: on nobody).</summary>
         void Lands(RoadUnit h, RoadFlurry f)
         {
             var to = f.at[f.Done++];
-            bool gift = f.free.Remove(to.Id);
-            if (!Stingable(to))
-            {
-                if (f.Swarm || gift) return;
-                var rest = f.at.GetRange(f.Done, f.Many - f.Done);
-                var next = Targets(h, f.Size, 1, f.power, f.held, rest, null);
-                if (next.Count == 0) next = Targets(h, f.Size, 1, f.power, f.held, null, null);
-                if (next.Count == 0) return;
-                to = next[0];
-            }
+            f.free.Remove(to.Id);
+            if (!Stingable(to)) return;
             bool first = f.had.Add(to.Id);
             pricks = !first;
-            f.got += Sting(h, to, f.Size, f.power, f.gives, f.held.Contains(to.Id) || Helpless(to), f.Straw ? RoadLook.Straw : f.Swarm ? RoadLook.Swarm : RoadLook.Sting);
+            f.got += Sting(h, to, f.Size, f.power, f.gives, f.held.Contains(to.Id) || Helpless(to), f.Straw ? RoadLook.Straw : f.Swarm ? RoadLook.Swarm : RoadLook.Sting, f.Id);
             pricks = false;
             if (first && h.Pick == 1 && f.Size == 1) Itchy(to, h);
         }
+
+        /// <summary>At the end of every step, when whoever came out of a coat or a Toad stands among them too: whom he flies to next.</summary>
+        void StepAims() { foreach (var f in Flurries) Aims(mosquito, f); }
 
         void StepMosquito(double dt)
         {
@@ -490,9 +511,9 @@ namespace Drakepg.Rules
 
         // --- "Itch" ---
 
-        /// <summary>It has to scratch itself where it is stung, and a block of one of the others hits it twice as hard there: whoever draws back does not let himself be disturbed, and
-        /// a giant feels nothing.</summary>
-        static bool Scratchy(RoadUnit f) => !f.Of.Boss && (!f.Big || f.Struck) && !f.Swollen;
+        /// <summary>It has to scratch itself where it is stung, and a block of one of the others hits it twice as hard there: whoever draws back does not let himself be disturbed, nor
+        /// does whoever is about to strike its own (turned the wrong way, made a fool of): that blow must not wait. And a giant feels nothing.</summary>
+        static bool Scratchy(RoadUnit f) => !f.Of.Boss && (!f.Big || f.Struck) && !f.Swollen && f.Wrong <= 0 && f.Fooled <= 0 && f.foolLeft <= 0;
 
         void Itchy(RoadUnit f, RoadUnit h)
         {

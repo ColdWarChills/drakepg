@@ -52,6 +52,9 @@ namespace Drakepg
             if (!small) Sfx.Once("slurps", .62f, .08f);
             // (The small ones are drawn three times as big as they are seen, the big ones twice: scripts/climb_mosquito_things.py.)
             float k = (small ? 2 / 3f : 1) * grown, floor = Feet.y, tall = Art.Size(empty).y * k;
+            // Where the body was: in the air it comes down first and tips over then; while it swims one sees of it what is over the water, and it sinks.
+            float high = Lift, comes = high > 6 ? Mathf.Clamp(.05f + .0012f * high, .07f, .2f) : 0, deep = sunk;
+            bool swims = cut;
             var h = TakeHalf(world);
             h.At = Feet;
             h.R.sprite = empty;
@@ -67,21 +70,29 @@ namespace Drakepg
             Hue(h.R, RoadHue.Of(RoadFight.Mosquito), small ? .30f : .22f);
             foreach (var r in Fig.Renderers) if (r != null) r.enabled = false;
             float off = Of.Id * 37 % 11 / 11f, back = Side * (74 + 12 * off);
-            Anim.Float(0, 1, DryStays + .12f * off, u =>
+            void Now(float u)
             {
                 if (h.R == null) return;
                 if (Fig == null) { h.R.enabled = false; return; }
                 // Drawn together like a bellows in one beat, a moment it stands there swaying, then over backwards.
-                float t = u * DryStays, inn = Mathf.Clamp01(t / .09f), wobble = Mathf.Exp(-t * 11) * Mathf.Cos(t * 44), tips = Smooth(.24f, .42f, t), gone = 1 - Smooth(.54f, DryStays, t);
+                float t = u * (DryStays + comes), fell = comes > 0 ? Mathf.Clamp01(t / comes) : 1, after = t - comes;
+                float inn = Mathf.Clamp01(t / .09f), wobble = Mathf.Exp(-t * 11) * Mathf.Cos(t * 44), tips = swims ? 0 : Smooth(.24f, .42f, after), gone = 1 - Smooth(.54f, DryStays, after);
+                Lift = high * (1 - fell * fell);
+                h.At.y = floor + deep - Lift + (swims ? (tall + 10) * Smooth(.16f, DryStays, after) : 0);
                 h.Pivot.position = Design.World(h.At.x, h.At.y);
-                h.Pivot.localRotation = Quaternion.Euler(0, 0, -back * tips * tips + 7 * Side * wobble);
-                h.Pivot.localScale = new Vector3((.72f + .28f * inn - .14f * wobble) * gone, (1.5f - .5f * inn + .20f * wobble) * gone, 1);
+                h.Pivot.localRotation = Quaternion.Euler(0, 0, -back * tips * tips + (swims ? 11 : 7) * Side * wobble);
+                h.Pivot.localScale = new Vector3((.72f + .28f * inn - .14f * wobble) * (swims ? 1 : gone), (1.5f - .5f * inn + .20f * wobble) * (swims ? 1 : gone), 1);
                 MaskClimbScreen.CardOn(h.R, h.At.x, floor, 0, 0);
+                if (swims && u <= 0) Cuts(h.R, new Vector4(1, line, Of.Id * 1.7f % 6.28f, foam));
                 h.R.enabled = true;
                 Shade(gone * .8f);
-            }, Ease.Linear).OnComplete(() =>
+            }
+            // (The first of it in this very picture: from one to the next it was not there at all.)
+            Now(0);
+            Anim.Float(0, 1, DryStays + comes + .12f * off, Now, Ease.Linear).OnComplete(() =>
             {
                 fx.Flung--;
+                if (swims) fx.Splash(Feet.x, line, small ? 2 : 5);
                 if (h.R != null) h.R.flipX = false;
                 Give(h, world);
                 Drop();

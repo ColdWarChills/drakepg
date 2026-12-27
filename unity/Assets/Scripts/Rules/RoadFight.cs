@@ -113,8 +113,10 @@ namespace Drakepg.Rules
         public readonly bool Burst;
         /// <summary>A hit it shrugged off for the most part (RoadStop.Dull).</summary>
         public readonly bool Dull;
-        public RoadEvent(RoadCue cue, int who = 0, double x = 0, int size = 0, double amount = 0, int by = -1, RoadLook look = RoadLook.Arrow, bool burst = false, bool dull = false, double z = 0)
-        { Cue = cue; Who = who; X = x; Z = z; Size = size; Amount = amount; By = by; Look = look; Burst = burst; Dull = dull; }
+        /// <summary>A sting: which block of the mosquito's it belongs to (RoadFlurry.Id), 0: none, he is there by himself.</summary>
+        public readonly int Block;
+        public RoadEvent(RoadCue cue, int who = 0, double x = 0, int size = 0, double amount = 0, int by = -1, RoadLook look = RoadLook.Arrow, bool burst = false, bool dull = false, double z = 0, int block = 0)
+        { Cue = cue; Who = who; X = x; Z = z; Size = size; Amount = amount; By = by; Look = look; Burst = burst; Dull = dull; Block = block; }
     }
 
     public enum RoadAct { None, Blow, Skill }
@@ -727,6 +729,7 @@ namespace Drakepg.Rules
             // (The hare before the Toads: whoever falls out of one that he has felled stands among them before it is asked whether the fight is won.)
             StepHare(dt);
             StepToads(dt);
+            StepAims();
             if (Won || Lost || Yard) return;
             if (Boss != null ? Boss.Down : Waves == Stop.Waves.Length && aloft.Count == 0 && Belled == 0 && Foes.TrueForAll(f => f.Down))
             {
