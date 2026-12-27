@@ -48,7 +48,8 @@ namespace Drakepg.EditorTools
         /// the hare's own "leap1" to "leap4", "wakes" (from the moment another one's joined blocks wake him), "chase2" and "chase3" (he leaps for it), "leaphead" (he comes down on a giant's head), "planes", "littles",
         /// "bell1" to "bell3" (from the moment it has come down), "belltips", "bellhead",
         /// the mosquito's blocks "sting1" to "sting3", "straw1" to "straw3" and "swarm", "feast" (somebody has held at least five of them for him), "feasts" (by himself among those who cannot hit back),
-        /// "itch", "sore" (a block of another one finds that spot), "slap", "treat" and "pours" (out of his belly to one of the others),
+        /// "stinggiant", "strawgiant", "swarmgiant", "itch", "sore" (a block of another one finds that spot), "slap", "treat" and "pours" (out of his belly to one of the others), "downs12" (he falls;
+        /// any hero by his number),
         /// the Mammoth's "inhale" (its ring begins), "sneeze" (over the three; hand 0), "sneezeown" (its head is knocked round; hand 4), "sneezewall" (the wall sends it back; hand 3 with a team without
         /// Ranger), "sneezefooled" (it wears or seeks the hyena's face) and "deflate" (only the air goes out; hand 1); number 10 = the mountain. Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
@@ -313,6 +314,7 @@ namespace Drakepg.EditorTools
                         foreach (var u in f.Heroes)
                         {
                             last.TryGetValue(u.Id, out var was);
+                            if (u.Down) Start("downs" + u.Kind);
                             if (u.Doing != RoadAct.None && (was == RoadAct.None || was != u.Doing)) Start($"h{u.Kind}_{(u.Doing == RoadAct.Skill ? u.Size : 0)}");
                             last[u.Id] = u.Doing;
                         }
@@ -395,6 +397,7 @@ namespace Drakepg.EditorTools
                             {
                                 flurry = goes.Id;
                                 if (f.Treat > 0 && goes.Size > 1 && !goes.Swarm && stings.Fork == 2) Start("treat");
+                                if (goes.Next != null && goes.Next.Of.Boss) Start(goes.Swarm ? "swarmgiant" : goes.Straw ? "strawgiant" : "stinggiant", goes.Next);
                                 if (goes.Many - RoadFight.Pricks(goes.Size, stings.Arm) >= 5 && !goes.Swarm) Start("feast", goes.Next);
                                 Start(goes.Swarm ? "swarm" : (goes.Straw ? "straw" : "sting") + goes.Size, goes.Next);
                             }

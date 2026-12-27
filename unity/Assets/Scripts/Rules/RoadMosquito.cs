@@ -15,6 +15,8 @@ namespace Drakepg.Rules
         public int Done, Turn;
         /// <summary>Whom each of them is for, in this order (a swarm: in this round).</summary>
         internal List<RoadUnit> at;
+        /// <summary>Whom he has stung last.</summary>
+        internal RoadUnit last;
         /// <summary>Those who had one for nothing: if they are gone by then, that one is not for anybody else.</summary>
         internal readonly HashSet<int> free = new HashSet<int>();
         /// <summary>Who could not hit back when it was pressed: that counts for all of it. Whom it has struck already: only the first sting on each is the press.</summary>
@@ -362,13 +364,19 @@ namespace Drakepg.Rules
         }
 
         /// <summary>The way he flies: once through them all, whoever gets several has them one after the other. On the road from the nearest to the farthest; on the round deck from the
-        /// nearest once all the way round the three.</summary>
-        List<RoadUnit> Flight(List<RoadUnit> go)
+        /// nearest once all the way round the three. `from`: he is on his way already, at that one: from there on to the farthest, and whoever is behind him on the way back.</summary>
+        List<RoadUnit> Flight(List<RoadUnit> go, RoadUnit from = null)
         {
             if (go.Count < 2) return go;
-            var first = go[0];
-            foreach (var f in go) if (f.X - f.Wide < first.X - first.Wide || f.X - f.Wide == first.X - first.Wide && f.Id < first.Id) first = f;
-            double Far(RoadUnit f) => !Around ? f.X - f.Wide : f == first ? -1 : (Turned(f.Turn - first.Turn) + Math.PI * 2) % (Math.PI * 2);
+            var first = from ?? go[0];
+            if (from == null) foreach (var f in go) if (f.X - f.Wide < first.X - first.Wide || f.X - f.Wide == first.X - first.Wide && f.Id < first.Id) first = f;
+            double Far(RoadUnit f)
+            {
+                if (f == first) return -1;
+                if (Around) return (Turned(f.Turn - first.Turn) + Math.PI * 2) % (Math.PI * 2);
+                double on = f.X - f.Wide - (first.X - first.Wide);
+                return on >= 0 ? on : 1e6 - on;
+            }
             go.Sort((a, b) => { int c = Far(a).CompareTo(Far(b)); return c != 0 ? c : a.Id.CompareTo(b.Id); });
             return go;
         }
@@ -452,7 +460,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Somebody it was still to sting is gone (another one has felled it, or thrown it off): from this moment on those stings are for others, and he is on his way to them, not
-        /// to an empty place. What that one was to have for nothing is for nobody.</summary>
+        /// to an empty place. What that one was to have for nothing is for nobody. They come where they stand on his way, not in the place of whoever is gone: he does not fly to and fro.</summary>
         void Aims(RoadUnit h, RoadFlurry f)
         {
             if (f.Swarm) return;
@@ -460,10 +468,17 @@ namespace Drakepg.Rules
             for (int i = f.Done; i < f.at.Count; i++)
                 if (!Stingable(f.at[i]) && !(f.free.Contains(f.at[i].Id) && f.at.IndexOf(f.at[i], f.Done) == i)) aimless.Add(i);
             if (aimless.Count == 0) return;
+            // (Whom he is on his way to is the next one all the same.)
+            var from = f.Next is RoadUnit to && Stingable(to) ? to : f.last;
             var rest = f.at.GetRange(f.Done, f.Many - f.Done);
             var next = Targets(h, f.Size, aimless.Count, f.power, f.held, rest, null);
             if (next.Count == 0) next = Targets(h, f.Size, aimless.Count, f.power, f.held, null, null);
-            for (int i = 0; i < aimless.Count && i < next.Count; i++) f.at[aimless[i]] = next[i];
+            if (next.Count == 0) return;
+            for (int i = aimless.Count - 1; i >= 0; i--) f.at.RemoveAt(aimless[i]);
+            for (int i = 0; i < aimless.Count; i++) f.at.Add(next[Math.Min(i, next.Count - 1)]);
+            if (f.Straw) return;
+            var left = Flight(f.at.GetRange(f.Done, f.at.Count - f.Done), from);
+            for (int i = 0; i < left.Count; i++) f.at[f.Done + i] = left[i];
         }
         readonly List<int> aimless = new List<int>();
 
@@ -474,6 +489,7 @@ namespace Drakepg.Rules
             f.free.Remove(to.Id);
             if (!Stingable(to)) return;
             bool first = f.had.Add(to.Id);
+            f.last = to;
             pricks = !first;
             f.got += Sting(h, to, f.Size, f.power, f.gives, f.held.Contains(to.Id) || Helpless(to), f.Straw ? RoadLook.Straw : f.Swarm ? RoadLook.Swarm : RoadLook.Sting, f.Id);
             pricks = false;

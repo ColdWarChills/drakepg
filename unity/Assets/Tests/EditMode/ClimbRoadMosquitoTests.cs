@@ -510,6 +510,34 @@ namespace Drakepg.Tests
             }
         }
 
+        /// <summary>Whoever takes the place of one who fell meanwhile comes where he stands on the way: he flew to and fro between the nearest and the farthest.</summary>
+        [Test]
+        public void HeFliesOnceThroughThemAllWhateverTheOthersFell()
+        {
+            for (int seed = 0; seed < 30; seed++)
+            {
+                var dice = new Random(seed);
+                var f = Against(who: new[] { (RoadKits.Sprout, 30), (RoadKits.Bandit, 3) });
+                foreach (var u in f.Foes) Put(f, u, 10 + 700 * dice.NextDouble());
+                foreach (var u in f.Foes) if (u.Of.Small) u.Hp = u.MaxHp = 60;
+                Use(f, 3);
+                var at = new List<double>();
+                double least = 1e9, most = 0, way = 0;
+                for (int i = 0; i < 60 && f.Flurries.Count > 0; i++)
+                {
+                    // Somebody else fells whom he is on his way to, again and again.
+                    if (i % 6 == 4 && f.Flurries[0].Next is RoadUnit to) to.Down = true;
+                    foreach (var e in Stings(f.Events)) if (f.Unit(e.Who) is RoadUnit u) at.Add(u.X);
+                    f.Events.Clear();
+                    Quiet(f);
+                    f.Step(Tick);
+                }
+                for (int i = 0; i < at.Count; i++) { least = Math.Min(least, at[i]); most = Math.Max(most, at[i]); if (i > 0) way += Math.Abs(at[i] - at[i - 1]); }
+                Assert.Greater(at.Count, 8);
+                Assert.LessOrEqual(way, 2 * (most - least) + 80, $"seed {seed}: {string.Join(" ", at.Select(x => (int)(x - Edge(f))))}");
+            }
+        }
+
         [Test]
         public void HeBreaksNoRing([Values(1, 2, 3, 4)] int size, [Values(0, 1)] int arm)
         {
