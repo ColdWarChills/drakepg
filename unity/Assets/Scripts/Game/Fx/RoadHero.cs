@@ -139,7 +139,7 @@ namespace Drakepg
             if (!dark || !RoadShape.Up(u)) return;
             Dark = false;
             flash = .06f;
-            PaperLight.Flash(new Vector2(X, Floor), RoadHue.Of(Of.Kind), 1, 380, .7f, 110);
+            PaperLight.Flash(new Vector2(X, Floor), RoadHue.Light(Of.Kind), 1, 380, .7f, 110);
         }
 
         const float WinkTime = .34f;
@@ -238,7 +238,7 @@ namespace Drakepg
         {
             Band(6, .5f, kind);
             Wink();
-            PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Of(kind), .9f, 250, .4f, 110);
+            PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Light(kind), .9f, 250, .4f, 110);
         }
 
         /// <summary>The line round him, the loudest reason first.</summary>
@@ -311,7 +311,7 @@ namespace Drakepg
             pop.Speed += body != null ? 9 + 2.5f * size : .9f + .5f * size;
             Band(size == 3 ? 7 : size == 2 ? 5 : 3.6f, .30f + .08f * size + BandOut, Of.Kind);
             if (!again) last = Stays;
-            PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Of(Of.Kind), .55f + .25f * size, 190 + 70 * size, .45f, 110);
+            PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Light(Of.Kind), .55f + .25f * size, 190 + 70 * size, .45f, 110);
         }
 
         /// <summary>Paper has come to him between two fights: he swells for a moment in his own light.</summary>
@@ -319,7 +319,7 @@ namespace Drakepg
         {
             pop.Speed += 2.4f;
             made = 0;
-            PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Of(Of.Kind), 1, 380, .7f, 110);
+            PaperLight.Flash(new Vector2(At.x, Floor), RoadHue.Light(Of.Kind), 1, 380, .7f, 110);
         }
 
         public void Hurt(double amount)

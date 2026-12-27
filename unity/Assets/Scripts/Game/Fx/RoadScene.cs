@@ -239,6 +239,14 @@ namespace Drakepg
                 Numbers.Rides = Mathf.Max(58, flier.Fly.Goal?.Wide ?? 0);
                 Numbers.Leaper = Mosquito;
             }
+            // Among them with a block: nothing is written on him, and what he does goes along with the point of his rapier.
+            Numbers.Along = 0;
+            if (Flier is RoadHero dances && dances.Fly.Out && !dances.Fly.Sits && dances.Fly.Block)
+            {
+                Numbers.Out = Rect.MinMaxRect(dances.At.x - 46, dances.At.y - dances.Side * .5f - dances.Ears, dances.At.x + 46, dances.At.y + dances.Side * .5f);
+                Numbers.Leaper = -1;
+                if (!dances.Fly.Straw) Numbers.Along = Mosquito;
+            }
             lands = Numbers.Out.width > 0 ? Rect.MinMaxRect(Numbers.Out.xMin - 8, Numbers.Out.yMin, Numbers.Out.xMax + 8, Numbers.Out.yMax + 150) : default;
             if (Rider is RoadHero leaves && leaves.Of.Leap is RoadLeap off && off.Home && off.T < .45 * off.Time)
                 lands = Rect.MinMaxRect(leaves.At.x - 90, leaves.At.y - leaves.Side * .5f - leaves.Ears, leaves.At.x + 90, leaves.At.y + leaves.Side * .5f + 150);
@@ -497,7 +505,7 @@ namespace Drakepg
                     if (hero == null) break;
                     // (Whoever held them for him: in that one's colour.)
                     if (by >= 0) hero.Given(by);
-                    if (feasts++ < FirstTurns) Numbers?.Hey(hero, "Feast!");
+                    if (feasts++ < FirstTurns) Numbers?.Hey(hero, "Feast!", by);
                     break;
                 case RoadCue.Fed: if (hero != null) Fx.Feeds(Flier, hero, e.Size, e.Amount); break;
                 case RoadCue.Itchy: if (foe != null && foe.Made) Fx.Itches(foe); break;
@@ -550,6 +558,14 @@ namespace Drakepg
             {
                 fly.GoalId = id;
                 fly.Goal = new RoadFly.Mark { Heart = foe.Heart, Crest = foe.Crest, Feet = foe.Feet.y, Wide = (float)foe.Of.Wide };
+                (fly.Left, fly.Right) = (float.MaxValue, float.MinValue);
+                foreach (var o in Heroes)
+                {
+                    // (Ram out on the road is not where they stand.)
+                    if (o == h || o.Of.Down || Math.Abs(o.Of.Out) > 30 || Mathf.Abs(o.Floor - foe.Feet.y) > 70) continue;
+                    fly.Left = Mathf.Min(fly.Left, o.Place.x);
+                    fly.Right = Mathf.Max(fly.Right, o.Place.x);
+                }
             }
             // (Whoever is gone while he is on his way there: to where that was.)
             else if (now == null && !blow) fly.Goal = null;

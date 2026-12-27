@@ -19,6 +19,8 @@ namespace Drakepg
         const float Bobs = 5, Drifts = 3;
         /// <summary>Among them he is never lower than this, and with a tall one so far under its middle; the point of his rapier is so far in it, px.</summary>
         const float Low = 50, Under = 100, Sinks = 12;
+        /// <summary>So far he keeps off the others of the three: at one that is nearer to them he comes from above, and no higher over the ground than this.</summary>
+        const float Off = 54, Ceiling = 185;
         /// <summary>On a head: so far his soles hang under the top of it, and so far behind its middle he sits; seconds to get from one to the next.</summary>
         const float SitsBy = 52, Behind = 26, HopTime = .085f;
         /// <summary>Seconds home, from a blow of his own and from a block.</summary>
@@ -35,6 +37,8 @@ namespace Drakepg
         public bool Block, Straw, Swarm;
         /// <summary>He has another goal than a picture ago.</summary>
         public int GoalId;
+        /// <summary>Where the others of the three stand who are about on that one's line, the first and the last of them (Right less than Left: nobody).</summary>
+        public float Left = float.MaxValue, Right = float.MinValue;
 
         // --- What comes of it ---
         /// <summary>Where he is: px beside his own place and over the ground there (less than 0: nearer to us than that); and the spot of the ground he is over, stage px.</summary>
@@ -76,11 +80,24 @@ namespace Drakepg
         /// <summary>Where he is as his rapier is in it, and how far down he points it.</summary>
         Vector2 Stabs(Mark m, RoadPose pose, float big)
         {
-            float high = m.Feet - m.Heart.y, over = Mathf.Max(Low, high - Under), shoulder = -(pose.Points(RoadPose.StabLean, 0).y) * big;
-            pose.Aim = pose.Dips((shoulder - (high - over)) / big);
-            var tip = pose.Points(RoadPose.StabLean, pose.Aim) * big;
+            pose.Dive = 0;
             // (Into a wide one from its side, not right through it.)
-            return new Vector2(m.Heart.x - Way * (tip.x - Sinks + Mathf.Min(60, .35f * m.Wide)), m.Heart.y - tip.y);
+            float high = m.Feet - m.Heart.y, over = Mathf.Max(Low, high - Under), shoulder = -pose.Shoulder.y * big, into = Sinks - Mathf.Min(60, .35f * m.Wide);
+            float aim = pose.Dips((shoulder - (high - over)) / big);
+            var tip = pose.Points(aim) * big;
+            float x = m.Heart.x + Way * (into - tip.x);
+            // Right before the others he would be in the midst of them, his rapier through the first one: there he comes from above, as steeply as it takes.
+            float line = Way > 0 ? Right + Off * big : Left - Off * big;
+            if (Right >= Left && Way * (x - line) < 0)
+            {
+                aim = Mathf.Max(aim, Mathf.Min(pose.Steep((Way * (m.Heart.x - line) + into) / big), pose.Dips((shoulder + Ceiling * big - high) / big, RoadPose.Above)));
+                if (of.Arm == 0) pose.Dive = Mathf.InverseLerp(RoadPose.Beside, RoadPose.Above, aim);
+                tip = pose.Points(aim) * big;
+                x = m.Heart.x + Way * (into - tip.x);
+                if (Way * (x - line) < 0) x = line;
+            }
+            pose.Aim = aim;
+            return new Vector2(x, m.Heart.y - tip.y);
         }
 
         /// <summary>`home`: where he stands on the ground by the rules, stage px; `big`: how big he is drawn.</summary>

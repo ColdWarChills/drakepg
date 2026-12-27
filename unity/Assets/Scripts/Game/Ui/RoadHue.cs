@@ -19,5 +19,9 @@ namespace Drakepg
         };
 
         public static Color Of(int kind) => kind >= 0 && kind < Hues.Length ? Hues[kind] : Color.white;
+
+        /// <summary>The same as light on the ground: there the brown road made the mosquito's violet as pink as the hyena is.</summary>
+        public static Color Light(int kind) => kind == Drakepg.Rules.RoadFight.Mosquito ? Violet : Of(kind);
+        static readonly Color Violet = new Color(.46f, .12f, 2.1f);
     }
 }

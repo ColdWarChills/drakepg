@@ -24,6 +24,8 @@ namespace Drakepg
             /// <summary>Who says it, and the leap he was in just then.</summary>
             public RoadHero Who;
             public RoadLeap In;
+            /// <summary>It goes along with the last one that was hit (Along): over there.</summary>
+            public Vector2? To;
             // On the road: where it began, where it is now, and how much room it takes.
             public Vector2 At, Now, Box;
             public float Age, Letters, Life;
@@ -118,6 +120,8 @@ namespace Drakepg
         public Rect Out;
         public float Rides;
         public int Leaper = -1;
+        /// <summary>This one goes from one to the next with a block of his (0: nobody): its number goes along with him, or he would fly over it.</summary>
+        public int Along;
         /// <summary>He hits this one as he comes down, and it is there with him, not at the other end.</summary>
         bool There(int kind, int size, bool burst, Vector2 at) => Out.width > 0 && kind == Leaper && size > 0 && !burst && Mathf.Abs(at.x - Out.center.x) < Rides + 110 && Mathf.Abs(at.y - Out.yMax) < 230;
         bool Hides(Vector2 at, Vector2 box) => Out.width > 0 && Mathf.Abs(at.x - Out.center.x) < (Out.width + box.x) * .5f && Mathf.Abs(at.y - Out.center.y) < (Out.height + box.y) * .5f;
@@ -174,6 +178,7 @@ namespace Drakepg
         void Blows(RoadFoe foe, double amount, int kind, bool dull, Vector2 at)
         {
             string text = Math.Max(1, (int)Math.Round(amount)).ToString();
+            if (kind == RoadFight.Mosquito) at.x += Aside(at);
             var room = new Vector2(Room(text, Own), Own / zoom);
             if (Covers(at, room) || Hangs(at, room)) return;
             var n = Next(false);
@@ -188,6 +193,9 @@ namespace Drakepg
             n.Text.Says = text;
             Stand(n, text, Own, Color.Lerp(RoadHue.Of(kind), Dulls, dull ? .65f : .30f), at);
         }
+
+        /// <summary>What the mosquito does is written on the far side of whom he stings: on this one he is himself.</summary>
+        float Aside(Vector2 at) => (Middle != float.MinValue && at.x < Middle ? -1 : 1) * 30;
 
         /// <summary>What was hit in this picture: each press is one number for those who stand near each other, attacked from all sides one to the left and one to the right.</summary>
         void Settle()
@@ -232,6 +240,8 @@ namespace Drakepg
                 }
                 n.Left = Mathf.Min(n.Left, left);
                 n.Right = Mathf.Max(n.Right, right);
+                var beside = a.Kind == Along && Along > 0 && a.Size < RoadFight.Round && !a.Burst ? new Vector2(Aside(a.At), 0) : Vector2.zero;
+                if (beside != Vector2.zero && !fresh) n.To = a.At + beside;
                 n.Sum += sum;
                 n.Age = 0;
                 Again(n);
@@ -251,7 +261,7 @@ namespace Drakepg
                     n.Foe = over.Foe.Of.Id;
                     // (A big one takes it along when it is thrown far back, and so does one alone; a crowd's stays where that stood.)
                     n.Over = group.Count == 1 || !over.Small ? over.Foe : null;
-                    Stand(n, text, Laid, Color.Lerp(RoadHue.Of(n.Kind), Dulls, n.Dull ? .5f : 0), over.At, n.Want);
+                    Stand(n, text, Laid, Color.Lerp(RoadHue.Of(n.Kind), Dulls, n.Dull ? .5f : 0), over.At + beside, n.Want);
                 }
                 Front(n);
             }
@@ -312,9 +322,9 @@ namespace Drakepg
 
         static Vector2 Above(RoadHero hero) => new Vector2(hero.Place.x, hero.Place.y - hero.Side * .5f - 46 - hero.Ears);
 
-        /// <summary>What one of them says himself, over his head. As he leaps it goes along, and is gone before he comes down: left behind it hung over another one's head, as if
+        /// <summary>What one of them says himself, over his head, in his colour or in that of whoever has brought it about (`of`). As he leaps it goes along, and is gone before he comes down: left behind it hung over another one's head, as if
         /// that one had said it.</summary>
-        public void Hey(RoadHero hero, string text)
+        public void Hey(RoadHero hero, string text, int of = -1)
         {
             var n = Next(true);
             n.Sum = 0;
@@ -323,7 +333,7 @@ namespace Drakepg
             n.Size = 2;
             n.Age = 0;
             n.Text.Says = text;
-            Stand(n, text, Told, RoadHue.Of(hero.Of.Kind), Above(hero));
+            Stand(n, text, Told, RoadHue.Of(of < 0 ? hero.Of.Kind : of), Above(hero));
             n.Who = hero;
             n.In = hero.Of.Leap;
             Front(n);
@@ -390,6 +400,7 @@ namespace Drakepg
             n.Back = false;
             n.Who = null;
             n.In = null;
+            n.To = null;
             letters *= Nearer;
             n.Letters = letters;
             n.Text.Letters = letters;
@@ -642,6 +653,16 @@ namespace Drakepg
                     // (Where it cannot go along over him he would leap right through it.)
                     if (off) n.Life = Mathf.Min(n.Life, n.Age + (tight ? .06f : Leaves));
                     n.At = off ? Vector2.Lerp(n.At, over, 1 - Mathf.Exp(-14 * dt)) : over;
+                }
+                // Whoever goes from one to the next with a block has its number with him.
+                else if (n.To is Vector2 to)
+                {
+                    float wide = n.Box.x * .5f;
+                    if (Middle == float.MinValue && Faces.width > 0) to.x = Mathf.Max(to.x, Faces.xMax + wide);
+                    else if (Covers(to, n.Box)) to.x = to.x < Middle ? Faces.xMin - wide : Faces.xMax + wide;
+                    to = new Vector2(Mathf.Max(Mathf.Min(to.x, Ends - wide), Begins + wide), Mathf.Max(to.y, Highest));
+                    n.At = Vector2.Lerp(n.At, to, 1 - Mathf.Exp(-18 * dt));
+                    if (n.Age > .35f) n.To = null;
                 }
                 // Where he comes down a number steps aside for him. What was called out there is over: he would leap right through it on his way home.
                 else if (Theirs(n) && Hides(n.At, n.Box))

@@ -74,6 +74,8 @@ namespace Drakepg
             readonly MeshRenderer view;
             readonly List<Vector3> verts = new List<Vector3>(4 * Most);
             readonly List<Vector2> uvs = new List<Vector2>(4 * Most), at = new List<Vector2>(Most), line = new List<Vector2>(Most + 1);
+            /// <summary>No line comes to this corner from the one before: there only he flew.</summary>
+            readonly List<bool> cuts = new List<bool>(Most), cut = new List<bool>(Most + 1);
             readonly List<int> tris = new List<int>(6 * Most);
 
             public RoadFlurry Of;
@@ -116,15 +118,18 @@ namespace Drakepg
                 Ended = -1;
                 At = Again = 0;
                 at.Clear();
+                cuts.Clear();
                 at.Add(from);
+                cuts.Add(true);
                 view.enabled = material != null;
             }
 
-            public void Add(Vector2 p)
+            public void Add(Vector2 p, bool anew = false)
             {
-                if ((p - Last).sqrMagnitude < 9) return;
-                if (at.Count >= Most) at.RemoveAt(0);
+                if (!anew && (p - Last).sqrMagnitude < 9) return;
+                if (at.Count >= Most) { at.RemoveAt(0); cuts.RemoveAt(0); }
                 at.Add(p);
+                cuts.Add(anew);
             }
 
             public void Stop() { view.enabled = false; Of = null; }
@@ -134,14 +139,17 @@ namespace Drakepg
             {
                 view.sortingOrder = order;
                 line.Clear();
+                cut.Clear();
                 line.AddRange(at);
-                if (head is Vector2 h && (h - Last).sqrMagnitude > 9) line.Add(h);
+                cut.AddRange(cuts);
+                if (head is Vector2 h && (h - Last).sqrMagnitude > 9) { line.Add(h); cut.Add(false); }
                 verts.Clear();
                 uvs.Clear();
                 tris.Clear();
                 float all = 0;
-                for (int i = 1; i < line.Count; i++) all += (line[i] - line[i - 1]).magnitude;
-                float from = gone * all, s = 0;
+                for (int i = 1; i < line.Count; i++) if (!cut[i]) all += (line[i] - line[i - 1]).magnitude;
+                // (`thin`: where this piece of it begins.)
+                float from = gone * all, s = 0, thin = from;
                 bool joined = false;
                 void Pair(Vector2 p, Vector2 side)
                 {
@@ -159,14 +167,16 @@ namespace Drakepg
                 }
                 for (int i = 0; i < line.Count && line.Count > 1; i++)
                 {
-                    bool ends = i + 1 == line.Count;
+                    bool ends = i + 1 == line.Count || cut[i + 1], begins = i == 0 || cut[i];
+                    if (begins) { joined = false; thin = Mathf.Max(s, from); }
+                    if (begins && ends) continue;
                     float far = ends ? 0 : (line[i + 1] - line[i]).magnitude;
-                    if (!ends && s + far <= from) { s += far; continue; }
+                    if (s + far <= from) { s += far; continue; }
                     var next = ends ? (line[i] - line[i - 1]).normalized : (line[i + 1] - line[i]) / far;
                     bool first = !joined;
                     var p = first && s < from ? line[i] + next * (from - s) : line[i];
                     // It begins thin.
-                    float wide = Half * Mathf.Clamp01(.1f + (Mathf.Max(s, from) - from) / 64);
+                    float wide = Half * Mathf.Clamp01(.1f + (Mathf.Max(s, from) - thin) / 64);
                     Vector2 n1 = new Vector2(next.y, -next.x) * wide;
                     s += far;
                     if (first) { Pair(p, n1); continue; }
@@ -199,14 +209,27 @@ namespace Drakepg
                 l.Ended = goes ? -1 : Mathf.Max(0, l.Ended) + dt;
                 float gone = Mathf.Clamp01((l.Ended - LineStays) / LineGoes);
                 if (gone >= 1) { l.Stop(); continue; }
-                l.Draw(goes ? h.Tip : (Vector2?)null, Over + 3, gone * gone * (3 - 2 * gone));
+                l.Draw(goes && !Far(l, h.Tip) ? h.Tip : (Vector2?)null, Over + 3, gone * gone * (3 - 2 * gone));
             }
         }
+
+        /// <summary>On the round deck there is no line from one side to the other: it went across the faces of the three, and nobody stands on the way. A new one begins right before whom he
+        /// stings there; the way there are only the pale copies of him.</summary>
+        bool Far(Thread l, Vector2 to) => Around && (l.At == 0 || (to - l.Last).sqrMagnitude > LineMost * LineMost);
+        const float LineMost = 250, LineLeads = 90;
 
         /// <summary>One more corner of it: with a peak between two of them, and in the same one round and round.</summary>
         void Stitch(Thread l, RoadFoe f)
         {
             var heart = f.Heart;
+            if (l.At != f.Of.Id && Far(l, heart))
+            {
+                l.Add(heart + (l.Last - heart).normalized * LineLeads, true);
+                l.At = f.Of.Id;
+                l.Again = 0;
+                l.Add(heart);
+                return;
+            }
             if (l.At == f.Of.Id)
             {
                 float a = ++l.Again * 2.513f + l.Of.Id;

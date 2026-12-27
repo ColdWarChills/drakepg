@@ -427,21 +427,31 @@ namespace Drakepg
 
         /// <summary>What RoadFly has him do, each 0 to 1: on his way ahead, and back again; his rapier in one of them (so many degrees down); up (his swarm goes off); he sits on its head.</summary>
         public float Goes, Leaves, Stabs, Aim, Raises, Sits;
+        /// <summary>He comes down on it from above, head first, 0 to 1: his body leans so much more, and his picture hangs so many px lower, or the point of his rapier would leave it.</summary>
+        public float Dive;
+        const float DiveLean = 28, DiveHangs = 64;
         float round;
         MaskClimbScreen.Spring belly;
         /// <summary>His round belly is to be seen, not the thin one.</summary>
         public bool Round => round > .05f;
 
-        /// <summary>The tip of his rapier with body and arm turned so, px from the road under him.</summary>
-        public Vector2 Points(float lean, float arm) => new Vector2(0, -doll.Hips * unit) + Turned(doll.Of[RoadDoll.Arm].Joint, lean) * unit + Turned(doll.Of[RoadDoll.Arm].Tip, arm) * unit;
-        /// <summary>So far his body leans as he stabs.</summary>
-        public static float StabLean => Thrusts.Lean;
-        /// <summary>So many degrees his arm goes down until the tip is `down` px under his shoulder: he never holds it steeper, or it would leave his picture.</summary>
-        public float Dips(float down)
+        /// <summary>His shoulder as he stabs, and the tip of his rapier with the arm turned so, px from the road under him.</summary>
+        public Vector2 Shoulder => new Vector2(0, -doll.Hips * unit) + Turned(doll.Of[RoadDoll.Arm].Joint, Thrusts.Lean + DiveLean * Dive) * unit;
+        public Vector2 Points(float arm) => Shoulder + Turned(doll.Of[RoadDoll.Arm].Tip, arm) * unit;
+        /// <summary>So many degrees his arm goes down until the tip is `down` px under his shoulder. Beside one of them he holds it no steeper than this, from above up to `most`.</summary>
+        public float Dips(float down, float most = Beside)
         {
             var tip = doll.Of[RoadDoll.Arm].Tip;
-            return Mathf.Clamp((Mathf.Asin(Mathf.Clamp(down / (tip.magnitude * unit), -1, 1)) - Mathf.Atan2(tip.y, tip.x)) * Mathf.Rad2Deg, -14, 38);
+            return Mathf.Clamp((Mathf.Asin(Mathf.Clamp(down / (tip.magnitude * unit), -1, 1)) - Mathf.Atan2(tip.y, tip.x)) * Mathf.Rad2Deg, -14, most);
         }
+        /// <summary>The same until the tip is no more than `ahead` px past the spot under him.</summary>
+        public float Steep(float ahead)
+        {
+            var tip = doll.Of[RoadDoll.Arm].Tip;
+            return (Mathf.Acos(Mathf.Clamp((ahead - Shoulder.x) / (tip.magnitude * unit), Steepest, 1)) - Mathf.Atan2(tip.y, tip.x)) * Mathf.Rad2Deg;
+        }
+        public const float Beside = 38, Above = 82;
+        const float Steepest = .14f;
 
         void Hovers(float dt, RoadUnit of, float lit, float cheer, float push, float tilt, float walks, float k)
         {
@@ -458,6 +468,10 @@ namespace Drakepg
             m = Held.Mix(m, Out, Leaves);
             var stab = Thrusts;
             stab.Arm = Aim;
+            stab.Lean += DiveLean * Dive;
+            stab.Head += 14 * Dive;
+            stab.Leg += 18 * Dive;
+            stab.Far += 24 * Dive;
             m = Held.Mix(m, stab, Stabs);
             m = Held.Mix(m, Raised, Mathf.Max(Raises, cheer > 0 ? Smooth(0, .3f, cheer) : 0));
             m = Held.Mix(m, Seated, Sits);
@@ -697,7 +711,7 @@ namespace Drakepg
         // --- Where things are ---
 
         /// <summary>How far his picture goes along with him, pushed back, falling or up in a leap, px: so nothing of him is ever cut off at its edge.</summary>
-        public Vector2 Pan => new Vector2(shove - 150 * Mathf.Min(1, 1.15f * Down), -Up - dropped * (1 - Smooth(0, .42f, fallen)) * (1 - Smooth(0, .25f, fallen)));
+        public Vector2 Pan => new Vector2(shove - 150 * Mathf.Min(1, 1.15f * Down), DiveHangs * Dive * Stabs - Up - dropped * (1 - Smooth(0, .42f, fallen)) * (1 - Smooth(0, .25f, fallen)));
 
         /// <summary>Where a point of a piece (sheet px) is now.</summary>
         public Vector2 Put(int part, Vector2 sheet) => Put(part, doll.Of[part], sheet);
