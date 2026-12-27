@@ -684,6 +684,16 @@ road_gnat_1
 road_gnat_2
 road_drop
 road_long_straw
+road_bump
+road_dry_sprout
+road_dry_tadpole
+road_dry_penguin
+road_dry_bandit
+road_dry_mossling
+road_dry_boar
+road_dry_toad
+road_dry_lurker
+road_dry_revenant
 ui_face_mosquito
 ui_shape_mosquito
 ui_block_mosquito
