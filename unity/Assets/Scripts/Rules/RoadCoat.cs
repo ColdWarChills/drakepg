@@ -46,8 +46,8 @@ namespace Drakepg.Rules
             coat.Lane = CoatLanes[nth % CoatLanes.Length];
         }
 
-        /// <summary>How far behind the front it stands with so many before it, so many of them in coats.</summary>
-        static double InQueue(int before, int coats) => Math.Min(before - coats, 6) * Rank + Math.Min(coats, 8) * CoatRoom;
+        /// <summary>How far behind the front it stands with so many before it, so many of them in coats: a coat needs more room than whoever else stands there.</summary>
+        static double InQueue(int before, int coats) => Math.Min(before - coats, 15) * Rank + Math.Min(coats, 8) * CoatRoom;
 
         /// <summary>So many coats stand there now with somebody in them.</summary>
         int Coats { get { int n = 0; foreach (var f in Foes) if (!f.Down && !f.doomed && f.Stack > 1) n++; return n; } }

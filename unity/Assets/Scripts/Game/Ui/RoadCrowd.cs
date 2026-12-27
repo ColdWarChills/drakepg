@@ -10,10 +10,13 @@ namespace Drakepg
     /// </summary>
     internal static class RoadCrowd
     {
-        static readonly string[] Names = { null, "Raccoons in coats", "Boars from all sides", "Giant calls raccoons" }, Pictures = { null, "coats", "boars", "giant" };
+        static readonly string[] Names = { null, "Raccoons in coats", "Boars from all sides", "Giant calls raccoons" }, Shorts = { null, "Raccoons", "Boars", null },
+            Pictures = { null, "coats", "boars", "giant" };
 
         /// <summary>What it is called; null: a fight like the others, named after the one who waits there.</summary>
         public static string Name(RoadStop stop) => Names[stop.Named];
+        /// <summary>The same in one word, for the plate on the map; null: he who waits there has a name.</summary>
+        public static string Short(RoadStop stop) => Shorts[stop.Named];
         static string Key(RoadStop stop) => "ui_deed_crowd_" + Pictures[stop.Named];
         public static void Ahead(RoadStop stop) { if (stop.Named > 0) Art.Preload(Key(stop)); }
 

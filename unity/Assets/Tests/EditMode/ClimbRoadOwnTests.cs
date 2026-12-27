@@ -177,6 +177,7 @@ namespace Drakepg.Tests
                 Assert.IsNull(RoadCrowd.Name(RoadKits.Road[i]));
                 if (name != null) Assert.LessOrEqual(name.Length, 20);
             }
+            CollectionAssert.AreEqual(new[] { "Raccoons", "Boars", "Thornheart", "Boar" }, Enumerable.Range(0, 4).Select(i => RoadDock.Foe(Own(i))), "on the map's plates");
         }
     }
 }

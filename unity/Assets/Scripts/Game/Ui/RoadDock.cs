@@ -26,7 +26,7 @@ namespace Drakepg
         /// <summary>What the monsters are called, by their kind (RoadKits.Foes).</summary>
         public static readonly string[] Foes = { "Sprouts", "Mosslings", "Bandits", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother", "Stranger", "Penguins", "Mammoth" };
         /// <summary>Who waits in a fight, and his head. (Always asked of the fight itself, RoadGains.Stop: the same number is another fight in another climb.)</summary>
-        public static string Foe(RoadStop stop) => Foes[stop.Face];
+        public static string Foe(RoadStop stop) => RoadCrowd.Short(stop) ?? Foes[stop.Face];
         public static string FoeArt(RoadStop stop) => "ui_foe_" + (stop.Face + 1);
         public static bool Giant(RoadStop stop) => RoadKits.Foes[stop.Face].Boss;
         /// <summary>What kind of fight it is, where it is not one like the others: the one place that says it.</summary>
