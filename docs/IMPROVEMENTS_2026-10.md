@@ -3073,3 +3073,57 @@ A vain little fencer who flies from one monster to the next, twice as fast as an
 **Left as it is:** his three sounds have been measured, not heard: about as loud as the hare's. In the town his beak touches Stone's face, and on his page the straw's hop ends behind the hero cards at the top.
 
 **Where:** rules `Rules/RoadMosquito.cs` (`Helpless`: who is free) and `RoadStraw.cs`; his flight `Fx/RoadFly.cs`, line, drops, swarm and words `Fx/RoadFxMosquito.cs`, whoever is empty `Fx/RoadFoeDry.cs`, poses `RoadPose.cs`; words that make room for each other `Ui/RoadNumbers.cs`; pictures `scripts/climb_mosquito.py` and `climb_mosquito_things.py`; tests `ClimbRoadMosquitoTests.cs`.
+
+## The heroes' menu: everybody on one page, sorted by kind (2026-12-27, evening; the designer's "can we have like a proper menu for heroes, where we can see if they are mellee, ranged, magic or whatver fits our heroes, like support")
+
+**To see it:** Play, "Heroes" in the strip along the top.
+
+- **One page, two rows of five cards,** everybody as he stands on the road, with name and level. Over them the four kinds, each with a sign and its word: Melee (Stone, Ram, Hare, Mosquito), Ranged (Ranger), Magic (Fire, Frost), Support (Thorn, Hyena, Llama). A green arrow: he can be made stronger. "New talent": he has one to choose.
+- **Whoever has not joined yet** is a dark shape, "Later at the tree", or "Can join at the tree" once the tree offers him.
+- **Pointed at,** a card says in one line what that hero's block does. A press leads to his own page, as before.
+- **Along the foot "Your team":** the three with their kinds, and "Swap" beside each. A press asks who fights instead; whoever comes leaps once in his new place.
+- **On a hero's own page** only the three lie at the top now, with whoever the page is about, "All heroes" and "Next hero". His kind stands under his name, and it is also said wherever one chooses somebody.
+- **The kinds are names, no rule:** nothing in a fight depends on them.
+
+**What fresh readers said** (AI helpers who had never seen the game): three gave the page 8, 7.5 and 8 of 10, the old one 6, 6 and 5. Two later ones gave it 8 and 8, and neither could say how to change the team. "Swap" is the answer.
+
+**Where:** `Ui/RoadHeroesPage.cs` (the page), `Ui/RoadRoster.cs` (the row on a hero's page), `Ui/RoadKit.cs` (`Sort`: who is what; the signs), `Screens/RoadTown.cs` (`Swap`), `Ui/RoadStay.cs`; signs `scripts/climb_kit.py`; tests `ClimbRoadTownTests.cs`.
+
+## The llama, a tenth hero who ties them together (2026-12-27, evening; the designer's "do the next")
+
+A bored llama, always chewing, blue hair over his eyes. **To take him in:** Play, Tree. In the designer's progress two blossoms are open now, with the hare, the mosquito and the llama in them; the next one comes at 4000 paper brought home, 337 more. Or Menu, "All fights open".
+
+- **His block, a thread of wool:** a woolly hat with a bobble lands on 8, 14 or 20 heads (one, two, three joined), and the thread runs from bobble to bobble. The next block of **another** hero that hits one of them hits all of them: the thread snaps tight, all of them jump, the hats fly. So one arrow of Ranger's is twenty.
+- **What it does not do:** break a ring, burst the Toad, knock anybody out of a coat, wake anything by itself. If only one hangs on it, that one trips and falls on its nose.
+- **Round block, "Great thread":** everybody in sight gets a hat, whoever runs in later too, and for 6 seconds every block hits every monster. It takes all his wool: until then he stands there shorn, in striped shorts.
+- **Second weapon, an endless scarf** (70 paper): he ties the other two together. Press one of them, and the other one goes along for nothing, as if 1, 2 or 3 more blocks had been joined.
+- **Talents:** at level 3 "Tight knot" (a single block: they all trip; with the scarf it counts like two) or "Double thread" (joined blocks: it lasts two blocks); at level 7 "Tied hands" (a single block stops a blow, not a giant's) or "Over the eyes" (after joined blocks the hats sit over their eyes and they bite the air).
+- **The tree blossoms a seventh time,** at 4000 paper; he is on offer once four have joined.
+
+**How strong,** by Claude's own hand on the rules, everybody at level 10, the third climb's three crowds, two fights each, and nothing was tuned by it:
+
+| | Coats | Boars | Giant |
+|---|---|---|---|
+| Stone, Hyena, Thorn (the designer's three) | 1 of 2 won | 2 of 2 | 0 of 2 |
+| Fire, Ram, Llama | 2 | 2 | 2 |
+| Frost with the sword, Mosquito, Llama | 2 | 2 | 2 |
+| Stone, Frost with the sword, Llama | 2 | 2 | 0 |
+| Stone, Fire, Llama with the scarf | 2 | 2 | 0 |
+| Stone, Hyena, Llama | 0 | 2 | 0 |
+| Stone, Ranger, Llama | 1 | 0 | 0 |
+| Ranger, Fire, Llama with the scarf | 0 | 0 | 0 |
+
+**Four fresh helpers tried to break it** (the rules, the fight as one sees it, the pages, a first look without a word of explanation), a second one checked every find. What a player would have noticed:
+
+- The scarf was thrown and nothing seemed to happen. Now the other two light up, a ring lies at their feet as long as it holds, and one word says it: "Tied together!", then "Both go!".
+- With "Over the eyes" whoever lived on swayed for the rest of its life.
+- Several arrows picked those up again who lay on their noses.
+- The mosquito took whomever he had pulled up himself for helpless.
+- A Toad on its nose went on eating, others ran to the hyena's heap on theirs.
+- Stone's second wall threw only half of those on the thread.
+- A crowd's number stood on the giant, and nobody knew whose it was.
+- On the map seven faces lay on the words beside them.
+
+**Checked:** the whole test set in Unity, 2,282 tests: 2,279 passed, none failed, 3 old ones skipped (they need files that are not there). The designer's two saves are unchanged. **Not checked:** how smooth a fight with him runs, the Windows build, his sounds (nobody has heard them).
+
+**Where:** rules `RoadLlama.cs`, `RoadScarf.cs`; what one sees `Fx/RoadFxLlama.cs`, `Fx/RoadFoeHat.cs`, `Resources/Fx/PaperYarn.shader`; drawings `scripts/climb_llama.py`, `scripts/climb_llama_things.py`; tests `ClimbRoadLlamaTests.cs`.
