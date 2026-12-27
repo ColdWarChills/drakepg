@@ -1376,7 +1376,7 @@ namespace Drakepg.Rules
         {
             Events.Add(new RoadEvent(RoadCue.Blow, f.Id, Around ? t.Gx : t.X, z: t.Gz));
             // Raised at one who has fallen since: it goes into the empty air.
-            if (gap > f.Of.Reach + Biters * Rank + 60 || t.Down) return;
+            if (gap > Reaches(f) + 60 || t.Down) return;
             if (Wall <= 0 && Skin > 0)
             {
                 // It bites into ice, and stands in it itself.

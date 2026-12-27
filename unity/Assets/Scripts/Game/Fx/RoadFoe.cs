@@ -309,11 +309,12 @@ namespace Drakepg
             dragged = (float)Of.X;
             // On the line he goes over once on his way.
             if (Of.Swung) { angle += (Of.SwungBack ? 360 : -360) * Smooth(.1f, 1, (float)Of.Swing); crouch = 0; }
+            float beside = 0;
             if (Of.Air > 0)
             {
                 float u = 1 - (float)(Of.Air / Of.AirOf);
                 if (stepsDown > 0) Lift = stepsDown * (1 - u * u);
-                else if (outs) FliesOut(u, RoadStage.Y(Of.Lane), ref x, ref angle, ref grow);
+                else if (outs) beside = FliesOut(u, x, ref angle, ref grow);
                 else if (slid) Slide(u, ref x, ref angle);
                 // One in ice flies as one block with it.
                 else if (Of.Ice <= 0 && !Of.Swung) angle += small ? -360 * Smooth(0, 1, u) : -34 * Mathf.Sin(u * Mathf.PI);
@@ -327,7 +328,7 @@ namespace Drakepg
             }
             wasAir = (float)Of.Air;
 
-            Feet = Piled(Swims(x - (float)Of.X, dt), dt, ref angle, ref up, ref crouch);
+            Feet = Piled(Swims(x - (float)Of.X, dt), dt, ref angle, ref up, ref crouch) + new Vector2(beside, 0);
             x = Feet.x;
             float floor = Feet.y;
             Fig.SetFeet(x, floor + sunk);

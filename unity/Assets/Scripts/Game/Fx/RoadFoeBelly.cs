@@ -139,13 +139,15 @@ namespace Drakepg
             Lift = 0;
         }
 
-        // In the air on its way out: over and over, from as small as it went in.
-        void FliesOut(float u, float floor, ref float x, ref float angle, ref float grow)
+        // In the air on its way out: over and over, from as small as it went in. Given back: how far beside the spot it comes down on it is drawn meanwhile, px.
+        // (Both ends of its way are places in the picture. Round the three "so far off" goes to the side it stands on, so nothing of the picture may be told in it.)
+        float FliesOut(float u, float x, ref float angle, ref float grow)
         {
-            x = Mathf.Lerp(outFrom.x, x, u);
-            Lift = Mathf.Max(0, Mathf.Lerp(floor - outFrom.y - Tall * .5f, 0, u) + 170 * u * (1 - u));
+            var to = Ground(x - (float)Of.X);
+            Lift = Mathf.Max(0, Mathf.Lerp(to.y - outFrom.y - Tall * .5f, 0, u) + 170 * u * (1 - u));
             angle = outTurn * (1 - u);
             grow = Mathf.Lerp(outSize, 1, Smooth(0, .4f, u));
+            return Mathf.Lerp(outFrom.x, to.x, u) - to.x;
         }
 
         /// <summary>It was in the belly that burst: flung out of it to all sides.</summary>

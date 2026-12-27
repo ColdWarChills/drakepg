@@ -98,6 +98,74 @@ namespace Drakepg.Tests
             Assert.AreEqual(3, bit.Count);
         }
 
+        /// <summary>The giant calls them one by one, and a wave comes while some of the last one still stand there: also then no two stand in one another.</summary>
+        [Test]
+        public void WhoeverComesLaterFindsAPlaceOfItsOwn([Values(false, true)] bool called)
+        {
+            var stop = called ? new RoadStop { Coat = true, Help = Own(2).Help, HelpEvery = 1, HelpMost = 12, Waves = new[] { new[] { (RoadKits.Thornheart, 1) } } }
+                : new RoadStop { Coat = true, Waves = new[] { Enumerable.Repeat((RoadKits.Bandit, 3), 12).ToArray() } };
+            var f = Of(stop);
+            for (int i = 0; i < 60 * 40; i++) { foreach (var h in f.Heroes) h.Cool = 9; f.Step(Tick); f.Events.Clear(); }
+            var row = Coats(f).OrderBy(u => u.X).ToList();
+            Assert.AreEqual(12, row.Count);
+            for (int i = 1; i < row.Count; i++)
+            {
+                Assert.Greater(row[i].X - row[i - 1].X, 60, "room between them, the last ones too");
+                Assert.Greater(System.Math.Abs(row[i].Lane - row[i - 1].Lane), .5, "a step further back or nearer than the one before it");
+            }
+        }
+
+        /// <summary>Nobody strikes from where he cannot reach: the third coat stands farther back than anybody else who strikes when raccoons run loose before it.</summary>
+        [Test]
+        public void EveryBlowOfTheirsReaches()
+        {
+            var f = new RoadFight(null, new RoadStop { Coat = true, Waves = new[] { new[] { (RoadKits.Bandit, 3), (RoadKits.Bandit, 3), (RoadKits.Bandit, 3), (RoadKits.Bandit, 2), (RoadKits.Bandit, 1) } } }, 3);
+            foreach (var h in f.Heroes) h.Hp = h.MaxHp = 1e9;
+            void Step() { foreach (var h in f.Heroes) h.Cool = 9; f.Step(Tick); }
+            while (f.Foes.Count == 0) Step();
+            var coats = Coats(f);
+            Assert.AreEqual((3, 6), (coats.Count, f.Foes.Count));
+            double line = f.Front.X + f.Front.Wide;
+            foreach (var u in f.Foes) { u.X = line + (coats.Contains(u) ? 300 + 100 * coats.IndexOf(u) : 60); u.Cool = 0; }
+            var last = coats[2];
+            int blows = 0;
+            for (int i = 0; i < 60 * 12; i++)
+            {
+                f.Events.Clear();
+                double before = f.Took[RoadKits.Coat];
+                foreach (var u in f.Foes) if (u != last) u.Cool = 9;
+                Step();
+                if (!f.Events.Any(e => e.Cue == RoadCue.Blow && e.Who == last.Id)) continue;
+                blows++;
+                Assert.Greater(last.X - last.Wide - f.Front.X - f.Front.Wide, 235, "it stands that far back");
+                Assert.Greater(f.Took[RoadKits.Coat], before);
+            }
+            Assert.Greater(blows, 2);
+        }
+
+        /// <summary>Whoever stands at the head of the queue walks up to the three and never stops on the way.</summary>
+        [Test]
+        public void TheFirstInTheQueueNeverStandsStillFarOff([Values(20, 22, 30, 32)] int number)
+        {
+            var f = Of(Own(number % 10, number / 10), 2, Stone, Frost, Thorn);
+            double still = 0, most = 0, was = 0;
+            int who = -1;
+            for (int i = 0; i < 60 * 240 && !f.Won; i++)
+            {
+                f.Step(Tick);
+                f.Events.Clear();
+                if (i % 60 == 0 && f.Row.Count > 0) f.Play(f.Row[i / 60 * 7 % f.Row.Count].Id);
+                var first = f.Foes.Where(u => !u.Down && u.Eaten == null && u.Of.HeavyEvery <= 0).OrderBy(u => u.X - u.Wide).FirstOrDefault();
+                bool stands = first != null && first.Of.Coat > 0 && first.Id == who && System.Math.Abs(first.X - was) < 1e-6 && first.Topples <= 0 && first.Ice <= 0 && first.Doing == RoadAct.None
+                    && first.X - first.Wide - f.Front.X - f.Front.Wide > first.Of.Reach + 20;
+                still = stands ? still + Tick : 0;
+                most = System.Math.Max(most, still);
+                (who, was) = first == null ? (-1, 0) : (first.Id, first.X);
+            }
+            Assert.IsTrue(f.Won);
+            Assert.Less(most, .6);
+        }
+
         [Test]
         public void TheGiantCallsUntilSoManyStandThere()
         {

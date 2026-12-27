@@ -18,7 +18,7 @@ namespace Drakepg
             var tail = Raise(PaperShape.Streak, at.x + 90 * way, at.y - 46, 15, dustInk, .24f, Over + 4, turn: way < 0 ? 180 : 0, more: new Vector4(150, 0), up: .02f, down: .12f);
             tail.Move = (p, dt) => p.At += new Vector2(900 * way * dt, 60 * dt);
             Dust(at.x + 30 * way, at.y, 5);
-            Sfx.Play("tok", 1.32f - .16f * left);
+            Sfx.Once("tok", 1.32f - .16f * left, .05f);
         }
 
         /// <summary>The last has stepped out of it, and it sinks together.</summary>
@@ -26,14 +26,15 @@ namespace Drakepg
         {
             var at = Under(f);
             Dust(at.x, at.y + 4, 7);
-            Sfx.Play("crinkle", .72f);
+            Sfx.Once("crinkle", .72f, .05f);
         }
 
         /// <summary>Over they go.</summary>
         public void Topples(RoadFoe f)
         {
             Unstick(f);
-            Sfx.Play("timber");
+            // (Where a whole queue of them goes over at once it is one sound for all.)
+            Sfx.Once("timber", 1, .05f);
         }
 
         /// <summary>There they lie, so far from where it stood.</summary>
@@ -48,8 +49,8 @@ namespace Drakepg
             Shed(at.x + far * .8f * way, at.y - 16, 13, 420, 760, clods, Form.Lump, 1.25f);
             PaperLight.Press(mid, -2.4f, far * .8f, .6f);
             PaperLight.Ripple(mid, 2.6f, far * 2, 120, .7f, 30);
-            Sfx.Play("thud", .55f);
-            Sfx.Play("quake", 1.1f);
+            Sfx.Once("thud", .55f, .05f);
+            Sfx.Once("quake", 1.1f, .05f);
             GameRoot.I.Kick(5 * way, 13);
         }
     }

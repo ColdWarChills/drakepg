@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Drakepg.Rules;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -175,6 +176,9 @@ namespace Drakepg
                         if (stop.Dresses(kind, many)) Also(RoadKits.Coat, 1);
                     }
             }
+            // (Round the three nobody runs into the others: with slow hands all its big ones are there at once.)
+            if (stop.Around)
+                foreach (var big in stop.Waves.SelectMany(w => w).Where(w => RoadKits.Foes[w.kind].HeavyEvery > 0).GroupBy(w => w.kind)) Need(big.Key, big.Sum(w => w.many));
             // (Where a giant's helpers come in coats: as many as may stand there, and those who are just falling.)
             if (stop.Help != null) foreach (var (kind, many) in stop.Help)
             {

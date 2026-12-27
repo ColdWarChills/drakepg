@@ -640,6 +640,24 @@ namespace Drakepg.Tests
             Assert.AreEqual(1e5 - 6.5 * Might(f), b.Hp, 1e-6);
         }
 
+        /// <summary>Until 2026-12-27 it did nothing at all where only coats stood: nobody lit up, nobody was hurt.</summary>
+        [Test]
+        public void ACoatBesideTheBoxFeelsItLikeAnyBlock([Values(1, 2, 3)] int size)
+        {
+            var f = new RoadFight(new[] { Stone, Hyena, Bow }.Select(RoadKits.Of).ToArray(), new RoadStop { Coat = true, Waves = new[] { new[] { (RoadKits.Bandit, 3) } } }, 3, Each(8)) { Safe = true };
+            Run(f, .3);
+            He(f).Arm = 1;
+            var coat = f.Foes.Single(u => u.Of.Coat > 0);
+            Put(f, coat, 240);
+            coat.Hp = coat.MaxHp = 1e5;
+            CollectionAssert.AreEqual(new[] { coat.Id }, f.Aim(Lay(f, Hyena, size)).Where(id => id == coat.Id));
+            Use(f, size);
+            var told = Told(f, 3.6);
+            Assert.AreEqual(1, told.Single(e => e.Cue == RoadCue.Sprung).Size);
+            Assert.AreEqual(size >= 3, told.Any(e => e.Cue == RoadCue.Topples && e.Who == coat.Id), "three joined topple it");
+            Assert.AreEqual(size, f.Fell, "one of them for each block");
+        }
+
         // --- The talents ---
 
         [Test]

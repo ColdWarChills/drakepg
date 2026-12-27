@@ -197,8 +197,8 @@ namespace Drakepg
             if (stop.Named > 0) { RoadKit.Button(board, 20, 450, 352, 48, RoadKit.Push.Plain, "Change team", 22, "road-change", () => { if (ready()) team(); }); return; }
             var kinds = new SortedSet<int>();
             foreach (var wave in stop.Waves) foreach (var (kind, _) in wave) if (kind != stop.Face) kinds.Add(kind);
-            // (Three of the raccoons in one coat: nobody is to notice.)
-            if (stop.Coat) kinds.Add(RoadKits.Coat);
+            // (Three of the raccoons in one coat: nobody is to notice. From the climb on that calls them by their name nobody is told of a stranger.)
+            if (stop.Coat && gains.Climb < RoadClimbs.OwnFrom) kinds.Add(RoadKits.Coat);
             if (kinds.Count == 0) return;
             RoadKit.Say(board, 20, 427, "Also there", 17, RoadKit.Dim);
             float x = 20, wide = 352f / kinds.Count;

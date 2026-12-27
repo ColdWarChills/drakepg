@@ -73,7 +73,7 @@ namespace Drakepg
                 {
                     squash.Speed += 10;
                     Puff(0, 5);
-                    Sfx.Play("thud", 1.2f);
+                    Sfx.Once("thud", 1.2f, .05f);
                 }
             }
             if (Of.Topples <= 0) return;

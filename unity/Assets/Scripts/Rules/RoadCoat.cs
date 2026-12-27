@@ -40,14 +40,20 @@ namespace Drakepg.Rules
         static readonly double[] CoatLanes = { 1.1, -.2, .7, -.6 };
 
         /// <summary>The so-manieth coat of its wave: its place behind the others.</summary>
-        static void Queues(RoadUnit coat, int nth)
+        void Queues(RoadUnit coat, int nth)
         {
             coat.X += nth * CoatApart * Hurry;
-            coat.Lane = CoatLanes[nth % CoatLanes.Length];
+            // It goes on from the last one there, also from one of an earlier wave or call: the giant calls them one by one.
+            RoadUnit last = null;
+            foreach (var o in Foes) if (!o.Down && !o.doomed && o.Stack > 1 && (last == null || o.X > last.X)) last = o;
+            coat.Lane = CoatLanes[last == null ? 0 : (Array.IndexOf(CoatLanes, last.Lane) + 1) % CoatLanes.Length];
         }
 
         /// <summary>How far behind the front it stands with so many before it, so many of them in coats: a coat needs more room than whoever else stands there.</summary>
-        static double InQueue(int before, int coats) => Math.Min(before - coats, 15) * Rank + Math.Min(coats, 8) * CoatRoom;
+        static double InQueue(int before, int coats) => Math.Min(before - coats, 15) * Rank + Math.Min(coats, 15) * CoatRoom;
+
+        /// <summary>From so far off its own small blow still reaches the one in front, px: from the last place anybody strikes from.</summary>
+        static double Reaches(RoadUnit f) => f.Of.Reach + (f.Of.Coat > 0 ? (CoatsBite - 1) * CoatRoom + (Biters - CoatsBite) * Rank : Biters * Rank);
 
         /// <summary>So many coats stand there now with somebody in them.</summary>
         int Coats { get { int n = 0; foreach (var f in Foes) if (!f.Down && !f.doomed && f.Stack > 1) n++; return n; } }

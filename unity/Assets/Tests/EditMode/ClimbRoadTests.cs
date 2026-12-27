@@ -558,9 +558,9 @@ namespace Drakepg.Tests
             Assert.LessOrEqual(rears.Values.Max() - rears.Values.Min(), 2, "one after the other: " + string.Join(" ", rears.Values));
         }
 
-        /// <summary>(The Lurker may: a second long it is dizzy after its lap.)</summary>
+        /// <summary>(The Lurker may: a second long it is dizzy after its lap. The coats wait in their queue: ClimbRoadOwnTests.)</summary>
         [Test]
-        public void NobodyStandsStillFarOffInAnyOfTheTen([Values(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 20, 21, 22)] int number)
+        public void NobodyStandsStillFarOffInAnyOfTheTen([Values(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 21, 22)] int number)
         {
             var stop = RoadClimbs.Stop(number % 10, number / 10);
             for (int seed = 1; seed <= 4; seed++) Assert.Less(Stills(new RoadFight(stop: stop, seed: seed, steps: Enumerable.Repeat(stop.Level - 1, RoadKits.Kinds).ToArray()), 120, plays: true), 1.1, "seed " + seed);

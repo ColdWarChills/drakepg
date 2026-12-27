@@ -14,7 +14,7 @@ namespace Drakepg.Rules
         public double X, Z, T, Time;
         /// <summary>So many have run to it in all; so many of them it has thrown out again.</summary>
         public int Many, Out;
-        // Who wears the face, as long as the heap is on him; those who run to it or beat there; big ones beside the box, who feel it as it springs up.
+        // Who wears the face, as long as the heap is on him; those who run to it or beat there; big ones and coats beside the box, who feel it as it springs up.
         internal RoadUnit on;
         internal readonly List<RoadUnit> ins = new List<RoadUnit>();
         internal List<RoadUnit> near;
@@ -94,7 +94,7 @@ namespace Drakepg.Rules
 
         // --- Whom it is about ---
 
-        /// <summary>One poster or box of a press: who gets it, who is fooled by it, who runs to it, which big ones stand beside the box, where it goes, how long it flies.</summary>
+        /// <summary>One poster or box of a press: who gets it, who is fooled by it, who runs to it, which big ones and coats stand beside the box, where it goes, how long it flies.</summary>
         sealed class Mock
         {
             public RoadUnit On, Fools;
@@ -252,7 +252,7 @@ namespace Drakepg.Rules
             return Yard ? Math.Min(x, Line + YardBox) : x;
         }
 
-        /// <summary>Where the box goes: behind a striker, else into the thickest crowd; with nobody there who would come, to the feet of the nearest big one.</summary>
+        /// <summary>Where the box goes: behind a striker, else into the thickest crowd; with nobody there who would come, to the feet of the nearest big one or coat.</summary>
         Mock Boxed(int size, List<RoadUnit> seen, List<RoadUnit> taken, List<RoadUnit> free, RoadUnit striker)
         {
             double far = BoxFar[size - 1];
@@ -283,7 +283,7 @@ namespace Drakepg.Rules
                 (m.X, m.Z) = Around ? Outside((m.X, m.Z), 60, turn) : (Math.Max(Line + 70, m.X), 0);
             }
             if (Yard) m.X = Math.Min(m.X, Line + YardBox);
-            m.Near = seen.FindAll(f => Heavy(f) && Wearable(f) && f != striker && !m.With.Contains(f) && Beside(f, m.X, m.Z, BoxNear));
+            m.Near = seen.FindAll(f => (Heavy(f) || f.Of.Coat > 0) && Wearable(f) && f != striker && !m.With.Contains(f) && Beside(f, m.X, m.Z, BoxNear));
             return m;
         }
 
@@ -600,7 +600,7 @@ namespace Drakepg.Rules
             if (b.Box) Throw(o, .9, 90); else Throw(o, .5, 130);
         }
 
-        /// <summary>The box springs up: they all fly, and the big ones beside it feel it.</summary>
+        /// <summary>The box springs up: they all fly, and the big ones and the coats beside it feel it. (Nobody in a coat runs to a box. But a block is a block: one joined knocks one of them out.)</summary>
         void Springs(RoadBrawl b)
         {
             var near = b.near.FindAll(f => Wearable(f) && Beside(f, b.X, b.Z, BoxNear * 2));
