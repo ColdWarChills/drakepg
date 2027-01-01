@@ -124,6 +124,7 @@ namespace Drakepg.Rules
                 if (!h.Down && got >= .5)
                 {
                     h.Hp += got;
+                    h.Healed += got;
                     Events.Add(new RoadEvent(RoadCue.Healed, h.Id, h.X, 1, got, h.Seat));
                 }
             }
@@ -190,6 +191,7 @@ namespace Drakepg.Rules
                 if (o.Down || o.Hp >= o.MaxHp * NearlyDown) continue;
                 double got = Math.Min(o.MaxHp - o.Hp, Gives(h, o, size));
                 o.Hp += got;
+                h.Healed += got;
                 Events.Add(new RoadEvent(RoadCue.Healed, o.Id, o.X, size, got, h.Seat));
             }
         }

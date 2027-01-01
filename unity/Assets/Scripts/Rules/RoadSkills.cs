@@ -163,7 +163,7 @@ namespace Drakepg.Rules
             if (size == Round)
             {
                 var fallen = Yard ? null : Heroes.Find(o => o.Down);
-                if (fallen != null) { Rise(fallen); return; }
+                if (fallen != null) { Rise(fallen); h.Healed += fallen.Hp; return; }
             }
             foreach (var o in Heroes)
             {
@@ -172,6 +172,7 @@ namespace Drakepg.Rules
                 Spike(h, o, size, 1 - got / gives);
                 if (got < .5) continue;
                 o.Hp += got;
+                h.Healed += got;
                 Events.Add(new RoadEvent(RoadCue.Healed, o.Id, o.X, size, got, h.Seat));
             }
         }

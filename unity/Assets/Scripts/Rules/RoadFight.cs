@@ -203,6 +203,9 @@ namespace Drakepg.Rules
         /// <summary>px still to be pushed (right is over 0).</summary>
         public double Shove;
         public double Dealt;
+        /// <summary>A hero: how much health he has given back, to himself too; and what blows would have taken from the three that he stopped: with his wall, with
+        /// ice, with a hat over their eyes, or by breaking a ring. Only counted, for the board after the fight.</summary>
+        public double Healed, Blocked;
         /// <summary>What the arrows in the air will take from it.</summary>
         internal double meant;
 
@@ -1435,16 +1438,21 @@ namespace Drakepg.Rules
         {
             Events.Add(new RoadEvent(RoadCue.Blow, f.Id, Around ? t.Gx : t.X, z: t.Gz));
             // Raised at one who has fallen since, or with the llama's hat over its eyes: it goes into the empty air.
-            if (gap > Reaches(f) + 60 || t.Down || f.Blind > 0) return;
+            if (gap > Reaches(f) + 60 || t.Down) return;
+            double hard = f.Might * Math.Max(1, f.Stack);
+            if (f.Blind > 0) { if (llama != null) llama.Blocked += hard; return; }
             if (Wall <= 0 && Skin > 0)
             {
                 // It bites into ice, and stands in it itself.
                 f.Doing = RoadAct.None;
                 f.Ice = f.IceOf = Math.Max(f.Ice, SkinIce * (f.Of.Boss ? IceGiant : 1));
-                Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, 1, by: Heroes.FindIndex(h => h.Kind == Frost)));
+                int by = Heroes.FindIndex(h => h.Kind == Frost);
+                if (by >= 0) Heroes[by].Blocked += hard;
+                Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, 1, by: by));
                 return;
             }
-            if (Wall <= 0) { Take(t, f, f.Might * Math.Max(1, f.Stack), 0); return; }
+            if (Wall <= 0) { Take(t, f, hard, 0); return; }
+            Heroes[wallSeat].Blocked += hard;
             Events.Add(new RoadEvent(RoadCue.Stopped, f.Id, t.X, 0, f.Might, wallSeat));
             if (f.Of.Boss) return;
             Hurt(f, f.Might * 2, wallSeat, 1);
@@ -1484,6 +1492,7 @@ namespace Drakepg.Rules
             // (A Boar the wall throws back rolls off with all that stick on it.)
             if (!(Spiky(f) && now && held >= 1)) Spits(f, held >= 1);
             if (held <= 0) return;
+            Heroes[wallSeat].Blocked += all * held;
             if (held >= 1) { Walled++; Stops[Heroes[wallSeat].Kind]++; }
             // A giant's goes through one block: nothing comes back.
             if (now && alone && held >= 1) Returns(Heroes[wallSeat]);
@@ -1777,6 +1786,7 @@ namespace Drakepg.Rules
             lasts = null;
             Broken++;
             Stops[Heroes[by].Kind]++;
+            foreach (var h in Heroes) if (!h.Down) Heroes[by].Blocked += f.Heavy;
             f.Big = f.Rams = false;
             f.Doing = RoadAct.None;
             Events.Add(new RoadEvent(RoadCue.Broken, f.Id, f.X, by: by));

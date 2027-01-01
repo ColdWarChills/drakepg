@@ -20,13 +20,15 @@ namespace Drakepg
         const float Rolls = .5f;
         /// <summary>The board, how far in its words begin, and where its right column does.</summary>
         const float X = 44, Y = 72, W = 792, H = 528, In = 34, Mid = X + 336, End = X + W - In, Top = Y + 114, Foot = Y + H - 92;
+        /// <summary>How wide one more number beside the damage is.</summary>
+        const float Column = 86;
         static readonly Color Burnt = Design.Hex(0xb8663a), Lost = Design.Hex(0xd0584a);
 
         readonly VisualElement all;
         readonly RoadGo go;
         readonly Label paper;
         readonly int brought;
-        readonly List<(Label number, RoadKit.Meter bar, double dealt)> rows = new List<(Label, RoadKit.Meter, double)>();
+        readonly List<(Label number, RoadKit.Meter bar, double much)> rows = new List<(Label, RoadKit.Meter, double)>();
         readonly double most;
         float time;
 
@@ -96,16 +98,29 @@ namespace Drakepg
             }
             RoadKit.Line(all, Mid, Top + 88, End - Mid);
 
-            // What each of the three did.
-            RoadKit.Say(all, Mid, Top + 104, "Damage", 17, RoadKit.Dim);
+            // What each of the three did. Whoever holds the blows off or heals has hardly struck anybody, and the board said he had done nothing (2027-01-01): what
+            // he kept the crowd from taking and what he gave back stand beside it, as soon as anybody did any of it.
+            var more = new List<(string word, Func<RoadUnit, double> of)>();
+            void Also(string word, Func<RoadUnit, double> of) { if (three.Exists(h => of(h) >= 1)) more.Add((word, of)); }
+            Also("Blocked", h => h.Blocked);
+            Also("Healed", h => h.Healed);
+            const float barX = Mid + 58;
+            float barW = End - barX - Column * more.Count;
+            RoadKit.Right(all, barX, Top + 104, barW, "Damage", 17, RoadKit.Dim);
+            for (int j = 0; j < more.Count; j++) RoadKit.Right(all, barX + barW + Column * j, Top + 104, Column, more[j].word, 17, RoadKit.Dim);
             for (int i = 0; i < three.Count; i++)
             {
-                const float barX = Mid + 58, barW = End - barX;
                 float y = Top + 132 + 52 * i;
                 RoadKit.Tile(all, three[i].Kind, Mid, y, 44, 44);
                 RoadKit.Say(all, barX, y - 1, ClimbBook.MaskNames[three[i].Kind], 20, RoadKit.Text, true);
                 var number_ = RoadKit.Right(all, barX, y - 3, barW, "0", 22, RoadKit.Text, true);
                 rows.Add((number_, new RoadKit.Meter(all, barX, y + 30, barW, 10, 0, Burnt), three[i].Dealt));
+                for (int j = 0; j < more.Count; j++)
+                {
+                    double much = more[j].of(three[i]);
+                    var l = RoadKit.Right(all, barX + barW + Column * j, y - 3, Column, "0", 22, much >= 1 ? RoadKit.Text : RoadKit.Dim, true);
+                    if (much >= 1) rows.Add((l, null, much));
+                }
             }
 
             // Where to now.
@@ -196,10 +211,10 @@ namespace Drakepg
             // The numbers run up and the bars fill; nothing waits for them.
             float r = Mathf.Clamp01((time - .12f) / Rolls), run = 1 - (1 - r) * (1 - r) * (1 - r);
             Write(paper, brought * run);
-            foreach (var (number, bar, dealt) in rows)
+            foreach (var (number, bar, much) in rows)
             {
-                Write(number, dealt * run);
-                bar.Part = (float)(dealt / most) * run;
+                Write(number, much * run);
+                if (bar != null) bar.Part = (float)(much / most) * run;
             }
             go.Step(dt);
             if (falls != null && falls.parent != null) if (time < Falls) falls.MarkDirtyRepaint(); else falls.RemoveFromHierarchy();

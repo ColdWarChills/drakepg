@@ -1110,9 +1110,17 @@ namespace Drakepg
                 foreach (var h in fight.Heroes) talents.Add($"{MaskName(h.Kind)} {h.Pick}/{h.Fork}");
                 var took = new Dictionary<string, int>();
                 for (int i = 0; i < fight.Took.Length; i++) if (fight.Took[i] > 0) took[RoadKits.Foes[i].Art] = (int)Math.Round(fight.Took[i]);
+                // What the board showed of the three.
+                Dictionary<string, int> Of(Func<RoadUnit, double> much)
+                {
+                    var all = new Dictionary<string, int>();
+                    foreach (var h in fight.Heroes) all[MaskName(h.Kind)] = (int)Math.Round(much(h));
+                    return all;
+                }
                 climbBuffer.Add(new PlayLogText.Line(T, "road").Add("at", DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss", System.Globalization.CultureInfo.InvariantCulture))
                     .Add("result", result).Add("s", Math.Round(fight.Time, 1)).Add("stood", Math.Round(fight.Stood, 1)).Add("left", left).Add("hurt_by", took)
                     .Add("climb", gains.Climb + 1).Add("talents", talents).Add("fight", number + 1).Add("done", Math.Round(fight.Done, 2)).Add("fell", fight.Fell).Add("many", fight.Many).Add("steps", steps).Add("other_weapon", arms).Add("brought", fight.Paper).Add("paper", gains.Paper)
+                    .Add("damage", Of(h => h.Dealt)).Add("blocked", Of(h => h.Blocked)).Add("healed", Of(h => h.Healed))
                     .Add("big", fight.Smashes).Add("big_stopped", fight.Walled).Add("big_sent_back", fight.Sent).Add("rings_broken", fight.Broken)
                     .Add("casts", casts).Add("driven", Driven).Add("all_open", RoadTry.On).ToString());
                 ClimbFlush();

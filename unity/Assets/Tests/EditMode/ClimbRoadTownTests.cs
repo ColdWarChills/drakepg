@@ -450,6 +450,78 @@ namespace Drakepg.Tests
             Assert.GreaterOrEqual(Who(f, Stone).X - fire.X, RoadFight.Gap * .55);
         }
 
+        // --- What the board after a fight counts beside the damage ---
+
+        [Test]
+        public void WhatThornGivesBackIsCounted([Values(1, 2, 3)] int size)
+        {
+            var f = Against(new[] { Stone, Fire, Thorn }, null, null, (RoadKits.Bandit, 3));
+            f.Safe = true;
+            foreach (var e in f.Foes) e.Might = 0;
+            var thorn = Who(f, Thorn);
+            Use(f, Thorn, size);
+            Assert.AreEqual(0, thorn.Healed, "nobody had lost any");
+            foreach (var h in f.Heroes) h.Hp = 1;
+            Use(f, Thorn, size);
+            Assert.AreEqual(f.Heroes.Sum(h => h.Hp - 1), thorn.Healed, .01);
+            Assert.AreEqual(0, f.Heroes.Where(h => h != thorn).Sum(h => h.Healed));
+        }
+
+        [Test]
+        public void WhoeverThornRaisesIsCountedWithTheHealthHeGetsUpWith()
+        {
+            var f = Against(new[] { Stone, Fire, Thorn }, null, Of((Thorn, 1)), (RoadKits.Bandit, 1));
+            f.Safe = true;
+            var fire = Who(f, Fire);
+            fire.Hp = 0;
+            fire.Down = true;
+            Use(f, Thorn, RoadFight.Round);
+            Assert.IsFalse(fire.Down);
+            Assert.AreEqual(fire.Hp, Who(f, Thorn).Healed, .01);
+        }
+
+        [Test]
+        public void WhatAWallHoldsIsCountedForWhoeverPutItUp()
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, null, null, (RoadKits.Mossling, 1));
+            var big = Ringed(f, .3);
+            RoadUnit stone = Who(f, Stone);
+            double had = stone.Blocked;
+            Use(f, Stone, 3);
+            for (int i = 0; i < 60 && f.Walled == 0; i++) f.Step(Tick);
+            Assert.AreEqual(1, f.Walled);
+            Assert.AreEqual(3 * big.Heavy, stone.Blocked - had, .01, "from each of the three");
+            foreach (var h in f.Heroes) Assert.AreEqual(h.MaxHp, h.Hp, .01);
+        }
+
+        /// <summary>What goes through a wall of one block is not held: the two together are the whole blow.</summary>
+        [Test]
+        public void WhatGoesThroughIsNotCounted([Values(1, 2, 3)] int size)
+        {
+            var f = Against(new[] { Stone, Fire, Bow }, null, null, (RoadKits.Thornheart, 1));
+            var big = Ringed(f, .3);
+            foreach (var h in f.Heroes) h.Hp = h.MaxHp = 9e6;
+            double had = Who(f, Stone).Blocked;
+            int fell = f.Smashes;
+            Use(f, Stone, size);
+            for (int i = 0; i < 60 && f.Smashes == fell; i++) f.Step(Tick);
+            double lost = f.Heroes.Sum(h => h.MaxHp - h.Hp), held = Who(f, Stone).Blocked - had;
+            Assert.AreEqual(3 * big.Heavy, lost + held, .01);
+            Assert.AreEqual(size * big.Heavy, held, .01);
+        }
+
+        [Test]
+        public void ARingThatIsBrokenCountsForWhoeverBrokeIt([Values(Bow, Ram, Frost, Hyena)] int kind)
+        {
+            var f = Against(new[] { kind, Fire, Thorn }, null, null, (RoadKits.Mossling, 1));
+            var big = Ringed(f, .8);
+            Use(f, kind, 1);
+            Run(f, 1);
+            Assert.AreEqual(1, f.Broken);
+            Assert.AreEqual(3 * big.Heavy, Who(f, kind).Blocked, .01, "what it would have taken from the three");
+            Assert.AreEqual(0, f.Heroes.Where(h => h.Kind != kind).Sum(h => h.Blocked));
+        }
+
         // --- Frost ---
 
         [Test]

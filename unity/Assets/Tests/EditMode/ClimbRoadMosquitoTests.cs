@@ -184,6 +184,7 @@ namespace Drakepg.Tests
             Who(f, Stone).Hp = 100;
             int n = Stings(Alone(f, 2)).Count;
             Assert.AreEqual(100 + n * h.Might * .75, h.Hp, 1e-6);
+            Assert.AreEqual(h.Hp - 100, h.Healed, 1e-6, "and it is counted for the board");
             Assert.AreEqual((0.0, 100.0), (h.Carries, Who(f, Stone).Hp), "as long as he has need of it himself");
             // Out of one that cannot hit back twice as often.
             h.Hp = 100;
@@ -928,7 +929,7 @@ namespace Drakepg.Tests
             Use(f, size);
             Assert.AreEqual(RoadFight.Treats(size), f.Treat, .02);
             Run(f, .8);
-            double had = stone.Hp = stone.MaxHp * .5;
+            double had = stone.Hp = stone.MaxHp * .5, healed = He(f).Healed;
             He(f).Carries = 0;
             f.Events.Clear();
             // Stone strikes twice by himself.
@@ -937,6 +938,7 @@ namespace Drakepg.Tests
             int hits = all.Count(e => e.Cue == RoadCue.Hurt && e.By == stone.Seat);
             Assert.Greater(hits, 0);
             Assert.AreEqual(had + hits * Might(f) * .75, stone.Hp, 1e-6);
+            Assert.AreEqual(all.Where(e => e.Cue == RoadCue.Fed).Sum(e => e.Amount), He(f).Healed - healed, .5 * f.Heroes.Count, "counted for him, not for Stone");
             Assert.IsTrue(all.Exists(e => e.Cue == RoadCue.Fed && e.Who == stone.Id));
             // One joined has nothing of it, and it ends.
             Run(f, 6);

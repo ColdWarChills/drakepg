@@ -254,6 +254,7 @@ namespace Drakepg.Rules
             // (On the heroes' page nobody loses any: there it all goes into his belly, and one sees it go down again.)
             double own = Yard ? 0 : Math.Min(much, h.MaxHp - h.Hp);
             h.Hp += own;
+            h.Healed += own;
             Drunk += much;
             h.Carries = Math.Min(h.CarriesMost, h.Carries + much - own);
             return own;
@@ -280,6 +281,7 @@ namespace Drakepg.Rules
             if (got < h.CarriesMost * (pours > 0 || to.Hp < to.MaxHp * NearlyDown ? PourBadly : PourFrom)) return;
             h.Carries -= got;
             to.Hp += got;
+            h.Healed += got;
             if (to != h) Shared += got;
             pour = PourEvery;
             Events.Add(new RoadEvent(RoadCue.Fed, to.Id, to.Gx, pours, got, h.Seat, z: to.Gz));
@@ -600,6 +602,7 @@ namespace Drakepg.Rules
                 o.Hp = Math.Min(o.MaxHp, o.Hp + got);
                 Drunk += much;
                 Shared += got;
+                if (!Yard) h.Healed += got;
                 h.Carries = Math.Min(h.CarriesMost, h.Carries + much - got);
                 if (got >= .5) Events.Add(new RoadEvent(RoadCue.Fed, o.Id, o.Gx, 0, got, h.Seat, z: o.Gz));
             }
