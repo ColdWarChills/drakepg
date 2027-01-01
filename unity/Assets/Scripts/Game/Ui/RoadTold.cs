@@ -47,8 +47,8 @@ namespace Drakepg
             }
         }
 
-        /// <summary>And in a sentence. "This many" is the number under each block.</summary>
-        public static string SkillDoes(int kind, int arm)
+        /// <summary>And in a sentence. "This many" is the number under each block. (Ranger's "Rain" is for as many different ones as it has arrows, not for the biggest.)</summary>
+        public static string SkillDoes(int kind, int arm, int pick = 0)
         {
             bool one = arm == 0;
             switch (kind)
@@ -62,7 +62,7 @@ namespace Drakepg
                 case Hare: return one ? "Flattens whoever is under it, stops a blow" : "This many carry it off, stops a blow";
                 case Mosquito: return one ? "Stings this many, plus all who cannot move" : "This many gulps from the biggest one";
                 case Llama: return one ? "Ties this many: the next block hits all" : "Ties the other two: press one, both go";
-                default: return one ? "Hits the biggest one, stops a heavy blow" : "One bolt goes through this many";
+                default: return one ? pick == 2 ? "Hits this many, stops a heavy blow" : "Hits the biggest one, stops a heavy blow" : "One bolt goes through this many";
             }
         }
 

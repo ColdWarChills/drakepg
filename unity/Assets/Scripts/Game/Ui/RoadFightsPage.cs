@@ -133,7 +133,9 @@ namespace Drakepg
             bool later = Ahead(i), wood = stop.Place == 0;
             // Who resists whom and who strikes all around take a line each, and the picture makes room for them.
             bool ring = stop.Around && RoadStrikes.Shown(gains);
-            float up = (stop.Dull.Length > 0 ? 44 : 0) + (ring ? 44 : 0), high = 226 - up, s = high - 24;
+            // (Nobody whom he has not met yet: of those who are not his there is nothing to decide.)
+            var dull = RoadResist.His(stop, gains);
+            float up = (dull.Count > 0 ? 44 : 0) + (ring ? 44 : 0), high = 226 - up, s = high - 24;
             Color light = later ? RoadKit.ShutLight : Design.Hex(wood ? 0x3d5c44 : 0x3a5f66), dark = later ? RoadKit.ShutDark : Design.Hex(wood ? 0x2a4334 : 0x27454d),
                 floor = later ? RoadKit.ShutFloor : Design.Hex(wood ? 0x1d2f28 : 0x1a3038);
             RoadCut.Part(board, 20, 20, 352, high, ctx => RoadKit.Pool(ctx, 352, high, light, dark, new Vector2(176, high * .48f), high * .47f, floor, high - 40));
@@ -166,14 +168,14 @@ namespace Drakepg
             var pays = RoadKit.Row(board, 200, 376 - up, 172, 36, Justify.FlexEnd);
             pays.Add(RoadKit.SignIn("paper", 20));
             pays.Add(RoadKit.In($"about {RoadKits.Pays(stop)}", 20, RoadKit.Text, true, 7));
-            if (stop.Dull.Length > 0)
+            if (dull.Count > 0)
             {
                 // Red if one of the three is among them.
                 bool hit = Array.Exists(gains.Team, stop.Shrugs);
                 float y = ring ? 326 : 370;
                 RoadKit.Line(board, 20, y, 352);
                 RoadKit.Say(board, 20, y + 13, RoadResist.Words(stop), 17, hit ? RoadKit.Red : RoadKit.Dim, hit);
-                RoadResist.Faces(RoadKit.Row(board, 232, y + 5, 140, 40, Justify.FlexEnd), new List<int>(stop.Dull), 36, 6);
+                RoadResist.Faces(RoadKit.Row(board, 232, y + 5, 140, 40, Justify.FlexEnd), dull, 36, 6);
             }
             if (ring)
             {

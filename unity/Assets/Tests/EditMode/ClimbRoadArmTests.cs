@@ -481,7 +481,7 @@ namespace Drakepg.Tests
             foreach (var kit in RoadKits.All)
                 for (int arm = 0; arm < 2; arm++)
                 {
-                    Words(RoadTold.SkillDoes(kit.Kind, arm), 8);
+                    for (int pick = 0; pick <= 2; pick++) Words(RoadTold.SkillDoes(kit.Kind, arm, pick), 8);
                     for (int pick = 1; pick <= 2; pick++)
                     {
                         string does = RoadTold.CardDoes(kit.Kind, arm, pick);

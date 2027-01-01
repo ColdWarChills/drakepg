@@ -20,6 +20,9 @@ namespace Drakepg
             return r;
         }
 
+        /// <summary>Those of the heroes who are his.</summary>
+        public static List<int> His(RoadStop stop, RoadGains gains) => new List<int>(stop.Dull).FindAll(gains.Owns);
+
         /// <summary>"Lurkers resist", "Bogmother resists".</summary>
         public static string Words(RoadStop stop)
         {

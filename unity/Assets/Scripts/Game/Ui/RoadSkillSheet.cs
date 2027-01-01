@@ -106,7 +106,7 @@ namespace Drakepg
             (this.arm, this.steps, this.pick, this.fork) = (arm, steps, pick, fork);
             double might = RoadKits.Of(kind).Might * RoadGains.Power(steps);
             skill.text = RoadTold.Skill(kind, arm);
-            does.text = RoadTold.SkillDoes(kind, arm);
+            does.text = RoadTold.SkillDoes(kind, arm, pick);
             Way();
             for (int i = 0; i < 3; i++)
             {
