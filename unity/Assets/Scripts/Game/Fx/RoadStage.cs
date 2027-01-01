@@ -153,8 +153,9 @@ namespace Drakepg
             if (!PlayLog.Driven) PlayerPrefs.SetFloat(Kept, goal);
         }
 
-        /// <summary>`lead`: where the one in front sets out; `page`: it is the heroes' page, else a fight; `around`: they are attacked from all sides (RoadFight.Around); `hour`: HourOf.</summary>
-        public RoadStage(Transform world, float lead, int place, bool page, bool around = false, Hour hour = Hour.Late)
+        /// <summary>`lead`: where the one in front sets out; `page`: it is the heroes' page, else a fight; `around`: they are attacked from all sides (RoadFight.Around); `hour`: HourOf;
+        /// `stretch`: which piece of the road it is (the fight's number): in every fight other trees stand there.</summary>
+        public RoadStage(Transform world, float lead, int place, bool page, bool around = false, Hour hour = Hour.Late, int stretch = 0)
         {
             this.page = page;
             this.around = around;
@@ -170,6 +171,7 @@ namespace Drakepg
             // Seen from farther off the wood stands higher: the three go small under its trees, and no empty sky is left over them.
             lines = around ? new Line[0] : System.Array.FindAll(rows, l => !page || !l.Wide);
             if (!page) foreach (var l in lines) if (!l.Own) { l.Low *= 1.45f; l.High *= 1.45f; l.Every *= 1.45f; }
+            foreach (var l in lines) l.Salt += 100 * stretch;
             root = new GameObject("road").transform;
             root.SetParent(world, false);
             Light(lead, around ? Lean : Flat);
@@ -205,6 +207,8 @@ namespace Drakepg
             Step(0, lead);
             // As they go on, a line may have one more standing in it than now, and a giant has his gate.
             while (free.Count < lines.Length + 1) free.Push(Bare(new Stand()));
+            // And whoever has not come into view yet is read behind the black, not in the middle of the fight.
+            if (!page) foreach (var l in lines) foreach (string key in l.Keys) Art.Preload(key);
         }
 
         /// <summary>The mountain's sky, and before the firs a second sheet with nothing on it but a little snow that falls. The figures stand before both.</summary>

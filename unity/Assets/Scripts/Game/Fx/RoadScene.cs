@@ -32,12 +32,13 @@ namespace Drakepg
         readonly Dictionary<int, RoadFoe> foeOf = new Dictionary<int, RoadFoe>();
         readonly Transform world;
 
-        /// <summary>`lead`: where the view begins; `place`: which one (RoadStop.Place); `hour`: what time of day it is there (RoadStage.HourOf).</summary>
-        public RoadScene(Transform world, RoadFight fight, float lead, int place, RoadStage.Hour hour = RoadStage.Hour.Late)
+        /// <summary>`lead`: where the view begins; `place`: which one (RoadStop.Place); `hour`: what time of day it is there (RoadStage.HourOf); `stretch`: which piece of the
+        /// road, the fight's number.</summary>
+        public RoadScene(Transform world, RoadFight fight, float lead, int place, RoadStage.Hour hour = RoadStage.Hour.Late, int stretch = 0)
         {
             this.world = world;
             Fight = fight;
-            Stage = new RoadStage(world, lead, place, fight.Yard, fight.Around, hour);
+            Stage = new RoadStage(world, lead, place, fight.Yard, fight.Around, hour, stretch);
             Fx = new RoadFx(world, fight, RoadStage.Look(place)) { Find = FoeOf, Sky = () => Stage.Middle - 360 / Stage.Zoom, Gets = (h, much) => Numbers?.Heal(h, much) };
         }
 
