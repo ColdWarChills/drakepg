@@ -3147,7 +3147,7 @@ A bored llama, always chewing, blue hair over his eyes. **To take him in:** Play
 - Ram's herd, called twice within half a second, made its bodies in the middle of the fight.
 - **Space** starts the next fight from every page now, as the settings say; until now only in the street and after a fight. (Not on the board at the end of a climb.)
 - With "All fights open" the menu no longer offers "Start over": it said "All you won is gone" and had emptied only the trial.
-- The settings say what the window really is, after Alt and Enter too.
+- The settings say what the window really is, also when it was changed without them (seen in the built game after a change of its size; Alt and Enter was not tried).
 - On his own page a hero who had just caught up by going home struck with his old level until one left the page.
 - The board "Climb 2 won" called the numbers of all climbs together the numbers of this one. They say "so far" now.
 - On Stone's page "In the shop" touched the frame of the frying pan's tile.
