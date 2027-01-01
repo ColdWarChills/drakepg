@@ -44,6 +44,9 @@ namespace Drakepg
             o.Bared();
             o.dyed = 0;
             o.Tint(Color.white);
+            // Up there it is all to be seen, also if it swam or came over the far bank just now (RoadFoeRound.cs).
+            o.Wet(false);
+            o.sunk = 0;
             o.Inside = true;
             (stuck ??= new List<RoadFoe>(Places.Length)).Add(o);
             squash.Speed -= 5;

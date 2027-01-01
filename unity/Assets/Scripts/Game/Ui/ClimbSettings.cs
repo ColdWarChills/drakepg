@@ -132,6 +132,18 @@ namespace Drakepg
             ? new Vector2Int(PlayerPrefs.GetInt(WidthKey), PlayerPrefs.GetInt(HeightKey))
             : new Vector2Int(Screen.width, Screen.height);
 
+        /// <summary>The settings open: the window may have been changed without them (Alt and Enter, a pull at its edge), and what they say must be what is there.</summary>
+        public static void Meet()
+        {
+            if (Application.isEditor) return;
+            PlayerPrefs.SetInt(WindowKey, Screen.fullScreenMode == FullScreenMode.Windowed ? 1 : 0);
+            if (Screen.fullScreenMode == FullScreenMode.Windowed)
+            {
+                PlayerPrefs.SetInt(WidthKey, Screen.width);
+                PlayerPrefs.SetInt(HeightKey, Screen.height);
+            }
+        }
+
         public static void SetFullScreen()
         {
             var d = DisplaySize;

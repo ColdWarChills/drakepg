@@ -743,7 +743,9 @@ namespace Drakepg
                 var plate = new Rect(f.Crown.x - half, f.Crown.y - 74, 2 * half, 60);
                 bool known = asides.TryGetValue(u.Id, out var aside);
                 float way = 0, seen = 1, fast = 6;
-                if (lands.width > 0 && lands.Overlaps(plate)) (way, seen, fast) = (aside.x, 0, 16);
+                // Behind the far bank nobody sees it yet, and a sign over nothing says nothing.
+                if (Fight.Around && RoadStage.BehindRidge(u.Gz) > .5f) (seen, fast) = (0, 16);
+                else if (lands.width > 0 && lands.Overlaps(plate)) (way, seen, fast) = (aside.x, 0, 16);
                 else if (heads.width > 0 && heads.Overlaps(plate))
                 {
                     way = Fight.Around && plate.center.x < heads.center.x ? heads.xMin - plate.xMax : heads.xMax - plate.xMin;
@@ -753,7 +755,9 @@ namespace Drakepg
                 asides[u.Id] = aside;
                 var at = Stage.Hud(f.Crown.x + aside.x, f.Crown.y - 14);
                 // (Not over its head while something happens to its helmet.)
-                if (at.x <= -60 || at.x >= 1340 || u.Wrong > 0 || aside.y <= 0 || Beside(at.x)) { Hide(t); f.Sign = 0; continue; }
+                if (at.x <= -60 || at.x >= 1340 || u.Wrong > 0 || aside.y <= 0) { Hide(t); f.Sign = 0; continue; }
+                // Another one's is there: this one goes, and comes back only when that has been away for a third of a second. (With every heavy blow of the one in front it flashed up.)
+                if (Beside(at.x)) { asides[u.Id] = new Vector2(aside.x, -2); Hide(t); f.Sign = 0; continue; }
                 told.Add(at.x);
                 plate.x += aside.x;
                 Numbers?.Plates.Add(plate);

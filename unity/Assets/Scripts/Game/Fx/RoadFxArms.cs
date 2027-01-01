@@ -520,28 +520,27 @@ namespace Drakepg
             GameRoot.I.Kick((-2 - 2 * size) * way.x, 2 + 2 * size);
         }
 
-        // Little stars that go round over whoever lies there dazed: one ring for the whole heap. On the road there is one; attacked from all sides he may have
-        // pulled the next one together on another side while the last still lies there.
+        // Little stars that go round over whoever lies there dazed: one ring for the whole heap, three heaps at most. (On the road there was one ring for all of them: with a
+        // crocodile dizzy from its roll far behind Ram's heap it hung between the two, over nobody.)
         sealed class Heap
         {
             public readonly List<CutPiece> Stars = new List<CutPiece>();
             public Vector2 At;
-            /// <summary>The side it lies on; where its stars are (summed up), how high the highest is, how long they still lie there, how many.</summary>
-            public double Turn;
+            /// <summary>The side it lies on, on the road how far along it; where its stars are (summed up), how high the highest is, how long they still lie there, how many.</summary>
+            public double Turn, Mid;
             public float X, Z, High, Left;
             public int Many;
         }
         readonly Heap[] heaps = { new Heap(), new Heap(), new Heap() };
 
-        /// <summary>The heap one on this side belongs to; null: three others lie there already.</summary>
-        Heap HeapOf(double turn)
+        /// <summary>The heap this one belongs to: the one on its side, on the road the one it lies near to; null: three others lie there already.</summary>
+        Heap HeapOf(RoadUnit f)
         {
-            if (!Around) return heaps[0];
-            foreach (var h in heaps) if ((h.Many > 0 || h.Stars.Count > 0) && System.Math.Abs(RoadFight.Turned(turn - h.Turn)) < 1) return h;
+            foreach (var h in heaps) if ((h.Many > 0 || h.Stars.Count > 0) && (Around ? System.Math.Abs(RoadFight.Turned(f.Turn - h.Turn)) < 1 : System.Math.Abs(f.Gx - h.Mid) < 160)) return h;
             foreach (var h in heaps)
             {
                 if (h.Many > 0 || h.Stars.Count > 0) continue;
-                h.Turn = turn;
+                (h.Turn, h.Mid) = (f.Turn, f.Gx);
                 return h;
             }
             return null;
@@ -564,7 +563,7 @@ namespace Drakepg
             foreach (var f in fight.Foes)
             {
                 if (f.Down || f.Daze <= 0 || f.Faced > 0 || f.Dragged || f.Swung || f.Ice > 0 || Awaits(f)) continue;
-                var h = HeapOf(f.Turn);
+                var h = HeapOf(f);
                 if (h == null) continue;
                 h.Many++;
                 h.X += (float)f.Gx;
@@ -586,6 +585,7 @@ namespace Drakepg
                 return;
             }
             var foot = RoadStage.At(h.X / many, h.Z / many);
+            h.Mid = h.X / many;
             if (Around) h.Turn = System.Math.Atan2(h.Z / many, h.X / many - RoadFight.Start);
             var to = new Vector2(foot.x, foot.y - Mathf.Min(230, h.High) - 34);
             h.At = dizzy.Count == 0 ? to : Vector2.Lerp(h.At, to, 1 - Mathf.Exp(-dt * 14));

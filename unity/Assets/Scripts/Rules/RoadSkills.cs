@@ -208,10 +208,18 @@ namespace Drakepg.Rules
                 if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0 || LastBlow(f)) continue;
                 f.Doing = RoadAct.None;
                 f.Big = f.Rams = false;
-                f.Ice = f.IceOf = Math.Max(f.Ice, IceTime[size - 1] * (f.Of.Boss ? IceGiant : 1));
+                Ices(f, IceTime[size - 1]);
                 Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, size, by: h.Seat));
             }
             if (h.Pick == 2) Sheets.Add(new RoadPatch { Id = ids++, By = h.Seat, Size = size, X0 = Line + SheetFrom, X1 = Lies(Line + SheetFrom + SheetLong[size - 1]), Left = SheetTime, Of = SheetTime });
+        }
+
+        /// <summary>It stands in ice for at least so long, a giant shorter. Pressed flat before that (RoadHare.cs), it stands up in it and is held no shorter than it would have lain
+        /// there.</summary>
+        static void Ices(RoadUnit f, double seconds)
+        {
+            f.Ice = f.IceOf = Math.Max(Math.Max(f.Ice, f.Flat), seconds * (f.Of.Boss ? IceGiant : 1));
+            f.Flat = 0;
         }
 
         // --- Stone's thunder hammer ---

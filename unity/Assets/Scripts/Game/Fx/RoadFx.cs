@@ -59,7 +59,8 @@ namespace Drakepg
                 b.R.enabled = false;
                 bits.Add(b);
             }
-            if (fight.Heroes.Exists(h => h.Kind == Ram)) for (int i = 0; i < Herds.Length; i++) Rest(OneMore());
+            // (Twice as many as one herd: the last one may still be running out of the picture.)
+            if (fight.Heroes.Exists(h => h.Kind == Ram)) for (int i = 0; i < 2 * Herds.Length; i++) Rest(OneMore());
         }
 
         // --- Putting a piece on the stage ---

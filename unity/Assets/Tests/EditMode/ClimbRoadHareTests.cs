@@ -585,6 +585,32 @@ namespace Drakepg.Tests
             Assert.IsTrue(f.Foes.All(u => u.Flat == 0 && u.Ice > 0));
         }
 
+        /// <summary>Stamped first and frozen after that: they stand in their ice (they lay at the foot of a tall block of it, as flat as paper), and it holds them no shorter than they
+        /// would have lain there.</summary>
+        [Test]
+        public void WhoLiesFlatStandsInTheIce([Values(0, 1)] int arm, [Values(1, 2, 3)] int size)
+        {
+            var f = Against(team: new[] { Stone, Frost, Hare }, who: new[] { (RoadKits.Bandit, 4) });
+            foreach (var u in f.Foes) { Put(f, u, 90 + 6 * f.Foes.IndexOf(u)); u.Hp = u.MaxHp = 1e5; }
+            Use(f, 3);
+            Run(f, RoadFight.LeapTime + 2 * Tick);
+            Assert.IsTrue(f.Foes.All(u => u.Flat > 0));
+            Who(f, Frost).Arm = arm;
+            var lay = f.Foes.ToDictionary(u => u, u => u.Flat);
+            int frozen = 0;
+            f.Row.Clear();
+            Use(f, size, Frost);
+            Run(f, 1.1, () =>
+            {
+                foreach (var u in f.Foes)
+                {
+                    if (u.Ice > 0) { frozen++; Assert.AreEqual(0.0, u.Flat); if (lay[u] >= 0) Assert.GreaterOrEqual(u.Ice, lay[u] - 2 * Tick); lay[u] = -1; }
+                    else if (lay[u] >= 0) lay[u] = u.Flat;
+                }
+            });
+            Assert.Greater(frozen, 0);
+        }
+
         // --- He falls, or it is over ---
 
         [Test]

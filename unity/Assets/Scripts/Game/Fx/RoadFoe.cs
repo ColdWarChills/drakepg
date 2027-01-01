@@ -310,8 +310,8 @@ namespace Drakepg
                 crouch += .06f * dazed;
             }
             dragged = (float)Of.X;
-            // On the line he goes over once on his way.
-            if (Of.Swung) { angle += (Of.SwungBack ? 360 : -360) * Smooth(.1f, 1, (float)Of.Swing); crouch = 0; }
+            // On the line he goes over once on his way. (Picked up as flat as paper he springs up as he rises: RoadFoeFlat.cs.)
+            if (Of.Swung) { angle += (Of.SwungBack ? 360 : -360) * Smooth(.1f, 1, (float)Of.Swing); crouch = Of.Of.Boss ? 0 : FlatBy * flatU; }
             float beside = 0;
             if (Of.Air > 0)
             {

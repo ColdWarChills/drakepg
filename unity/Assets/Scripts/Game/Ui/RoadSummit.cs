@@ -8,7 +8,7 @@ namespace Drakepg
 {
     /// <summary>
     /// The end of a climb, over the town (2026-12-25, his "make it a full game experience"): the tenth fight is won. All his heroes side by side, what the climb
-    /// was in three numbers, and what comes now: the same road once more, harder, with everything he has. The town's Fight banner opens it again until he goes.
+    /// was in three numbers (from the second one on all of them together), and what comes now: the same road once more, harder, with everything he has. The town's Fight banner opens it again until he goes.
     /// The same calm slate as the board after a fight (RoadEnd) since that evening (his "still very mobiley, maybe slightly too childish").
     /// </summary>
     internal sealed class RoadSummit : VisualElement
@@ -64,9 +64,10 @@ namespace Drakepg
             foreach (int s in gains.Stops) stops += s;
             RoadKit.Line(all, X + In, Y + 376, W - 2 * In);
             Ui.Rect(all, X + In + 332, Y + 396, 1.4f, 104, RoadKit.Hair);
-            Tells(0, "Fights", gains.Fights);
-            Tells(1, "Paper won", gains.Home);
-            Tells(2, "Heavy blows stopped", stops);
+            string far = gains.Climb > 0 ? " so far" : "";
+            Tells(0, "Fights" + far, gains.Fights);
+            Tells(1, "Paper won" + far, gains.Home);
+            Tells(2, "Heavy blows stopped" + far, stops);
             var to = RoadClimbs.Stop(0, gains.Climb + 1);
             bool own = to.Named > 0, news = gains.Climb + 1 == RoadClimbs.OwnFrom;
             Line(0, !own ? $"Climb {gains.Climb + 2}: the ten fights again, harder" : news ? $"Climb {gains.Climb + 2} begins with three new fights" : $"Climb {gains.Climb + 2}: the same ten, harder");

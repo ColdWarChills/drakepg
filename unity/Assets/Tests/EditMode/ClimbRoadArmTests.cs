@@ -208,6 +208,20 @@ namespace Drakepg.Tests
             Assert.IsNull(f.Foes.Find(e => e.Swung));
         }
 
+        /// <summary>Off the ground nothing holds it there any more: it is neither pressed flat nor nailed down by Ranger's arrows (they slid along under it while it flew).</summary>
+        [Test]
+        public void OnTheLineItIsNeitherFlatNorNailedDown()
+        {
+            var f = Against(Frost, 0, (RoadKits.Bandit, 1));
+            var e = Stand(f, f.Foes[0], 90);
+            e.Flat = e.FlatOf = 1.2;
+            e.Nailed = 2;
+            Use(f, Frost, 1);
+            for (int i = 0; i < 60 && !e.Swung; i++) Run(f, Tick);
+            Assert.IsTrue(e.Swung);
+            Assert.AreEqual((0.0, 0.0), (e.Flat, e.Nailed));
+        }
+
         [Test]
         public void OneAloneIsSlammedWhereHeStands()
         {

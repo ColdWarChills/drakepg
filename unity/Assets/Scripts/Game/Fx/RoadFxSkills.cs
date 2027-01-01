@@ -82,7 +82,6 @@ namespace Drakepg
             Shed(h.At.x, h.Floor - 14, 2 + 2 * big, -160, 320, clods, Form.Chip);
             if (size == RoadFight.Round)
             {
-                // More than six only while the last herd is still running out of the picture.
                 for (int i = 0; i < Herds.Length; i++) rush.Herd.Add(herd.Count > 0 ? herd.Pop() : OneMore());
                 Shock(new Vector2(h.At.x, Around ? h.Floor : RoadStage.Floor), Ram, 3);
                 Sfx.Play("quake", 1);

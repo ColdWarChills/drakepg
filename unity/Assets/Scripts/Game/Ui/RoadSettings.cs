@@ -22,6 +22,7 @@ namespace Drakepg
         {
             this.closed = closed;
             name = "road-settings-sheet";
+            ClimbSettings.Meet();
             pickingMode = PickingMode.Position;
             Ui.Place(this, 0, 0);
             Ui.Size(this, 1280, 720);

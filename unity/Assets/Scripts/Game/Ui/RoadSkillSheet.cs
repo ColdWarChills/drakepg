@@ -405,7 +405,7 @@ namespace Drakepg
         // --- His weapons ---
 
         /// <summary>So wide are three in the same room, each as its name needs it.</summary>
-        static readonly float[] Three = { 90, 138, 108 };
+        static readonly float[] Three = { 86, 134, 116 };
 
         /// <summary>One of them: the one in his hand has a gold line, the others say how to get them there. `three`: three stand side by side, the name over the picture.</summary>
         sealed class Arm

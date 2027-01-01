@@ -112,7 +112,7 @@ namespace Drakepg
             sheet = new RoadSheet(Root, gains, Pay, Team, () => { if (Ready) Leave(new RoadTown(RoadPlace.Tree, false, gains.Open && gains.Offered.Contains(about)), .12f); });
             skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Choice);
             roster = new RoadRoster(Root, gains, about, () => Ready, Choose, () => Go(RoadPlace.Heroes));
-            dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, () => Leave(gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(gains.Next), .24f), Menu) { Deeper = true };
+            dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, Onward, Menu) { Deeper = true };
             paper = new RoadPaper(Root, null, gains.Paper);
             RoadTown.Read(gains);
             Turn(0);
@@ -577,6 +577,8 @@ namespace Drakepg
             var were = (int[])gains.Steps.Clone();
             Off();
             if (!gains.Swap(comes, stays)) return;
+            // Whoever goes home may have caught up with the others just now: on the road here too he strikes as his level says.
+            Fight.Level(Steps);
             RoadStore.Save();
             PlayLog.RoadDeed("took_along", comes, gains);
             Sfx.Play("whoosh", 1.1f);
@@ -641,6 +643,9 @@ namespace Drakepg
             Go(RoadPlace.Heroes);
         }
 
+        /// <summary>The red banner: the next fight, and with all ten won the end of the climb.</summary>
+        void Onward() => Leave(gains.Top ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(gains.Next), .24f);
+
         void Leave(GameScreen to, float fade)
         {
             if (leaving) return;
@@ -660,6 +665,8 @@ namespace Drakepg
                 else if (menu != null) Back();
                 else Up();
             }
+            // (Alt and Enter together are the window's, not his answer.)
+            else if (keys != null && Ready && !keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Onward();
             Step(Mathf.Min(dt, .05f));
         }
 

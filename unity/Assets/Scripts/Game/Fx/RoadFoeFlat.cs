@@ -16,6 +16,8 @@ namespace Drakepg
 
         float flatFor, flatU, upFor = 9, rings;
         bool belled, spilled, folds;
+        // It lay there flat a picture ago (not only squashed for a blink).
+        bool lay;
 
         /// <summary>It has been folded into a plane: there is nothing left of it on the road.</summary>
         bool Folds => folds;
@@ -57,6 +59,9 @@ namespace Drakepg
         void StepFlat(float dt, ref float angle, ref float up, ref float crouch, ref float raise, ref float hit)
         {
             spilled = false;
+            // Thrown up, frozen or on the line before its time was up: from then on it is itself again, and not as flat as paper in the air or at the foot of its ice.
+            if (lay && Of.Flat <= 0) flatFor = 0;
+            lay = Of.Flat > 0;
             flatFor = Mathf.Max(flatFor - dt, (float)Of.Flat);
             bool flat = flatFor > 0;
             if (flat) { flatU = Mathf.MoveTowards(flatU, 1, dt / FlatIn); upFor = 0; }

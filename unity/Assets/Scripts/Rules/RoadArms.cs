@@ -288,9 +288,9 @@ namespace Drakepg.Rules
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
             f.hook = null;
-            f.Shove = f.Daze = f.Ice = f.Itches = 0;
+            f.Shove = f.Daze = f.Ice = f.Itches = f.Flat = f.Nailed = 0;
             f.line = c;
-            // Off the road: nothing that lies there touches him.
+            // Off the road: nothing that lies there touches him, and nothing holds him down there.
             f.Air = f.AirOf = 1;
         }
 
@@ -300,7 +300,7 @@ namespace Drakepg.Rules
             if (f.Down || f.Big && !f.Struck || f.Rolls > 0 || f.Topples > 0 || LastBlow(f)) return;
             f.Doing = RoadAct.None;
             f.Big = f.Rams = false;
-            f.Ice = f.IceOf = Math.Max(f.Ice, (f.deep ? DeepTime : ChillTime[size - 1]) * (f.Of.Boss ? IceGiant : 1));
+            Ices(f, f.deep ? DeepTime : ChillTime[size - 1]);
             f.deep = false;
             Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, size, by: Heroes.FindIndex(o => o.Kind == Frost)));
         }

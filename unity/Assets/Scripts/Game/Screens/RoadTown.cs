@@ -490,8 +490,8 @@ namespace Drakepg
             }
             if (!Ready) return;
             if (keys.hKey.wasPressedThisFrame) { dock.Press(RoadPlace.Heroes); return; }
-            // Alt and Enter together are the window's, not his answer.
-            if (page == null && !keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Onward();
+            // The red banner, on every page that has it. (Alt and Enter together are the window's, not his answer.)
+            if (!keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Onward();
         }
 
         /// <summary>One frame of it, `dt` seconds on.</summary>
@@ -632,6 +632,8 @@ namespace Drakepg
             if (!ClimbDev.On) return;
             menu.Small(RoadTry.On ? "Back to your own game" : "All fights open", "road-try", () => { RoadTry.Turn(); Leave(new RoadTown()); return ""; });
             menu.Small("The old climb", "road-old", () => { Leave(new MaskClimbTitle()); return ""; });
+            // (With all fights open nothing of it is his, and there would be nothing to start over: he reads "All you won is gone" and has lost nothing.)
+            if (RoadTry.On) return;
             float asked = -1;
             menu.Small("Start over", "road-reset", () =>
             {

@@ -136,7 +136,7 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>The town and the heroes' screen as he would use them, step by step, with pictures: `start` is what is won, `brought` what the last fight brought. A line of
-        /// `script` is "wait 60" (frames), "press road-hero-6", "point road-block-3", "off road-block-3", "keep name" (a picture), or
+        /// `script` is "wait 60" (frames), "press road-hero-6", "point road-block-3", "off road-block-3", "key Space" (the keyboard), "keep name" (a picture), or
         /// "strip name 4 20" (a sheet of 20 small pictures, one every 4 frames; "strip name 4 20 0 100 640 360" only this part). "title" as the first line: the
         /// game has just been started, its name stands there. "Who stays home?" is road-stay-[kind], and in the town road-stay-self as well; it comes after
         /// road-take-[kind] there, on the heroes' screen after road-team or taking somebody with road-pay. A page takes no press for half a second.</summary>
@@ -188,6 +188,7 @@ namespace Drakepg.EditorTools
                             last = Time.realtimeSinceStartup;
                         }
                     else if (word[0] == "press") { Press(GameRoot.I.Screen, word[1]); yield return wait; }
+                    else if (word[0] == "key") { Key(word[1], true); yield return wait; Key(word[1], false); yield return wait; }
                     else if (word[0] == "point") { Point(GameRoot.I.Screen, word[1]); yield return wait; }
                     else if (word[0] == "off") { Leave(GameRoot.I.Screen, word[1]); yield return wait; }
                     else if (word[0] == "keep") { yield return wait; File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), Grab(rt, buffer)); made++; }
@@ -268,6 +269,15 @@ namespace Drakepg.EditorTools
             if (e == null) { Debug.LogWarning("RoadDrive: nothing is called " + name); return; }
             var how = new Event { type = EventType.MouseDown, button = 0, mousePosition = e.worldBound.center };
             using (var down = UnityEngine.UIElements.PointerDownEvent.GetPooled(how)) { down.target = e; e.SendEvent(down); }
+        }
+
+        /// <summary>A key of the keyboard, as if somebody pressed it ("Space", "Enter", "Escape", "M").</summary>
+        static void Key(string name, bool down)
+        {
+            var board = UnityEngine.InputSystem.Keyboard.current;
+            if (board == null) { Debug.LogWarning("RoadDrive: no keyboard"); return; }
+            var key = (UnityEngine.InputSystem.Key)Enum.Parse(typeof(UnityEngine.InputSystem.Key), name);
+            UnityEngine.InputSystem.InputSystem.QueueStateEvent(board, down ? new UnityEngine.InputSystem.LowLevel.KeyboardState(key) : new UnityEngine.InputSystem.LowLevel.KeyboardState());
         }
 
         static IEnumerator StripLoop(string folder, List<string> what, int step, int hand, float every, int seed, float until, Rect cut, int number, RoadGains start, int wide)
@@ -380,6 +390,19 @@ namespace Drakepg.EditorTools
                             fed[u.Id] = u.Belly;
                         }
                         if (f.Tongues.Count > 0) Start("lick");
+                        // Frost right after the hare's stamp, whatever lies in the row: whoever is as flat as paper comes into the ice, or onto the line of his rod.
+                        if (what.Contains("flatice") || what.Contains("flatline"))
+                        {
+                            var flat = f.Foes.Find(u => u.Flat > .6 && !u.Down && s.Stage.Sees((float)u.X, -60));
+                            var cold = f.Heroes.Find(u => u.Kind == RoadKits.Frost.Kind && !u.Down);
+                            if (flat != null && cold != null && f.Row.Count > 0)
+                            {
+                                f.Row[0].Seat = cold.Seat;
+                                f.Row[0].Round = false;
+                                s.Row.PressPlace(0);
+                                Start(cold.Arm == 1 ? "flatline" : "flatice", flat);
+                            }
+                        }
                         foreach (var u in f.Heroes)
                         {
                             if (u.Kind != RoadFight.Hare) continue;

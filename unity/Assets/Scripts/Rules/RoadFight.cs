@@ -1315,8 +1315,8 @@ namespace Drakepg.Rules
             if (f.Rolls > 0) { Roll(f, dt); return; }
             if (Carried(f, dt)) return;
             Slide(f, dt);
-            // Pressed flat it lies there, on the water too; in ice both run out together (RoadHare.cs).
-            if (f.Flat > 0) { f.Flat = Math.Max(0, f.Flat - dt); if (f.Ice <= 0) return; }
+            // Pressed flat it lies there, on the water too (RoadHare.cs); in ice nobody is flat.
+            if (f.Flat > 0) { f.Flat = Math.Max(0, f.Flat - dt); return; }
             if (Paddles(f, dt)) return;
             if (Beats(f, dt)) return;
             if (LastBlow(f)) f.Ice = f.Nailed = 0;
@@ -1806,6 +1806,7 @@ namespace Drakepg.Rules
             {
                 f.deep = true;
                 f.Ice = f.IceOf = DeepTime * (f.Of.Boss ? IceGiant : 1);
+                f.Flat = 0;
                 Events.Add(new RoadEvent(RoadCue.Frozen, f.Id, f.X, 3, by: by));
             }
             // (With its helmet back to front it stays on its feet: it has something to do. RoadHelmet.cs. And who lies on her back lies there: RoadMother.cs.)
