@@ -3127,3 +3127,35 @@ A bored llama, always chewing, blue hair over his eyes. **To take him in:** Play
 **Checked:** the whole test set in Unity, 2,282 tests: 2,279 passed, none failed, 3 old ones skipped (they need files that are not there). The designer's two saves are unchanged. **Not checked:** how smooth a fight with him runs, the Windows build, his sounds (nobody has heard them).
 
 **Where:** rules `RoadLlama.cs`, `RoadScarf.cs`; what one sees `Fx/RoadFxLlama.cs`, `Fx/RoadFoeHat.cs`, `Resources/Fx/PaperYarn.shader`; drawings `scripts/climb_llama.py`, `scripts/climb_llama_things.py`; tests `ClimbRoadLlamaTests.cs`.
+
+## A night of looking for weak spots (2027-01-01, before dawn; the designer's "Review the game, find the weakspots, implement fixes")
+
+**What was looked at:** every page of the town, all ten fights, the three crowds of the third climb and the mountain, each driven once with pictures; what the last play record says (2026-12-26); all 87 sounds (measured: none missing, none too loud); how smooth fights and pages run; the code of the pages and of what one sees in a fight, by readers who had not written it; every sentence said of a hero, held against what he really does. A script also played about 23,000 random fights (every hero, weapon, talent and level, climbs 1 to 5 and the mountain) for one question only, whether anything breaks. Nothing was tuned by it: no crash, no impossible number, nobody who stands with no health left.
+
+**Built, both Claude's own picks, on trial:**
+
+1. **A day goes by on the way to each giant.** Five fights in a row had the same wood in the same light. Now fight 1 is a pale morning, 2 a green noon, 3 the late sun it always was, 4 a rose dusk, and the giant comes by moonlight. The fen the same: mist, gold, the round deck as it was, dusk, moonlight. In the third climb the raccoons in coats come out of grey mist. Colours alone: no new drawing, no rule, no number of a fight. And every fight has its own stretch of the road: until now the same trees stood in the same places each time. (The pictures of trees that come into view later are read behind the black now, not in the middle of the fight.) **To see it:** Play, Map, any fight, "Fight again", before climb 3 is begun.
+2. **The board after a fight also says who blocked and who healed.** It counted only damage, so Stone, Thorn, the hyena and the llama looked useless. "Blocked" and "Healed" stand there only if somebody did it. "Best hero" is still whoever did the most damage. **To see it:** after any fight.
+
+**Small faults mended:**
+
+- Whoever the hare had stamped flat stayed flat at the foot of his ice when Frost froze him, and flat as paper in the air when somebody threw him up. Now he stands up in the ice and springs up in the air. He is held no shorter than before.
+- Frost's rod picked up monsters that were flat or nailed down by Ranger's arrows, and the arrows slid along the ground under them.
+- On the round deck the sign "Resists" hung in the air before its monster had come out of the water. With two big ones close together the second one's sign flashed up at every heavy blow.
+- Small ones stuck on a boar's back were cut off at the knees on the round deck.
+- The stars over dizzy monsters hung between two groups, over nobody.
+- Ram's herd, called twice within half a second, made its bodies in the middle of the fight.
+- **Space** starts the next fight from every page now, as the settings say; until now only in the street and after a fight. (Not on the board at the end of a climb.)
+- With "All fights open" the menu no longer offers "Start over": it said "All you won is gone" and had emptied only the trial.
+- The settings say what the window really is, after Alt and Enter too.
+- On his own page a hero who had just caught up by going home struck with his old level until one left the page.
+- The board "Climb 2 won" called the numbers of all climbs together the numbers of this one. They say "so far" now.
+- On Stone's page "In the shop" touched the frame of the frying pan's tile.
+- Ranger's page said "Hits the biggest one" with the talent Rain too, whose arrows go for as many different ones. Every other sentence holds.
+- The map showed the faces of heroes one has not met among those a big one resists.
+
+**Checked:** the whole test set in Unity, 2,302 tests: 2,299 passed, none failed, 3 old ones skipped (they need files that are not there). Looked at in Play, on copies of the designer's progress. Smooth with the new light and trees, two fights with the llama at 2560 x 1440: 13.1 ms on average, 99 of 100 pictures within 14.0, the same as before; a page that opens takes 47 to 71 ms once. The Windows build (`play_climb.bat`) is made and was started: one fight, 13.4 ms on average, 99 of 100 pictures within 13.5, none over 20; the settings there follow a window changed from outside. The designer's two saves are unchanged.
+
+**Left as it is:** "All fights open" has the first climb only; on the round deck the tray with the blocks hides whoever swims up from below until he has climbed out; on the map the boars' crowd lies in the wood, and it is fought on the round deck; three poses (Stone's hammer before his face, Ranger's bow over Fire's tail, the mosquito's beak behind Stone's head); in climbs 4 and 5 a fight of one last strong hero against a giant can go on for minutes (3 of 6,198 random fights had no end after 320 seconds).
+
+**Where:** light `Fx/RoadStageHours.cs`, trees `Fx/RoadStage.cs` (`stretch`), the board `Ui/RoadEnd.cs`; flat, frozen, on the line `Rules/RoadSkills.cs` and `RoadArms.cs`; "Resists" and the stars `Fx/RoadScene.cs`, `Fx/RoadFxArms.cs`; Space `Screens/RoadTown.cs`, `Screens/RoadHeroes.cs`; the window `Ui/RoadSettings.cs`; sentences `Ui/RoadTold.cs`; the map `Ui/RoadFightsPage.cs`; tests `ClimbRoadHareTests.cs`, `ClimbRoadArmTests.cs`, `ClimbRoadTownTests.cs`.
