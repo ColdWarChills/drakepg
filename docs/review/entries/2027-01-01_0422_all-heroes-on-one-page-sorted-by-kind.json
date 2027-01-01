@@ -1,0 +1,15 @@
+{
+  "id": "2027-01-01_0422_all-heroes-on-one-page-sorted-by-kind",
+  "at": "2027-01-01T04:22:00",
+  "job": "heroes by kind",
+  "kind": "visuals",
+  "title": "All heroes on one page, sorted by kind",
+  "line": "Press \"Heroes\" along the top: everybody on one page, under Melee, Ranged, Magic and Support. A press opens a hero's own page, as before. Along the foot stands your team, with \"Swap\" beside each.\n\nThe kinds are only names: nothing in a fight depends on them.\n\nNot sure yet: whether this is the menu you meant.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2027-01-01_0422_all-heroes-on-one-page-sorted-by-kind/heroes.jpg",
+      "label": "The page as it looks in your own game"
+    }
+  ]
+}

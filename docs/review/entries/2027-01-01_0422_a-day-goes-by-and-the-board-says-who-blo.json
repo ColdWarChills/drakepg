@@ -1,0 +1,23 @@
+{
+  "id": "2027-01-01_0422_a-day-goes-by-and-the-board-says-who-blo",
+  "at": "2027-01-01T04:22:01",
+  "job": "weak spots",
+  "kind": "visuals",
+  "title": "A day goes by, and the board says who blocked and healed",
+  "line": "Five fights in a row looked the same. Now fight 1 is morning, 2 noon, 3 sunset, 4 dusk, and the giant comes by moonlight; then the same in the swamp. Every fight has other trees too. To see it: Play, Map, a fight, \"Fight again\", before you start climb 3.\n\nThe board after a fight also says who blocked and who healed. It counted only damage, so whoever protects looked useless.\n\nSixteen small faults are mended. One you will notice: Space starts the next fight from every page.\n\nThe light and the board are my own picks, so they stay or go. Not sure yet: whether the nights are too dark for you.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2027-01-01_0422_a-day-goes-by-and-the-board-says-who-blo/one_wood_five_lights.jpg",
+      "label": "One wood in the light of fights 1 to 5"
+    },
+    {
+      "src": "2027-01-01_0422_a-day-goes-by-and-the-board-says-who-blo/six_fights.jpg",
+      "label": "Fights 1 to 5 and 10 as they look now"
+    },
+    {
+      "src": "2027-01-01_0422_a-day-goes-by-and-the-board-says-who-blo/board.jpg",
+      "label": "The board after a fight"
+    }
+  ]
+}
