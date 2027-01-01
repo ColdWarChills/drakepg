@@ -108,7 +108,7 @@ namespace Drakepg
         void Root(string key, float x, float y, float high, int order)
         {
             var s = new Stand { Home = Heart.x + x, Y = Heart.y + y, High = high };
-            if (!Make(s, key)) return;
+            if (!Make(s, key, Color.white)) return;
             s.R.sortingOrder = order;
             gates.Add(s);
         }

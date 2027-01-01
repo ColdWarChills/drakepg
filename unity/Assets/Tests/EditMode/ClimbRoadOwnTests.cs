@@ -305,5 +305,19 @@ namespace Drakepg.Tests
             }
             CollectionAssert.AreEqual(new[] { "Raccoons", "Boars", "Thornheart", "Boar" }, Enumerable.Range(0, 4).Select(i => RoadDock.Foe(Own(i))), "on the map's plates");
         }
+
+        [Test]
+        public void ADayGoesByOnTheWayToEachGiant()
+        {
+            var day = new[] { RoadStage.Hour.Morning, RoadStage.Hour.Noon, RoadStage.Hour.Late, RoadStage.Hour.Dusk, RoadStage.Hour.Night };
+            for (int i = 0; i < 10; i++)
+            {
+                var stop = RoadKits.Road[i];
+                Assert.AreEqual(stop.Around ? RoadStage.Hour.Late : day[i % 5], RoadStage.HourOf(i, stop), $"fight {i + 1}: the round deck was painted for the late sun and keeps it");
+                Assert.AreEqual(RoadKits.Foes[stop.Face].Boss, RoadStage.HourOf(i, stop) == RoadStage.Hour.Night, $"fight {i + 1}: night is the giants' own");
+            }
+            CollectionAssert.AreEqual(new[] { RoadStage.Hour.Mist, RoadStage.Hour.Late, RoadStage.Hour.Night }, Enumerable.Range(0, 3).Select(i => RoadStage.HourOf(i, Own(i))), "the third climb's own crowds");
+            Assert.AreEqual(RoadStage.Hour.Late, RoadStage.HourOf(10, RoadKits.At(10)), "the mountain has a sky of its own");
+        }
     }
 }

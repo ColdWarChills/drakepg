@@ -88,7 +88,7 @@ namespace Drakepg
             foreach (int k in kinds) RoadFoe.Preload(k);
             if (RoadKits.Foes[Fight.Stop.Face].Boss) Art.Preload(RoadStage.GateArt(Fight.Stop.Place));
             lead = (float)Fight.Heroes[0].X;
-            scene = new RoadScene(World, Fight, lead, Fight.Stop.Place) { Told = Tell };
+            scene = new RoadScene(World, Fight, lead, Fight.Stop.Place, RoadStage.HourOf(Number, Fight.Stop)) { Told = Tell };
             // They walk faster there, and the view keeps up with them.
             if (Fight.Stop.Fast) Stage.Quick = 4.5f;
             hud = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);

@@ -9,8 +9,8 @@ namespace Drakepg
     /// farther off they stand, leaves that hang in from above, the road (PaperRoad.shader, laid from cut_wood_road and cut_fen_road), and what grows and
     /// stands at its edge; all pictures by scripts/climb_wood.py. On the mountain (2026-12-26) the sky is PaperPeaks.shader, the first two rows are mountains, and it
     /// snows a little before the firs; its pictures by scripts/climb_snow.py. Also the one lamp for everything, and the camera. Places on it are stage px: x along
-    /// the road as in the rules (RoadFight), y down. The first five fights are in the wood, the fen lies behind the thorn giant's gate. Where they are attacked
-    /// from all sides there is a round deck instead of the road, and the view stands still: RoadStageRound.cs.
+    /// the road as in the rules (RoadFight), y down. The first five fights are in the wood, the fen lies behind the thorn giant's gate; what time of day it is there: RoadStageHours.cs.
+    /// Where they are attacked from all sides there is a round deck instead of the road, and the view stands still: RoadStageRound.cs.
     /// </summary>
     internal sealed partial class RoadStage
     {
@@ -49,6 +49,8 @@ namespace Drakepg
         {
             public float By, Y, Every, Low, High, Miss, Loose = .62f;
             public int Salt;
+            /// <summary>What it keeps of its own colours at this hour of the day (RoadStageHours.cs).</summary>
+            public Color Tint = Color.white;
             /// <summary>Only where one sees far: the last row, up against the sky.</summary>
             public bool Wide;
             /// <summary>Low and High are shares of the size it is drawn in, not its height: things of many kinds.</summary>
@@ -151,8 +153,8 @@ namespace Drakepg
             if (!PlayLog.Driven) PlayerPrefs.SetFloat(Kept, goal);
         }
 
-        /// <summary>`lead`: where the one in front sets out; `page`: it is the heroes' page, else a fight; `around`: they are attacked from all sides (RoadFight.Around).</summary>
-        public RoadStage(Transform world, float lead, int place, bool page, bool around = false)
+        /// <summary>`lead`: where the one in front sets out; `page`: it is the heroes' page, else a fight; `around`: they are attacked from all sides (RoadFight.Around); `hour`: HourOf.</summary>
+        public RoadStage(Transform world, float lead, int place, bool page, bool around = false, Hour hour = Hour.Late)
         {
             this.page = page;
             this.around = around;
@@ -160,8 +162,13 @@ namespace Drakepg
             goal = Zoom = page ? Close : PlayLog.Driven ? Far : Mathf.Clamp(PlayerPrefs.GetFloat(Kept, Far), Least, Close);
             this.place = place = around ? Mathf.Min(place, 1) : place;
             bool fen = place == 1;
+            var tone = ToneOf(place, hour);
+            var rows = Rows(place);
+            if (place < 2) for (int i = 0; i < rows.Length; i++) rows[i].Tint = Design.Hex(tone.Trees[i]);
+            // (As the nearest of the trees, beside which it stands.)
+            gateTint = place < 2 ? rows[2].Tint : Color.white;
             // Seen from farther off the wood stands higher: the three go small under its trees, and no empty sky is left over them.
-            lines = around ? new Line[0] : System.Array.FindAll(Rows(place), l => !page || !l.Wide);
+            lines = around ? new Line[0] : System.Array.FindAll(rows, l => !page || !l.Wide);
             if (!page) foreach (var l in lines) if (!l.Own) { l.Low *= 1.45f; l.High *= 1.45f; l.Every *= 1.45f; }
             root = new GameObject("road").transform;
             root.SetParent(world, false);
@@ -173,12 +180,11 @@ namespace Drakepg
             var far = place > 1 ? null : Lay(0, "Fx/PaperFar", Top, around ? 470 - Raised : 470, -32000);
             if (far != null)
             {
-                far.SetVectorArray("_Sky", fen ? new[] { Of(0xc4b478, .10f), Of(0x688268, .04f), Of(0x355857, .07f), Of(0x1c3240, .11f) }
-                    : new[] { Of(0xd0a97a, .10f), Of(0x6f8282, .04f), Of(0x3f5a6a, .07f), Of(0x25354c, .11f) });
+                far.SetVectorArray("_Sky", new[] { Of(tone.Sky[0], .10f), Of(tone.Sky[1], .04f), Of(tone.Sky[2], .07f), Of(tone.Sky[3], .11f) });
                 far.SetVectorArray("_Arch", new[] { Vector4.zero, new Vector4(-10, .0010f, 110, 120), new Vector4(-165, .0008f, 170, 170), new Vector4(-280, .0006f, 240, 230) });
-                far.SetVectorArray("_Ground", fen ? new[] { Of(0x4c6a58, .20f), Of(0x365a58, .36f) } : new[] { Of(0x4e6670, .20f), Of(0x2d4250, .36f) });
+                far.SetVectorArray("_Ground", new[] { Of(tone.Ground[0], .20f), Of(tone.Ground[1], .36f) });
                 far.SetVector("_GroundInk", Of(0x1b2b31, fen ? 0 : 1.2f));
-                far.SetVector("_Shine", Of(0x86906a));
+                far.SetVector("_Shine", Of(tone.Shine));
                 if (around)
                 {
                     // One sees only a strip of it over the far bank: there the leaves hang down into the light, lower at the sides.
@@ -193,7 +199,7 @@ namespace Drakepg
             if (road != null)
             {
                 road.mainTexture = face.texture;
-                road.SetVector("_Bank", Of(0x263f3b, place > 0 ? 0 : .60f));
+                road.SetVector("_Bank", Of(tone.Bank, place > 0 ? 0 : .60f));
                 road.SetVector("_BankInk", Of(0x15231f, 1.8f));
             }
             Step(0, lead);
@@ -265,6 +271,7 @@ namespace Drakepg
         }
 
         readonly List<Stand> gates = new List<Stand>();
+        readonly Color gateTint;
         /// <summary>Behind the road and before the trees: it grows up out of the ground there.</summary>
         const int GateOrder = -14233;
         /// <summary>How long that takes, in s; `rise`: how much of it is still to come.</summary>
@@ -278,7 +285,7 @@ namespace Drakepg
         {
             var s = free.Count > 0 ? free.Pop() : new Stand();
             (s.Home, s.Y, s.High) = (x, Back + 9, 660);
-            if (!Make(s, GateArt(place))) return;
+            if (!Make(s, GateArt(place), gateTint)) return;
             s.R.sortingOrder = GateOrder;
             s.R.enabled = false;
             gates.Add(s);
@@ -309,11 +316,12 @@ namespace Drakepg
         /// <summary>The picture of that place's gate: read in before the fight, or the picture stands still as he comes.</summary>
         public static string GateArt(int place) => place == 1 ? "cut_fen_gate" : "cut_wood_gate";
 
-        bool Make(Stand s, string key)
+        bool Make(Stand s, string key, Color tint)
         {
             if (!Art.Has(key) || MaskClimbScreen.CardMaterial == null) return false;
             if (s.At == null) Bare(s);
             s.R.sprite = Art.Get(key);
+            s.R.color = tint;
             s.Scale = s.High / Mathf.Max(1, Art.Size(s.R.sprite).y);
             s.R.sortingOrder = -16000 + Mathf.RoundToInt(s.Y * 4);
             s.R.enabled = true;
@@ -384,7 +392,7 @@ namespace Drakepg
                     s.High = Mathf.Lerp(l.Low, l.High, Chance(i, l.Salt + 2));
                     // Never the same one twice in a row: each is the golden share of the list further on.
                     float next = Mathf.Repeat(i * .618034f + l.Salt * .137f, 1);
-                    if (!Make(s, l.Keys[Mathf.Min(l.Keys.Length - 1, (int)(next * l.Keys.Length))])) { l.Here[i] = null; continue; }
+                    if (!Make(s, l.Keys[Mathf.Min(l.Keys.Length - 1, (int)(next * l.Keys.Length))], l.Tint)) { l.Here[i] = null; continue; }
                     if (l.Own)
                     {
                         s.Scale = s.High * Drawn;
