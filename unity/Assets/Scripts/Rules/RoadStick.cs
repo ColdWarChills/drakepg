@@ -70,7 +70,7 @@ namespace Drakepg.Rules
             f.Rolls = Math.Max(0, f.Rolls - dt);
             double step = BackSpeed * (.35 + .65 * f.Rolls / f.rollOf) * dt, from = f.X - f.Wide - 10, to = f.X + f.Wide + step;
             f.X += step;
-            if (Lost) return;
+            if (Lost) { f.Puck = f.Rolls > 0; return; }
             int by = f.rollBy;
             foreach (var o in Foes)
             {

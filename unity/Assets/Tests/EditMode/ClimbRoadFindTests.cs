@@ -284,6 +284,45 @@ namespace Drakepg.Tests
             Assert.AreEqual(from + 233, told.Single(e => e.Cue == RoadCue.Fall).X, 14);
         }
 
+        // (A crocodile put its tail in its mouth and came down far behind the three, and the small ones stuck on the boar's back: a fresh reader, 2027-01-02.)
+        [Test]
+        public void WhoeverHasATrickOfItsOwnSlidesLikeTheOthers([Values(RoadKits.Boar, RoadKits.Toad, RoadKits.Lurker, RoadKits.Revenant, RoadKits.Mammoth)] int kind, [Values(1, 2, 3)] int size,
+            [Values(false, true)] bool around)
+        {
+            var f = Against(Rink, Founds(), around, null, (kind, 1), (RoadKits.Tadpole, 8));
+            if (!around) Run(f, 6);
+            double turn = around ? .4 : 0, way = new[] { 233, 310, 388 }[size - 1];
+            var u = Tough(Freeze(Put(f, f.Foes.Find(o => o.Kind == kind), 110, turn)));
+            var s = Small(f);
+            for (int i = 0; i < 8; i++) Put(f, s[i], 250 + 30 * i, turn);
+            double from = u.X;
+            Lay(f, Stone, size);
+            var aim = f.Aim(f.Row[0].Id);
+            var shown = s.Where(o => aim.Contains(o.Id)).ToList();
+            Assert.Greater(shown.Count, 2);
+            Assert.AreEqual(1, Uses(f, Stone, size, .7).Count(e => e.Cue == RoadCue.Pucked && e.Who == u.Id));
+            Assert.AreEqual(from + way, u.X, 14, "so far it slides");
+            Assert.AreEqual(turn, u.Turn, 1e-9);
+            Assert.IsFalse(u.Puck || u.Hoop || u.Rolls > 0 || u.Daze > 0);
+            Assert.AreEqual(0, u.Spiked, "nobody sticks to it");
+            CollectionAssert.AreEquivalent(shown, s.Where(o => o.Down));
+        }
+
+        [Test]
+        public void WhoeverSlidesComesToLieInALostFightToo()
+        {
+            var f = Against(Rink, Founds(), false, null, (RoadKits.Bandit, 2));
+            f.Safe = false;
+            var u = Tough(Freeze(Put(f, f.Foes[0], 120)));
+            Use(f, Stone, 3);
+            Run(f, .1);
+            Assert.IsTrue(u.Puck);
+            foreach (var h in f.Heroes) { h.Hp = 0; h.Down = true; }
+            Run(f, 1);
+            Assert.IsTrue(f.Lost);
+            Assert.IsFalse(u.Puck || u.Rolls > 0);
+        }
+
         [Test]
         public void AGiantOnlyFeelsIt()
         {
@@ -342,6 +381,23 @@ namespace Drakepg.Tests
             Use(f, Fire, 2);
             Use(f, Thorn, 2);
             Assert.AreEqual(0, Told(f, 6).Count(e => e.Cue == RoadCue.Lit));
+        }
+
+        [Test]
+        public void TheirFireBurstsNobody([Values(0, 1, 2)] int talent)
+        {
+            var f = new RoadFight(Garden.Select(RoadKits.Of).ToArray(), new RoadStop { Waves = new[] { new[] { (RoadKits.Tadpole, 14) } } }, 3, Each(6), Founds(), forks: Of((Fire, talent))) { Safe = true };
+            Run(f, .3);
+            foreach (var u in f.Foes) { u.X = 1e5 + 400 * u.Id; u.HeavyIn = 99; u.way = 1; }
+            Use(f, Thorn, 3);
+            Run(f, 1.5);
+            // Fire's own ball finds nobody: they only come now, farther apart than a common burst reaches and nearer than a wide one.
+            Use(f, Fire, 1);
+            Run(f, 1.2);
+            for (int i = 0; i < f.Foes.Count; i++) { var u = Put(f, f.Foes[i], 330 + 62 * i); u.Hp = u.MaxHp = 1; }
+            var told = Told(f, 1.7);
+            Assert.Greater(told.Count(e => e.Cue == RoadCue.Fall), 0);
+            Assert.AreEqual(0, told.Count(e => e.Cue == RoadCue.Pop));
         }
 
         [Test]

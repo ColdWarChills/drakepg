@@ -145,7 +145,7 @@ namespace Drakepg
                 bowTo = 5 * driveTo;
                 face = 2;
             }
-            else if (Of.Rolls > 0)
+            else if (Of.Rolls > 0 && !Of.Puck)
             {
                 // Its own sneeze throws it back, off the wall.
                 looseTo = .5f;

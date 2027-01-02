@@ -1640,8 +1640,8 @@ namespace Drakepg.Rules
             if (size >= 3 && press && to.Swollen) { Burst(to, by); return; }
             if (to.Hp <= 1e-6 && (to == lasts || to.Hoop || to.Wrong > 0 && !to.Blundered)) { to.Hp = .5; to.doomed = true; }
             if (to.Hp > 1e-6) { if (link == 0) Smoulders(to, by, size); return; }
-            // A small one that dies in Fire's skill bursts in a moment.
-            if (to.Foe && to.Of.Small && by >= 0 && size > 0 && size < Round && Heroes[by].Kind == Fire && (!burns || PopFar(size) > PopWide)) pops.Add((Time + PopIn, to.Gx, to.Gz, link + 1, size, Heroes[by].Might * PopHits));
+            // A small one that dies in Fire's skill bursts in a moment (not in the fire the chilli plants spit: RoadChilli.cs).
+            if (to.Foe && to.Of.Small && by >= 0 && size > 0 && size < Round && Heroes[by].Kind == Fire && !peppers && (!burns || PopFar(size) > PopWide)) pops.Add((Time + PopIn, to.Gx, to.Gz, link + 1, size, Heroes[by].Might * PopHits));
             if (to.Foe && !shard) Shatters(to, by, size);
             Fall(to, by, size);
         }

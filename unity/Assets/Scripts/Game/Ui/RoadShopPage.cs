@@ -214,7 +214,9 @@ namespace Drakepg
             done.Add(RoadKit.SignIn("check", 24));
             done.Add(RoadKit.In("Bought", 22, RoadKit.Green, true, 8));
             RoadKit.Button(board, 186, 444, 186, 48, RoadKit.Push.Plain, "To " + name, 22, "road-show", () => { if (ready() && time > sold + Still) look(kind); });
-            RoadKit.Mid(board, 20, 501, 352, "Changing weapons is free", 16, RoadKit.Dim);
+            // (One that was found in a fight is not sold here: it is only named while he holds it.)
+            bool found = gains.Holds[kind] > his;
+            RoadKit.Mid(board, 20, 501, 352, found ? "In use: " + RoadTold.Weapon(kind, gains.Holds[kind]) : "Changing weapons is free", found ? 17 : 16, found ? RoadKit.Green : RoadKit.Dim);
         }
 
         /// <summary>One of his weapons and what his block does with it, two quiet lines beside its picture. `calls`: it is the new one, its name green. `used`: he

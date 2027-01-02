@@ -56,7 +56,7 @@ namespace Drakepg.EditorTools
         /// the Mammoth's "inhale" (its ring begins), "sneeze" (over the three; hand 0), "sneezeown" (its head is knocked round; hand 4), "sneezewall" (the wall sends it back; hand 3 with a team without
         /// Ranger), "sneezefooled" (it wears or seeks the hyena's face) and "deflate" (only the air goes out; hand 1); number 10 = the mountain;
         /// what the raccoon brings "sack" (he comes into sight), "dropped" (he falls; with `step` 8 until its hero has it), and the three things out of it (hand 7 plays them as they are meant, first the
-        /// one of the two, then the other): "slap1" to "slap3" (they slide off in their ice), "kindled" (Fire sets the plants alight), "burning" (they spit fire), "board" (it sticks to one), "boardstands" (its
+        /// one of the two, then the other): "slap1" to "slap3" (they slide off in their ice; "slaps7" = a big one of this kind does), "kindled" (Fire sets the plants alight), "burning" (they spit fire), "board" (it sticks to one), "boardstands" (its
         /// wearer has fallen), "darted1" to "darted3" (the first arrow of a block is in it), "boardoff" (it goes unused). Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
@@ -482,6 +482,7 @@ namespace Drakepg.EditorTools
                         }
                         if (f.Found != null) Start("dropped", f.Foes.Find(o => o.Sack));
                         if (f.Foes.Find(o => o.Puck) is RoadUnit puck) Start("slap" + Math.Max(1, f.Heroes.Find(o => o.Kind == RoadKits.Stone.Kind)?.Size ?? 1), null, RoadStage.At(puck.Gx, puck.Gz));
+                        if (f.Foes.Find(o => o.Puck && o.Of.HeavyEvery > 0) is RoadUnit heavy) Start("slaps" + heavy.Kind, heavy);
                         foreach (var plant in f.Flowers)
                         {
                             if (!plant.Lit) continue;
