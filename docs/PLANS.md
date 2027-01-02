@@ -238,6 +238,7 @@ Built the same night and, after his "have a better menu, maybe a city like we us
   1. **The menus** (`341e3d17`; the log, "The team stands on top"). "Heroes" begins with "Your team", three boards with weapon and talents by name; below, who is at home. A recruit arrives there: "Who makes room for Hare?", "Replace" on each of the three, or "Not now". One hero's own page has three tabs, Skill, Weapons, Talents, and Talents is a tree by level again. "Tree" in the strip is called "Recruit".
   2. **The hare** (`bd979810`; the log, "One sees what wakes the hare"). Yes, he is the block chaser. Only what one sees: he snores, one of the pressed blocks flies out of the row to his head, a line shows where he comes down. His rules are as they were.
   3. **The hook** (`705e1e70`; the log, "A raccoon with a sack"; the section below).
+- **Left, seen at once** (2027-01-02, 14:26, the designer's first press after it was built, then "did you improve UI?"): "Recruit" still stands in the strip when nobody is left to recruit, and leads to a page with nothing to do. It goes once all ten are there; the tree in the town still leads to its page. To be built when the editor is out of Play.
 - **To hear from the designer:** does one find weapons and talents now without looking for them; is a recruit in the team in one go; does one see why the hare leaps.
 
 ## The hook: weapons one finds, made for two heroes (the designer's question, 2027-01-02, about 01:00; "if you think we should build all three now lets do it", the same morning; built, on trial)
