@@ -3233,3 +3233,19 @@ Yes, he is the block chaser. His rules are as they were; what happens is seen no
 **Checked:** the whole test set in Unity: 2,486 tests, 2,483 passed, none failed, three old doll tests skipped as always (their files are not here). Ten new ones are for the way back; one of them goes three thousand steps at random from page to page, and from wherever it is "Back" ends in the town and meets no page twice. Looked at in Play, on a copy of the designer's progress and on one with heroes still to come: every page, by the button, by Escape and by the right mouse button; from the street, from all heroes, from the shop, from the map and from a choice; with a question still open; with two quick presses, which go one page back and not two; after a hero has joined; after the end of a climb. The designer's two progress files are as they were, by their hashes.
 
 **Where:** `Ui/RoadBack.cs` (the button, and `RoadTrail`, the way it leads), `Ui/RoadDock.cs`, `Screens/RoadTown.cs`, `Screens/RoadHeroes.cs`, `Ui/RoadChoice.cs`; tests `ClimbRoadBackTests.cs`. Commit `04efcc59`.
+
+## Only the squad stands in the town (2027-01-02, late afternoon; the designer: "don't just show all of the heroes randomly standing in the town. just show squad and what is important, those other heroes, could be jast roaming n stuff somehwere far away")
+
+**What was wrong:** with all ten heroes there, seven stood in a row before the tree and the shop, nearly as big as the three who fight, each on a plate "At home". The town showed ten heroes and not a squad.
+
+**Built:**
+
+- **In front only the three,** with name and level, and what can be done in the town: the shop, the tree with "Next hero" as long as somebody can still come, the red banner.
+- **The others go about far back,** on the pavement between the tree and the houses: a third as big as the three, in the dusk, their line softer. They walk a little, stand a little, turn to each other when two stand side by side, pass behind the trunk and behind the shop. Never more than three in sight (with four, three of them could still line up beside the trunk); whoever has been hidden longest comes out next.
+- **No name and nothing to press there.** They are on the page "Heroes".
+- **Where the sign "Next hero" hangs nobody goes.**
+- **What they brought in** while the others fought still flies to the count when one comes home, from where each one is. The small "+4" over each head is gone.
+
+**Checked:** the whole test set in Unity: 2,497 tests, 2,494 passed, none failed, three old doll tests skipped as always (their files are not here); after the last change, three in sight instead of four, the climb's and the road's tests once more, none failed. New ones watch them for four minutes each: where they walk, that nobody jumps or stands in anybody, that they look where they go, that everybody has his turn. (One of six once stayed behind the shop the whole time; that is how the order came in.) Looked at in Play, on a copy of the designer's progress and on earlier ones: seven, four, one at home; with the sign up and the blossom open; the tree's page; coming home with paper; another weapon bought for one of them; setting out; every press in the town, which all lead where they did. A new Windows build is made, but not played. The designer's two progress files were not touched: the road's changed once, at 15:23:58, in the designer's own Play (the llama was looked at, nothing else is different), and neither has since, by their hashes.
+
+**Where:** `Fx/RoadStroll.cs` (where they go), `Fx/RoadTownWork.cs` (who they are), `Fx/RoadHero.cs` and `Fx/RoadBody.cs` (looking left, walking by the ground gone over, painted coarser), `Screens/RoadTown.cs`; tests `ClimbRoadTownTests.cs` (`WhoStaysAtHomeGoesAboutFarBack`, `WhoStaysAtHomeIsSmall`). Commit `69817834`.
