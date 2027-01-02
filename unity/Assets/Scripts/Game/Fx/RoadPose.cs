@@ -349,7 +349,7 @@ namespace Drakepg
 
             Bare = of.Shorn > 0;
             var m = Now(dt, of, lit, cheer, walks);
-            up = of.Ears > 0 || of.Leap != null;
+            up = of.Ears > 0 && !Unaware || of.Leap != null;
             Laughing(dt, cheer, walks, ref m, out float shakes, out float nods);
             float lean = m.Lean + (4 + 5 * run) * walks + 1.4f * swing - tilt + .4f * breath;
             // Lowest when a foot comes down, highest when the other goes past it.
@@ -432,6 +432,9 @@ namespace Drakepg
         const float NodEvery = 3.1f, NodDeep = 11, WakesIn = .06f, DozesIn = .3f;
         float awake;
         bool up;
+        /// <summary>He is called, but what wakes him has not hit him yet (RoadFxHare.cs): he sleeps on. And that he sleeps.</summary>
+        public bool Unaware;
+        public bool Sleeps => kind == Hare && fallen <= 0 && awake <= .4f;
         MaskClimbScreen.Spring start;
         /// <summary>The hare: how far he stands up on his stamp, 0 to 1; whether he goes up with it (-1) or comes down (1).</summary>
         public float Rides, Falls;

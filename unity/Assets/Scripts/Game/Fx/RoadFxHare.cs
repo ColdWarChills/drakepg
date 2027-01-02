@@ -36,26 +36,35 @@ namespace Drakepg
             }
         }
 
-        static void PaintHare() { foreach (string key in HareArts) Drawn(key); }
+        static void PaintHare()
+        {
+            _ = ZedArt;
+            foreach (string key in HareArts) Drawn(key);
+        }
 
         // His pictures behind the black, a few px small, as the hyena's.
         void FirstHare(Vector2 at)
         {
             if (!Stamping) return;
-            foreach (string key in HareArts)
+            void Shows(Sprite art)
             {
-                if (!(Drawn(key) is Sprite art)) continue;
+                if (art == null) return;
                 var r = Put(art, Over);
                 Set(r, at, 0, .03f, .03f);
                 firstFaces.Add(r);
             }
+            foreach (string key in HareArts) Shows(Drawn(key));
+            Shows(ZedArt);
+            foreach (var h in fight.Heroes) if (h.Kind != Hare) Shows(BlockOf(h.Kind));
         }
 
         void AheadHare()
         {
             if (!Stamping) return;
-            while (snips.Count < 56) Stow(NewSnip());
+            while (snips.Count < 64) Stow(NewSnip());
             while (sealsReady.Count < 10) sealsReady.Push(new Seal());
+            while (knocksReady.Count < 3) knocksReady.Push(new Knock());
+            while (zedsReady.Count < 4) zedsReady.Push(new Zed());
             while (smallsReady.Count < 4) smallsReady.Push(new Small());
             while (ringersReady.Count < 5) ringersReady.Push(new Ringer());
         }
@@ -105,6 +114,8 @@ namespace Drakepg
             RoadHero h = null;
             foreach (var one in heroes) if (one.Ride != null) h = one;
             StepRide(h);
+            StepZeds(h, dt);
+            StepKnocks(dt);
             StepLittles(h, dt);
             StepBells(h, dt);
             StepSeals(dt);
@@ -120,6 +131,7 @@ namespace Drakepg
             bool on = ride != null && ride.Grow > 0 && h.Bodied, bell = on && ride.Bell;
             // (Come down it is a thing of its own.)
             Slings(h, bell && !(h.Of.Leap != null && h.Of.Leap.Landed));
+            Trails(h);
             if (!Mounts(mount, on && !bell)) return;
             Stands(mount, h.Under, ride.Foot, ride.Half, ride.Squash, Mathf.Lerp(GripRests, GripRides, ride.Grow), h.Order - 4, 9 * h.Way * ride.On);
             Falling(h, ride);
@@ -138,6 +150,178 @@ namespace Drakepg
                 var p = Raise(PaperShape.Streak, x, over.y - off, i == 0 ? 5 : 7, JadeInk, .17f, h.Order - 6, turn: 90, more: new Vector4(120 + 40 * Mathf.Abs(i), 0), up: .03f, down: .08f);
                 p.Move = (q, dt) => q.At += new Vector2(0, 900 * dt);
             }
+        }
+
+        // --- He sleeps, and somebody's block knocks on his head ---
+
+        // (2027-01-02, the designer's "the rabbit one was block chaser maybe? if so, it should be clearer ... telegraphed to the player by what is happening". He stood there with his eyes shut, half
+        // hidden, and opened them in the very moment in which the other one's big blow went off: nobody saw that the one had to do with the other. So now one sees that he sleeps, and
+        // what wakes him comes from where the player has just pressed. The rules know nothing of it: he never goes before RoadFight.WakeIn.)
+
+        /// <summary>Seconds the block is on its way to him, and then still seen as it bounces off.</summary>
+        const float KnockIn = .16f, KnockOff = .36f;
+        /// <summary>The block in the row, px of the screen; how much smaller it is when it hits him, two joined and three.</summary>
+        const float BlockWide = 70, BlockHigh = 91.7f, KnockTwo = .62f, KnockThree = .80f;
+
+        sealed class Knock
+        {
+            public SpriteRenderer Face;
+            public CutPiece Tail;
+            public RoadHero On;
+            public int Kind;
+            public Vector2 From, At;
+            public float T, Small;
+            public bool Hit;
+            public System.Action Wakes;
+        }
+        readonly List<Knock> knocks = new List<Knock>();
+        readonly Stack<Knock> knocksReady = new Stack<Knock>();
+
+        /// <summary>A block as it lies in the row, all of it.</summary>
+        static Sprite BlockOf(int kind) => Art.Get(PaperPiece.Key(kind, true, true));
+
+        /// <summary>One of the joined blocks of `kind` that were just pressed flies from there (`from`, stage px) to the sleeper's head. `wakes`: what happens as it hits him.</summary>
+        public void Knocks(RoadHero h, int kind, int size, Vector2 from, System.Action wakes)
+        {
+            var art = BlockOf(kind);
+            if (art == null || !h.Bodied) { wakes(); return; }
+            var k = knocksReady.Count > 0 ? knocksReady.Pop() : new Knock();
+            (k.On, k.Kind, k.From, k.At, k.T, k.Hit, k.Small, k.Wakes) = (h, kind, from, from, 0, false, size >= 3 ? KnockThree : KnockTwo, wakes);
+            k.Face = Put(art, Before + 73);
+            k.Tail = Hold(Raise(PaperShape.Streak, from.x, from.y, 13 * h.Fine, Ream(kind), 1, Before + 70, more: new Vector4(150 * h.Fine, 0)));
+            // (Awake already he stays awake.)
+            if (h.Sleeps) h.Unaware = true;
+            knocks.Add(k);
+        }
+
+        /// <summary>Between his ears, over his face: one has to see how that wakes up.</summary>
+        static Vector2 Brow(RoadHero h) => new Vector2(h.At.x - .03f * h.Side * h.Way * h.Big, h.At.y - .44f * h.Side * h.Big);
+
+        void StepKnocks(float dt)
+        {
+            for (int i = knocks.Count - 1; i >= 0; i--)
+            {
+                var k = knocks[i];
+                k.T += dt;
+                float big = k.On.Fine, turn;
+                if (!k.Hit)
+                {
+                    // It gathers speed, and goes a little over the straight way: from under him onto his head.
+                    float u = Mathf.Clamp01(k.T / KnockIn), s = u * (.6f + .4f * u), v = 1 - s;
+                    var to = Brow(k.On);
+                    var over = new Vector2(Mathf.Lerp(k.From.x, to.x, .55f), to.y - 90 * big);
+                    var was = k.At;
+                    k.At = v * v * k.From + 2 * v * s * over + s * s * to;
+                    big *= Mathf.Lerp(1, k.Small, s);
+                    turn = -k.On.Way * 300 * s;
+                    var way = k.At - was;
+                    k.Tail.At = k.At;
+                    if (way.sqrMagnitude > .01f) k.Tail.Turn = Mathf.Atan2(-way.y, way.x) * Mathf.Rad2Deg;
+                    if (u >= 1)
+                    {
+                        k.Hit = true;
+                        k.T = 0;
+                        k.Tail.Drop(.06f);
+                        k.Tail = null;
+                        k.On.Unaware = false;
+                        // (Behind his head: what one is to see is how his eyes fly open.)
+                        Raise(PaperShape.Pow, to.x, to.y, 118 * k.On.Fine, Ream(k.Kind), .30f, k.On.Order - 9, 9, 12, more: new Vector4(.22f, .46f), down: 0);
+                        Sfx.Once("tok", k.Small < .7f ? 1.25f : 1.05f, .04f);
+                        k.Wakes();
+                        k.Wakes = null;
+                    }
+                }
+                else
+                {
+                    // Off his head it hops away behind him, over and over.
+                    float u = k.T / KnockOff;
+                    if (u >= 1)
+                    {
+                        Stow(k.Face);
+                        k.Face = null;
+                        k.On = null;
+                        knocks.RemoveAt(i);
+                        knocksReady.Push(k);
+                        continue;
+                    }
+                    k.At += new Vector2(-k.On.Way * 620, -560 + 1700 * u) * (big * dt);
+                    big *= k.Small * (1 - u * u);
+                    turn = -k.On.Way * (300 - 620 * u);
+                }
+                Fit(k.Face, k.At, turn, BlockWide * big, BlockHigh * big);
+            }
+        }
+
+        // "z", cut out of paper, 28 px wide: three bars.
+        static readonly Sides ZedHead = new Sides(-20, 24, 20, 24, 20, 12, -20, 12), ZedFoot = new Sides(-20, -12, 20, -12, 20, -24, -20, -24), ZedSlant = new Sides(4, 14, 20, 14, -4, -14, -20, -14);
+        static Sprite zedArt;
+        static Sprite ZedArt => zedArt ??= Snip(64, 72, 28, new Vector2(.5f, .5f), p =>
+        {
+            var c = Color.clear;
+            float d = Mathf.Min(Mathf.Min(ZedHead.Outside(p), ZedFoot.Outside(p)), ZedSlant.Outside(p));
+            Lay(ref c, Rim, d - 7);
+            Lay(ref c, 0x7fe8cb, d);
+            return c;
+        });
+        /// <summary>One every so many seconds, as long as it is seen; px over his head it gets, and behind him.</summary>
+        const float ZedEvery = .70f, ZedLasts = 1.75f, ZedHigh = 92, ZedBack = 46, ZedSmall = 24, ZedTall = 44;
+        sealed class Zed { public SpriteRenderer R; public float T, Gone; public Vector2 From; }
+        readonly List<Zed> zeds = new List<Zed>();
+        readonly Stack<Zed> zedsReady = new Stack<Zed>();
+        float zedIn;
+
+        /// <summary>As long as he sleeps they rise from him, and as he starts up they burst.</summary>
+        void StepZeds(RoadHero h, float dt)
+        {
+            bool sleeps = h != null && h.Bodied && h.Sleeps;
+            if (!sleeps) zedIn = .35f;
+            else if ((zedIn -= dt) <= 0)
+            {
+                zedIn = ZedEvery;
+                var z = zedsReady.Count > 0 ? zedsReady.Pop() : new Zed();
+                z.R = Put(ZedArt, Before + 68);
+                z.T = z.Gone = 0;
+                zeds.Add(z);
+            }
+            for (int i = zeds.Count - 1; i >= 0; i--)
+            {
+                var z = zeds[i];
+                z.T += dt;
+                if (!sleeps) z.Gone += dt / .14f;
+                float u = z.T / ZedLasts;
+                if (h == null || u >= 1 || z.Gone >= 1)
+                {
+                    zeds.RemoveAt(i);
+                    Stow(z.R);
+                    z.R = null;
+                    zedsReady.Push(z);
+                    continue;
+                }
+                float sway = Mathf.Sin(z.T * 4.2f), big = h.Big * Mathf.Lerp(ZedSmall, ZedTall, u) / 28 * MaskClimbScreen.Smooth(0, .14f, u) * (1 - MaskClimbScreen.Smooth(.82f, 1, u)) * (1 + .5f * z.Gone) * (1 - z.Gone * z.Gone);
+                // (From behind his head: right over it hangs his health.)
+                var from = new Vector2(h.At.x - .34f * h.Side * h.Way * h.Big, h.At.y - .34f * h.Side * h.Big);
+                var at = from + h.Big * new Vector2(-h.Way * (ZedBack * u + 30 * z.Gone) + 6 * sway, -ZedHigh * u - 26 * z.Gone);
+                Set(z.R, at, 9 * sway, big, big);
+            }
+        }
+
+        // Where he was when the last dash of his way was drawn, and that he is on his way.
+        Vector2 went;
+        bool goes;
+        const float Dash = 30;
+
+        /// <summary>He leaves a dashed line in the air from where he stood to where he comes down: in the thick of it one saw him only once he was there.</summary>
+        void Trails(RoadHero h)
+        {
+            var l = h?.Of.Leap;
+            if (l == null || l.Home || l.Landed || !h.Bodied) { goes = false; return; }
+            var at = h.At;
+            if (!goes) { goes = true; went = at; return; }
+            var way = at - went;
+            float far = way.magnitude;
+            if (far < Dash) return;
+            Raise(PaperShape.Streak, at.x, at.y, 8.5f, JadeInk, .36f, h.Order - 8, turn: Mathf.Atan2(-way.y, way.x) * Mathf.Rad2Deg, more: new Vector4(far * 1.1f, 0), up: 0, down: .22f);
+            went = at;
         }
 
         /// <summary>He leaps. Attacked from all sides the deck shows how far it will go, as long as he is in the air.</summary>

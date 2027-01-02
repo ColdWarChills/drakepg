@@ -496,10 +496,14 @@ namespace Drakepg
                 // The hare, who goes off when another one's joined blocks do (RoadFxHare.cs, RoadFxBell.cs).
                 case RoadCue.Woken:
                     if (hero == null) break;
-                    hero.Wakes(by);
-                    Sfx.Play("wakes");
-                    // (It was "My turn!": two of three who saw it took that for "press me now".)
-                    if (turns++ < FirstTurns) Numbers?.Hey(hero, "Me too!");
+                    // (One of the blocks that were pressed wakes him, from where it lay. If nothing was pressed just now, "Well done", from whoever has called him.)
+                    Fx.Knocks(hero, by, e.Size, Fight.Yard ? OnStage(RoadSkillSheet.Mate.Lay) : RoadRow.Sent is Vector2 lay ? OnStage(lay) : HeroOf(Fight.Heroes[e.By].Id)?.At ?? hero.At, () =>
+                    {
+                        hero.Wakes(by);
+                        Sfx.Play("wakes");
+                        // (It was "My turn!": two of three who saw it took that for "press me now".)
+                        if (turns++ < FirstTurns) Numbers?.Hey(hero, "Me too!");
+                    });
                     break;
                 case RoadCue.Leaps: if (hero != null) Fx.Leaps(hero, e); break;
                 case RoadCue.Stamped: if (hero != null) Fx.Stamped(hero, e); break;
@@ -676,9 +680,11 @@ namespace Drakepg
         /// <summary>Where a block lies in the row (Ui/RoadRow.cs), stage px; on the heroes' page his single one, on the board (Ui/RoadSkillSheet.cs).</summary>
         Vector2 Place(int block)
         {
-            var hud = Fight.Yard ? RoadSkillSheet.Single : RoadRow.Middle(Mathf.Max(0, Fight.IndexOf(block)));
-            return new Vector2(Stage.Cam + (hud.x - 640) / Stage.Zoom, Stage.Middle + (hud.y - 360) / Stage.Zoom);
+            return OnStage(Fight.Yard ? RoadSkillSheet.Single : RoadRow.Middle(Mathf.Max(0, Fight.IndexOf(block))));
         }
+
+        /// <summary>A place on the screen (design px) as the stage counts.</summary>
+        Vector2 OnStage(Vector2 hud) => new Vector2(Stage.Cam + (hud.x - 640) / Stage.Zoom, Stage.Middle + (hud.y - 360) / Stage.Zoom);
 
         static RoadFoe Stands(RoadFoe f) => f != null && f.Made && !f.Of.Down ? f : null;
 

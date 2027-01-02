@@ -209,6 +209,10 @@ namespace Drakepg
         /// <summary>The joined blocks of `kind` have just made him stronger: he lights up in that one's colour.</summary>
         public void Given(int kind) { if (kind != Of.Kind) Band(4.4f, .55f, kind); }
 
+        /// <summary>The hare: he sleeps on his feet; a block is on its way to his head, until then he sleeps on.</summary>
+        public bool Sleeps => Ride != null && body != null && fallen <= 0 && !Of.Down && body.Pose.Sleeps;
+        public bool Unaware { set { if (body != null) body.Pose.Unaware = value; } }
+
         /// <summary>Another one's joined blocks have woken him (the hare): a hop, and until he goes he glows in that one's colour. Then he leaps in his own.</summary>
         public void Wakes(int kind)
         {

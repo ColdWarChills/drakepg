@@ -56,6 +56,10 @@ namespace Drakepg
         public int Hovered { get; private set; }
         /// <summary>How many times one, two and three were pressed, and round ones (RoadFight.Round).</summary>
         public readonly int[] Pressed = new int[RoadFight.Round + 1];
+        static Vector2 sent;
+        static int sentIn = -9;
+        /// <summary>The middle of what has just been pressed, where it lay on the screen (null: nothing in this picture or the one before): from there a block flies to the hare's head.</summary>
+        public static Vector2? Sent => Time.frameCount - sentIn <= 1 ? sent : (Vector2?)null;
         /// <summary>Every press for the play record: when, whose, how many.</summary>
         public readonly List<string> Casts = new List<string>();
         /// <summary>The first rings (2026-12-24, three fresh players did not know what a ring wants): whose blocks wear the same ring as
@@ -346,6 +350,7 @@ namespace Drakepg
             for (int i = start; i < start + size; i++) ids.Add(fight.Row[i].Id);
             if (fight.Play(id) == 0) return false;
             Pressed[round ? RoadFight.Round : size]++;
+            (sent, sentIn) = (Middle(start) + new Vector2(Pitch * (size - 1) * .5f, -24), Time.frameCount);
             int seat = tiles.Find(t => t.Id == id).Seat;
             Casts.Add(System.FormattableString.Invariant($"{fight.Time:0.0} {ClimbBook.MaskNames[fight.Heroes[seat].Kind]} {(round ? "round" : size.ToString())}"));
             for (int i = 0; i < ids.Count; i++)
