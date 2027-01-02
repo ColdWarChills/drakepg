@@ -40,6 +40,8 @@ namespace Drakepg
         RoadDock dock;
         /// <summary>Which leaf of the board on the right he wants to see. One that waits for a choice comes before the first of them.</summary>
         RoadLeaf leaf;
+        /// <summary>The way he has come: where "Back" leads.</summary>
+        readonly RoadTrail trail;
         RoadMenu menu;
         RoadSettings settings;
         int about;
@@ -53,8 +55,8 @@ namespace Drakepg
         /// <summary>The greeting of one who needs a partner comes again by itself (`more`: the next one will): then one hears it only from afar, somebody may be reading.</summary>
         bool softly, more;
 
-        /// <summary>Whom it is about when it opens, and which leaf of his board lies on top.</summary>
-        internal RoadHeroes(int kind, RoadLeaf leaf = RoadLeaf.Skill) => (about, this.leaf) = (kind, leaf);
+        /// <summary>Whom it is about when it opens, and which leaf of his board lies on top. `trail`: the way that led to him.</summary>
+        internal RoadHeroes(int kind, RoadLeaf leaf, RoadTrail trail) => (about, this.leaf, this.trail) = (kind, leaf, trail);
 
         /// <summary>A press means something here now.</summary>
         bool Ready => Bare && InputEnabled && time > quiet;
@@ -89,11 +91,11 @@ namespace Drakepg
             scene.Stage.Quick = 7.5f;
             scene.Stage.See(Near, FeetY);
             scene.Draw(0, -1, at + Shift);
-            // Everything that is not a thing on it is the road: the right button leads back to all of them, the left one means nothing.
+            // Everything that is not a thing on it is the road: the left button means nothing there, the right one is "Back" everywhere.
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
             ground.name = "road-ground";
             ground.pickingMode = PickingMode.Position;
-            Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && Ready) Up(); }, TrickleDown.TrickleDown);
+            Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && InputEnabled && !leaving && !NoteBox.Busy) Closes(); }, TrickleDown.TrickleDown);
             var bars = RoadCut.Part(Root, 0, 0, 1280, 720);
             // The road is darker behind their plates, so that the words over them can be read: most under the strip, nothing any more a little below them.
             RoadCut.Part(Root, 0, 40, 1280, VeilFoot - 40, ctx => RoadCut.Fade(ctx, 1280, VeilFoot - 40, new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, .64f), new Color(RoadKit.Veil.r, RoadKit.Veil.g, RoadKit.Veil.b, 0)));
@@ -109,10 +111,10 @@ namespace Drakepg
             fellow = new RoadSkillSheet.Mate(Root, Fire, RoadSkillSheet.Tie.Second, 3);
             tie = new RoadSkillSheet.Tie(Root);
             mate = Beside();
-            sheet = new RoadSheet(Root, gains, Pay, Team, () => { if (Ready) Leave(new RoadTown(RoadPlace.Tree, false, gains.Open && gains.Offered.Contains(about)), .12f); });
+            sheet = new RoadSheet(Root, gains, Pay, Team, () => Link(RoadPlace.Tree, asks: gains.Open && gains.Offered.Contains(about)));
             skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Learn, Open);
             roster = new RoadRoster(Root, gains, about, () => Ready, Choose, () => Go(RoadPlace.Heroes));
-            dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, Onward, Menu) { Deeper = true };
+            dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, Onward, Menu, trail, Return) { Deeper = true };
             paper = new RoadPaper(Root, null, gains.Paper);
             RoadTown.Read(gains);
             Turn(0);
@@ -173,6 +175,7 @@ namespace Drakepg
             Sfx.Play("page");
             chooses = -1;
             leaf = to;
+            trail.Turn(new RoadSpot(about, leaf));
             Over(0, 0);
             skills.Open(to);
             PlayLog.RoadPage(to.ToString().ToLowerInvariant(), about);
@@ -191,6 +194,10 @@ namespace Drakepg
             Clears();
             tries = -1;
             about = kind;
+            // On to the next one is no step deeper: "Back" leads where it led before (unless that was the page of this very one).
+            string led = trail.Words;
+            trail.Turn(new RoadSpot(about, leaf));
+            if (trail.Words != led) dock.Say();
             mate = Beside();
             at += from * Apart;
             // Somebody may still stand there from a moment ago, and he himself elsewhere.
@@ -561,7 +568,7 @@ namespace Drakepg
         {
             if (!Ready) return;
             // They come one after the other: only the next one lies there.
-            if (!gains.HasArm(about, arm)) { if (arm == gains.Ware(about)) Go(RoadPlace.Shop); else Sfx.Play("denied"); return; }
+            if (!gains.HasArm(about, arm)) { if (arm == gains.Ware(about)) Link(RoadPlace.Shop); else Sfx.Play("denied"); return; }
             if (gains.Hold(about, arm))
             {
                 RoadStore.Save();
@@ -579,7 +586,7 @@ namespace Drakepg
         {
             if (!Ready || !gains.Owns(about)) return;
             Sfx.Play("page");
-            Leave(new RoadTown(RoadPlace.Heroes, about: about), .12f);
+            Link(RoadPlace.Heroes, about);
         }
 
         // --- The menu, and away ---
@@ -608,14 +615,33 @@ namespace Drakepg
 #endif
         }
 
+        /// <summary>A word on the strip, or "All heroes".</summary>
         void Go(RoadPlace place) { if (Ready) Leave(new RoadTown(place), .12f); }
 
-        /// <summary>Back to all of them.</summary>
-        void Up()
+        /// <summary>Something on his page leads there, and "Back" there leads to him again. `whom`: on the page of all of them it is asked at once who changes places with this one; `asks`: at the
+        /// tree, whom to choose.</summary>
+        void Link(RoadPlace place, int whom = -1, bool asks = false)
+        {
+            if (!Ready) return;
+            trail.To(new RoadSpot(place));
+            Leave(new RoadTown(place, false, asks, whom, trail), .12f);
+        }
+
+        /// <summary>"Back": to where he was pressed, in the street, among all of them or in the shop (RoadTrail).</summary>
+        void Return()
         {
             if (!Ready) return;
             Sfx.Play("page", .9f);
-            Go(RoadPlace.Heroes);
+            var to = trail.Back();
+            Leave(to.Hero >= 0 ? new RoadHeroes(to.Hero, to.Leaf, trail) : (GameScreen)new RoadTown(to.Place, trail: trail), .12f);
+        }
+
+        /// <summary>Escape or the right button: what lies on top is shut, and with nothing over it his page is left.</summary>
+        void Closes()
+        {
+            if (settings != null) settings.Close();
+            else if (menu != null) Back();
+            else Return();
         }
 
         /// <summary>The red banner: the next fight, and with all ten won the end of the climb.</summary>
@@ -633,12 +659,8 @@ namespace Drakepg
         public override void Tick(float dt)
         {
             var keys = InputEnabled && !leaving && !NoteBox.Busy ? Keyboard.current : null;
-            if (keys != null && (keys.escapeKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame))
-            {
-                if (settings != null) settings.Close();
-                else if (menu != null) Back();
-                else Up();
-            }
+            if (keys != null && keys.escapeKey.wasPressedThisFrame) Closes();
+            else if (keys != null && keys.hKey.wasPressedThisFrame) dock.Press(RoadPlace.Heroes);
             // (Alt and Enter together are the window's, not his answer.)
             else if (keys != null && Ready && !keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Onward();
             Step(Mathf.Min(dt, .05f));

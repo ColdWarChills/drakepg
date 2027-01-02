@@ -13,7 +13,8 @@ namespace Drakepg
     /// What stays on every page between two fights, so that it has to be learned once. Along the top a thin strip (2026-12-25, evening, his "still very
     /// mobiley": the wooden bar of big signs along the foot was the tab bar of a phone): the five places in words, always in the same order, the one he is in
     /// lit; under one where something can be done now hangs a small label that says what; on the right the paper he has (RoadPaper) and the menu. At the lower
-    /// right the banner that goes on to the next fight (RoadGo), and over it how far he is on the road of ten.
+    /// right the banner that goes on to the next fight (RoadGo), over it how far he is on the road of ten, and beside it, everywhere but in the town, the way back (RoadBack, since 2027-01-02).
+    /// "Recruit" is there only as long as somebody can still be recruited.
     /// </summary>
     internal sealed class RoadDock
     {
@@ -42,6 +43,8 @@ namespace Drakepg
         readonly float[] over = new float[5];
         readonly bool[] on = new bool[5];
         readonly RoadGo fight;
+        readonly RoadTrail trail;
+        readonly RoadBack back;
         readonly Label climb;
         RoadPlace at;
         float shake;
@@ -49,10 +52,10 @@ namespace Drakepg
         int shown;
         float moves, pop;
 
-        /// <summary>`ready`: a press counts now. `go`: to another place (never to the one he is in). `fight`: on to the next one.</summary>
-        public RoadDock(VisualElement root, RoadGains gains, RoadPlace at, Func<bool> ready, Action<RoadPlace> go, Action fight, Action menu)
+        /// <summary>`ready`: a press counts now. `go`: to another place (never to the one he is in). `fight`: on to the next one. `trail`: the way he has come, `back`: one page back on it.</summary>
+        public RoadDock(VisualElement root, RoadGains gains, RoadPlace at, Func<bool> ready, Action<RoadPlace> go, Action fight, Action menu, RoadTrail trail, Action back)
         {
-            (this.gains, this.at, this.ready, this.go) = (gains, at, ready, go);
+            (this.gains, this.at, this.ready, this.go, this.trail) = (gains, at, ready, go, trail);
             all = RoadCut.Part(root, 0, 0, 1280, 720);
             all.name = "road-dock";
             strip = Strip(all);
@@ -82,6 +85,7 @@ namespace Drakepg
             });
             here.usageHints = UsageHints.DynamicTransform;
             this.fight = new RoadGo(foot, RoadGo.X, RoadGo.Y, "road-go", () => { if (ready()) fight(); });
+            this.back = new RoadBack(foot, "road-return", back);
             shown = Next;
             Say();
         }
@@ -101,7 +105,7 @@ namespace Drakepg
             return e;
         }
 
-        /// <summary>The one word at the upper right of every page: "Menu", "Pause" in a fight, "Back" where one chooses. `bare`: it stands on the picture itself, brighter.</summary>
+        /// <summary>The one word at the upper right of every page: "Menu", and "Pause" in a fight. `bare`: it stands on the picture itself, brighter.</summary>
         public static Label Corner(VisualElement on, string word, string id, Action act, bool bare = false)
         {
             Color rest = bare ? RoadKit.Text : RoadKit.Dim, lit = bare ? RoadKit.Gold : RoadKit.Text;
@@ -143,7 +147,7 @@ namespace Drakepg
         {
             if (!ready()) return;
             if (to == RoadPlace.Shop && !gains.Shops) { Sfx.Play("denied"); shake = 1; told = 2.6f; Say(); return; }
-            if (to == at && !Deeper) return;
+            if (to == at && !Deeper || to == RoadPlace.Tree && !Recruits(gains)) return;
             Sfx.Play("page");
             go(to);
         }
@@ -154,9 +158,18 @@ namespace Drakepg
         /// <summary>The tree is in blossom: so many can join now.</summary>
         public static string NewHero(RoadGains gains) => Joining[Mathf.Min(gains.Blooms, Joining.Length - 1)];
 
-        /// <summary>What has changed is written anew: what he has, who goes, how far he is.</summary>
+        /// <summary>Somebody can still be recruited. Once all ten are here the tree is only a tree: no page of it, no word for it (2027-01-02, the designer had come to its empty page by a slip of the mouse).</summary>
+        public static bool Recruits(RoadGains gains) => gains.Away.Count > 0;
+
+        /// <summary>What has changed is written anew: what he has, who goes, how far he is, where it goes back to.</summary>
         public void Say()
         {
+            back.Say(trail.Words);
+            // "Map" moves up where "Recruit" was.
+            bool recruits = Recruits(gains);
+            const int tree = (int)RoadPlace.Tree, map = (int)RoadPlace.Fights;
+            tabs[tree].style.display = feels[tree].style.display = recruits ? DisplayStyle.Flex : DisplayStyle.None;
+            tabs[map].style.left = feels[map].style.left = X[recruits ? map : tree];
             for (int i = 0; i < 5; i++) { Ink(i); tabs[i].MarkDirtyRepaint(); }
             Sprite sign = Art.Get("ui_ln_" + (gains.Shops ? "shop" : "lock"));
             marks[(int)RoadPlace.Shop].style.backgroundImage = sign != null ? new StyleBackground(sign) : new StyleBackground(StyleKeyword.None);
@@ -212,7 +225,7 @@ namespace Drakepg
         /// <summary>He goes: the strip leaves upward, the banner downward. `gone`: 0 to 1.</summary>
         public float Gone { set { strip.style.translate = new Translate(0, -90 * value); foot.style.translate = new Translate(0, 140 * value); } }
 
-        /// <summary>The banner, the road of ten and the labels under the strip are there: the end of a climb has a banner of its own in the same corner.</summary>
+        /// <summary>The banner, the way back, the road of ten and the labels under the strip are there: the end of a climb has a banner of its own in the same corner.</summary>
         public bool Banner
         {
             set

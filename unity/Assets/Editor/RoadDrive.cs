@@ -139,7 +139,8 @@ namespace Drakepg.EditorTools
         }
 
         /// <summary>The town and the heroes' screen as he would use them, step by step, with pictures: `start` is what is won, `brought` what the last fight brought. A line of
-        /// `script` is "wait 60" (frames), "press road-hero-6", "point road-block-3", "off road-block-3", "key Space" (the keyboard), "keep name" (a picture), or
+        /// `script` is "wait 60" (frames), "press road-hero-6", "right" (the right mouse button), "point road-block-3", "off road-block-3", "key Space" (the keyboard), "keep name" (a picture), "where" (a line in
+        /// where.txt: which page is open and what stands on "Back"), or
         /// "strip name 4 20" (a sheet of 20 small pictures, one every 4 frames; "strip name 4 20 0 100 640 360" only this part). "title" as the first line: the
         /// game has just been started, its name stands there. A change of the three is made on the heroes' page: road-swap-0 to 2 (one of the three) or road-join-[kind] (one at home), then
         /// road-stay-[kind] for who answers, road-stay-self or road-leave for nobody; after road-take-[kind] in the town and road-team on a hero's own page it is asked there at once. A page takes no press for half a second.</summary>
@@ -209,6 +210,8 @@ namespace Drakepg.EditorTools
                             last = Time.realtimeSinceStartup;
                         }
                     else if (word[0] == "press") { Press(GameRoot.I.Screen, word[1]); yield return wait; }
+                    else if (word[0] == "right") { Press(GameRoot.I.Screen, "road-ground", 1); yield return wait; }
+                    else if (word[0] == "where") File.AppendAllText(Path.Combine(folder, "where.txt"), Where() + "\n");
                     else if (word[0] == "key") { Key(word[1], true); yield return wait; Key(word[1], false); yield return wait; }
                     else if (word[0] == "point") { Point(GameRoot.I.Screen, word[1]); yield return wait; }
                     else if (word[0] == "off") { Leave(GameRoot.I.Screen, word[1]); yield return wait; }
@@ -279,12 +282,26 @@ namespace Drakepg.EditorTools
             using (var off = UnityEngine.UIElements.PointerLeaveEvent.GetPooled()) { off.target = e; e.SendEvent(off); }
         }
 
-        /// <summary>A press on the thing with this name, as the mouse would do it.</summary>
-        static void Press(GameScreen s, string name)
+        /// <summary>The page that is open now, and what stands on its "Back" ("none": there is no such button to be seen).</summary>
+        static string Where()
+        {
+            var s = GameRoot.I.Screen;
+            object Of(string field) => s.GetType().GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(s);
+            string at = s is RoadHeroes ? "his page " + Drakepg.Rules.ClimbBook.MaskNames[(int)Of("about")] : s is RoadTown ? Of("page")?.GetType().Name ?? "town" : s.GetType().Name;
+            var choice = Of("choice") as UnityEngine.UIElements.VisualElement;
+            var back = choice != null ? UnityEngine.UIElements.UQueryExtensions.Q(choice, "road-leave") : Thing(s, "road-return");
+            bool seen = back != null && back.resolvedStyle.display != UnityEngine.UIElements.DisplayStyle.None;
+            string words = "none";
+            if (seen) words = string.Join(" ", UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Label>(back).ToList().ConvertAll(l => l.text));
+            return $"{at}{(choice != null ? ", the choice" : "")}{(Of("menu") != null ? ", the menu" : "")} | {words}";
+        }
+
+        /// <summary>A press on the thing with this name, as the mouse would do it. `button`: 1 is the right one.</summary>
+        static void Press(GameScreen s, string name, int button = 0)
         {
             var e = Thing(s, name);
             if (e == null) { Debug.LogWarning("RoadDrive: nothing is called " + name); return; }
-            var how = new Event { type = EventType.MouseDown, button = 0, mousePosition = e.worldBound.center };
+            var how = new Event { type = EventType.MouseDown, button = button, mousePosition = e.worldBound.center };
             using (var down = UnityEngine.UIElements.PointerDownEvent.GetPooled(how)) { down.target = e; e.SendEvent(down); }
         }
 

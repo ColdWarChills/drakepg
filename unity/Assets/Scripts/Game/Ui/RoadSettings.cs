@@ -40,7 +40,7 @@ namespace Drakepg
             float y = First + 5 * Each + 8;
             RoadKit.Line(board, Names, y, W - 2 * Names);
             var keys = RoadKit.Row(board, Names, y + 15, W - 2 * Names, 28, Justify.SpaceBetween);
-            foreach (var (key, what) in new[] { ("1 to 9", "Use a block"), ("Space", "Next fight"), ("Esc", "Menu") })
+            foreach (var (key, what) in new[] { ("1 to 9", "Use a block"), ("Space", "Next fight"), ("Esc", "Back or menu") })
             {
                 var one = RoadKit.Row(keys, 0, 0, 10, 28);
                 one.style.position = Position.Relative;

@@ -14,7 +14,7 @@ namespace Drakepg
     /// level under him, along the top a thin strip with the five places, and at the lower right how far he is and the red banner that goes to the next fight (RoadDock).
     /// The buildings can be pressed themselves. The great tree in the middle grows with all paper ever brought home and brings the new heroes (RoadTownTree,
     /// RoadTownBud); who stays at home stands by it (RoadTownWork). All heroes, the shop, the tree and the fights are pages over it (IRoadPage), one hero's own page is a
-    /// screen of its own (RoadHeroes) with the same strip.
+    /// screen of its own (RoadHeroes) with the same strip. One press leads into each of them, and one press leads back: "Back", Escape or the right mouse button (RoadTrail).
     /// </summary>
     public sealed class RoadTown : GameScreen
     {
@@ -43,8 +43,10 @@ namespace Drakepg
         readonly RoadKit.NamePlate[] names = new RoadKit.NamePlate[3];
         readonly bool[] over = new bool[3];
         readonly VisualElement[] feel = new VisualElement[3];
-        /// <summary>He has pressed for the new hero while the blossom was still opening.</summary>
-        bool asks;
+        /// <summary>The way he has come: where "Back" leads.</summary>
+        readonly RoadTrail trail;
+        /// <summary>`asks`: he has pressed for the new hero while the blossom was still opening. `along`: the choice opens by the press that led to the tree, so that one press leads out of both.</summary>
+        bool asks, along;
         RoadTownTree tree;
         RoadTownBud bud;
         RoadTownWork work;
@@ -59,8 +61,8 @@ namespace Drakepg
         RoadSettings settings;
         int priorRate;
         bool priorLook, leaving, overTree, overShop;
-        // `quiet`: until then no press counts, it was meant for what stood there before. `near`: how far the view has gone to the tree.
-        float going, time, quiet = .45f, near;
+        // `quiet`: until then no press counts, it was meant for what stood there before. `near`: how far the view has gone to the tree. `opened`: when the page was opened.
+        float going, time, quiet = .45f, near, opened;
         Vector3 view = new Vector3(640, 360, 1);
 
         /// <summary>The end of a climb over it, and in how many seconds it opens by itself (under 0: it does not).</summary>
@@ -70,10 +72,12 @@ namespace Drakepg
         public RoadTown() : this(RoadPlace.Town) { }
 
         /// <summary>It opens in this place: from the heroes' screen he goes straight to the shop. `summit`: the end of the climb opens at once. `asks`: at the tree it is asked at once whom to
-        /// choose (he comes from the page of one it offers). `about`: on the page of all heroes it is asked at once who changes places with this one.</summary>
-        internal RoadTown(RoadPlace at, bool summit = false, bool asks = false, int about = -1)
+        /// choose (he comes from the page of one it offers). `about`: on the page of all heroes it is asked at once who changes places with this one. `trail`: the way he has come, if he was
+        /// on another page before.</summary>
+        internal RoadTown(RoadPlace at, bool summit = false, bool asks = false, int about = -1, RoadTrail trail = null)
         {
-            (first, this.asks, this.about) = (at, asks, about);
+            (first, this.asks, along, this.about) = (at, asks, asks, about);
+            this.trail = trail ?? new RoadTrail(at);
             // By itself only once, when what the last fight brought has flown to the tree.
             if (gains.Climbed && summit || gains.Top && gains.Told == 0) ends = gains.Told == 0 ? 2.4f : .3f;
         }
@@ -112,7 +116,8 @@ namespace Drakepg
             hud = RoadCut.Part(Root, 0, 0, 1280, 720);
             hud.style.transformOrigin = new TransformOrigin(0, 0);
             hud.usageHints = UsageHints.GroupTransform;
-            RoadCut.Feels(hud, 470, 118, 462, 372, "road-tree", on => { overTree = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, Tree);
+            // (Once all of them are here it is only a tree.)
+            if (RoadDock.Recruits(gains)) RoadCut.Feels(hud, 470, 118, 462, 372, "road-tree", on => { overTree = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, Tree);
             street = RoadCut.Part(hud, 0, 0, 1280, 720);
             RoadCut.Feels(street, 938, 226, 334, 316, "road-stall", on => { overShop = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (!Ready) return; stage.Nudge(); dock.Press(RoadPlace.Shop); });
             // Its shutters are down: until when stands between its sign and the lock, over the heads of those who are at home.
@@ -128,7 +133,9 @@ namespace Drakepg
             }
             Names();
             pages = RoadCut.Part(Root, 0, 0, 1280, 720);
-            dock = new RoadDock(Root, gains, RoadPlace.Town, () => Ready, To, Onward, Menu);
+            dock = new RoadDock(Root, gains, RoadPlace.Town, () => Ready, To, Onward, Menu, trail, Return);
+            // The right button does what "Back" does, wherever the pointer is.
+            Root.RegisterCallback<PointerDownEvent>(e => { if (e.button == 1 && InputEnabled && !leaving && !NoteBox.Busy) Closes(); }, TrickleDown.TrickleDown);
             // Before his first fight there is nothing to count.
             paper = new RoadPaper(Root, null, gains.Paper - brought - also) { On = gains.Fights > 0 || gains.Paper > 0 };
             Ahead();
@@ -244,7 +251,7 @@ namespace Drakepg
             for (int i = 0; i < 3; i++) names[i].Say(ClimbBook.MaskNames[three[i].Of.Kind], $"Level {gains.StepsOf(three[i].Of.Kind) + 1}");
         }
 
-        /// <summary>Under everything else: a press beside what can be pressed makes the Fight banner give a hop.</summary>
+        /// <summary>Under everything else: a press beside what can be pressed makes the Fight banner give a hop. On the tree's page one still sees the town: there it leads back.</summary>
         void Ground()
         {
             var ground = Ui.Rect(Root, 0, 0, 1280, 720, Color.clear);
@@ -253,18 +260,56 @@ namespace Drakepg
             ground.RegisterCallback<PointerDownEvent>(e =>
             {
                 if (e.button != 0 || !Ready) return;
+                if (page is RoadTreePage) { Beside(); return; }
                 Sfx.Play("tap");
                 if (page == null) dock.Wink();
             });
         }
 
+        /// <summary>A press beside the tree's board. (The second half of the double click that opened it means nothing.)</summary>
+        void Beside() { if (time > opened + .4f) Return(); }
+
         // --- The places ---
 
-        /// <summary>The strip leads there.</summary>
+        /// <summary>The strip leads there, or what stands for the place in the street.</summary>
         void To(RoadPlace at)
         {
+            trail.Anew(at);
+            Goes(at);
+        }
+
+        /// <summary>A button on a page leads there.</summary>
+        void Link(RoadPlace at)
+        {
+            if (!Ready) return;
+            Sfx.Play("page");
+            trail.To(new RoadSpot(at));
+            Goes(at);
+        }
+
+        void Goes(RoadPlace at)
+        {
             Open(at);
-            if (at == RoadPlace.Tree) Join();
+            if (at != RoadPlace.Tree) return;
+            along = true;
+            Join();
+        }
+
+        /// <summary>"Back": to where the press was made that led here (RoadTrail).</summary>
+        void Return()
+        {
+            if (!Ready || trail.Home) return;
+            Sfx.Play("page", .9f);
+            Steps();
+        }
+
+        /// <summary>One page back. (A double click is one press: where he comes out may have the same button in the same place.)</summary>
+        void Steps()
+        {
+            var to = trail.Back();
+            quiet = time + .3f;
+            if (to.Hero >= 0) Leave(new RoadHeroes(to.Hero, to.Leaf, trail), .12f);
+            else Open(to.Place);
         }
 
         void Open(RoadPlace at)
@@ -272,16 +317,17 @@ namespace Drakepg
             // Others stand in the street now, and its tree has one blossom less: the town is made anew, as on the way back from a hero's own page.
             if (stale && (at == RoadPlace.Town || at == RoadPlace.Tree))
             {
-                Leave(new RoadTown(at, false, at == RoadPlace.Tree), .12f);
+                Leave(new RoadTown(at, false, at == RoadPlace.Tree, trail: trail), .12f);
                 return;
             }
             if (at == RoadPlace.Tree) bud.Now();
             if (time > 0) PlayLog.RoadPage(at == RoadPlace.Tree ? "recruit" : at == RoadPlace.Fights ? "map" : at.ToString().ToLowerInvariant());
             page?.Drop();
+            opened = time;
             dock.At = at;
-            page = at == RoadPlace.Shop ? new RoadShopPage(pages, gains, paper, () => Ready, Bought, Look, () => dock.Press(RoadPlace.Tree)) : at == RoadPlace.Tree ? new RoadTreePage(pages, gains, () => bud.Open, Join)
-                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => dock.Press(RoadPlace.Heroes))
-                : at == RoadPlace.Heroes ? new RoadHeroesPage(pages, gains, () => Ready, Look, Swap, () => dock.Press(RoadPlace.Tree), asks => dock.Hush = asks, about, anew) : (IRoadPage)null;
+            page = at == RoadPlace.Shop ? new RoadShopPage(pages, gains, paper, () => Ready, Bought, Look, () => Link(RoadPlace.Tree)) : at == RoadPlace.Tree ? new RoadTreePage(pages, gains, () => bud.Open, Whom)
+                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => Link(RoadPlace.Heroes))
+                : at == RoadPlace.Heroes ? new RoadHeroesPage(pages, gains, () => Ready, Look, Swap, () => Link(RoadPlace.Tree), asks => dock.Hush = asks, about, anew) : (IRoadPage)null;
             (about, anew) = (-1, false);
             // What lies in the shop has been seen now.
             dock.Say();
@@ -293,7 +339,8 @@ namespace Drakepg
         {
             if (!Ready) return;
             Sfx.Play("page");
-            Leave(new RoadHeroes(kind, leaf), .12f);
+            trail.To(new RoadSpot(kind, leaf));
+            Leave(new RoadHeroes(kind, leaf, trail), .12f);
         }
         void Look(int kind) => Look(kind, RoadLeaf.Skill);
 
@@ -310,12 +357,20 @@ namespace Drakepg
             return true;
         }
 
-        /// <summary>The tree, its bud or its sign is pressed: its page, or whom to choose if it is in blossom.</summary>
+        /// <summary>The tree or its bud is pressed: its page. On the page itself whom to choose if it is in blossom, and if not, back again: a second press takes back the first.</summary>
         void Tree()
         {
             if (!Ready) return;
-            if (dock.At == RoadPlace.Tree) { if (bud.Open) Join(); else bud.Wink(); return; }
-            dock.Press(RoadPlace.Tree);
+            if (dock.At != RoadPlace.Tree) dock.Press(RoadPlace.Tree);
+            else if (gains.Open) Whom();
+            else Beside();
+        }
+
+        /// <summary>He wants to choose, on the tree's own page: from the choice he comes back to it.</summary>
+        void Whom()
+        {
+            along = false;
+            Join();
         }
 
         /// <summary>It is in blossom: those it offers now, three at the most, stand there, each a dark shape first that turns over at once, and he takes one.</summary>
@@ -340,17 +395,18 @@ namespace Drakepg
             // Whoever is not chosen now: it is his turn next, or the tree brings him later.
             int now = gains.Blooms, many = cards.Count;
             string rest = many < 2 ? null : now >= many ? many > 2 ? "All of them can join, one by one" : "Both can join, one by one" : now > 1 ? "Two can join now, one by one" : many > 2 ? "The tree brings the others later" : "The tree brings the other one later";
-            choice = new RoadChoice(Root, many > 1 ? "Choose a new hero" : "A new hero", rest, cards, Shut, 0, null, "tree");
+            choice = new RoadChoice(Root, many > 1 ? "Choose a new hero" : "A new hero", rest, cards, Shut, along ? trail.Words : trail.Now.Words, 0, null, "tree");
         }
 
-        /// <summary>"Back" on a choice: nothing changes.</summary>
+        /// <summary>"Back" on a choice: nothing changes. If it opened with the tree's page by one press, one press leads out of both.</summary>
         void Shut()
         {
             if (leaving || choice == null) return;
-            Sfx.Play("page");
+            Sfx.Play("page", .9f);
             choice.RemoveFromHierarchy();
             choice = null;
             quiet = time + .3f;
+            if (along) Steps();
         }
 
         /// <summary>He is recruited: written down, and then he is to be seen among those at home on the heroes' page, where it is asked at once who makes room for him.</summary>
@@ -364,6 +420,7 @@ namespace Drakepg
             choice = null;
             quiet = time + .3f;
             (about, anew, stale) = (kind, true, true);
+            trail.Turn(new RoadSpot(RoadPlace.Heroes));
             Open(RoadPlace.Heroes);
         }
 
@@ -420,18 +477,25 @@ namespace Drakepg
         {
             if (keys.escapeKey.wasPressedThisFrame)
             {
-                if (settings != null) settings.Close();
-                else if (choice != null) choice.Back();
-                else if (summit != null) summit.Back();
-                else if (menu != null) Back();
-                else if (page != null) { if (!page.Back()) dock.Press(RoadPlace.Town); }
-                else Menu();
+                if (!Closes()) Menu();
                 return;
             }
             if (!Ready) return;
             if (keys.hKey.wasPressedThisFrame) { dock.Press(RoadPlace.Heroes); return; }
             // The red banner, on every page that has it. (Alt and Enter together are the window's, not his answer.)
             if (!keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) Onward();
+        }
+
+        /// <summary>Escape or the right button: what lies on top is shut, and a page with nothing over it is left as by its "Back". False: he is in the town and nothing is open.</summary>
+        bool Closes()
+        {
+            if (settings != null) settings.Close();
+            else if (choice != null) choice.Back();
+            else if (summit != null) summit.Back();
+            else if (menu != null) Back();
+            else if (page == null) return false;
+            else if (!page.Back()) Return();
+            return true;
         }
 
         /// <summary>One frame of it, `dt` seconds on.</summary>
@@ -500,7 +564,7 @@ namespace Drakepg
             ends = -1;
             bool fresh = gains.Told == 0;
             if (fresh) { gains.Told = 1; RoadStore.Save(); }
-            if (page != null) Open(RoadPlace.Town);
+            if (page != null) { trail.Anew(RoadPlace.Town); Open(RoadPlace.Town); }
             Sfx.Play(fresh ? "victory" : "page");
             dock.Banner = false;
             summit = new RoadSummit(Root, gains, fresh, Stay, Again);
@@ -570,7 +634,7 @@ namespace Drakepg
 
         void Menu()
         {
-            // "Back" of the page before lay in the same place: its second click is not meant for this.
+            // (Its second click is not meant for what opens under the pointer.)
             if (!Ready) return;
             Sfx.Play("page");
             menu = new RoadMenu(Root, MaskClimbTitle.GameName, ("Back", "road-back", true, Back), ("Settings", "road-settings", false, Settings), ("Quit", "road-quit", false, Quit));

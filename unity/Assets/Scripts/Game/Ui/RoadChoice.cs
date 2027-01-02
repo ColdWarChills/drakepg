@@ -41,9 +41,9 @@ namespace Drakepg
         readonly Action back;
         float time;
 
-        /// <summary>`line`: one short line under the cards, after its sign. `left`: what lies left of this stays to be seen beside them. `why`: a few words under the title. `must`: a press beside
-        /// the cards means nothing, for "Back" is an answer too.</summary>
-        public RoadChoice(VisualElement on, string title, string line, List<Card> cards, Action back, float left = 0, string why = null, string lineSign = "check", bool must = false)
+        /// <summary>`to`: what stands on "Back" (RoadBack), where it leads. `line`: one short line under the cards, after its sign. `left`: what lies left of this stays to be seen beside them. `why`: a few
+        /// words under the title. `must`: a press beside the cards means nothing, for "Back" is an answer too.</summary>
+        public RoadChoice(VisualElement on, string title, string line, List<Card> cards, Action back, string to, float left = 0, string why = null, string lineSign = "check", bool must = false)
         {
             (this.cards, this.back) = (cards, back);
             name = "road-choice";
@@ -69,9 +69,7 @@ namespace Drakepg
                 row.Add(RoadKit.SignIn(lineSign, 20));
                 row.Add(RoadKit.In(line, 18, RoadKit.Text, false, 8));
             }
-            // "Menu" stands in the same corner of the strip under the dark: the strip's own colour goes over it, or it would shine through.
-            RoadCut.Part(this, 1184, 0, 96, 44, ctx => RoadKit.Flat(ctx, 0, 0, 96, 44, Color.Lerp(RoadKit.Panel, RoadKit.Veil, Dark)));
-            RoadDock.Corner(this, "Back", "road-leave", back);
+            new RoadBack(this, "road-leave", back).Say(to);
             Step(0);
         }
 

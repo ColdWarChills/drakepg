@@ -10,7 +10,7 @@ namespace Drakepg
     internal interface IRoadPage
     {
         void Step(float dt);
-        /// <summary>Escape: true if it had something of its own to close. If not, the town comes back.</summary>
+        /// <summary>Escape: true if it had something of its own to close. If not, he goes back to where he came from (RoadTrail).</summary>
         bool Back();
         /// <summary>He goes on to another place.</summary>
         void Drop();
@@ -20,7 +20,7 @@ namespace Drakepg
     /// The great tree seen from near (2026-12-25): the view goes to it, and on a board beside it stands what it is for. All paper that ever came home makes
     /// it grow, and six times it brings a new hero: how far the next one is stands first and biggest, under it who has come already and what is still far.
     /// What it has grown has the tree's own sign: it is no paper he could spend. Gold is only what is there to choose, when it is in blossom. One board without boxes
-    /// in it since that evening (his "still very mobiley"): thin lines part what belongs together.
+    /// in it since that evening (his "still very mobiley"): thin lines part what belongs together. Once everybody is here nothing leads to it any more (RoadDock.Recruits).
     /// </summary>
     internal sealed class RoadTreePage : IRoadPage
     {
@@ -36,10 +36,9 @@ namespace Drakepg
         {
             this.open = open;
             int n = RoadGains.Blossoms, came = gains.Joined, place = 0;
-            bool all = gains.Away.Count == 0;
             // All but the next one, who stands over them.
-            int lines = ((all ? came : n - 1) + 1) / 2;
-            float rest = Top + (gains.Open ? 180 : 116), high = all ? Top + lines * Step1 + 48 : rest + 34 + lines * Step1;
+            int lines = n / 2;
+            float rest = Top + (gains.Open ? 180 : 116), high = rest + 34 + lines * Step1;
             board = RoadKit.Frame(on, X, Y, W, high);
             board.usageHints = UsageHints.DynamicTransform;
             board.pickingMode = PickingMode.Position;
@@ -47,14 +46,6 @@ namespace Drakepg
             RoadKit.Name(board, In, 13, "Great tree", 28, RoadKit.Text);
             RoadKit.Lines(board, In, 65, Wide, "It grows with all paper you bring home, even when you spend it", 17, RoadKit.Text);
             RoadKit.Line(board, In, Top - 20, Wide);
-            if (all)
-            {
-                // Everybody is here: only who they are.
-                foreach (var guest in RoadKits.Guests) Came(At(place++, Top - 6), guest.Kind);
-                RoadKit.Mid(board, In, high - 44, Wide, "All ten heroes are here", 18, RoadKit.Green, true);
-                Step(0);
-                return;
-            }
             int ripe = RoadGains.Blossom(came);
             const float at = 130, side = 92;
             var who = RoadCut.Part(board, In, Top - 4, side, side, ctx => RoadKit.PaintTile(ctx, side, side, RoadKit.ShutLight, RoadKit.ShutDark));

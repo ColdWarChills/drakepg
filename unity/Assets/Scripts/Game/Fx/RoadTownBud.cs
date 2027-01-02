@@ -107,9 +107,6 @@ namespace Drakepg
             has = gains.Home;
         }
 
-        /// <summary>It gives a hop.</summary>
-        public void Wink() => poke = 1;
-
         public void Step(float dt)
         {
             time += dt;
