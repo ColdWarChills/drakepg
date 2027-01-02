@@ -62,6 +62,17 @@ namespace Drakepg.Rules
         /// <summary>It is in blossom: one of them joins him now, whom he likes.</summary>
         public bool Open => Joined < Ripe.Length && Home >= Ripe[Joined];
 
+        /// <summary>So many can join him now, one after the other: it has blossomed so often since the last one came.</summary>
+        public int Blooms
+        {
+            get
+            {
+                int n = Joined, had = n;
+                while (n < Ripe.Length && Home >= Ripe[n]) n++;
+                return n - had;
+            }
+        }
+
         /// <summary>How near the next blossom is with so much brought home, 0 to 1 (1: it opens; 0 when all of them are here).</summary>
         public double Swells(int home)
         {

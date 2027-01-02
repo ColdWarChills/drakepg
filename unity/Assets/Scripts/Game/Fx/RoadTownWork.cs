@@ -10,7 +10,7 @@ namespace Drakepg
     /// Who stays at home (2026-12-24, his "maybe some idle fishing or farming or whatever, like what can masks do"; made plain on 2026-12-25): they stand by
     /// the great tree at ease, smaller than the three who fight, "At home" on the strip under each. What they brought in while the others
     /// fought flies from them to the count when he comes back. A press on one leads to his page. Whoever is not his yet is not in the street:
-    /// the sign at the tree speaks of him. Whoever has just been left at home comes through the air to his place.
+    /// the sign at the tree speaks of him. (A change of the three is made and seen on the heroes' page: RoadHeroesPage.)
     /// </summary>
     internal sealed class RoadTownWork
     {
@@ -36,7 +36,6 @@ namespace Drakepg
             public VisualElement Hit;
             public RoadKit.NamePlate Name;
             public bool Over;
-            public RoadTownFlight Flight;
         }
 
         readonly VisualElement layer;
@@ -114,29 +113,6 @@ namespace Drakepg
             all.Remove(one);
         }
 
-        /// <summary>He stays at home from now on (the rules know it already) and comes here through the air: from `feet`, `air` px over that line, `small`
-        /// as big; `high` and `wait`: his way (RoadTownFlight). `anew`: he has just come out of the tree, a dark shape that turns over on its way.</summary>
-        public void Comes(int kind, Vector2 feet, float air, float small, float high, float wait, bool anew)
-        {
-            Gone(kind);
-            // The last hero is here: who stood in his place hops on to the last one.
-            foreach (var other in all)
-            {
-                int to = PlaceOf(other.Kind);
-                if (to == other.Place) continue;
-                var from = Places[other.Place];
-                other.Flight?.End();
-                Post(other, to);
-                other.Name.style.opacity = 0;
-                other.Flight = new RoadTownFlight(other.Hero, from, 0, Big, 46, .1f, .55f, () => other.Name.style.opacity = 1);
-            }
-            var one = Stand(kind, PlaceOf(kind));
-            one.Name.style.opacity = 0;
-            one.Flight = new RoadTownFlight(one.Hero, feet, air, small, high, wait, anew ? 1 : .9f, () => { one.Name.style.opacity = 1; one.Hero.Paid(); });
-            if (anew) one.Hero.TurnsOver(wait + .45f, "rare");
-            one.Hero.Step(0, false);
-        }
-
         /// <summary>What they caught while the others fought, each from his own place, and how much it was over his head.</summary>
         public void Give(int[] caught, RoadPaper paper, float wait)
         {
@@ -179,7 +155,6 @@ namespace Drakepg
             foreach (var one in all)
             {
                 one.Hero.Off = Off;
-                if (one.Flight != null && one.Flight.Step(dt)) one.Flight = null;
                 one.Name.Lit = one.Hero.Pointed = live && one.Over;
                 one.Hero.Step(dt, live && one.Over);
             }

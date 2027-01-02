@@ -38,28 +38,28 @@ namespace Drakepg
         readonly Dictionary<int, RoadSkillSheet.Mate> mates = new Dictionary<int, RoadSkillSheet.Mate>();
         RoadPaper paper;
         RoadDock dock;
-        /// <summary>"Who goes home?" or "Choose a talent", over this screen.</summary>
-        RoadChoice panel;
+        /// <summary>Which leaf of the board on the right he wants to see. One that waits for a choice comes before the first of them.</summary>
+        RoadLeaf leaf;
         RoadMenu menu;
         RoadSettings settings;
         int about;
         /// <summary>The weapon that is not his and that he only tries (-1: none, he holds his own).</summary>
         int tries = -1;
-        // `quiet`: until then no press counts; `again`: the gold takes none, the second half of a double click would pay twice; `chooses`: so long until the talents
-        // open by themselves, `trying`: until he takes the weapon the pointer is on (under 0: they do not).
+        // `quiet`: until then no press counts; `again`: the gold takes none, the second half of a double click would pay twice; `chooses`: so long until the leaf with the talents
+        // opens by itself, `trying`: until he takes the weapon the pointer is on (under 0: they do not).
         float at = (float)RoadFight.Start, time, quiet = .3f, again, greets = -1, comes = -1, chooses = -1, trying = -1;
         int priorRate;
         bool priorLook, leaving;
         /// <summary>The greeting of one who needs a partner comes again by itself (`more`: the next one will): then one hears it only from afar, somebody may be reading.</summary>
         bool softly, more;
 
-        /// <summary>Whom it is about when it opens.</summary>
-        public RoadHeroes(int kind) => about = kind;
+        /// <summary>Whom it is about when it opens, and which leaf of his board lies on top.</summary>
+        internal RoadHeroes(int kind, RoadLeaf leaf = RoadLeaf.Skill) => (about, this.leaf) = (kind, leaf);
 
         /// <summary>A press means something here now.</summary>
         bool Ready => Bare && InputEnabled && time > quiet;
         /// <summary>No other page lies over this one, and it is not being left.</summary>
-        bool Bare => !leaving && panel == null && menu == null && settings == null;
+        bool Bare => !leaving && menu == null && settings == null;
         /// <summary>The weapon in his hand: his own, or the one he only tries.</summary>
         int Arm => tries >= 0 ? tries : gains.Holds[about];
         int Steps => gains.Owns(about) ? gains.StepsOf(about) : Math.Max(gains.StepsOf(about), gains.Weakest);
@@ -110,7 +110,7 @@ namespace Drakepg
             tie = new RoadSkillSheet.Tie(Root);
             mate = Beside();
             sheet = new RoadSheet(Root, gains, Pay, Team, () => { if (Ready) Leave(new RoadTown(RoadPlace.Tree, false, gains.Open && gains.Offered.Contains(about)), .12f); });
-            skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Choice);
+            skills = new RoadSkillSheet(Root, gains, size => Points(size, 0), Press, Over, Weapon, Learn, Open);
             roster = new RoadRoster(Root, gains, about, () => Ready, Choose, () => Go(RoadPlace.Heroes));
             dock = new RoadDock(Root, gains, RoadPlace.Heroes, () => Ready, Go, Onward, Menu) { Deeper = true };
             paper = new RoadPaper(Root, null, gains.Paper);
@@ -158,13 +158,25 @@ namespace Drakepg
         void Turn(int from)
         {
             sheet.Turn(about, from);
-            skills.Turn(about, Arm, Steps, Worn, Forked, from);
+            skills.Turn(about, Arm, Steps, Worn, Forked, from, leaf == RoadLeaf.Skill && gains.Waits(about) ? RoadLeaf.Talents : leaf);
             roster.Say(about);
             // He shows what he can do as soon as the view is there.
             greets = from == 0 ? .5f : .42f;
         }
 
         void Looked() => PlayLog.RoadDeed(tries > 0 ? "tried" : "looked", about, gains);
+
+        /// <summary>A tab is pressed: this leaf, and with the next hero too.</summary>
+        void Open(RoadLeaf to)
+        {
+            if (!Ready) return;
+            Sfx.Play("page");
+            chooses = -1;
+            leaf = to;
+            Over(0, 0);
+            skills.Open(to);
+            PlayLog.RoadPage(to.ToString().ToLowerInvariant(), about);
+        }
 
         /// <summary>`from`: the side he comes from; 0: as they stand in the row.</summary>
         void Choose(int kind, int from)
@@ -482,48 +494,35 @@ namespace Drakepg
             Keep(were);
         }
 
-        /// <summary>Who rests is as strong as the weakest of the three now: he says so (`but`: he has something else to say).</summary>
-        void Keep(int[] were, int but = -1)
+        /// <summary>Who rests is as strong as the weakest of the three now: he says so.</summary>
+        void Keep(int[] were)
         {
-            foreach (int k in gains.Rest) if (k != but && gains.Owns(k) && gains.StepsOf(k) > were[k]) roster.Tells(k, "Level up", 3);
+            foreach (int k in gains.Rest) if (gains.Owns(k) && gains.StepsOf(k) > were[k]) roster.Tells(k, "Level up", 3);
         }
 
-        /// <summary>A talent of his: the two of his third level side by side (1), or of his seventh (2), and who he is beside them. 0: the one that waits. He has it at
-        /// once, shows it, and it can be changed as often as one likes.</summary>
-        void Choice(int row)
+        /// <summary>A talent is pressed, 1 to 4 (RoadTold.Card): he has it at once, shows it, and it can be changed as often as one likes.</summary>
+        void Learn(int n)
         {
-            chooses = -1;
             if (!Ready) return;
-            if (row == 0) row = gains.PickWaits(about) ? 1 : gains.ForkWaits(about) ? 2 : 0;
-            if (row == 0 || !(row == 1 ? gains.Picking(about) : gains.Forking(about))) return;
-            Sfx.Play("page");
-            int has = row == 1 ? Worn : Forked;
-            var cards = new List<RoadChoice.Card>();
-            for (int i = 1; i <= 2; i++)
+            chooses = -1;
+            int pick = n > 2 ? n - 2 : n;
+            if (n > 2 ? gains.Fork(about, pick) : gains.Pick(about, pick))
             {
-                int pick = i, n = row == 1 ? i : i + 2;
-                cards.Add(new RoadChoice.Card
-                {
-                    Id = "road-card-" + i, Key = $"ui_talent_{RoadKit.Key(about)}_{n}", Sign = RoadTold.CardSign(about, n), Name = RoadTold.Card(about, n), Small = "Talent for " + RoadTold.Skill(about, gains.Holds[about]),
-                    Does = RoadTold.CardDoes(about, gains.Holds[about], n).Replace('\n', ' '), Mark = has == i ? "In use" : null, Button = has == i ? "Keep" : "Choose", Press = () =>
-                    {
-                        if (leaving || panel == null) return;
-                        Off();
-                        if (row == 1 ? gains.Pick(about, pick) : gains.Fork(about, pick))
-                        {
-                            RoadStore.Save();
-                            PlayLog.RoadDeed("chose_" + n, about, gains);
-                            Sfx.Play("equip");
-                            Said();
-                            hero.Paid();
-                        }
-                        Show(0, n, false);
-                    }
-                });
+                RoadStore.Save();
+                PlayLog.RoadDeed("chose_" + n, about, gains);
+                Sfx.Play("equip");
+                Said();
+                hero.Paid();
             }
-            panel = new RoadChoice(Root, has > 0 ? "Change the talent" : "Choose a talent", "Free, and you can change it at any time", cards, Shut, 316);
-            skills.Under = true;
-            RoadSheet.Still(panel, gains, about);
+            Show(0, n, false);
+        }
+
+        /// <summary>A level has just brought him talents: they turn over where they are chosen.</summary>
+        void Brings()
+        {
+            if (!Ready || skills.Leaf == RoadLeaf.Talents || !gains.Waits(about)) return;
+            Sfx.Play("page");
+            skills.Open(RoadLeaf.Talents, gains.PickWaits(about) ? 1 : 2);
         }
 
         /// <summary>The pointer is on this weapon, from 1 on, or this talent, 1 to 4. A weapon that is not his yet he tries, if the pointer stays there.</summary>
@@ -561,50 +560,12 @@ namespace Drakepg
 
         // --- Who goes along ---
 
-        /// <summary>One of the three stays at home for him, or somebody goes instead of him.</summary>
+        /// <summary>Somebody goes instead of him, or stays at home for him: that is asked where all of them are seen.</summary>
         void Team()
         {
             if (!Ready || !gains.Owns(about)) return;
             Sfx.Play("page");
-            panel = gains.Goes(about) ? RoadStay.Instead(Root, gains, about, k => Swaps(k, about), Shut) : RoadStay.Ask(Root, gains, about, false, k => Swaps(about, k), Shut);
-            skills.Under = true;
-        }
-
-        /// <summary>It is to be seen in the row over the road: the two leap past each other, and under each stands what has become of him.</summary>
-        void Swaps(int comes, int stays)
-        {
-            if (leaving || panel == null) return;
-            var were = (int[])gains.Steps.Clone();
-            Off();
-            if (!gains.Swap(comes, stays)) return;
-            // Whoever goes home may have caught up with the others just now: on the road here too he strikes as his level says.
-            Fight.Level(Steps);
-            RoadStore.Save();
-            PlayLog.RoadDeed("took_along", comes, gains);
-            Sfx.Play("whoosh", 1.1f);
-            roster.Change(comes, stays);
-            Said();
-            roster.Tells(stays, "Stays home", 3);
-            // (As short as that: the two may stand side by side.)
-            roster.Tells(comes, "In the team", 3);
-            Keep(were, stays);
-            hero.Wink();
-        }
-
-        /// <summary>"Back" on that page: nothing changes.</summary>
-        void Shut()
-        {
-            if (leaving || panel == null) return;
-            Sfx.Play("page");
-            Off();
-        }
-
-        void Off()
-        {
-            panel.RemoveFromHierarchy();
-            panel = null;
-            skills.Under = false;
-            quiet = time + .3f;
+            Leave(new RoadTown(RoadPlace.Heroes, about: about), .12f);
         }
 
         // --- The menu, and away ---
@@ -661,7 +622,6 @@ namespace Drakepg
             if (keys != null && (keys.escapeKey.wasPressedThisFrame || keys.hKey.wasPressedThisFrame))
             {
                 if (settings != null) settings.Close();
-                else if (panel != null) panel.Back();
                 else if (menu != null) Back();
                 else Up();
             }
@@ -674,7 +634,7 @@ namespace Drakepg
         {
             time += dt;
             StepShow(dt);
-            if (chooses >= 0 && (chooses -= dt) < 0) Choice(0);
+            if (chooses >= 0 && (chooses -= dt) < 0) Brings();
             if (trying >= 0 && (trying -= dt) < 0 && Ready) Tries(gains.Ware(about));
             if (comes >= 0 && (comes -= dt) < 0) skills.Lands();
             Sfx.Soft = scene.Fx.Shakes = softly ? .3f : 1;
@@ -692,7 +652,6 @@ namespace Drakepg
             tie.Step(dt);
             paper.Step(dt);
             dock.Step(dt);
-            panel?.Step(dt);
             menu?.Step(dt);
         }
     }

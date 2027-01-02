@@ -21,8 +21,8 @@ namespace Drakepg
         public const float Foot = 49;
         // The last of the ten, a giant's, ends where the banner under it does.
         const float High = 46, RoadX = 1005, Step1 = 27, RoadY = 622;
-        static readonly float[] X = { 12, 113, 231, 331, 427 }, Wide = { 101, 118, 100, 96, 95 };
-        static readonly string[] Names = { "Town", "Heroes", "Shop", "Tree", "Map" }, Ids = { "road-home", "road-heroes", "road-shop", "road-tree", "road-earlier" }, Signs = { "town", "heroes", "shop", "tree", "fights" };
+        static readonly float[] X = { 12, 113, 231, 331, 457 }, Wide = { 101, 118, 100, 126, 95 };
+        static readonly string[] Names = { "Town", "Heroes", "Shop", "Recruit", "Map" }, Ids = { "road-home", "road-heroes", "road-shop", "road-tree", "road-earlier" }, Signs = { "town", "heroes", "shop", "recruit", "fights" };
         /// <summary>What the monsters are called, by their kind (RoadKits.Foes).</summary>
         public static readonly string[] Foes = { "Sprouts", "Mosslings", "Raccoons", "Boar", "Thornheart", "Tadpoles", "Toads", "Lurkers", "Revenant", "Bogmother", "Stranger", "Penguins", "Mammoth" };
         /// <summary>Who waits in a fight, and his head. (Always asked of the fight itself, RoadGains.Stop: the same number is another fight in another climb.)</summary>
@@ -149,6 +149,11 @@ namespace Drakepg
         }
         float told;
 
+        // (A fresh viewer, 2027-01-02: "New hero" was still there after one had been taken, and nothing said how many there are.)
+        static readonly string[] Joining = { null, "New hero", "2 new heroes", "3 new heroes", "4 new heroes", "5 new heroes", "6 new heroes", "7 new heroes" };
+        /// <summary>The tree is in blossom: so many can join now.</summary>
+        public static string NewHero(RoadGains gains) => Joining[Mathf.Min(gains.Blooms, Joining.Length - 1)];
+
         /// <summary>What has changed is written anew: what he has, who goes, how far he is.</summary>
         public void Say()
         {
@@ -161,7 +166,7 @@ namespace Drakepg
             tags[(int)RoadPlace.Heroes].Word = at == RoadPlace.Heroes ? null : waits ? "New talent" : rises ? "Level up" : null;
             int some = gains.Shops ? gains.Goods.FindAll(gains.Unseen).Count : 0;
             tags[(int)RoadPlace.Shop].Word = told > 0 ? "After 3 fights" : at == RoadPlace.Shop ? null : some > 1 ? $"{some} weapons" : some == 1 ? "New weapon" : null;
-            tags[(int)RoadPlace.Tree].Word = gains.Open && at != RoadPlace.Tree ? "New hero" : null;
+            tags[(int)RoadPlace.Tree].Word = gains.Open && at != RoadPlace.Tree ? NewHero(gains) : null;
             // The label is pressed as its word is.
             for (int i = 0; i < 5; i++) feels[i].style.height = tags[i].Word != null ? High + RoadKit.Tag.High : Foot;
             if (moves <= 0) shown = Next;
@@ -216,6 +221,9 @@ namespace Drakepg
                 foreach (var t in tags) t.style.visibility = value ? Visibility.Visible : Visibility.Hidden;
             }
         }
+
+        /// <summary>Something is asked on the page: no label hangs into the question, and nothing else calls.</summary>
+        public bool Hush { set { foreach (var t in tags) t.style.visibility = value ? Visibility.Hidden : Visibility.Visible; } }
 
         public void Step(float dt)
         {

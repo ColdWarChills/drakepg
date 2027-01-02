@@ -958,6 +958,30 @@ namespace Drakepg.Tests
             foreach (var k in RoadKits.All) Assert.IsTrue(g.Owns(k.Kind) && g.Arms[k.Kind] == k.Arms - 1, "kind " + k.Kind);
         }
 
+        /// <summary>(2027-01-02: two could join, and the game said "New hero" before and after the first of them.)</summary>
+        [Test]
+        public void HowManyCanJoinNowIsCounted()
+        {
+            var g = new RoadGains { Home = 99 };
+            Assert.AreEqual(0, g.Blooms);
+            g.Home = 100;
+            Assert.AreEqual(1, g.Blooms);
+            g.Home = 699;
+            Assert.AreEqual(2, g.Blooms);
+            g.Home = 700;
+            Assert.AreEqual(3, g.Blooms);
+            Assert.IsTrue(g.Take(g.Offered[0]));
+            Assert.AreEqual(2, g.Blooms, "one of them has come");
+            g.Home = 100000;
+            for (int left = 6; left > 0; left--)
+            {
+                Assert.AreEqual(left, g.Blooms);
+                Assert.AreEqual(g.Blooms > 0, g.Open);
+                Assert.IsTrue(g.Take(g.Offered[0]));
+            }
+            Assert.AreEqual((0, false), (g.Blooms, g.Open), "all of them are here");
+        }
+
         [Test]
         public void TheTreeGrowsWithWhatComesHomeAndNeverShrinks()
         {
@@ -1030,24 +1054,31 @@ namespace Drakepg.Tests
             Assert.Greater(RoadRoster.PlateX(3) - RoadRoster.PlateX(2), RoadRoster.PlateX(1) - RoadRoster.PlateX(0) + 6);
             Assert.LessOrEqual(RoadRoster.PlateX(3) + RoadRoster.W, RoadSkillSheet.X - 12);
             Assert.AreEqual(190, RoadRoster.Foot);
-            // The page of all heroes: everybody has one kind and one card, wide enough for a name and "In the team" under it, inside the cloth and over the bar with the three.
-            float card = RoadHeroesPage.CardW;
-            Assert.GreaterOrEqual(card, 190);
-            CollectionAssert.AreEquivalent(RoadKits.All.Select(k => k.Kind), RoadHeroesPage.Rows.SelectMany(r => r).SelectMany(RoadHeroesPage.Of));
-            foreach (var k in RoadKits.All)
+            // The page of all heroes, from the first day until all of them are here: the three above, all others in one row below, over the foot of the cloth and the road of ten.
+            var g = new RoadGains { Home = 9999 };
+            g.Mend();
+            while (true)
             {
-                var (x, y) = RoadHeroesPage.CardAt(k.Kind);
-                var (from, to, _) = RoadHeroesPage.Place(RoadKit.Sort(k.Kind));
-                Assert.That(x, Is.InRange(from, to - card), ClimbBook.MaskNames[k.Kind]);
-                Assert.That(x + card, Is.LessThanOrEqualTo(RoadHeroesPage.Right));
-                Assert.That(y + RoadHeroesPage.CardH, Is.LessThanOrEqualTo(597), "over the foot of the cloth");
-                foreach (var o in RoadKits.All)
+                var order = RoadHeroesPage.All(g);
+                CollectionAssert.AreEquivalent(RoadKits.All.Select(k => k.Kind), order);
+                CollectionAssert.AreEqual(g.Three().Select(k => k.Kind).Reverse(), order.Take(3), "the one in front on the right, as they walk");
+                for (int n = 0; n < order.Count; n++)
                 {
-                    if (o == k) continue;
-                    var (a, b) = RoadHeroesPage.CardAt(o.Kind);
-                    Assert.IsTrue(System.Math.Abs(x - a) >= card + 12 || System.Math.Abs(y - b) >= RoadHeroesPage.CardH + 12, k.Kind + " and " + o.Kind);
+                    var at = RoadHeroesPage.At(g, order[n]);
+                    Assert.AreEqual(n < 3 ? RoadHeroesPage.TeamY : RoadHeroesPage.HomeY, at.y);
+                    Assert.GreaterOrEqual(at.width, n < 3 ? 390 : 160, "room for a talent's name, or for \"Put in team\"");
+                    Assert.LessOrEqual(at.xMax, RoadHeroesPage.Right + .01f);
+                    Assert.LessOrEqual(at.yMax, 597, "over the foot of the cloth");
+                    if (n != 0 && n != 3) Assert.GreaterOrEqual(at.x - RoadHeroesPage.At(g, order[n - 1]).xMax, 11.9f);
+                    // Nobody whom he has stands behind one whom he has not.
+                    if (n > 3) Assert.IsTrue(g.Owns(order[n - 1]) || !g.Owns(order[n]), ClimbBook.MaskNames[order[n]]);
+                    Assert.AreEqual(order[(n + 1) % order.Count], RoadHeroesPage.After(g, order[n]));
                 }
+                if (!g.Open || !g.Take(g.Offered[0])) break;
             }
+            Assert.AreEqual(all, RoadHeroesPage.All(g).Count(g.Owns));
+            // One hero's own page: every weapon has a row of its own on the board, and there is room for one more than anybody has.
+            Assert.LessOrEqual(RoadKits.All.Max(k => k.Arms), RoadSkillSheet.Rows);
             // The shop: two rows on the cloth, a price under every card.
             for (int i = 0; i < all; i++)
             {
@@ -1083,7 +1114,7 @@ namespace Drakepg.Tests
             }
         }
 
-        /// <summary>Beside the three on a hero's own page there is one place: whoever has just been sent home, and then the next one the page is about, never lie on top of each other (2026-12-27).</summary>
+        /// <summary>Beside the three on a hero's own page there is one place: whoever is at home and has just caught up in level, and the next one the page is about, never lie on top of each other (2026-12-27).</summary>
         [Test]
         public void OnlyOneStandsBesideTheThree()
         {
@@ -1092,24 +1123,22 @@ namespace Drakepg.Tests
             var g = new RoadGains { Home = 9999 };
             g.Mend();
             while (g.Open && g.Take(g.Offered[0])) { }
-            int goes = g.Team[0], comes = g.Rest.First(g.Owns), other = g.Rest.Last(g.Owns);
-            Assert.AreNotEqual(comes, other);
+            int one = g.Rest.First(g.Owns), other = g.Rest.Last(g.Owns);
+            Assert.AreNotEqual(one, other);
             var on = new UnityEngine.UIElements.VisualElement();
-            var row = new RoadRoster(on, g, goes, () => true, (kind, from) => { }, () => { });
+            var row = new RoadRoster(on, g, g.Team[0], () => true, (kind, from) => { }, () => { });
             Assert.AreEqual(0, row.Extra);
-            Assert.IsTrue(g.Swap(comes, goes));
-            row.Change(comes, goes);
-            row.Say(comes);
-            row.Tells(goes, "Stays home", 3);
+            row.Say(one);
+            row.Tells(one, "Level up", 3);
             row.Step(.5f);
-            Assert.AreEqual(1, row.Extra, "whoever has gone home stands there as long as that is said");
+            Assert.AreEqual(1, row.Extra);
             row.Say(other);
             Assert.AreEqual(1, row.Extra, "the next one at once in his place");
             for (int i = 0; i < 60; i++) row.Step(.1f);
             Assert.AreEqual(1, row.Extra);
-            row.Say(comes);
+            row.Say(g.Team[1]);
             for (int i = 0; i < 60; i++) row.Step(.1f);
-            Assert.AreEqual(0, row.Extra, "all three are in their places again");
+            Assert.AreEqual(0, row.Extra, "only the three");
         }
 
         /// <summary>The heroes' page says how much he has; the town does not count the same paper up once more, but its tree still grows by it.</summary>

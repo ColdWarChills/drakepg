@@ -288,7 +288,7 @@ namespace Drakepg
             RoadKit.Say(board, 56, 317, "The tree brings new heroes", 18, RoadKit.Text);
             // (The hyena only once two others have joined, the hare once three have.)
             bool open = gains.Open && gains.Offered.Contains(kind);
-            RoadKit.Button(board, 20, 444, 352, 48, open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "To the tree", 22, "road-to-tree", tree);
+            RoadKit.Button(board, 20, 444, 352, 48, open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "Recruit", 22, "road-to-tree", tree);
             if (open) { RoadKit.Say(board, 56, 348, "One can come now", 20, RoadKit.Green, true); return; }
             // The same as on the tree's own page; for those two the first blossom that can bring them.
             int ripe = RoadGains.Blossom(Mathf.Max(gains.Joined, RoadKits.Of(kind).After));

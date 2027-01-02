@@ -10,14 +10,13 @@ namespace Drakepg
     /// Over one hero's own page, under the strip: the way back to all of them (RoadHeroesPage) and on to the next one, then the three who fight, the one in front first, and a little apart whoever the page is about,
     /// if he is none of the three: at home, or he can join, or he is locked. (Until 2026-12-27 all of them stood here in one row; now they have a page of their own, sorted by what they are.)
     /// Each is a small plate of slate: his face on his ground, his name, his level under it; a green arrow behind the level says that he can be made stronger now or has a talent to choose, a dark
-    /// shape that he is not his yet, with a lock or, once he can join, a green tick. The one the page is about has a gold line. When the three change, the two leap past each other, and a green
-    /// word under each says what has become of him; who has gone home stands there as long as that is said.
+    /// shape that he is not his yet, with a lock or, once he can join, a green tick. The one the page is about has a gold line. (The three are changed on the page of all of them.)
     /// </summary>
     internal sealed class RoadRoster
     {
         /// <summary>The words over the plates stand under the green labels that hang from the strip (RoadDock), down to 71.</summary>
         internal const float Left = 20, Y = 96, Words = 73, W = 83, H = 94, Gap = 6, Apart = 16, In = 9, AllW = 88;
-        const float LeapTime = .6f, FieldW = W - 8, FieldH = 46, FaceS = 43;
+        const float FieldW = W - 8, FieldH = 46, FaceS = 43;
         /// <summary>The lower edge of all of it.</summary>
         public const float Foot = Y + H;
         /// <summary>The place beside the three.</summary>
@@ -26,12 +25,12 @@ namespace Drakepg
 
         sealed class Card
         {
-            public int Kind, At, From;
+            public int Kind, At;
             public VisualElement Box, Rises;
             public Label Level;
             public RoadKit.Tag Tag;
-            /// <summary>Seconds its green word still stands there; how far he is on his way to another place (under 0: he stands), how high he leaps; how much of him is there, and that he is going.</summary>
-            public float Told, T = -1, High, Pop, Over, Seen = 1;
+            /// <summary>Seconds its green word still stands there; how much of him is there, and that he is going.</summary>
+            public float Told, Pop, Over, Seen = 1;
             public bool Goes;
         }
 
@@ -52,7 +51,7 @@ namespace Drakepg
             var back = new RoadKit.Knob(parent, Left, Y, AllW, H, RoadKit.Push.Plain, "road-all", all);
             RoadKit.Mark(back.Face, "heroes", (AllW - 32) * .5f, 17, 32, RoadKit.Text);
             RoadKit.Mid(back.Face, 0, 57, AllW, "All heroes", 17, RoadKit.Text, true);
-            var on1 = new RoadKit.Knob(parent, Left + AllW + Gap, Y, AllW, H, RoadKit.Push.Plain, "road-next", () => { if (ready()) press(RoadHeroesPage.After(chosen), 1); });
+            var on1 = new RoadKit.Knob(parent, Left + AllW + Gap, Y, AllW, H, RoadKit.Push.Plain, "road-next", () => { if (ready()) press(RoadHeroesPage.After(gains, chosen), 1); });
             // (An arrowhead: the sign with a shaft says which way somebody strikes.)
             RoadCut.Part(on1.Face, (AllW - 32) * .5f, 17, 32, 32, ctx => RoadKit.Fill(ctx, RoadKit.Text, 9, 4, 14, 4, 25, 16, 14, 28, 9, 28, 19, 16));
             RoadKit.Mid(on1.Face, 0, 57, AllW, "Next hero", 17, RoadKit.Text, true);
@@ -91,7 +90,7 @@ namespace Drakepg
         Card Make(int kind, int at)
         {
             bool his = gains.Owns(kind);
-            var c = new Card { Kind = kind, At = at, From = at, Seen = 0 };
+            var c = new Card { Kind = kind, At = at, Seen = 0 };
             c.Box = RoadCut.Part(row, 0, Y, W, H, ctx => Paint(ctx, c));
             c.Box.usageHints = UsageHints.DynamicTransform;
             // The pool of light is wider than the field is high: behind a face as big as this a smaller one would not be seen.
@@ -163,23 +162,6 @@ namespace Drakepg
             c.Box.BringToFront();
         }
 
-        /// <summary>`goes` has taken the place of `stays` (RoadGains.Swap): they leap past each other, he high over the other one. Who goes stands where his way of
-        /// walking puts him, so the others of the three may move too.</summary>
-        public void Change(int goes, int stays)
-        {
-            var comes = Of(goes) ?? Make(goes, Beside);
-            comes.Goes = false;
-            foreach (var c in cards)
-            {
-                int to = PlaceOf(c.Kind);
-                if (to == c.At) continue;
-                (c.From, c.At, c.T) = (c.At, to, 0);
-                c.High = c.Kind == goes ? 26 : c.Kind == stays ? -20 : 8;
-            }
-            Of(stays).Box.BringToFront();
-            comes.Box.BringToFront();
-        }
-
         public void Step(float dt)
         {
             for (int i = cards.Count - 1; i >= 0; i--)
@@ -195,17 +177,8 @@ namespace Drakepg
                 c.Box.style.opacity = c.Seen;
                 float lit = Mathf.MoveTowards(c.Over, over[c.At] && !c.Goes && ready() ? 1 : 0, dt * 9);
                 if (lit != c.Over) { c.Over = lit; c.Box.MarkDirtyRepaint(); }
-                float x = PlateX(c.At), up = 2 * c.Over;
-                if (c.T >= 0)
-                {
-                    c.T += dt / LeapTime;
-                    float u = MaskClimbScreen.Smooth(0, 1, c.T);
-                    x = Mathf.Lerp(PlateX(c.From), x, u);
-                    up += c.High * 4 * u * (1 - u);
-                    if (c.T >= 1) { c.T = -1; c.Pop = 1; Sfx.Once("paper_land", .9f, .08f); }
-                }
                 c.Pop = Mathf.Max(0, c.Pop - dt * 3.2f);
-                c.Box.style.translate = new Translate(x, -up);
+                c.Box.style.translate = new Translate(PlateX(c.At), -2 * c.Over);
                 c.Box.style.scale = new Scale(Vector3.one * (1 + .06f * Mathf.Sin(Mathf.PI * c.Pop)));
             }
         }

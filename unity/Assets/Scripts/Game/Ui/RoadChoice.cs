@@ -9,7 +9,7 @@ namespace Drakepg
     /// The one way anything is chosen on the road (2026-12-25, after his six pictures): all else goes dark, a title says what is chosen, and cards of the
     /// same size and form lie side by side, each with a picture of what it does, its name, one sentence and a button. The whole card can be pressed: the one
     /// under the pointer rises a little and gets a thin light line. No button is gold, for none of them is the right one, unless there is only one. It is used
-    /// for a talent, for a new hero and for who goes home (RoadStay). Flat paper cards on the dark since that evening (his "still very mobiley").
+    /// for a new hero (who goes home is asked on the heroes' own page, RoadHeroesPage, and a talent is chosen on his: RoadSkillSheet). Flat paper cards on the dark since that evening (his "still very mobiley").
     /// </summary>
     internal sealed class RoadChoice : VisualElement
     {
@@ -75,7 +75,7 @@ namespace Drakepg
             Step(0);
         }
 
-        /// <summary>How wide each card is and how far apart they lie, `n` of them. Seven are the most there can be: all who are at home, for one of the three (RoadStay.Instead).</summary>
+        /// <summary>How wide each card is and how far apart they lie, `n` of them: three at the most are offered by the tree, and there is room for more.</summary>
         internal static (float w, float gap) Size(int n, bool drawn) => drawn ? (330, 36) : n > 6 ? (154, 20) : n > 5 ? (183, 20) : n > 4 ? (224, 20) : n > 3 ? (264, 26) : (288, 26);
 
         void Make(Card c, int i, float x, float y, float w, float h, float high, float named, bool only)

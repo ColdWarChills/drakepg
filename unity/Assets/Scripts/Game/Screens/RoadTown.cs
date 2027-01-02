@@ -43,17 +43,8 @@ namespace Drakepg
         readonly RoadKit.NamePlate[] names = new RoadKit.NamePlate[3];
         readonly bool[] over = new bool[3];
         readonly VisualElement[] feel = new VisualElement[3];
-        /// <summary>Those of them who are on their way to another place.</summary>
-        readonly List<RoadTownFlight> flights = new List<RoadTownFlight>();
         /// <summary>He has pressed for the new hero while the blossom was still opening.</summary>
         bool asks;
-        /// <summary>Who has just come out of the tree, while it is asked who goes home for him (-1: nobody).</summary>
-        int taken = -1;
-        /// <summary>Who has just joined the three, until when that is said over his head, and the green word there.</summary>
-        int joined = -1;
-        float told;
-        RoadKit.Tag joins;
-        const float Tells = 3.5f;
         RoadTownTree tree;
         RoadTownBud bud;
         RoadTownWork work;
@@ -62,8 +53,9 @@ namespace Drakepg
         RoadMenu menu;
         RoadChoice choice;
         IRoadPage page;
-        // Who has come into the team just before this town was made (-1: nobody).
-        int fresh = -1;
+        // Whom it is asked about as the heroes' page opens (-1: nobody); he has just been recruited: `anew`. And the three or those at home are others now than those who stand in the street.
+        int about = -1;
+        bool anew, stale;
         RoadSettings settings;
         int priorRate;
         bool priorLook, leaving, overTree, overShop;
@@ -78,10 +70,10 @@ namespace Drakepg
         public RoadTown() : this(RoadPlace.Town) { }
 
         /// <summary>It opens in this place: from the heroes' screen he goes straight to the shop. `summit`: the end of the climb opens at once. `asks`: at the tree it is asked at once whom to
-        /// choose (he comes from the page of one it offers).</summary>
-        internal RoadTown(RoadPlace at, bool summit = false, bool asks = false)
+        /// choose (he comes from the page of one it offers). `about`: on the page of all heroes it is asked at once who changes places with this one.</summary>
+        internal RoadTown(RoadPlace at, bool summit = false, bool asks = false, int about = -1)
         {
-            (first, this.asks) = (at, asks);
+            (first, this.asks, this.about) = (at, asks, about);
             // By itself only once, when what the last fight brought has flown to the tree.
             if (gains.Climbed && summit || gains.Top && gains.Told == 0) ends = gains.Told == 0 ? 2.4f : .3f;
         }
@@ -236,17 +228,10 @@ namespace Drakepg
             feel[seat] = RoadCut.Feels(street, RoadTownStage.Stand[seat] - 68, TopOf(seat), 136, RoadTownStage.Floor(seat) - TopOf(seat) + 16 + RoadKit.NamePlate.High, "road-hero-" + kind, on => { over[seat] = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => Look(kind));
         }
 
-        /// <summary>Under each of the three his name and his level; over whoever has just joined them, for a moment, that he has.</summary>
+        /// <summary>Under each of the three his name and his level.</summary>
         void Names()
         {
-            joins?.RemoveFromHierarchy();
-            joins = null;
-            for (int i = 0; i < 3; i++)
-            {
-                int kind = three[i].Of.Kind;
-                names[i].Say(ClimbBook.MaskNames[kind], $"Level {gains.StepsOf(kind) + 1}");
-                if (kind == joined && time < told) joins = new RoadKit.Tag(street, RoadTownStage.Stand[i], TopOf(i) - 32) { Word = "Joins the team" };
-            }
+            for (int i = 0; i < 3; i++) names[i].Say(ClimbBook.MaskNames[three[i].Of.Kind], $"Level {gains.StepsOf(three[i].Of.Kind) + 1}");
         }
 
         /// <summary>Under everything else: a press beside what can be pressed makes the Fight banner give a hop.</summary>
@@ -274,43 +259,45 @@ namespace Drakepg
 
         void Open(RoadPlace at)
         {
+            // Others stand in the street now, and its tree has one blossom less: the town is made anew, as on the way back from a hero's own page.
+            if (stale && (at == RoadPlace.Town || at == RoadPlace.Tree))
+            {
+                Leave(new RoadTown(at, false, at == RoadPlace.Tree), .12f);
+                return;
+            }
             if (at == RoadPlace.Tree) bud.Now();
+            if (time > 0) PlayLog.RoadPage(at == RoadPlace.Tree ? "recruit" : at == RoadPlace.Fights ? "map" : at.ToString().ToLowerInvariant());
             page?.Drop();
             dock.At = at;
             page = at == RoadPlace.Shop ? new RoadShopPage(pages, gains, paper, () => Ready, Bought, Look, () => dock.Press(RoadPlace.Tree)) : at == RoadPlace.Tree ? new RoadTreePage(pages, gains, () => bud.Open, Join)
-                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => dock.Press(RoadPlace.Heroes)) : at == RoadPlace.Heroes ? new RoadHeroesPage(pages, gains, () => Ready, Look, Swap, fresh) : (IRoadPage)null;
-            fresh = -1;
+                : at == RoadPlace.Fights ? new RoadFightsPage(pages, gains, () => Ready, Go, () => dock.Press(RoadPlace.Heroes))
+                : at == RoadPlace.Heroes ? new RoadHeroesPage(pages, gains, () => Ready, Look, Swap, () => dock.Press(RoadPlace.Tree), asks => dock.Hush = asks, about, anew) : (IRoadPage)null;
+            (about, anew) = (-1, false);
             // What lies in the shop has been seen now.
             dock.Say();
             if (title != null && page != null) { title.RemoveFromHierarchy(); title = null; }
         }
 
-        /// <summary>He is pressed, in the street or on a page: his own page opens.</summary>
-        void Look(int kind)
+        /// <summary>He is pressed, in the street or on a page: his own page opens, and there this leaf.</summary>
+        void Look(int kind, RoadLeaf leaf)
         {
             if (!Ready) return;
             Sfx.Play("page");
-            leaving = true;
-            GameRoot.I.Go(new RoadHeroes(kind), .12f);
+            Leave(new RoadHeroes(kind, leaf), .12f);
         }
+        void Look(int kind) => Look(kind, RoadLeaf.Skill);
 
-        /// <summary>"Swap" beside one of the three on the heroes' page: who of those at home fights instead of him.</summary>
-        void Swap(int goes)
+        /// <summary>On the heroes' page he has said who fights from now on and who goes home for him. It is to be seen there.</summary>
+        bool Swap(int comes, int goes)
         {
-            if (!Ready) return;
-            Sfx.Play("page");
-            choice = RoadStay.Instead(Root, gains, goes, comes => Swaps(comes, goes), Shut);
-        }
-
-        /// <summary>He has said who. In the street behind the page stand three others now as well: the town is made anew, as on the way back from a hero's own page, and on this one the new one's place leaps.</summary>
-        void Swaps(int comes, int goes)
-        {
-            if (leaving || choice == null || !gains.Swap(comes, goes)) return;
+            if (leaving || !gains.Swap(comes, goes)) return false;
             RoadStore.Save();
             PlayLog.RoadDeed("took_along", comes, gains);
             Sfx.Play("whoosh", 1.1f);
-            leaving = true;
-            GameRoot.I.Go(new RoadTown(RoadPlace.Heroes) { fresh = comes }, .12f);
+            stale = true;
+            quiet = time + .3f;
+            dock.Say();
+            return true;
         }
 
         /// <summary>The tree, its bud or its sign is pressed: its page, or whom to choose if it is in blossom.</summary>
@@ -340,7 +327,10 @@ namespace Drakepg
                 });
             }
             Sfx.Play("page");
-            choice = new RoadChoice(Root, cards.Count > 1 ? "Choose a new hero" : "A new hero", cards.Count > 2 ? "The tree brings the others later" : cards.Count > 1 ? "The tree brings the other one later" : null, cards, Shut, 0, null, "tree");
+            // Whoever is not chosen now: it is his turn next, or the tree brings him later.
+            int now = gains.Blooms, many = cards.Count;
+            string rest = many < 2 ? null : now >= many ? many > 2 ? "All of them can join, one by one" : "Both can join, one by one" : now > 1 ? "Two can join now, one by one" : many > 2 ? "The tree brings the others later" : "The tree brings the other one later";
+            choice = new RoadChoice(Root, many > 1 ? "Choose a new hero" : "A new hero", rest, cards, Shut, 0, null, "tree");
         }
 
         /// <summary>"Back" on a choice: nothing changes.</summary>
@@ -353,76 +343,18 @@ namespace Drakepg
             quiet = time + .3f;
         }
 
-        /// <summary>He joins: written down, and the next page asks who of the four goes home.</summary>
+        /// <summary>He is recruited: written down, and then he is to be seen among those at home on the heroes' page, where it is asked at once who makes room for him.</summary>
         void Take(int kind)
         {
             if (leaving || !InputEnabled || choice == null || !gains.Take(kind)) return;
             RoadStore.Save();
             PlayLog.RoadDeed("took_in", kind, gains);
             Sfx.Play("levelup");
-            taken = kind;
-            choice.RemoveFromHierarchy();
-            choice = RoadStay.Ask(Root, gains, kind, true, Settle, () => Settle(kind));
-        }
-
-        /// <summary>He has said who goes home, one of the three or the new one himself. It is written down first; then it is to be seen in the town: the new one
-        /// comes out of the blossom, a dark shape that turns over on its way, and lands where he belongs; whoever stays goes through the air to the tree; who has
-        /// another place in the row now hops there. Nothing of it holds up a press.</summary>
-        void Settle(int stays)
-        {
-            if (leaving || choice == null || taken < 0) return;
-            int comes = taken;
-            taken = -1;
             choice.RemoveFromHierarchy();
             choice = null;
             quiet = time + .3f;
-            Sfx.Play("whoosh");
-            bud.Taken();
-            Open(RoadPlace.Town);
-            // The ground under the blossom, and how high he is over it.
-            var under = new Vector2(RoadTownBud.Heart.x, RoadTownStage.Tree.y);
-            float air = under.y - RoadTownBud.Heart.y - 25;
-            const float small = .25f, wait = .12f;
-            if (stays == comes || !gains.Swap(comes, stays)) work.Comes(comes, under, air, small, 30, wait, true);
-            else
-            {
-                RoadStore.Save();
-                PlayLog.RoadDeed("took_along", comes, gains);
-                foreach (var f in flights) f.End();
-                flights.Clear();
-                var were = (RoadHero[])three.Clone();
-                var kits = gains.Three();
-                for (int i = 0; i < kits.Length; i++)
-                {
-                    int kind = kits[i].Kind, was = Array.FindIndex(were, h => h.Of.Kind == kind);
-                    var plate = names[i];
-                    if (was < 0)
-                    {
-                        Stand(three[i] = Make(kind, i), i);
-                        var one = three[i];
-                        plate.style.opacity = 0;
-                        flights.Add(new RoadTownFlight(one, under, air, small, 40, wait, 1, () => { one.Paid(); plate.style.opacity = 1; }));
-                        one.TurnsOver(wait + .45f, "rare");
-                        one.Step(0, false);
-                    }
-                    else if (was != i)
-                    {
-                        var from = new Vector2((float)were[was].Of.X, were[was].Stands ?? 0);
-                        Stand(three[i] = were[was], i);
-                        plate.style.opacity = 0;
-                        flights.Add(new RoadTownFlight(three[i], from, 0, three[i].Big, 46, .10f, .55f, () => plate.style.opacity = 1));
-                    }
-                    Feels(i);
-                }
-                var home = Array.Find(were, h => h.Of.Kind == stays);
-                home.Drop();
-                work.Comes(stays, new Vector2((float)home.Of.X, home.Stands ?? 0), 0, RoadTownStage.Big, 190, 0, false);
-                joined = comes;
-                told = time + 1.1f + Tells;
-            }
-            Names();
-            // His other weapon lies in the shop now, and the tree swells for the next one.
-            dock.Say();
+            (about, anew, stale) = (kind, true, true);
+            Open(RoadPlace.Heroes);
         }
 
         /// <summary>A second weapon is his: he holds it at once, and with another weapon he is another body.</summary>
@@ -432,8 +364,6 @@ namespace Drakepg
             Names();
             int seat = Array.FindIndex(three, h => h.Of.Kind == kind);
             if (seat < 0) { work.Anew(kind); return; }
-            flights.RemoveAll(f => f.Of == three[seat]);
-            names[seat].style.opacity = 1;
             three[seat].Drop();
             Stand(three[seat] = Make(kind, seat), seat);
             three[seat].Step(0, false);
@@ -512,14 +442,12 @@ namespace Drakepg
             work.Step(dt, live && page == null);
             if (going > 0) Walk(dt);
             foreach (var h in three) h.Off = new Vector2(-190, 40) * u;
-            flights.RemoveAll(f => f.Step(dt));
             int on = live && page == null ? Array.IndexOf(over, true) : -1;
             for (int i = 0; i < 3; i++)
             {
                 names[i].Lit = three[i].Pointed = i == on;
                 three[i].Step(dt, i == on);
             }
-            if (told > 0 && time >= told) { told = 0; Names(); }
             tree.Step(dt);
             stage.Step(dt, live && page == null && overShop);
             page?.Step(dt);
@@ -619,6 +547,13 @@ namespace Drakepg
             if (leaving) return;
             leaving = true;
             GameRoot.I.Go(to);
+        }
+
+        void Leave(GameScreen to, float fade)
+        {
+            if (leaving) return;
+            leaving = true;
+            GameRoot.I.Go(to, fade);
         }
 
         // --- The menu ---

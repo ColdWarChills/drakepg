@@ -1092,6 +1092,23 @@ namespace Drakepg
             }
         }
 
+        /// <summary>He has opened a page between two fights, or a leaf of a hero's own page (`kind`): one `page` line. So it can be read afterwards where he has looked for something.</summary>
+        public static void RoadPage(string page, int kind = -1)
+        {
+            try
+            {
+                if (!Active) return;
+                var line = new PlayLogText.Line(T, "page").Add("what", page);
+                if (kind >= 0) line.Add("mask", MaskName(kind));
+                climbBuffer.Add(line.Add("driven", Driven).ToString());
+                ClimbFlush();
+            }
+            catch
+            {
+                // Never let the record break the game.
+            }
+        }
+
         /// <summary>A fight on the heroes' road is over (`won`, `lost`, `left`): one `road` line with every press in it. `number`: which
         /// fight of the road, from 0 (written from 1, as he reads it); `gains`: what he has after it.</summary>
         public static void RoadEnd(RoadFight fight, List<string> casts, string result, int number, RoadGains gains)

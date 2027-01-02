@@ -66,7 +66,7 @@ namespace Drakepg
         /// <summary>So far his ears or his feelers stand up over where the others' heads end, px (the hare, the mosquito, the llama): what hangs over a head hangs so much higher over his.</summary>
         public float Ears => Of.Kind == RoadFight.Hare ? 40 : Of.Kind == RoadFight.Mosquito ? 42 : Of.Kind == RoadFight.Llama ? 46 : 0;
         /// <summary>His middle, for his health and the words over him: the mosquito's stay at his own place while he is out among them.</summary>
-        public Vector2 Place => Fly == null || body == null ? At : new Vector2(HomeX, Floor - (RoadFly.High + Side * .5f + body.Pose.Hop) * Big - Air);
+        public Vector2 Place => Fly == null || body == null ? At : new Vector2(HomeX, Floor - (RoadFly.High + Side * .5f + body.Pose.Hop) * Big);
         public float Floor { get; private set; }
         public readonly float Side;
         readonly Transform root;
@@ -109,39 +109,12 @@ namespace Drakepg
         public float Big = 1;
         /// <summary>He stands at ease: his weapon hangs beside him.</summary>
         public bool Rests { set { if (body != null) body.Pose.Resting = value ? 1 : 0; } }
-        /// <summary>On his way to another place in the town (RoadTownFlight): px beside his own place and under its line, px up in the air.</summary>
+        /// <summary>In the town, while the view goes to the tree: px beside his own place and under its line.</summary>
         public Vector2 Off;
-        public float Air;
 
         bool dark;
         /// <summary>He is not his yet: whatever he does, he is only a shape of dark paper (RoadShape).</summary>
         public bool Dark { get => dark; set { dark = value; if (body != null) body.Dark = value; } }
-        // Seconds since he began to turn over (under 0: he will), and how wide that leaves him.
-        float turned = 99, wide = 1;
-        string turnSound;
-
-        /// <summary>He becomes his: `wait` seconds from now he turns over and is himself.</summary>
-        public void TurnsOver(float wait = 0, string sound = null)
-        {
-            Dark = true;
-            turned = -wait;
-            turnSound = sound;
-        }
-
-        void Turns(float dt)
-        {
-            if (turned > RoadShape.Time) return;
-            turned += dt;
-            if (turned < 0) return;
-            if (turnSound != null) { Sfx.Play(turnSound); turnSound = null; }
-            float u = turned / RoadShape.Time;
-            wide = RoadShape.Wide(u);
-            if (!dark || !RoadShape.Up(u)) return;
-            Dark = false;
-            flash = .06f;
-            PaperLight.Flash(new Vector2(X, Floor), RoadHue.Light(Of.Kind), 1, 380, .7f, 110);
-        }
-
         const float WinkTime = .34f;
         float wink = -9;
         /// <summary>He gives a hop.</summary>
@@ -375,7 +348,6 @@ namespace Drakepg
         public void Step(float dt, bool lit)
         {
             if (wink > -5) wink = wink > WinkTime ? -9 : wink + dt;
-            Turns(dt);
             Ride?.Step(dt);
             if (body != null) { StepBody(dt, lit); return; }
             if (face.sprite == null)
@@ -397,7 +369,7 @@ namespace Drakepg
             float x = X + push.Step(dt, 0, 17, .55f);
             float up = leap + High + Mathf.Sin(time * breath + phase) * 4.5f * (1 - .5f * go) + Mathf.Abs(Mathf.Sin(stride)) * 15 * go;
             float turn = -7 * go + Mathf.Sin(stride) * 3.4f * go + Mathf.Sin(time * 1.45f + phase) * 1.8f * (1 - go) + tilt.Step(dt, 0, 17, .42f);
-            float size = 1 + pop.Step(dt, 0, 24, .42f) * .06f + .06f * Smooth(0, 1, lift), wide = this.wide, tall = 1;
+            float size = 1 + pop.Step(dt, 0, 24, .42f) * .06f + .06f * Smooth(0, 1, lift), wide = 1, tall = 1;
             up += 13 * Smooth(0, 1, lift);
 
             // He raises it, and the last third of that is the blow: it lands as the rules count it, then he comes back.
@@ -426,7 +398,7 @@ namespace Drakepg
             }
             if (cheer > 0) { cheer += dt; up += Mathf.Abs(Mathf.Sin(cheer * 6.5f + phase)) * 40 * Smooth(0, .4f, cheer); turn += Mathf.Sin(cheer * 6.5f + phase) * 7; }
 
-            up = up * Big + Air;
+            up *= Big;
             At = new Vector2(x, Floor - up);
             float k = Side * size * Big / Design.PixelsPerUnit;
             root.position = Design.World(At.x, At.y);
@@ -444,7 +416,7 @@ namespace Drakepg
                 face.color = dark ? RoadShape.Dark : Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
                 MaskClimbScreen.CardOn(face, At.x, Floor, 0, dark ? 2 : 0, 0, 1, .25f);
             }
-            Shade(up, k * Design.PixelsPerUnit, 1 - .8f * Mathf.Clamp01(Air / 150));
+            Shade(up, k * Design.PixelsPerUnit, 1);
         }
 
         // --- With a body ---
@@ -470,14 +442,14 @@ namespace Drakepg
             bool put = Storm(dt);
             if (Ride != null) { body.Thrown = Ride.Grow > 0 || Ride.Left; pose.Rides = Ride.On; pose.Falls = Ride.Falls; }
             // (His feet go by how far he is on his own way, whichever way that goes.)
-            pose.Step(dt, Of, ((float)(Of.X + Of.Out) + Off.x) / Big, (Of.Walked + ran) / Big, put, (leap + Air) / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
+            pose.Step(dt, Of, ((float)(Of.X + Of.Out) + Off.x) / Big, (Of.Walked + ran) / Big, put, leap / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
             body.Seen = Big;
             body.Paint();
             if (face.sprite != body.Picture) { face.sprite = body.Picture; Fx.BindTexture(face); }
             float x = X;
             At = new Vector2(x + Way * shoved, Floor - (pose.Up + Side * .5f) * Big);
             root.position = Design.World(x + side * pose.Pan.x * Big, Floor + pose.Pan.y * Big);
-            root.localScale = new Vector3(Big * wide * side, Big, 1);
+            root.localScale = new Vector3(Big * side, Big, 1);
             face.sortingOrder = fallen > 0 ? Design.Depth(Floor) - 400 : Order;
             if (edge != null) edge.sortingOrder = face.sortingOrder - 1;
             var tint = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
@@ -501,8 +473,8 @@ namespace Drakepg
             }
             // Where he lies there is more of him to throw it.
             float lies = Smooth(.25f, .7f, fallen);
-            if (Fly != null && fallen <= 0) Oval(shade, x + Way * shoved * Big, Fly.Shade.y, Side * .5f * Big * wide, Fly.Shade.y - Floor + leap + Air, 1);
-            else Oval(shade, x + Way * (shoved - 26 * lies) * Big, Floor, Side * (.62f + .34f * lies) * Big * wide, leap * Big + Air, Ride != null ? 1 - Ride.On : 1);
+            if (Fly != null && fallen <= 0) Oval(shade, x + Way * shoved * Big, Fly.Shade.y, Side * .5f * Big, Fly.Shade.y - Floor + leap, 1);
+            else Oval(shade, x + Way * (shoved - 26 * lies) * Big, Floor, Side * (.62f + .34f * lies) * Big, leap * Big, Ride != null ? 1 - Ride.On : 1);
         }
 
         /// <summary>What everybody has under him on the road: one flat dark oval, `across` px wide. The higher he is off the road (`up` px), the smaller

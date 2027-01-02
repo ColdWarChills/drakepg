@@ -414,13 +414,8 @@ namespace Drakepg
         /// <summary>The banner. With the last one won it leads home, where the climb ends and the next one begins.</summary>
         void On() => Leave(Fight.Won && gains.Ends(Number) ? new RoadTown(RoadPlace.Town, true) : (GameScreen)new RoadScreen(Next));
 
-        /// <summary>To the heroes: to one who can be made stronger, if there is one, else to all of them.</summary>
-        void Team()
-        {
-            var three = gains.Three();
-            var one = Array.Find(three, k => gains.Waits(k.Kind)) ?? Array.Find(three, k => gains.CanGive(k.Kind));
-            Leave(one != null ? new RoadHeroes(one.Kind) : (GameScreen)new RoadTown(RoadPlace.Heroes));
-        }
+        /// <summary>To the three and everybody else: the word "Heroes" leads to the same page wherever it stands.</summary>
+        void Team() => Leave(new RoadTown(RoadPlace.Heroes));
 
         /// <summary>Back to the town: what was won is spent there, and the next fight waits.</summary>
         internal void Home() => Leave(new RoadTown(RoadPlace.Town, gains.Told == 0 && Fight.Won && gains.Ends(Number)));

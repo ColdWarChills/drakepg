@@ -35,14 +35,6 @@ namespace Drakepg
             root = RoadCut.Part(parent, 0, 0, 1280, 720);
         }
 
-        /// <summary>Beside a choice that is about him: who he is and how strong, nothing to press.</summary>
-        public static void Still(VisualElement on, RoadGains gains, int kind)
-        {
-            var board = Head(on, kind, gains.Holds[kind], 212, out _);
-            int steps = gains.StepsOf(kind);
-            new Figures(board, kind, steps).Say(kind, steps, gains.Holds[kind], false);
-        }
-
         static VisualElement Head(VisualElement on, int kind, int arm, float high, out Label line)
         {
             var board = RoadKit.Frame(on, X, Y, W, high);
@@ -139,7 +131,7 @@ namespace Drakepg
             RoadKit.Line(board, In, 84, Wide);
             RoadKit.Icon(board, open ? "check" : "lock", In, 99, 18);
             RoadKit.Say(board, In + 26, 98, open ? "He can join you now" : "The great tree brings him", 17, RoadKit.Text);
-            RoadKit.Button(board, In, 134, Wide, 44, open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "To the tree", 20, "road-to-tree", tree);
+            RoadKit.Button(board, In, 134, Wide, 44, open ? RoadKit.Push.Pay : RoadKit.Push.Plain, "Recruit", 20, "road-to-tree", tree);
         }
 
         /// <summary>Everything as it is now.</summary>
@@ -168,7 +160,7 @@ namespace Drakepg
             RoadKit.Icon(foot, now == 1 ? "team" : "town", In, 15, 18);
             RoadKit.Say(foot, In + 26, 14, now == 1 ? "In the team" : "At home", 17, RoadKit.Text);
             // With nobody at home there is nobody to change with.
-            if (now == 0 || Array.Exists(gains.Rest, gains.Owns)) RoadKit.Button(foot, In, 46, Wide, 44, RoadKit.Push.Plain, now == 1 ? "Swap out" : "Take along", 20, "road-team", team);
+            if (now == 0 || Array.Exists(gains.Rest, gains.Owns)) RoadKit.Button(foot, In, 46, Wide, 44, RoadKit.Push.Plain, now == 1 ? "Swap" : "Put in team", 20, "road-team", team);
         }
 
         /// <summary>There is not enough paper for it.</summary>

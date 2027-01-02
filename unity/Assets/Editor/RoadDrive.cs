@@ -138,8 +138,8 @@ namespace Drakepg.EditorTools
         /// <summary>The town and the heroes' screen as he would use them, step by step, with pictures: `start` is what is won, `brought` what the last fight brought. A line of
         /// `script` is "wait 60" (frames), "press road-hero-6", "point road-block-3", "off road-block-3", "key Space" (the keyboard), "keep name" (a picture), or
         /// "strip name 4 20" (a sheet of 20 small pictures, one every 4 frames; "strip name 4 20 0 100 640 360" only this part). "title" as the first line: the
-        /// game has just been started, its name stands there. "Who stays home?" is road-stay-[kind], and in the town road-stay-self as well; it comes after
-        /// road-take-[kind] there, on the heroes' screen after road-team or taking somebody with road-pay. A page takes no press for half a second.</summary>
+        /// game has just been started, its name stands there. A change of the three is made on the heroes' page: road-swap-0 to 2 (one of the three) or road-join-[kind] (one at home), then
+        /// road-stay-[kind] for who answers, road-stay-self or road-leave for nobody; after road-take-[kind] in the town and road-team on a hero's own page it is asked there at once. A page takes no press for half a second.</summary>
         public static string Town(string folder, RoadGains start, int brought, params string[] script)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";

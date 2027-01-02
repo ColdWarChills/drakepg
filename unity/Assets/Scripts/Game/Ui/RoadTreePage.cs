@@ -59,7 +59,7 @@ namespace Drakepg
             const float at = 130, side = 92;
             var who = RoadCut.Part(board, In, Top - 4, side, side, ctx => RoadKit.PaintTile(ctx, side, side, RoadKit.ShutLight, RoadKit.ShutDark));
             RoadKit.Name(who, 0, 12, "?", 56, gains.Open ? RoadKit.Gold : RoadKit.Dim, side, TextAnchor.UpperCenter);
-            RoadKit.Name(board, at, gains.Open ? Top + 14 : Top - 2, gains.Open ? "New hero" : "Next hero", 24, RoadKit.Text);
+            RoadKit.Name(board, at, gains.Open ? Top + 14 : Top - 2, gains.Open ? RoadDock.NewHero(gains) : "Next hero", 24, RoadKit.Text);
             if (gains.Open) RoadKit.Say(board, at, Top + 46, "The tree is in blossom", 17, RoadKit.Text);
             else
             {

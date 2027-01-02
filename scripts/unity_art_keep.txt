@@ -531,6 +531,10 @@ ui_ln_heroes
 ui_ln_shop
 ui_ln_tree
 ui_ln_fights
+ui_ln_recruit
+ui_ln_skill
+ui_ln_weapon
+ui_ln_talents
 ui_ln_lock
 # the four kinds of heroes, 2026-12-27
 ui_ln_melee
