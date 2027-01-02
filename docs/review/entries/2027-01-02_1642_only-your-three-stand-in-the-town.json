@@ -1,0 +1,19 @@
+{
+  "id": "2027-01-02_1642_only-your-three-stand-in-the-town",
+  "at": "2027-01-02T16:42:41",
+  "job": "the town's squad",
+  "kind": "visuals",
+  "title": "Only your three stand in the town",
+  "line": "The others stroll small between the tree and the houses at the back, three in sight at most, without names.\n\nThey can't be clicked there any more; you find them under \"Heroes\".\n\nThey still walk near the middle of the picture, in their own colours. If that is too much for you, I make them smaller and paler.\n\nTo see it: press Play, the town is the first thing you see.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2027-01-02_1642_only-your-three-stand-in-the-town/01_town.jpg",
+      "label": "Before: the other seven in a row"
+    },
+    {
+      "src": "2027-01-02_1642_only-your-three-stand-in-the-town/h4.jpg",
+      "label": "Now"
+    }
+  ]
+}
