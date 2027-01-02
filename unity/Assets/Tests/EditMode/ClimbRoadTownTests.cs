@@ -1003,44 +1003,67 @@ namespace Drakepg.Tests
             Assert.AreEqual(.5, g.Swells(g.Home), 1e-9);
         }
 
+        /// <summary>Who stays at home goes about far back (the designer, 2027-01-02: "just show squad and what is important, those other heroes, could be jast roaming n stuff somehwere far
+        /// away"): never near the three or before the tree, never behind the sign "Next hero", and never all of them in sight.</summary>
         [Test]
-        public void EverybodyAtHomeHasAPlaceOfHisOwnAndKeepsIt([Values(1, 2, 3, 4)] int seed)
+        public void WhoStaysAtHomeGoesAboutFarBack([Values(1, 2, 4, 6, 7)] int many, [Values(1, 2, 3)] int seed)
         {
-            // They stand by the tree in the order the rules keep them in. Whoever comes home takes the place of the one who goes along for him: nobody else moves.
-            Assert.AreEqual(RoadKits.Guests.Length, RoadTownWork.Places.Distinct().Count(), "three fight, and one place for everybody else");
-            var g = new RoadGains { Home = 5000 };
-            var dice = new System.Random(seed);
-            for (int turn = 0; turn < 60; turn++)
+            // (The sign hangs as long as somebody can come: with seven at home all of them are here.)
+            bool sign = many < 7;
+            var stroll = new RoadStroll(many, sign, new System.Random(seed));
+            Assert.AreEqual(many, stroll.All.Count);
+            var were = stroll.All.Select(o => o.At).ToArray();
+            var gone = stroll.All.Select(o => o.Gone).ToArray();
+            const float dt = 1 / 30f;
+            double inSight = 0;
+            int most = 0, frames = 0, heaps = 0;
+            for (; frames < 30 * 240; frames++)
             {
-                var were = g.Rest.ToArray();
-                if (turn % 5 == 0 && g.Away.Count > 0) { g.Take(g.Offered[dice.Next(g.Offered.Count)]); CollectionAssert.AreEqual(were, g.Rest, "who becomes his stands where he will stay"); }
-                var at = g.Rest.Where(g.Owns).Select(k => RoadTownWork.PlaceOf(g, k)).ToArray();
-                Assert.AreEqual(at.Length, at.Distinct().Count(), "nobody stands in anybody");
-                if (g.Away.Count > 0) CollectionAssert.DoesNotContain(at, RoadTownWork.Places.Length - 1, "over that one hangs the sign, as long as somebody can come");
-                int comes = g.Rest[dice.Next(g.Rest.Length)], stays = g.Team[dice.Next(3)];
-                if (!g.Swap(comes, stays)) continue;
-                Assert.AreEqual(stays, g.Rest[System.Array.IndexOf(were, comes)], "he takes the place of the one who goes");
-                for (int i = 0; i < were.Length; i++) if (were[i] != comes) Assert.AreEqual(were[i], g.Rest[i], "he has not moved");
+                stroll.Step(dt);
+                for (int i = 0; i < many; i++)
+                {
+                    var (o, was) = (stroll.All[i], were[i]);
+                    Assert.That(o.At.y, Is.InRange(RoadStroll.Back, RoadStroll.Front), "between the houses and the stones round the tree");
+                    Assert.Greater(o.At.x, sign ? RoadTownStage.Tree.x + 44 : RoadTownStage.Stand[0] + 140, "not behind the one in front, nor behind the sign");
+                    Assert.Less(o.At.x, 1240);
+                    float went = o.At.x - was.x;
+                    Assert.Less(System.Math.Abs(went), 2, "he walks, he is never somewhere else at once");
+                    if (System.Math.Abs(went) > .01f && !o.Stands) Assert.AreEqual(went > 0 ? 1 : -1, o.Way, "he looks where he goes");
+                    were[i] = o.At;
+                }
+                var seen = stroll.All.Where(o => o.At.x < RoadStroll.Hides).ToArray();
+                inSight += seen.Length;
+                most = System.Math.Max(most, seen.Length);
+                Assert.LessOrEqual(seen.Length, RoadStroll.InSight, "never a crowd");
+                // Two who go the same way do not go in one another. (Who has just set out falls back first.)
+                foreach (var o in seen)
+                    foreach (var p in seen)
+                        if (o != p && !o.Stands && !p.Stands && o.Way == p.Way && (p.At.x - o.At.x) * o.Way is float gap && gap >= 0 && gap < 40) heaps++;
+                var stand = seen.Where(o => o.Stands).OrderBy(o => o.At.x).ToArray();
+                Assert.LessOrEqual(stand.Count(o => o.At.x < RoadTownStage.Tree.x), RoadStroll.Most);
+                Assert.LessOrEqual(stand.Count(o => o.At.x > RoadTownStage.Tree.x), RoadStroll.Most);
+                for (int i = 1; i < stand.Length; i++)
+                {
+                    Assert.Greater(stand[i].At.x - stand[i - 1].At.x, 40, "nobody stands in anybody");
+                    if (stand[i].At.x - stand[i - 1].At.x < 50) Assert.AreEqual((1, -1), (stand[i - 1].Way, stand[i].Way), "two who stand together look at each other");
+                }
             }
-            Assert.AreEqual(0, g.Away.Count);
+            for (int i = 0; i < many; i++) Assert.Greater(stroll.All[i].Gone - gone[i], 1200, "everybody goes about");
+            TestContext.WriteLine($"{many} at home: {inSight / frames:0.0} in sight, {most} at the most, in a heap {100.0 * heaps / frames:0.0}% of the time");
+            Assert.Greater(inSight / frames, System.Math.Min(many, 3) * .5, "but they are to be seen");
+            Assert.Less(heaps, frames * .03);
         }
 
-        /// <summary>Measured on their figures at ease, for one as big as in a fight: nobody reaches farther to the left than Fire's tail, nor to the right than Stone's pan, and no
-        /// name's plate is longer than the mosquito's. Where a pan may still reach a tail, one of the two stands a little farther back.</summary>
+        /// <summary>They are as small as people are who walk past those doors, and nobody takes them for the three.</summary>
         [Test]
-        public void SevenAtHomeStandApart()
+        public void WhoStaysAtHomeIsSmall()
         {
-            const float left = 91 * RoadTownWork.Big, right = 135 * RoadTownWork.Big, plate = 91;
-            var at = RoadTownWork.Places.OrderBy(p => p.x).ToArray();
-            var x = at.Select(p => p.x).ToArray();
-            for (int i = 1; i < x.Length; i++)
+            foreach (float y in new[] { RoadStroll.Back, RoadStroll.Front })
             {
-                Assert.Greater(x[i] - x[i - 1], plate + 12);
-                if (x[i] - x[i - 1] < left + right) Assert.Greater(System.Math.Abs(at[i].y - at[i - 1].y), 8, "one before the other");
+                Assert.Less(RoadStroll.Size(y), .36f * RoadTownStage.Big);
+                Assert.That(RoadTownStage.High * RoadStroll.Size(y), Is.InRange(50, 66), "the doors back there are 43 px high");
             }
-            Assert.Greater(x[0] - left, RoadTownStage.Stand[0] + 135 * RoadTownStage.Big, "the pan of the one in front, who is bigger");
-            Assert.Less(x[x.Length - 1] + right, 1280);
-            foreach (float px in x) Assert.Greater(System.Math.Abs(px - RoadTownStage.Tree.x), 44, "not before the trunk");
+            Assert.Less(RoadStroll.Size(RoadStroll.Back), RoadStroll.Size(RoadStroll.Front), "the farther, the smaller");
         }
 
         /// <summary>Wherever all of them are shown, they lie beside each other with air between, inside their board or before the one on the right.</summary>

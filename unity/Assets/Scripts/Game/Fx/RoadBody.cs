@@ -18,10 +18,13 @@ namespace Drakepg
         /// <summary>How many of its own px one px of the stage has: a little finer than this screen can show him. The screen's size, not
         /// the window's: that may still grow.</summary>
         static float Fine => Mathf.Clamp(1.5f * Mathf.Min(Screen.currentResolution.width / Design.Width, Screen.currentResolution.height / Design.Height), 1.8f, 2.7f);
-        readonly float fine = Fine;
+        readonly float fine;
         /// <summary>The dark line round every figure of the road, px: from near three on the screen, two from as far as a fight is seen; the sheet has a
-        /// little more of it along its own edge. And its colour.</summary>
+        /// little more of it along its own edge. And its colour. Whoever is small in the picture has it no thinner than this, px of the stage: as the houses beside him.</summary>
         public const float Border = 2.8f;
+        const float Thinnest = 1.2f;
+        /// <summary>The colour of his own line: far back in the picture the air lies on it.</summary>
+        public Color Line = Ink;
         public static readonly Color Ink = Design.Hex(0x1a1322);
         /// <summary>Sheet px of air taken along round a piece, so that its edge stays soft; where the shadow of head and arm falls on him, px.</summary>
         const float Air = 4;
@@ -52,11 +55,11 @@ namespace Drakepg
             return other != null && Art.Has("hero_" + other) ? other : Names[kind];
         }
 
-        /// <summary>His body, or null: this mask has none (yet), or this machine cannot paint it.</summary>
-        public static RoadBody Make(int kind, int arm, int seat, GameObject owner)
+        /// <summary>His body, or null: this mask has none (yet), or this machine cannot paint it. `part`: he is painted so much coarser, for he is small in the picture.</summary>
+        public static RoadBody Make(int kind, int arm, int seat, GameObject owner, float part = 1)
         {
             if (!Drawn(kind, arm, out string name, out var doll, out var sheet)) return null;
-            var body = new RoadBody(doll, sheet, name, kind, seat);
+            var body = new RoadBody(doll, sheet, name, kind, seat, Fine * part);
             owner.AddComponent<Keeper>().Of = body;
             return body;
         }
@@ -209,8 +212,9 @@ namespace Drakepg
             }
         }
 
-        RoadBody(RoadDoll doll, Sprite sheet, string name, int kind, int seat)
+        RoadBody(RoadDoll doll, Sprite sheet, string name, int kind, int seat, float fine)
         {
+            this.fine = fine;
             this.doll = doll;
             this.sheet = sheet;
             this.kind = kind;
@@ -232,7 +236,7 @@ namespace Drakepg
             if (still && Pose.Lies) return;
             still = Pose.Lies;
             draw ??= Pieces;
-            Paint(w, h, live, draw, (Dark ? RoadShape.Edge / Mathf.Max(.4f, Seen) : Border) * fine, Dark ? RoadShape.Rim : Ink);
+            Paint(w, h, live, draw, (Dark ? RoadShape.Edge / Mathf.Max(.4f, Seen) : Mathf.Max(Border, Thinnest / Seen)) * fine, Dark ? RoadShape.Rim : Line);
         }
 
         /// <summary>He is only a shape of dark paper (RoadShape): not his yet. How big he is seen: the rim stays as thin as everywhere.</summary>

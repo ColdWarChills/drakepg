@@ -10,10 +10,10 @@ namespace Drakepg
     /// <summary>
     /// The town between two fights, and where the game opens (2026-12-24, his "maybe a city like we used to, but everything must be clear"; begun again on 2026-12-25
     /// after his six pictures of other games: "they all are really clear and understandable. the current one that we have looks like it's a 5 year old
-    /// kindergarden project ... it's not clear and it's confusing"). It is built the way those games do it: a town in the last sun, everybody with his name and
-    /// level under him, along the top a thin strip with the five places, and at the lower right how far he is and the red banner that goes to the next fight (RoadDock).
+    /// kindergarden project ... it's not clear and it's confusing"). It is built the way those games do it: a town in the last sun, the three who fight with name and
+    /// level under them, along the top a thin strip with the five places, and at the lower right how far he is and the red banner that goes to the next fight (RoadDock).
     /// The buildings can be pressed themselves. The great tree in the middle grows with all paper ever brought home and brings the new heroes (RoadTownTree,
-    /// RoadTownBud); who stays at home stands by it (RoadTownWork). All heroes, the shop, the tree and the fights are pages over it (IRoadPage), one hero's own page is a
+    /// RoadTownBud); who stays at home goes about far behind it (RoadTownWork). All heroes, the shop, the tree and the fights are pages over it (IRoadPage), one hero's own page is a
     /// screen of its own (RoadHeroes) with the same strip. One press leads into each of them, and one press leads back: "Back", Escape or the right mouse button (RoadTrail).
     /// </summary>
     public sealed class RoadTown : GameScreen
@@ -120,9 +120,9 @@ namespace Drakepg
             if (RoadDock.Recruits(gains)) RoadCut.Feels(hud, 470, 118, 462, 372, "road-tree", on => { overTree = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, Tree);
             street = RoadCut.Part(hud, 0, 0, 1280, 720);
             RoadCut.Feels(street, 938, 226, 334, 316, "road-stall", on => { overShop = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (!Ready) return; stage.Nudge(); dock.Press(RoadPlace.Shop); });
-            // Its shutters are down: until when stands between its sign and the lock, over the heads of those who are at home.
+            // Its shutters are down: until when stands between its sign and the lock.
             if (!gains.Shops) new RoadKit.NamePlate(street, 1097, 342).Say($"Opens after {RoadGains.ShopFrom} fights");
-            work = new RoadTownWork(street, gains, kind => Make(kind, 0), () => Ready, Look);
+            work = new RoadTownWork(gains, (kind, number) => Make(kind, number % 3, RoadTownWork.Fine));
             bud = new RoadTownBud(hud, gains, tree, home, came, Tree);
             var kits = gains.Three();
             for (int i = 0; i < 3; i++) names[i] = new RoadKit.NamePlate(street, RoadTownStage.Stand[i] - 5, RoadTownStage.Floor(i) + 16);
@@ -211,15 +211,15 @@ namespace Drakepg
 
         // --- Who stands here ---
 
-        /// <summary>One of them as he is now, at ease.</summary>
-        RoadHero Make(int kind, int seat)
+        /// <summary>One of them as he is now, at ease. `fine` under 1: he is small in the picture and painted so much coarser.</summary>
+        RoadHero Make(int kind, int seat, float fine = 1)
         {
             var kit = RoadKits.Of(kind);
             var u = new RoadUnit { Id = seat, Seat = seat, Kind = kind, Kit = kit, Arm = gains.Holds[kind], Wide = kit.Wide, Steps = gains.StepsOf(kind) };
             double much = RoadGains.Power(u.Steps);
             u.Hp = u.MaxHp = Math.Round(kit.Hp * much);
             u.Might = kit.Might * much;
-            return new RoadHero(World, u) { Rests = true };
+            return new RoadHero(World, u, fine) { Rests = true };
         }
 
         /// <summary>He stands at this place: whoever stands nearer is before the others (the llama's needle reaches as far as the next one).</summary>
@@ -512,8 +512,8 @@ namespace Drakepg
             bud.Step(dt);
             if (asks && !(page is RoadTreePage)) asks = false;
             else if (asks && bud.Open) Join();
-            work.Off = new Vector2(760 * u, 0);
-            work.Step(dt, live && page == null);
+            // (Every other page lies over the whole town.)
+            if (page == null || page is RoadTreePage) work.Step(dt);
             if (going > 0) Walk(dt);
             foreach (var h in three) h.Off = new Vector2(-190, 40) * u;
             int on = live && page == null ? Array.IndexOf(over, true) : -1;

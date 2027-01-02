@@ -2,93 +2,49 @@ using System;
 using System.Collections.Generic;
 using Drakepg.Rules;
 using UnityEngine;
-using UnityEngine.UIElements;
 
 namespace Drakepg
 {
     /// <summary>
-    /// Who stays at home (2026-12-24, his "maybe some idle fishing or farming or whatever, like what can masks do"; made plain on 2026-12-25): they stand by
-    /// the great tree at ease, smaller than the three who fight, "At home" on the strip under each. What they brought in while the others
-    /// fought flies from them to the count when he comes back. A press on one leads to his page. Whoever is not his yet is not in the street:
-    /// the sign at the tree speaks of him. (A change of the three is made and seen on the heroes' page: RoadHeroesPage.)
+    /// Who stays at home (2026-12-24, his "maybe some idle fishing or farming or whatever, like what can masks do"). They go about far back, between the great tree and the houses
+    /// (RoadStroll), small, in the dusk there, without a name and nothing to press: the town belongs to the three who fight and to what can be done in it (2027-01-02, the designer:
+    /// "don't just show all of the heroes randomly standing in the town. just show squad and what is important"). Until then seven stood in a row before the tree and the shop, each on a plate
+    /// "At home"; who they are and what becomes of them is on the page "Heroes". What they brought in while the others fought flies from them to the count when he comes back.
     /// </summary>
     internal sealed class RoadTownWork
     {
-        /// <summary>How big they are here, farther back than the three.</summary>
-        internal const float Big = .58f;
-        const int Order = 18600;
-        /// <summary>Their heads are this far over their feet.</summary>
-        const float Head = RoadTownStage.High * Big;
-        /// <summary>The places, by his number among those at home (RoadGains.Rest): who goes home gets the number of the one who goes along for him, so everybody
-        /// else stays where he is. So far apart that their plates do not meet, and in turn a little nearer and a little farther, so that one's pan before the other's tail looks like
-        /// two who stand together; five from the tree to the end of the stall, two on its other side. Over the last one hangs the sign "Next hero": it is taken only when seven are at
-        /// home, for then all of them are here and the sign is gone (PlaceOf).</summary>
-        internal static readonly Vector2[] Places =
-            { new Vector2(869, 530), new Vector2(980, 541), new Vector2(758, 540), new Vector2(1091, 529), new Vector2(1201, 539), new Vector2(654, 529), new Vector2(550, 540) };
-
-        /// <summary>Their names lie on one line, whoever stands a little farther back.</summary>
-        const float Plates = 552;
+        /// <summary>Over their own shadows, behind the shop and the tree (RoadTownStage, RoadTownTree).</summary>
+        const int Order = 100;
+        /// <summary>They are painted so much coarser than the three: a third as big, nobody can tell.</summary>
+        public const float Fine = .45f;
+        /// <summary>The square lies in the shade back there, and the air on it: the strong colours and the black line stay with the three in front.</summary>
+        static readonly Color Dusk = new Color(.82f, .76f, .85f), Line = Design.Hex(0x43313d);
 
         sealed class One
         {
-            public int Kind, Place;
+            public int Kind, Number;
             public RoadHero Hero;
-            public VisualElement Hit;
-            public RoadKit.NamePlate Name;
-            public bool Over;
+            public RoadStroll.One Goes;
         }
 
-        readonly VisualElement layer;
-        readonly RoadGains gains;
-        readonly Func<int, RoadHero> make;
-        readonly Func<bool> ready;
-        readonly Action<int> look;
+        readonly Func<int, int, RoadHero> make;
+        readonly RoadStroll stroll;
         readonly List<One> all = new List<One>();
-        /// <summary>They stand this far from their places: out of the picture while the tree's page is open.</summary>
-        public Vector2 Off;
 
-        public RoadTownWork(VisualElement layer, RoadGains gains, Func<int, RoadHero> make, Func<bool> ready, Action<int> look)
+        /// <summary>`make`: the figure of this hero, the how manieth it is (so that no two breathe together).</summary>
+        public RoadTownWork(RoadGains gains, Func<int, int, RoadHero> make)
         {
-            (this.layer, this.gains, this.make, this.ready, this.look) = (layer, gains, make, ready, look);
-            foreach (int k in gains.Rest) if (gains.Owns(k)) Stand(k, PlaceOf(k));
+            this.make = make;
+            var home = Array.FindAll(gains.Rest, gains.Owns);
+            stroll = new RoadStroll(home.Length, RoadDock.Recruits(gains), new System.Random());
+            for (int i = 0; i < home.Length; i++) all.Add(new One { Kind = home[i], Number = i, Hero = Far(home[i], i), Goes = stroll.All[i] });
         }
 
-        /// <summary>Which place is his. Whoever has the last number stands where one who is not here yet will stand, as long as there is one.</summary>
-        int PlaceOf(int kind) => PlaceOf(gains, kind);
-        internal static int PlaceOf(RoadGains gains, int kind)
+        RoadHero Far(int kind, int number)
         {
-            int at = Mathf.Max(0, Array.IndexOf(gains.Rest, kind)), last = Places.Length - 1;
-            if (at < last) return at;
-            int free = Array.FindIndex(gains.Rest, k => !gains.Owns(k));
-            return free >= 0 && free < last ? free : last;
-        }
-
-        One Stand(int kind, int place)
-        {
-            var one = new One { Kind = kind, Hero = make(kind) };
-            one.Hero.Big = Big;
-            Post(one, place);
-            all.Add(one);
-            return one;
-        }
-
-        /// <summary>He stands at this place now, his name under him, and feels the pointer there.</summary>
-        void Post(One one, int place)
-        {
-            one.Hit?.RemoveFromHierarchy();
-            one.Name?.RemoveFromHierarchy();
-            one.Over = false;
-            one.Place = place;
-            int kind = one.Kind;
-            var feet = Places[place];
-            one.Hero.Of.X = feet.x;
-            one.Hero.Stands = feet.y;
-            // Whoever stands nearer is before the others.
-            one.Hero.Layer = Order + 100 * Array.FindAll(Places, p => p.y < feet.y).Length;
-            float head = Head + one.Hero.Ears * Big;
-            one.Hit = RoadCut.Feels(layer, feet.x - 52, feet.y - head, 104, Plates + RoadKit.NamePlate.Tall - feet.y + head, "road-hero-" + kind, on => { one.Over = on; if (on) Sfx.Once("tap", 1.2f, .05f); }, () => { if (ready()) look(kind); });
-            one.Name = new RoadKit.NamePlate(layer, feet.x, Plates, true);
-            one.Name.Say(ClimbBook.MaskNames[kind], "At home");
+            var h = make(kind, number);
+            (h.Air, h.Line) = (Dusk, Line);
+            return h;
         }
 
         /// <summary>He holds another weapon now: another body.</summary>
@@ -96,67 +52,34 @@ namespace Drakepg
         {
             var one = all.Find(o => o.Kind == kind);
             if (one == null) return;
-            Gone(kind);
-            var now = Stand(kind, one.Place).Hero;
-            now.Step(0, false);
-            now.Paid();
-        }
-
-        /// <summary>He does not stand here any more: he goes along.</summary>
-        public void Gone(int kind)
-        {
-            var one = all.Find(o => o.Kind == kind);
-            if (one == null) return;
             one.Hero.Drop();
-            one.Hit.RemoveFromHierarchy();
-            one.Name.RemoveFromHierarchy();
-            all.Remove(one);
+            one.Hero = Far(kind, one.Number);
         }
 
-        /// <summary>What they caught while the others fought, each from his own place, and how much it was over his head.</summary>
+        /// <summary>What they caught while the others fought flies to the count, each one's from where he is; if the shop hides him, from its corner.</summary>
         public void Give(int[] caught, RoadPaper paper, float wait)
         {
             foreach (var one in all)
             {
                 int n = caught[one.Kind];
-                if (n <= 0) continue;
-                float at = wait + .2f * one.Place;
-                paper.Bring(n, Places[one.Place] - new Vector2(0, 60), at, Mathf.Min(3, n));
-                Rises(one, n, at);
+                if (n > 0) paper.Bring(n, new Vector2(Mathf.Min(one.Goes.At.x, RoadStroll.Hides), one.Goes.At.y - 30), wait + .2f * one.Number, Mathf.Min(3, n));
             }
         }
 
-        /// <summary>What he brings goes up over his head, `wait` seconds from now.</summary>
-        void Rises(One one, int n, float wait)
+        public void Step(float dt)
         {
-            var at = Places[one.Place];
-            float top = at.y - Head - one.Hero.Ears * Big - 34;
-            var row = RoadKit.Row(layer, at.x - 60, 0, 120, 30);
-            // On a strip of its own, as his name is: roofs and sky behind it are light.
-            var strip = RoadKit.Row(row, 0, 0, 120, 30);
-            strip.style.position = Position.Relative;
-            strip.style.width = StyleKeyword.Auto;
-            strip.style.paddingLeft = strip.style.paddingRight = 9;
-            strip.style.backgroundColor = new Color(RoadKit.Panel.r, RoadKit.Panel.g, RoadKit.Panel.b, .86f);
-            strip.style.borderTopLeftRadius = strip.style.borderTopRightRadius = strip.style.borderBottomLeftRadius = strip.style.borderBottomRightRadius = 3;
-            strip.Add(RoadKit.In("+" + n, 21, RoadKit.Text, true));
-            strip.Add(RoadKit.SignIn("paper", 22, 4));
-            row.style.opacity = 0;
-            Anim.Float(0, 1, 2, u =>
-            {
-                row.style.opacity = Mathf.Clamp01(u * 9) * (1 - MaskClimbScreen.Smooth(.82f, 1, u));
-                row.style.top = top - 22 * (1 - (1 - u) * (1 - u) * (1 - u));
-            }, Ease.Linear, wait).OnComplete(() => row.RemoveFromHierarchy());
-        }
-
-        /// <summary>One frame. `live`: the pointer means something here.</summary>
-        public void Step(float dt, bool live)
-        {
+            stroll.Step(dt);
             foreach (var one in all)
             {
-                one.Hero.Off = Off;
-                one.Name.Lit = one.Hero.Pointed = live && one.Over;
-                one.Hero.Step(dt, live && one.Over);
+                var (h, at) = (one.Hero, one.Goes.At);
+                h.Of.X = at.x;
+                h.Stands = at.y;
+                h.Big = RoadStroll.Size(at.y);
+                h.Looks = one.Goes.Way;
+                h.Gone = one.Goes.Gone;
+                // Whoever is nearer goes before the others.
+                h.Layer = Order + 10 * Mathf.RoundToInt((at.y - RoadStroll.Back) * 4) + one.Number;
+                h.Step(dt, false);
             }
         }
     }

@@ -27,7 +27,7 @@ namespace Drakepg
         {
             get
             {
-                if (!Of.InRing) return 1;
+                if (!Of.InRing) return Looks;
                 if (Fly != null && Fly.Out) return way = Fly.Way;
                 double c = System.Math.Cos(Of.Turn);
                 if (!Of.Down && System.Math.Abs(c) > .12) way = c > 0 ? 1 : -1;
@@ -79,7 +79,8 @@ namespace Drakepg
         float fallTurn, fallSpin;
         bool bounced;
 
-        public RoadHero(Transform world, RoadUnit of)
+        /// <summary>`fine`: he is painted so much coarser (under 1), for he is small in the picture.</summary>
+        public RoadHero(Transform world, RoadUnit of, float fine = 1)
         {
             Of = of;
             if (of.Kind == RoadFight.Hare) Ride = new RoadRide(of);
@@ -91,7 +92,7 @@ namespace Drakepg
             root.SetParent(world, false);
             face = root.gameObject.AddComponent<SpriteRenderer>();
             shade = MaskClimbScreen.MakeShade(world, "hero");
-            body = RoadBody.Make(of.Kind, of.Arm, of.Seat, root.gameObject);
+            body = RoadBody.Make(of.Kind, of.Arm, of.Seat, root.gameObject, fine);
             if (body != null) edge = body.Edge(root);
             Side = body != null ? body.Pose.Tall : of.Kind == Stone ? 172 : 146;
         }
@@ -111,6 +112,12 @@ namespace Drakepg
         public bool Rests { set { if (body != null) body.Pose.Resting = value ? 1 : 0; } }
         /// <summary>In the town, while the view goes to the tree: px beside his own place and under its line.</summary>
         public Vector2 Off;
+        /// <summary>In the town, who goes about there (RoadStroll): which way he looks, 1 or -1; how far he has gone by now whichever way, in px of his own, for his feet go by that (null: he
+        /// stands in his place); the light he goes in, and the colour of his line there.</summary>
+        public int Looks = 1;
+        public double? Gone;
+        public Color Air = Color.white;
+        public Color Line { set { if (body != null) body.Line = value; } }
 
         bool dark;
         /// <summary>He is not his yet: whatever he does, he is only a shape of dark paper (RoadShape).</summary>
@@ -446,7 +453,7 @@ namespace Drakepg
             bool put = Storm(dt);
             if (Ride != null) { body.Thrown = Ride.Grow > 0 || Ride.Left; pose.Rides = Ride.On; pose.Falls = Ride.Falls; }
             // (His feet go by how far he is on his own way, whichever way that goes.)
-            pose.Step(dt, Of, ((float)(Of.X + Of.Out) + Off.x) / Big, (Of.Walked + ran) / Big, put, leap / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
+            pose.Step(dt, Of, Gone ?? ((float)(Of.X + Of.Out) + Off.x) / Big, Gone ?? (Of.Walked + ran) / Big, put, leap / Big, Smooth(0, 1, lift), cheer, shoved, tilt.Step(dt, 0, 17, .42f), pop.Step(dt, 0, 24, .42f) * .25f);
             body.Seen = Big;
             body.Paint();
             if (face.sprite != body.Picture) { face.sprite = body.Picture; Fx.BindTexture(face); }
@@ -456,7 +463,7 @@ namespace Drakepg
             root.localScale = new Vector3(Big * side, Big, 1);
             face.sortingOrder = fallen > 0 ? Design.Depth(Floor) - 400 : Order;
             if (edge != null) edge.sortingOrder = face.sortingOrder - 1;
-            var tint = Color.Lerp(Color.white, new Color(1.25f, .50f, .42f), sore * .8f);
+            var tint = Color.Lerp(Air, new Color(1.25f, .50f, .42f), sore * .8f);
             if (fallen > 0)
             {
                 fallen += dt;
