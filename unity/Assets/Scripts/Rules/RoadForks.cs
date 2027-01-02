@@ -170,7 +170,8 @@ namespace Drakepg.Rules
 
         void Smoulders(RoadUnit f, int by, int size)
         {
-            if (size != 1 || by < 0 || !f.Foe || f.Of.Small || Heroes[by].Kind != Fire || Heroes[by].Fork != 1) return;
+            // (What the chilli plants spit is no block of his: RoadChilli.cs.)
+            if (peppers || size != 1 || by < 0 || !f.Foe || f.Of.Small || Heroes[by].Kind != Fire || Heroes[by].Fork != 1) return;
             if (f.Embers <= 0) f.emberAt = Time + EmberEvery;
             f.Embers = EmberTime;
             f.emberBy = by;

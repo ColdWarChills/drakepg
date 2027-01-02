@@ -309,6 +309,23 @@ namespace Drakepg.Tests
         }
 
         [Test]
+        public void ABigOneThatFallsByItFallsWhereItComesToLie([Values(RoadKits.Boar, RoadKits.Toad, RoadKits.Lurker, RoadKits.Revenant, RoadKits.Mammoth)] int kind, [Values(false, true)] bool around)
+        {
+            var f = Against(Rink, Founds(), around, null, (kind, 1));
+            if (!around) Run(f, 6);
+            var u = Freeze(Put(f, f.Foes[0], 110, around ? .4 : 0));
+            u.Hp = 5;
+            double from = u.X;
+            Use(f, Stone, 3);
+            Assert.IsTrue(u.doomed && !u.Down && u.Puck);
+            var told = Told(f, .7);
+            Assert.IsTrue(u.Down);
+            Assert.AreEqual(from + 388, u.X, 14, "in front of the three");
+            Assert.AreEqual(1, told.Count(e => e.Cue == RoadCue.Fall && e.Who == u.Id));
+            Assert.IsTrue(f.Won);
+        }
+
+        [Test]
         public void WhoeverSlidesComesToLieInALostFightToo()
         {
             var f = Against(Rink, Founds(), false, null, (RoadKits.Bandit, 2));
@@ -398,6 +415,35 @@ namespace Drakepg.Tests
             var told = Told(f, 1.7);
             Assert.Greater(told.Count(e => e.Cue == RoadCue.Fall), 0);
             Assert.AreEqual(0, told.Count(e => e.Cue == RoadCue.Pop));
+        }
+
+        [Test]
+        public void TheirFireIsNoSingleBlockOfFires([Values(0, 1, 2)] int talent, [Values(0, 1, 2)] int where)
+        {
+            // A big one on the road and on the round deck, and three raccoons in a coat, who only come on the road.
+            bool around = where == 1, coat = where == 2;
+            int kind = coat ? RoadKits.Coat : RoadKits.Mossling;
+            var f = new RoadFight(Garden.Select(RoadKits.Of).ToArray(), new RoadStop { Around = around, Coat = coat, Waves = new[] { new[] { (coat ? RoadKits.Bandit : kind, coat ? 3 : 1) } } }, 3, Each(6), Founds(),
+                forks: Of((Fire, talent))) { Safe = true };
+            Run(f, .3);
+            var u = f.Foes.Single();
+            Assert.AreEqual(kind, u.Kind);
+            u.X = 1e5;
+            u.HeavyIn = 99;
+            u.way = 1;
+            Use(f, Thorn, 1);
+            Run(f, 1.5);
+            // Fire's own ball finds nobody: it only comes now, and only the plant's fire strikes it.
+            Use(f, Fire, 1);
+            Run(f, 1.2);
+            Tough(Put(f, u, 330));
+            var told = Told(f, 1.7, () => Assert.AreEqual(0, u.Embers));
+            Assert.Greater(told.Count(e => e.Cue == RoadCue.Hurt && e.Who == u.Id && e.Look == RoadLook.Pepper), 0);
+            // A single block of Fire's own does set it on fire, with the first of the two talents.
+            Use(f, Fire, 1);
+            double most = 0;
+            Told(f, 1, () => most = Math.Max(most, u.Embers));
+            Assert.AreEqual(talent == 1, most > 0);
         }
 
         [Test]

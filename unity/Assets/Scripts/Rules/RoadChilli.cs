@@ -47,7 +47,7 @@ namespace Drakepg.Rules
         /// <summary>What is struck now is struck by such a ball: whoever falls by it burns up, nobody bursts.</summary>
         bool peppers;
 
-        /// <summary>A ball of fire has come down: it burns whoever stands there. It is no press: it breaks no ring and bursts nobody.</summary>
+        /// <summary>A ball of fire has come down: it burns whoever stands there. It is no press and no block of Fire's: it breaks no ring, bursts nobody and sets no big one on fire.</summary>
         void Scorches(RoadShot s)
         {
             if (s.aim != null) s.aim.meant = Math.Max(0, s.aim.meant - Feels(s.aim, s) * Part(s.aim, s.By));
