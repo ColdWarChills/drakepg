@@ -3159,3 +3159,53 @@ A bored llama, always chewing, blue hair over his eyes. **To take him in:** Play
 **Left as it is:** "All fights open" has the first climb only; on the round deck the tray with the blocks hides whoever swims up from below until he has climbed out; on the map the boars' crowd lies in the wood, and it is fought on the round deck; three poses (Stone's hammer before his face, Ranger's bow over Fire's tail, the mosquito's beak behind Stone's head); in climbs 4 and 5 a fight of one last strong hero against a giant can go on for minutes (3 of 6,198 random fights had no end after 320 seconds).
 
 **Where:** light `Fx/RoadStageHours.cs`, trees `Fx/RoadStage.cs` (`stretch`), the board `Ui/RoadEnd.cs`; flat, frozen, on the line `Rules/RoadSkills.cs` and `RoadArms.cs`; "Resists" and the stars `Fx/RoadScene.cs`, `Fx/RoadFxArms.cs`; Space `Screens/RoadTown.cs`, `Screens/RoadHeroes.cs`; the window `Ui/RoadSettings.cs`; sentences `Ui/RoadTold.cs`; the map `Ui/RoadFightsPage.cs`; tests `ClimbRoadHareTests.cs`, `ClimbRoadArmTests.cs`, `ClimbRoadTownTests.cs`.
+
+## The team stands on top (2027-01-02, morning; the designer's "Currently UIUX is fighting a little against me")
+
+**What was wrong,** by the designer's words and the record of that morning: after a recruit one saw four equal cards ("i see 4 heroes?"); weapons and talents hid in one column of small tiles; the tree of talents of 2026-12-24 was gone; the word "Tree" in the strip led to new heroes and not to talents. In ten seconds the hero pages were turned over twenty times.
+
+**Built:**
+
+- **"Heroes" begins with "Your team":** three boards side by side, the front one first, each with the hero, the level, the weapon and the two talents by name. Each of those rows leads to where it is changed; where something can be chosen it says "Choose one" in green. Below them "At home", and under it "Not here yet", dark.
+- **A change happens there, in place.** "Put in team" on somebody at home: everybody else goes pale, above the three stands "Who makes room for Ram?", and each of the three has "Replace". "Swap" on one of the three asks the other way round. Then one sees the card go up and "In the team" on it.
+- **A recruit arrives there too:** "Hare has joined! Who makes room?", or "Not now" once. The page "Who goes home?" with its four equal cards is gone.
+- **One hero's own page has three tabs:** Skill, Weapons, Talents. Weapons are rows, each with what it does and "Use", "In use" or "In the shop". Talents are a tree again: every level, both cards of it at once, the one that is taken in green, the ones to come with their level.
+- **"Tree" in the strip is called "Recruit",** and "2 new heroes" stands there when two can join.
+- **"Heroes" after a fight leads to the team,** not to one hero's page.
+- The play record says now which pages are opened between two fights (`page` lines), so it can be read afterwards where somebody has looked for something.
+
+**Where:** `Ui/RoadHeroesPage.cs`, `Ui/RoadSkillSheet.cs`, `Screens/RoadHeroes.cs`, `Screens/RoadTown.cs`, `Ui/RoadDock.cs`; gone are `Ui/RoadStay.cs` and `Fx/RoadTownFlight.cs`. Commit `341e3d17`.
+
+## One sees what wakes the hare (2027-01-02, noon; the designer's "the rabbit one was block chaser maybe? if so, it should be cleaerer")
+
+Yes, he is the block chaser. His rules are as they were; what happens is seen now:
+
+- While he sleeps big z's rise over his head, one after the other.
+- When two or three joined blocks of somebody else are pressed, one of them flies out of the row, in its hero's colour, and hits him on the head. That wakes him.
+- When he leaps, a dashed line in his own colour runs ahead to where he comes down.
+
+**Where:** `Fx/RoadFxHare.cs`, `Ui/RoadRow.cs`. Commit `bd979810`.
+
+## A raccoon with a sack: weapons one finds, each made for two heroes (2027-01-02, afternoon; the designer's "how can we make it more addictive, the hook you know", then "if you think we should build all three now lets do it")
+
+**Why:** the designer stopped when nothing was left to want (`docs/PLANS.md`, "The hook"). A find is something one cannot buy, and it is a reason to take somebody else along.
+
+**Built:**
+
+- **The raccoon.** Every third fight one comes along with a sack on his back, in any fight of the road. He only comes with a weapon whose two heroes one has, first the one whose heroes are in the team. He always falls in a won fight. The sack lies open on the road, the weapon flies up with its name and on to its hero, or off to the town if that one is at home. What has dropped is kept when the fight is lost; if the three fall before he has, he comes again in the next one. No luck in any of it: it is settled before the fight begins.
+- **The board "Found"** after the fight, before the other one: the picture of what it does, its name, one line, "First" and "Then" with the two blocks. "Give it to Hyena" puts it in the hero's hand. Then "Ranger is at home", "Take Ranger along", and the page of the team asks who makes room. "Later" and "Not now" go on to the usual board. Below stand the three, those still missing dark.
+- **Stone's hockey stick, with Frost.** His wall as with the hammer. Whoever stands frozen near him slides off in his ice through all the others: one for a single block, three for two joined, eight for three. A giant or a coat is only struck. "Slap shot!" stands over him in Frost's colour.
+- **Thorn's chilli seeds, with Fire.** The plants as with the seed bag, but with chillies on them. Any block of Fire's sets all that stand alight: they spit fire at once and burn for five seconds more. Only in this order, first Thorn, then Fire.
+- **The hyena's dartboard, with Ranger.** His pasted face, painted on a dartboard. If Ranger is there it stays for five seconds after the brawl, also on the ground where its wearer fell; all arrows of Ranger's next block fly there, whichever bow, and burst. Without Ranger it comes off with the brawl.
+- **In the Weapons tab** the found ones are rows like the others; one that is missing is dark and says "Found in fights". On the hero's own page the other one's block drops in, so that one sees what the two do together. The shop is as it was. "All fights open" has all three.
+
+**Mended on the way, both old:**
+
+- A press on a weapon or a talent did nothing for four seconds: its row is drawn anew under the pointer, and the pointer "leaving" the old one threw the show away. It begins at once now.
+- After the hyena's box or the fire's lantern the monsters stood too near for the next weapon's show. They step back.
+
+**How strong:** about as the bought ones, by a few fights at level 10, used as they are meant: with the chilli seeds a fight is 10 to 15 percent shorter than with the first weapon, with the dartboard 5 to 18, with the stick 1 to 8 seconds. With Frost's sword four to fifteen slide off in a fight, with the fishing rod one to six.
+
+**Checked:** the whole test set in Unity: 2,423 tests, 2,420 passed, none failed, three old doll tests skipped as always (their files are not here); new ones say who comes when with what, and what each of the three does. Looked at in Play, on copies of the designer's progress: each weapon on the road, in the fen and on the round deck, the sack on his back and open on the road, the board with one of the two at home, with both at home and with the last of the three, after a fight won and one lost, and every press from "Give it to Hyena" to "Replace". In the next two fights of the designer's climb, with the designer's levels and talents and a plain hand, a team with Hyena's dartboard and Ranger wins every time and has 4 to 17 bullseyes a fight. Smoothness in the Windows build, fight 6, each weapon with its partner: a picture every 13.4 ms, 99 of 100 within 13.6, the longest in a running fight 14.2; behind the fade at its start one of 21 to 74, as before. (The first three runs, begun while the PC was still busy after the build, had single hangs of up to .3 s, also where nothing new happened; the same fights again had none.) The designer's two progress files are as they were, by their hash. Not looked at: Ranger's bow with exactly two joined at the dartboard.
+
+**Where:** rules `Rules/RoadFinds.cs` (who, when, which), `RoadStick.cs`, `RoadChilli.cs`, `RoadBoard.cs`; what one sees `Fx/RoadFoeSack.cs`, `Fx/RoadFxFinds.cs`, `Fx/RoadFxBoard.cs`; the board `Ui/RoadFound.cs`; drawings `scripts/climb_finds.py`, `scripts/climb_finds_more.py`; tests `ClimbRoadFindTests.cs`. Commit `705e1e70`.

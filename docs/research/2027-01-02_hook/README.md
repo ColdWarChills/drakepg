@@ -1,7 +1,7 @@
 # The hook: why it stops after half an hour, and what would hold (the designer's question, 2027-01-02)
 
 The question, word for word: "so for now it's fun for like 30 mins, I wonder how can we make it more addictive, the hook you know, maybe got ideas from research".
-Nothing in here is built or decided. What is proposed stands in `docs/PLANS.md`, "The hook".
+Written the night before the answer. At 10:53 the designer said "if you think we should build all three now lets do it": the raccoon and his three weapons are built since that afternoon, on trial (`docs/PLANS.md`, "The hook"; the log, "A raccoon with a sack"). Everything else in here is neither built nor decided.
 
 ## Why it stops (the designer's own record, 2026-12-26)
 - 28 fights in the save, both climbs won. The end of the first one was close: its tenth fight took about two minutes, and only Stone and the hyena were still standing, barely.
