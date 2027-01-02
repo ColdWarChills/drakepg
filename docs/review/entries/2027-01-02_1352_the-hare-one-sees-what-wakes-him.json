@@ -1,0 +1,15 @@
+{
+  "id": "2027-01-02_1352_the-hare-one-sees-what-wakes-him",
+  "at": "2027-01-02T13:52:34",
+  "job": "menus, hare, raccoon",
+  "kind": "visuals",
+  "title": "The hare: one sees what wakes him",
+  "line": "Yes, the rabbit is the block chaser. His rules are the same, one only sees them now: he snores, a block of somebody else flies out of the row and hits him on the head, that wakes him, and a line shows where he lands.\n\nTo see it: any fight with him. Press two or three joined blocks of another hero.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2027-01-02_1352_the-hare-one-sees-what-wakes-him/hare.jpg",
+      "label": "He sleeps, a block wakes him, a line shows where he lands"
+    }
+  ]
+}

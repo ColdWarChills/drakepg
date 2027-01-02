@@ -1,0 +1,19 @@
+{
+  "id": "2027-01-02_1352_your-team-on-top-weapons-and-talents-eac",
+  "at": "2027-01-02T13:52:33",
+  "job": "menus, hare, raccoon",
+  "kind": "visuals",
+  "title": "Your team on top, weapons and talents each with a tab",
+  "line": "You recruited a hero and saw four. \"Heroes\" begins with your three now, each with weapon and talents; a press on a row leads to where you change it. \"Put in team\" on anybody below asks who makes room, and you see the card go up.\n\nOn a hero's own page there are three tabs: Skill, Weapons, Talents. The talents are a tree again. New heroes come from \"Recruit\", it was called \"Tree\".\n\nTo see it: Play, \"Heroes\" along the top.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2027-01-02_1352_your-team-on-top-weapons-and-talents-eac/team.jpg",
+      "label": "Your three on top, everybody else below"
+    },
+    {
+      "src": "2027-01-02_1352_your-team-on-top-weapons-and-talents-eac/talents.jpg",
+      "label": "The talents, a tree again"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "2027-01-02_1352_a-raccoon-brings-weapons-each-made-for-t",
+  "at": "2027-01-02T13:52:34",
+  "job": "menus, hare, raccoon",
+  "kind": "visuals",
+  "title": "A raccoon brings weapons, each made for two heroes",
+  "line": "Every third fight a raccoon with a sack comes along, and a weapon you cannot buy falls out of it. You keep it even if you lose.\n\nHockey stick: Frost freezes them, Stone shoots them through the others. Chilli seeds: Thorn plants them, Fire sets them alight. Dartboard: Hyena pastes it on a monster, all of Ranger's arrows fly there and burst.\n\nTo see it: Play, the red banner \"Fight 7\". It brings the dartboard.\n\nWhat I cannot know: whether you want the next one. If you do, every hero gets one.",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2027-01-02_1352_a-raccoon-brings-weapons-each-made-for-t/found.jpg",
+      "label": "After the fight"
+    },
+    {
+      "src": "2027-01-02_1352_a-raccoon-brings-weapons-each-made-for-t/in_use.jpg",
+      "label": "The three in a fight"
+    }
+  ]
+}
