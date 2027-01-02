@@ -1,0 +1,19 @@
+{
+  "id": "2027-01-02_1508_one-back-on-every-page-always-in-the-sam",
+  "at": "2027-01-02T15:08:24",
+  "job": "one way back",
+  "kind": "visuals",
+  "title": "One \"Back\" on every page, always in the same place",
+  "line": "You had clicked on the tree by mistake and had to think about how to get out. Now \"Back\" stands beside the red banner on every page and says where it leads. Esc and the right mouse button do the same.\n\nOnce all ten heroes are there, \"Recruit\" is gone and the tree can't be clicked any more.\n\nTo see it: Play, press any hero in the town, then \"Back\".",
+  "state": "built",
+  "pictures": [
+    {
+      "src": "2027-01-02_1508_one-back-on-every-page-always-in-the-sam/before.jpg",
+      "label": "Before: nothing to do here, and no way out"
+    },
+    {
+      "src": "2027-01-02_1508_one-back-on-every-page-always-in-the-sam/now.jpg",
+      "label": "Now, as long as heroes can still join"
+    }
+  ]
+}
