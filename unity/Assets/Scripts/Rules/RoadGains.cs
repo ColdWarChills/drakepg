@@ -154,7 +154,7 @@ namespace Drakepg.Rules
         /// <summary>He takes this weapon in his hand: his first one, or another that is his.</summary>
         public bool Hold(int kind, int arm)
         {
-            if (arm < 0 || arm > Arms[kind] || Holds[kind] == arm) return false;
+            if (!HasArm(kind, arm) || Holds[kind] == arm) return false;
             Holds[kind] = arm;
             return true;
         }
@@ -167,6 +167,7 @@ namespace Drakepg.Rules
         {
             Bring(fight.Paper, fight.Done);
             Fights++;
+            Finds(fight);
             for (int i = 0; i < Stops.Length; i++) Stops[i] += fight.Stops[i];
             if (fight.Shows >= 0) News[fight.Shows] = 0;
             if (stop < Won || stop >= RoadKits.Road.Length) return;
@@ -194,6 +195,7 @@ namespace Drakepg.Rules
             Array.Resize(ref Arms, RoadKits.Kinds);
             Array.Resize(ref Holds, RoadKits.Kinds);
             Array.Resize(ref Picks, RoadKits.Kinds);
+            MendFinds();
             for (int i = 0; i < Steps.Length; i++)
             {
                 Steps[i] = Math.Max(0, Math.Min(Levels - 1, Steps[i]));
@@ -201,7 +203,7 @@ namespace Drakepg.Rules
                 var kit = RoadKits.Of(i);
                 Has[i] = kit != null && Has[i] > 0 ? 1 : 0;
                 Arms[i] = kit != null ? Math.Max(0, Math.Min(kit.Arms - 1, Arms[i])) : 0;
-                Holds[i] = Math.Max(0, Math.Min(Arms[i], Holds[i]));
+                if (!HasArm(i, Holds[i])) Holds[i] = Math.Max(0, Math.Min(Arms[i], Holds[i]));
                 Picks[i] = kit != null && Steps[i] >= PickAt ? Math.Max(0, Math.Min(2, Picks[i])) : 0;
             }
             // Three different ones who are his, or the first three again.

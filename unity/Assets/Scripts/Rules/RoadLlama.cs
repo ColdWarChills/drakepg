@@ -173,7 +173,7 @@ namespace Drakepg.Rules
         }
 
         /// <summary>What his joined blocks do runs along the thread. (Not flowers, nor flames that wait on the road, nor the chain hook, which drags them alive into one heap.)</summary>
-        static bool Carries(RoadUnit h) => h.Arm != 1 || h.Kind != Thorn && h.Kind != Ram && h.Kind != Fire;
+        static bool Carries(RoadUnit h) => h.Arm != 1 && !(h.Arm == 2 && h.Kind == Thorn) || h.Kind != Thorn && h.Kind != Ram && h.Kind != Fire;
 
         /// <summary>Whose single block strikes the fewest of them: behind a new llama's first two his lies in the row, and one sees what the thread is for.</summary>
         int Marksman()

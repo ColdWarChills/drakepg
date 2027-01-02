@@ -108,7 +108,15 @@ namespace Drakepg.Rules
         Bound, Blinded, Shorn,
         /// <summary>His scarf (RoadScarf.cs) lies round the other two and holds for Amount blocks; the next one pressed takes the other along, as big as Size. Who is dragged along
         /// now, as big as Size, by the hero in the seat By.</summary>
-        Scarfed, Dragged
+        Scarfed, Dragged,
+        /// <summary>The raccoon with the sack has fallen (RoadFinds.cs): the weapon with the number Size lies there.</summary>
+        Dropped,
+        /// <summary>One in Frost's ice slides off for Amount seconds, struck by Stone's hockey stick (By) with Size joined (RoadStick.cs).</summary>
+        Pucked,
+        /// <summary>Fire's block (By) has set this chilli plant alight for Amount seconds (Size 3: the big one; RoadChilli.cs).</summary>
+        Lit,
+        /// <summary>An arrow of Ranger's (By, Look) has struck the hyena's dartboard (Who): it bursts Amount px round it. The board is gone (Amount 1: his arrows broke it; RoadBoard.cs).</summary>
+        Pinned, Unpinned
     }
 
     public readonly struct RoadEvent
@@ -175,6 +183,8 @@ namespace Drakepg.Rules
         internal double from;
         /// <summary>It stands in its place behind the other big ones, farther off than they strike from otherwise (RoadFight.HeavyFar): it strikes from there.</summary>
         internal bool queues;
+        /// <summary>On the heroes' page: he takes another weapon, and this one stands too near for it (RoadYard).</summary>
+        internal bool gives;
         /// <summary>Since when it has wanted to draw back (under 0: it does not), and in which tick it last asked whether it may.</summary>
         internal double wants = -1;
         internal int asked = -9;
@@ -225,7 +235,7 @@ namespace Drakepg.Rules
         }
     }
 
-    public enum RoadLook { Arrow, LongArrow, Spark, FireBall, GreatArrow, Sun, Bolt, Spine, Shard, Spike, RainArrow, Seed, Paste, Face, Box, Stamp, Bell, Little, Plane, Sting, Straw, Swarm, Spit }
+    public enum RoadLook { Arrow, LongArrow, Spark, FireBall, GreatArrow, Sun, Bolt, Spine, Shard, Spike, RainArrow, Seed, Paste, Face, Box, Stamp, Bell, Little, Plane, Sting, Straw, Swarm, Spit, Pepper }
 
     /// <summary>Something in the air, from (X0, Y0) to (X1, Y1) in Time.</summary>
     public sealed class RoadShot
@@ -251,6 +261,10 @@ namespace Drakepg.Rules
         internal List<RoadUnit> sure, near;
         internal RoadUnit fools;
         internal bool passes;
+        /// <summary>The dartboard it flies to (RoadBoard.cs).</summary>
+        internal RoadTarget board;
+        /// <summary>A bolt: those it has still to come past.</summary>
+        internal List<RoadTarget> boards;
     }
 
     public sealed class RoadBlock
@@ -331,7 +345,7 @@ namespace Drakepg.Rules
         public static double Does(int kind, int size, double might, int arm = 0)
         {
             int n = Math.Min(size, Round) - 1;
-            bool other = arm == 1 && size < Round;
+            bool other = (arm == 1 || arm == 2 && kind == Thorn) && size < Round;
             // (With the pan: what the toss costs each. What they cost the one they come down on: Splats.)
             if (kind == Stone && arm == 2 && size < Round) return might * TossHits;
             if (other && (kind == Ram || kind == Thorn || kind == Frost || kind == Hyena)) return might * OtherDoes(kind, size);
@@ -430,7 +444,7 @@ namespace Drakepg.Rules
         /// <summary>`stop`: which fight of the road. `steps`: how often each mask was made stronger, `arms`: which weapon each holds, both by its
         /// number (RoadGains), `fresh`: who has something new to show, `picks`: which card of the third level each wears. `apart`: px between two of
         /// them before they set out; the ones behind close up on the way.</summary>
-        public RoadFight(RoadKit[] team = null, RoadStop stop = null, int seed = 1, int[] steps = null, int[] arms = null, double apart = Gap, int fresh = -1, int[] picks = null, int[] forks = null)
+        public RoadFight(RoadKit[] team = null, RoadStop stop = null, int seed = 1, int[] steps = null, int[] arms = null, double apart = Gap, int fresh = -1, int[] picks = null, int[] forks = null, int find = -1)
         {
             random = new Random(seed);
             Stop = stop ?? RoadKits.Road[0];
@@ -445,7 +459,7 @@ namespace Drakepg.Rules
                 double hp = Math.Round(k.Hp * RoadGains.Power(s));
                 Heroes.Add(new RoadUnit
                 {
-                    Id = ids++, Seat = i, Kind = k.Kind, Kit = k, Arm = arms != null && k.Kind < arms.Length ? Math.Min(arms[k.Kind], k.Arms - 1) : 0, X = Around ? Start : Start - i * apart, Wide = k.Wide, Hp = hp, MaxHp = hp, Might = k.Might * RoadGains.Power(s),
+                    Id = ids++, Seat = i, Kind = k.Kind, Kit = k, Arm = arms != null && k.Kind < arms.Length ? Math.Min(arms[k.Kind], RoadFinds.Most(k)) : 0, X = Around ? Start : Start - i * apart, Wide = k.Wide, Hp = hp, MaxHp = hp, Might = k.Might * RoadGains.Power(s),
                     ring = Around, SpotX = Around ? Spots[i % 3].x : 0, SpotZ = Around ? Spots[i % 3].z : 0,
                     // His first round block comes with the first block of his that is used.
                     Steps = s, Used = k.Calls - 1, Cool = .25 * i, Pick = picks != null && k.Kind < picks.Length && s >= RoadGains.PickAt ? picks[k.Kind] : 0,
@@ -456,6 +470,7 @@ namespace Drakepg.Rules
             mosquito = Heroes.Find(h => h.Kind == Mosquito);
             llama = Heroes.Find(h => h.Kind == Llama);
             foreach (var w in Stop.Waves) foreach (var (_, many) in w) Many += many;
+            if (find >= 0 && find < RoadFinds.All.Length && Stop.Waves.Length > 0) { Loot = find; Many++; }
             if (Stop != RoadKits.Road[0] && Heroes.Exists(h => h.Kind == fresh)) Shows = fresh;
             FirstRow();
         }
@@ -489,8 +504,10 @@ namespace Drakepg.Rules
                 // What is new about him is seen with three joined, or with single ones if his card is about those.
                 int s = Heroes.FindIndex(h => h.Kind == Shows);
                 var others = first.FindAll(o => o != s);
+                // (A weapon made for two: what one block of the other one's does with it.)
+                if (Pair(Heroes[s]) is RoadUnit p) first.InsertRange(0, Heroes[s].Kind == Stone ? new[] { p.Seat, s, s } : Heroes[s].Kind == Thorn ? new[] { s, s, p.Seat } : new[] { s, p.Seat, p.Seat });
                 // (The hare's is that another one's three wake him.)
-                if (Shows == Hare) first.InsertRange(0, new[] { a, a, a });
+                else if (Shows == Hare) first.InsertRange(0, new[] { a, a, a });
                 // (The mosquito's: how he falls upon those another one holds for him.)
                 else if (Shows == Mosquito && Held() is int x && x >= 0) first.InsertRange(0, new[] { x, s, s });
                 // (The llama's: what one block of another one's does once he has tied them together.)
@@ -746,6 +763,7 @@ namespace Drakepg.Rules
             StepForks(dt);
             StepCoats(dt);
             StepFaces(dt);
+            StepBoards(dt);
             StepPan(dt);
             StepMosquito(dt);
             // (The hare before the Toads: whoever falls out of one that he has felled stands among them before it is asked whether the fight is won.)
@@ -812,6 +830,7 @@ namespace Drakepg.Rules
                 came = up;
                 foreach (var (_, many) in Stop.Waves[Waves]) came += many;
                 Come(Stop.Waves[Waves++]);
+                if (Waves - 1 == SackWave) { came++; SackComes(); }
                 wave = Stop.Fast ? FastWave : WaveEvery;
                 last = Time;
                 help = Stop.HelpEvery;
@@ -997,6 +1016,7 @@ namespace Drakepg.Rules
             else
             {
                 double far = Math.Abs(t.X - h.X);
+                if (h.Kind == Bow && Worthy() is var boards && boards.Count > 0) { Aside(h, boards[0]); return; }
                 Lob(h, h.Kind == Thorn ? RoadLook.Spine : h.Kind == Frost ? RoadLook.Shard : h.Kind == Hyena ? RoadLook.Paste : h.Kind == Llama ? RoadLook.Spit : RoadLook.Arrow, 0, at, .14 + far / 1900, 20 + far * .06, h.Might, 0).aim = t;
             }
         }
@@ -1018,6 +1038,7 @@ namespace Drakepg.Rules
             h.Cool = Math.Max(h.Cool, .35);
             Events.Add(new RoadEvent(RoadCue.Act, h.Id, h.X + h.Wide, size, Off));
             Forks(h, size);
+            if (h.Kind == Fire) Kindles(h);
             int n = size - 1;
             if (h.Kind == Stone)
             {
@@ -1032,6 +1053,7 @@ namespace Drakepg.Rules
                 waits = Closing;
                 wallSeat = h.Seat;
                 if (h.Arm == 2 && size < Round) Toss(h, size);
+                if (h.Arm == 3 && size < Round) Slaps(h, size);
                 if (h.Arm == 1 && size < Round) Storm(h, size);
                 else
                 {
@@ -1076,6 +1098,8 @@ namespace Drakepg.Rules
                 Bolt(h, size);
                 if (h.Pick == 2) again.Add((Time + TwinIn, h.Seat, size));
             }
+            // (All of them to the hyena's dartboard, while one hangs there.)
+            else if (Volley(h, size)) { }
             else if (h.Pick == 2) Rain(h, size);
             else
             {
@@ -1173,7 +1197,7 @@ namespace Drakepg.Rules
         {
             size = Counts(h, size);
             var hit = new List<RoadUnit>();
-            if (h.Kind == Stone) hit = size == Round || h.Arm == 0 ? Within(ShoveFar[size - 1]).FindAll(f => f.Rolls <= 0) : h.Arm == 1 ? Struck(size) : Flips(size);
+            if (h.Kind == Stone) hit = size == Round || h.Arm == 0 ? Within(ShoveFar[size - 1]).FindAll(f => f.Rolls <= 0) : h.Arm == 1 ? Struck(size) : h.Arm == 2 ? Flips(size) : Skittles(size);
             else if (h.Kind == Hyena) hit = Mocking(h, size);
             else if (h.Kind == Hare) hit = Stamped(h, size);
             else if (h.Kind == Mosquito) hit = Pricked(h, size);
@@ -1218,12 +1242,15 @@ namespace Drakepg.Rules
                 }
             }
             else if (size == Round) { if (Prey(size, 0, 0) is RoadUnit big) hit.Add(big); }
+            else if (h.Arm == 0 && Volleyed(h, size) is List<RoadUnit> darted) hit = darted;
             else if (h.Pick == 2 && h.Arm == 0) hit = Rained(size);
             else if (h.Arm == 1)
             {
                 hit = Seen();
-                if (Around) { double turn = Toward(h, size, BoltLane, Sight); hit.RemoveAll(f => f.Rolls > 0 || !Along(f, turn, BoltLane)); }
+                double turn = Around ? BoltTurn(h, size) : 0;
+                if (Around) hit.RemoveAll(f => f.Rolls > 0 || !Along(f, turn, BoltLane));
                 if (hit.Count > BoltThrough[size - 1]) hit.RemoveRange(BoltThrough[size - 1], hit.Count - BoltThrough[size - 1]);
+                foreach (var t in OnWay(turn)) foreach (var f in Foes) if (StaysBy(f, t, Math.Max(0, FarOff(t) - h.X - h.Wide) / BoltSpeed) && !hit.Contains(f)) hit.Add(f);
             }
             else
             {
@@ -1239,7 +1266,7 @@ namespace Drakepg.Rules
                 for (int i = 0; i < hit.Count; i++) hit[i].meant = were[i];
             }
             // (A wall is not aimed at anybody, and a flower's seed bursts nobody, however big it is. The hyena has asked already: Mocking. The llama's wool only stops a blow.)
-            if (h.Kind == Stone ? h.Arm > 0 && size < Round : h.Kind == Llama ? Binds(h, size) : h.Kind != Hyena && (h.Kind != Thorn || !Other(h, size)))
+            if (h.Kind == Stone ? h.Arm is 1 or 2 && size < Round : h.Kind == Llama ? Binds(h, size) : h.Kind != Hyena && (h.Kind != Thorn || !Other(h, size)))
             {
                 // Whom the rod swings up does all of it where he comes down.
                 var up = h.Kind == Frost && Other(h, size) && hit.Count > 0 && Lifts(hit[0], size) ? hit[0] : null;
@@ -1248,6 +1275,8 @@ namespace Drakepg.Rules
                 Bangs(hit, size, h.Kind == Bow || h.Kind == Ram || h.Kind == Frost || h.Kind == Hare || h.Kind == Llama || Baits(h, size), Flight(h, size));
                 if (up != null) { up.X = x; up.Turn = turn; }
             }
+            // (And whom the chilli plants burn that he sets alight: that is no block, it bursts nobody.)
+            if (h.Kind == Fire) Kindled(hit);
             return hit;
         }
 
@@ -1405,7 +1434,8 @@ namespace Drakepg.Rules
                 f.Walking = step > 1e-6;
             }
             // Two big ones never stand in each other: the later one makes room.
-            else if (big && before > 0 && stop - gap > 14) f.X += Math.Min(stop - gap, f.Of.Speed * .6 * dt);
+            else if ((big && before > 0 || f.gives) && stop - gap > 14) f.X += Math.Min(stop - gap, f.Of.Speed * (f.gives ? 1.2 : .6) * dt);
+            else f.gives = false;
             // (The fifth big one and all after it stand so far back that they would never strike.)
             f.queues = big && before > 0 && gap >= f.Of.Far && gap - stop <= 14;
             if (big && f.HeavyIn <= 0 && (gap < f.Of.Far || f.queues) && !Eats(f) && ItsTurn(f)) { Rear(f, f.Of.HeavyWind); return; }
@@ -1549,6 +1579,7 @@ namespace Drakepg.Rules
         void Roll(RoadUnit f, double dt)
         {
             if (f.Hoop) { Laps(f, dt); return; }
+            if (f.Puck) { Glides(f, dt); return; }
             f.Rolls = Math.Max(0, f.Rolls - dt);
             int by = f.rollBy >= 0 ? f.rollBy : wallSeat;
             // (Fooled by the hyena it runs, on its feet: RoadFace.cs.)
@@ -1603,7 +1634,7 @@ namespace Drakepg.Rules
                 if (link == 0 && to.Foe) Sips(by);
             }
             to.Hp -= amount;
-            Events.Add(new RoadEvent(RoadCue.Hurt, to.Id, to.X, size, shown > 0 ? shown : amount, by, stamps ? RoadLook.Stamp : RoadLook.Arrow, link > 0, dull));
+            Events.Add(new RoadEvent(RoadCue.Hurt, to.Id, to.X, size, shown > 0 ? shown : amount, by, stamps ? RoadLook.Stamp : peppers ? RoadLook.Pepper : RoadLook.Arrow, link > 0, dull));
             bool press = link == 0 && !shard && !seeds && !pricks && by >= 0;
             if (to.Foe && Knocks(to, by, size, press)) return;
             if (size >= 3 && press && to.Swollen) { Burst(to, by); return; }
@@ -1623,6 +1654,7 @@ namespace Drakepg.Rules
             u.Doing = RoadAct.None;
             u.Big = u.Rams = false;
             u.Rolls = 0;
+            u.Puck = false;
             int leaves = 0;
             if (u.Foe)
             {
@@ -1634,8 +1666,8 @@ namespace Drakepg.Rules
                 Feeds(u, by);
                 Spills(u);
             }
-            Events.Add(new RoadEvent(RoadCue.Fall, u.Id, Around ? u.Gx : u.X, size, leaves, by, stamps ? RoadLook.Stamp : RoadLook.Arrow, z: u.Gz));
-            if (u.Foe) return;
+            Events.Add(new RoadEvent(RoadCue.Fall, u.Id, Around ? u.Gx : u.X, size, leaves, by, stamps ? RoadLook.Stamp : peppers ? RoadLook.Pepper : RoadLook.Arrow, z: u.Gz));
+            if (u.Foe) { if (u.Sack) Drops(u); return; }
             // His blocks leave the row, and none of his comes any more.
             pack.RemoveAll(s => s == u.Seat);
             rounds.RemoveAll(s => s == u.Seat);
@@ -1710,7 +1742,7 @@ namespace Drakepg.Rules
             {
                 var s = Shots[i];
                 if (s.Wait > 0) { s.Wait -= dt; continue; }
-                bool seed = s.Look == RoadLook.Seed, rain = s.Look == RoadLook.RainArrow, arrow = rain || s.Look == RoadLook.LongArrow, skill = arrow || s.Look == RoadLook.GreatArrow;
+                bool seed = s.Look is RoadLook.Seed or RoadLook.Pepper, rain = s.Look == RoadLook.RainArrow, arrow = rain || s.Look == RoadLook.LongArrow, skill = arrow || s.Look == RoadLook.GreatArrow;
                 if (s.Look == RoadLook.Face && !Wearable(s.aim) && !Onward(s)) { Shots.RemoveAt(i--); continue; }
                 // (His box comes down behind the one who draws back, wherever that has got to.)
                 if (s.Look == RoadLook.Box && s.fools != null && s.fools == Closing) (s.X1, s.Z1) = Ground(BehindHim(s.fools, 0), s.fools.Turn);
@@ -1733,6 +1765,7 @@ namespace Drakepg.Rules
                     s.High = 0;
                 }
                 if (s.Look == RoadLook.Plane && s.aim != null && (s.aim.Down || s.aim.doomed || s.aim.Aloft)) Flutters(s);
+                if (s.board != null) (s.X1, s.Z1, s.Y1) = (s.board.X, s.board.Z, BoardHigh(s.board));
                 if (s.aim != null && !s.aim.Down && !s.aim.Aloft)
                 {
                     s.X1 = s.aim.Gx;
@@ -1745,12 +1778,20 @@ namespace Drakepg.Rules
                 s.X = s.X0 + (s.X1 - s.X0) * u;
                 s.Z = s.Z0 + (s.Z1 - s.Z0) * u;
                 s.Y = s.Y0 * (1 - u) + s.Y1 * u + s.High * 4 * u * (1 - u);
-                if (s.Look == RoadLook.Bolt) { if (Through(s) || u >= 1) Shots.RemoveAt(i--); continue; }
+                if (s.Look == RoadLook.Bolt)
+                {
+                    // (It flies on as far as the hyena's dartboard, even if it has gone through all it can.)
+                    bool spent = Through(s), ahead = Boarded(s);
+                    if (spent && !ahead || u >= 1) Shots.RemoveAt(i--);
+                    continue;
+                }
                 if (u < 1) continue;
                 Shots.RemoveAt(i--);
                 Events.Add(new RoadEvent(RoadCue.Land, s.Id, s.X1, s.Size, s.Y1, s.By, s.Look, z: s.Z1));
                 if (s.Look == RoadLook.Face) { Pasted(s); continue; }
                 if (s.Look == RoadLook.Box) { Opened(s); continue; }
+                if (s.Look == RoadLook.Pepper) { Scorches(s); continue; }
+                if (s.board != null) { Darted(s, s.board, s.Power); continue; }
                 if (s.aim != null)
                 {
                     if (arrow || seed) s.aim.meant = Math.Max(0, s.aim.meant - Feels(s.aim, s) * Part(s.aim, s.By));

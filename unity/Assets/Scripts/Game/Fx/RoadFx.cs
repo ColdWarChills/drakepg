@@ -112,6 +112,7 @@ namespace Drakepg
             FirstHare(at);
             FirstMosquito(at);
             FirstLlama(at);
+            FirstFinds(at);
             shown = Time.frameCount + 2;
         }
 
@@ -222,6 +223,7 @@ namespace Drakepg
                     StoneRound(size, false);
                     MaskClimbScreen.BlowSound(Stone, size == 3);
                     if (h.Of.Arm == 2) Sfx.Play("flip", 1.12f - .08f * size);
+                    if (h.Of.Arm == 3) Swings(size);
                     GameRoot.I.Kick(0, 2 + 2 * size);
                     if (h.Of.Arm == 1) { Glow(Heart, Light(Lightning), 1 + .3f * size, 360 + 120 * size, .35f, 110); Sfx.Play("zap", 1.25f - .12f * size); }
                     return;
@@ -233,6 +235,7 @@ namespace Drakepg
                 Shed(at.x + 60, at.y - 20, 2 + 2 * size, 220 + 60 * size, 460 + 80 * size, Rubble, Form.Chip);
                 MaskClimbScreen.BlowSound(Stone, size == 3);
                 GameRoot.I.Kick(size, 2 + 2 * size);
+                if (h.Of.Arm == 3) Swings(size);
                 if (h.Of.Arm != 1) return;
                 Glow(at + new Vector2(150, 0), Light(Lightning), 1 + .3f * size, 300 + 120 * size, .35f, 110);
                 Sfx.Play("zap", 1.25f - .12f * size);
@@ -350,6 +353,7 @@ namespace Drakepg
                 return;
             }
             if (look == RoadLook.Seed) return;
+            if (look == RoadLook.Pepper) { PepperLands(at, size); return; }
             if (look == RoadLook.Paste) { PasteLands(at); return; }
             if (look == RoadLook.Sun) { if (Around) SunkRound(); else Sunk(at); return; }
             if (look == RoadLook.Spike || look == RoadLook.RainArrow) { LandPick(look, at, size); return; }
@@ -409,7 +413,7 @@ namespace Drakepg
             /// <summary>The thing itself: an arrow, a thorn, a seed.</summary>
             public CutPiece Dart;
             public CutPiece Body;
-            /// <summary>The hyena's poster or his box (RoadFxFace.cs); a paper plane, and its eyes (RoadFxHare.cs).</summary>
+            /// <summary>The hyena's poster, his dartboard or his box (RoadFxFace.cs); a paper plane, and its eyes (RoadFxHare.cs).</summary>
             public SpriteRenderer Sheet, Eyes;
             public float Grown;
             public PaperLight.Lamp Lamp;
@@ -522,6 +526,7 @@ namespace Drakepg
                     v.Body = Held(Raise(PaperShape.Ball, at.x, at.y, 11, FireInk, 1, Over - 6));
                     break;
                 case RoadLook.Seed: LaunchSeed(v, s); break;
+                case RoadLook.Pepper: LaunchPepper(v, s); break;
                 case RoadLook.Spike: case RoadLook.RainArrow: LaunchPick(v, s, heroes); break;
                 case RoadLook.Paste: case RoadLook.Face: case RoadLook.Box: LaunchFace(v, s, at, heroes); break;
                 case RoadLook.Plane: LaunchPlane(v, s, at); break;
@@ -872,6 +877,9 @@ namespace Drakepg
             StepRings();
             StepPicks(dt);
             StepForks(dt, heroes);
+            StepPucks();
+            StepBoards(dt);
+            StepSpill(dt, heroes);
             if (first.Count > 0 && Time.frameCount >= shown)
             {
                 foreach (var p in first) p.Kill();

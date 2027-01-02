@@ -56,7 +56,7 @@ namespace Drakepg
 
         static Sprite Drawn(string key) => Art.Has(key) ? Art.Get(key) : null;
         static Sprite FaceArt => Drawn("road_face");
-        static readonly string[] FaceArts = { "road_face", "road_box", "road_box_open", "road_box_spring", "road_box_head" };
+        static readonly string[] FaceArts = { "road_face", "road_box", "road_box_open", "road_box_spring", "road_box_head", BoardKey };
 
         // "!" as one cut it out of paper: a wedge and a dot, 28 px wide.
         static readonly Sides HeySides = new Sides(-15, 47, 15, 47, 7, -9, -7, -9);
@@ -158,7 +158,9 @@ namespace Drakepg
             }
             bool face = s.Look == RoadLook.Face;
             if (!face && by != null) { boxer = by; by.Thrown = true; }
-            if (Drawn(face ? "road_face" : "road_box") is Sprite art) v.Sheet = Put(art, Before);
+            // (With his dartboard it is that, but for his round block: RoadFxBoard.cs.)
+            bool board = face && s.Size < RoadFight.Round && fight.Heroes[s.By].Arm == 2;
+            if (Drawn(board ? BoardKey : face ? "road_face" : "road_box") is Sprite art) v.Sheet = Put(art, Before);
             else v.Body = Hold(Raise(PaperShape.Ball, at.x, at.y, face ? 20 : 30, PinkInk, 1, Over - 6));
             if (v.Sheet != null) StepSheet(v, s, at);
         }
@@ -206,7 +208,7 @@ namespace Drakepg
         // --- The poster ---
 
         /// <summary>One for a monster's face; null: there is no such picture.</summary>
-        public SpriteRenderer Poster() => FaceArt is Sprite art ? Put(art, Over) : null;
+        public SpriteRenderer Poster(bool board = false) => (board ? BoardArt : FaceArt) is Sprite art ? Put(art, Over) : null;
         /// <summary>There it hangs now.</summary>
         public void Hangs(SpriteRenderer r, Vector2 at, float turn, float wide, float tall, int order)
         {

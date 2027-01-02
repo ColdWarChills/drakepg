@@ -69,7 +69,7 @@ namespace Drakepg
                 {
                     RoadFx.Paint();
                     foreach (var kit in Rules.RoadKits.All)
-                        for (int arm = 0; arm < Mathf.Max(2, kit.Arms); arm++) RoadFx.Paint(kit.Kind, arm);
+                        for (int arm = 0; arm <= Mathf.Max(1, Rules.RoadFinds.Most(kit)); arm++) RoadFx.Paint(kit.Kind, arm);
                 }
             }
         }

@@ -758,3 +758,16 @@ ui_ic_knot
 ui_ic_thread2
 ui_ic_hands
 ui_ic_blind
+# weapons one finds, each made for two heroes, and the raccoon with the sack, 2027-01-02
+hero_stone_stick
+hero_thorn_chilli
+hero_hyena_darts
+weapon_stick
+weapon_chilli
+weapon_darts
+ui_deed_stick
+ui_deed_chilli
+ui_deed_darts
+road_darts
+road_sack
+road_sack_open

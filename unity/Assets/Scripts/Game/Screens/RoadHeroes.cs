@@ -105,7 +105,7 @@ namespace Drakepg
             // The hare leaps no higher than their plates.
             scene.Top = RoadRoster.Foot;
             Bring();
-            foreach (var k in RoadKits.All) if (RoadFight.PartnerOf(k.Kind) is int with && with >= 0) mates[k.Kind] = new RoadSkillSheet.Mate(Root, with);
+            foreach (var k in RoadKits.All) for (int a = 0; a <= RoadFinds.Most(k); a++) if (RoadFight.PartnerOf(k.Kind, a) is int with && with >= 0 && !mates.ContainsKey(with)) mates[with] = new RoadSkillSheet.Mate(Root, with);
             fellow = new RoadSkillSheet.Mate(Root, Fire, RoadSkillSheet.Tie.Second, 3);
             tie = new RoadSkillSheet.Tie(Root);
             mate = Beside();
@@ -203,9 +203,9 @@ namespace Drakepg
         }
 
         /// <summary>He cannot do without one of the others.</summary>
-        bool Mated => RoadFight.PartnerOf(about) >= 0;
+        bool Mated => RoadFight.PartnerOf(about, Arm) >= 0;
         /// <summary>Whose blocks come up beside him. (Whoever needs nobody has somebody's, and they never come.)</summary>
-        RoadSkillSheet.Mate Beside() => mates[Mated ? about : Hare];
+        RoadSkillSheet.Mate Beside() => mates[Mated ? RoadFight.PartnerOf(about, Arm) : Frost];
         void Clears()
         {
             mate.Hide();
@@ -228,6 +228,7 @@ namespace Drakepg
             Clears();
             scene.Send(hero);
             Fight.Enter(about, Steps, Arm, Worn, at, Forked);
+            mate = Beside();
             Bring();
         }
 
@@ -295,11 +296,18 @@ namespace Drakepg
             return scarf ? new[] { Do(2, 0, 6), Lies(1, .25f), Goes(1, 1.1f), Lies(1, 1.75f), Goes(1, 2.35f) } : new[] { Tough(9), Do(2), Lies(1, .5f), Goes(1, 1.05f), Lies(1, 1.65f), Goes(1, 2.2f) };
         }
 
+        /// <summary>Frost freezes them and his stick sends them off; Thorn sows and Fire sets the plants alight; they beat up whoever wears the board and Ranger's arrows fly there.</summary>
+        static Beat[] Pairs(int kind, int size) => kind == Stone ? new[] { Lies(2, 0, 7), Goes(2, .6f), Do(size, 1.15f), Come(6, 1.5f) }
+            : kind == Thorn ? new[] { Do(size, 0, 6), Come(4, .3f), Lies(1, .5f), Goes(1, 1.15f), Come(5, 1.6f), Come(5, 3.2f), Come(4, 4.8f) }
+            : new[] { Do(size, 0, 8), Lies(2, .5f), Goes(2, 1.25f), Come(6, 1.5f) };
+
         /// <summary>What shows this block, or this card, best.</summary>
         static Beat[] Script(int kind, int arm, int block, int card)
         {
             if (card > 2) return Second(kind, arm, card == 3);
             bool one = card == 1;
+            // A weapon that is made for two: what it does together with the other one's block. (Without a block, 0, he greets with two joined.)
+            if (card == 0 && block < RoadFight.Round && RoadFinds.Of(kind, arm) != null) return Pairs(kind, block > 0 ? block : 2);
             // The pan needs small ones before it and a big one behind them, and new ones when those are up there.
             if (kind == Stone && arm == 2 && card == 0 && block < RoadFight.Round) return new[] { Do(block), Come(6, .6f) };
             // The wall has to stand when the ring has closed, and that takes 1.3 s.
@@ -313,7 +321,7 @@ namespace Drakepg
                 return arm == 1 ? new[] { Do(size), Come(size == 1 && card == 0 ? 4 : 6, .2f) } : new[] { Do(size) };
             }
             // The seed bag heals nobody: its flowers need some to shoot at as long as they stand, and with the second card they burst as they wither.
-            if (kind == Thorn && arm == 1 && (card > 0 || block < RoadFight.Round)) return new[] { Do(card == 0 ? block : 2), Come(5, .6f), Come(5, (float)RoadFight.FlowerTime - (card == 2 ? .8f : 1.6f)) };
+            if (kind == Thorn && arm > 0 && (card > 0 || block < RoadFight.Round)) return new[] { Do(card == 0 ? block : 2), Come(5, .6f), Come(5, (float)RoadFight.FlowerTime - (card == 2 ? .8f : 1.6f)) };
             if (kind == Thorn) return card == 0 ? new[] { Hurts(block), Do(block, .15f) } : one ? new[] { Do(2), Come(6, .5f) } : new[] { Do(2) };
             // Three joined take the big one, less a small one: the others who stand there beat it up. Where his face jumps on to, or his box, new ones have to stand by then, not behind the right board.
             if (kind == Hyena) return card == 0 ? new[] { Do(block) } : one ? new[] { Do(1) } : arm == 1 ? new[] { Do(2), Come(8, .58f) } : new[] { Come(8, 0), Do(2, .35f) };
@@ -350,7 +358,13 @@ namespace Drakepg
         void Points(int block, int card)
         {
             on = (block, card);
-            if (block == 0 && card == 0) { loops = false; if (beat < 0) script = null; return; }
+            if (block == 0 && card == 0)
+            {
+                // (Only what the pointer asked for ends with it. What a press has begun goes on, the press on a weapon too: its row is drawn anew under the pointer.)
+                if (loops && beat < 0) script = null;
+                loops = false;
+                return;
+            }
             if (!Ready || script != null && loops && shown == (block, card)) return;
             Show(block, card, true);
         }
@@ -367,8 +381,8 @@ namespace Drakepg
             if (about == Thorn && (Arm == 0 || size == RoadFight.Round) && Worn != 2) Lacks(size);
             Fight.Cast(size);
             skills.Pops(size);
-            // (What the llama has tied is good for nothing by itself: another one's block follows.)
-            if (about == Llama)
+            // (What the llama has tied is good for nothing by itself: another one's block follows. And so with the chilli plants and the dartboard.)
+            if (about == Llama || (about == Thorn || about == Hyena) && size < RoadFight.Round && RoadFinds.Of(about, Arm) != null)
             {
                 script = Script(about, Arm, size, 0);
                 shown = (size, 0);
@@ -547,7 +561,7 @@ namespace Drakepg
         {
             if (!Ready) return;
             // They come one after the other: only the next one lies there.
-            if (arm > gains.Arms[about]) { if (arm == gains.Ware(about)) Go(RoadPlace.Shop); else Sfx.Play("denied"); return; }
+            if (!gains.HasArm(about, arm)) { if (arm == gains.Ware(about)) Go(RoadPlace.Shop); else Sfx.Play("denied"); return; }
             if (gains.Hold(about, arm))
             {
                 RoadStore.Save();

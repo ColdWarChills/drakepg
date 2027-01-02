@@ -155,7 +155,7 @@ namespace Drakepg.Rules
             // The longest first. (Frost's rod slams them, Ram's horns throw them about, Stone's hammer and pan hold nobody he could sting.)
             foreach (int kind in new[] { Frost, Ram, Hyena, Stone })
             {
-                int i = Heroes.FindIndex(h => h.Kind == kind && (kind == Hyena || h.Arm == (kind == Ram ? 1 : 0)));
+                int i = Heroes.FindIndex(h => h.Kind == kind && (kind == Hyena || h.Arm == (kind == Ram ? 1 : 0) || kind == Stone && h.Arm == 3));
                 if (i >= 0) return i;
             }
             return -1;

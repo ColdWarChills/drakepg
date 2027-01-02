@@ -359,17 +359,17 @@ namespace Drakepg.Tests
         }
 
         /// <summary>Another one's blocks are there only for who needs them: Ranger's for the hare, Frost's for the mosquito (the four blocks are shown without them), and for everything the llama
-        /// does, whose thread is good for nothing by itself.</summary>
+        /// does, whose thread is good for nothing by itself; and the other one's beside the first three of a weapon that is made for two.</summary>
         [Test]
         public void NobodyElseIsShownWithAnothersBlocks()
         {
             foreach (var kit in RoadKits.All)
-                for (int arm = 0; arm < 3; arm++)
+                for (int arm = 0; arm < 4; arm++)
                     for (int n = 0; n < 8; n++)
                     {
                         // The four blocks, then the four cards.
                         var script = Script(kit.Kind, arm, n < 4 ? n + 1 : 0, n < 4 ? 0 : n - 3);
-                        bool his = kit.Kind == Hare && (n == 4 || n == 6) || kit.Kind == Mosquito && n >= 4 && n != 6 || kit.Kind == Llama;
+                        bool his = kit.Kind == Hare && (n == 4 || n == 6) || kit.Kind == Mosquito && n >= 4 && n != 6 || kit.Kind == Llama || RoadFinds.Of(kit.Kind, arm) != null && n < 3;
                         Assert.AreEqual(his, script.Cast<object>().Any(b => Of<int>(b, "Goes") > 0), $"{kit.Kind}, {arm}, {n}");
                     }
         }
@@ -566,6 +566,26 @@ namespace Drakepg.Tests
                 }
             }
             if (steps >= 6) Forks(1, worn, steps);
+        }
+
+        [Test]
+        public void WhoStandsTooNearStepsBackForANewWeapon([Values(0, 2)] int arm)
+        {
+            var f = RoadFight.ForYard();
+            f.Enter(Hyena, 6, 1, 0);        // his box: they stand right before him
+            f.Full();
+            double Nearest() => f.Foes.Where(m => !m.Down).Min(m => m.X);
+            for (int i = 0; i < 60; i++) f.Step(1 / 60.0);
+            double near = Nearest();
+            f.Enter(Hyena, 6, arm, 0);
+            int ready = -1;
+            for (int i = 0; i < 90; i++)
+            {
+                f.Step(1 / 60.0);
+                if (ready < 0 && Nearest() > near + 40 && f.Ready(4)) ready = i;
+            }
+            Assert.Greater(Nearest(), near + 40, "they have not made room");
+            Assert.That(ready, Is.InRange(0, 80), "it can be shown soon");
         }
 
         [Test]

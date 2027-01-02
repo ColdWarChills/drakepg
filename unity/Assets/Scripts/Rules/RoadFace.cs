@@ -458,6 +458,7 @@ namespace Drakepg.Rules
             Events.Add(new RoadEvent(RoadCue.Faced, w.Id, w.Gx, size, b.Time, s.By, z: w.Gz));
             Wounds(w, s.Power, s.By, size, 0, s.press);
             Pile(b, with);
+            if (Heroes[s.By].Arm == 2 && size < Round) Hangs(w, b);
             if (own) Breaks_(w, b, trick);
             else if (s.fools != null && Closes(s.fools, size)) Breaks_(s.fools, b, Tricks(s.fools) && Ripe(s.fools, size));
             // A giant whose ring this block was too small for goes on with its blow; everybody else stands there and waves.
@@ -640,6 +641,7 @@ namespace Drakepg.Rules
             if (!b.passes || h.Down) return;
             var m = Mocked(h, b.Size - 1, null, b.X, b.Z);
             if (m == null) return;
+            LeapsOff(b);
             // From the old place it leaps on, a little slower than out of his hand.
             if (!b.Box) m.Time += .1;
             var s = Sends(h, b.Size - 1, m, b.Box, false);
@@ -787,6 +789,7 @@ namespace Drakepg.Rules
                 if (f.doomed && !f.Down && f.Rolls <= 0 && f.Wrong <= 0) Fall(f, by.By, by.Size);
             }
             Brawls.Clear();
+            Boards.Clear();
         }
     }
 }

@@ -40,7 +40,7 @@ namespace Drakepg
         readonly int w, h;
         bool still;
 
-        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare, Mosquito, Llama; then with the other weapon in his hand (RoadGains.Holds).
+        // Ranger, Fire, Necro, Thorn, Storm, Frost, Stone, Shell, Ram, Fang, Hyena, Hare, Mosquito, Llama; then with the other weapon in his hand (RoadGains.Holds), and the third ones.
         static readonly string[] Names = { "ranger", "fire", null, "thorn", null, "frost", "stone", null, "ram", null, "hyena", "hare", "mosquito", "llama" },
             Armed = { "ranger_crossbow", "fire_lantern", null, "thorn_seeds", null, "frost_rod", "stone_thunder", null, "ram_hook", null, "hyena_box", "hare_bell", "mosquito_straw", "llama_scarf" };
 
@@ -48,7 +48,7 @@ namespace Drakepg
         public static string Name(int kind, int arm)
         {
             if (kind < 0 || kind >= Names.Length) return null;
-            string other = arm == 1 ? Armed[kind] : arm == 2 && kind == 6 ? "stone_pan" : null;
+            string other = arm == 1 ? Armed[kind] : arm == 2 && kind == 6 ? "stone_pan" : arm == 3 && kind == 6 ? "stone_stick" : arm == 2 && kind == 3 ? "thorn_chilli" : arm == 2 && kind == 10 ? "hyena_darts" : null;
             return other != null && Art.Has("hero_" + other) ? other : Names[kind];
         }
 

@@ -148,12 +148,13 @@ namespace Drakepg
         /// <summary>The thread is torn: off with it.</summary>
         public void LosesHat(float hard) => Unhat(hard);
 
-        /// <summary>What it wears comes off it: his hat, and the hyena's poster (`falls`: it flutters down; else both are gone at once).</summary>
+        /// <summary>What it wears comes off it: his hat, and the hyena's poster (`falls`: it flutters down; else both are gone at once), and a sack.</summary>
         void Strip(bool falls)
         {
             Unhat(falls ? 420 : 0);
             if (!falls) hatOver = 0;
             Unface(falls);
+            Unsack();
         }
 
         // --- The jerk ---

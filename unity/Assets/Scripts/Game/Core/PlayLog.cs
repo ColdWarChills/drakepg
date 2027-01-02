@@ -1121,7 +1121,7 @@ namespace Drakepg
                 var steps = new Dictionary<string, int>();
                 foreach (var h in fight.Heroes) steps[MaskName(h.Kind)] = h.Steps;
                 var arms = new List<string>();
-                foreach (var h in fight.Heroes) if (h.Arm > 0) arms.Add(MaskName(h.Kind));
+                foreach (var h in fight.Heroes) if (h.Arm > 0) arms.Add(h.Arm > 1 ? $"{MaskName(h.Kind)} {h.Arm + 1}" : MaskName(h.Kind));
                 // The two he wears, of his third and his seventh level: 0 none, 1 or 2.
                 var talents = new List<string>();
                 foreach (var h in fight.Heroes) talents.Add($"{MaskName(h.Kind)} {h.Pick}/{h.Fork}");
@@ -1139,6 +1139,7 @@ namespace Drakepg
                     .Add("climb", gains.Climb + 1).Add("talents", talents).Add("fight", number + 1).Add("done", Math.Round(fight.Done, 2)).Add("fell", fight.Fell).Add("many", fight.Many).Add("steps", steps).Add("other_weapon", arms).Add("brought", fight.Paper).Add("paper", gains.Paper)
                     .Add("damage", Of(h => h.Dealt)).Add("blocked", Of(h => h.Blocked)).Add("healed", Of(h => h.Healed))
                     .Add("big", fight.Smashes).Add("big_stopped", fight.Walled).Add("big_sent_back", fight.Sent).Add("rings_broken", fight.Broken)
+                    .Add("sack", fight.Loot).Add("found", fight.Found != null)
                     .Add("casts", casts).Add("driven", Driven).Add("all_open", RoadTry.On).ToString());
                 ClimbFlush();
             }

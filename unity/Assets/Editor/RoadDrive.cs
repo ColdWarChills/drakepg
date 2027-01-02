@@ -25,15 +25,15 @@ namespace Drakepg.EditorTools
         /// giant. The end is always kept: "over" right after the last blow, "end" the board. `until`: stop there. `point`: rest the pointer on this place of the row. `real`: no
         /// pictures, real time, and Status says how long the frames took. `start`: what he has won before (null: the first day); it
         /// lives in a file of its own in `folder`. `number`: which fight of the road, from 0 (-1: the next one). `home`: how they come
-        /// back to the town too, picture by picture (home.jpg), and the town after it.
+        /// back to the town too, picture by picture (home.jpg), and the town after it. `then`: what is pressed once it is over, in lines as in Town ("keep found", "press road-found-take").
         /// </summary>
         public static string Run(string folder, int hand = 2, float every = .8f, int seed = 7, float[] at = null, bool moments = true, float until = 200,
-            int point = -1, bool real = false, bool safe = false, int width = 1920, int height = 1080, RoadGains start = null, int number = -1, bool home = false)
+            int point = -1, bool real = false, bool safe = false, int width = 1920, int height = 1080, RoadGains start = null, int number = -1, bool home = false, string[] then = null)
         {
             if (active || GameRoot.I == null) return "Need Play and an idle driver.";
             PlayLog.MarkDriven();
             Directory.CreateDirectory(folder);
-            GameRoot.I.StartCoroutine(Loop(folder, hand, every, seed, at ?? new float[0], moments, until, point, real, safe, width, height, start, number, home));
+            GameRoot.I.StartCoroutine(Loop(folder, hand, every, seed, at ?? new float[0], moments, until, point, real, safe, width, height, start, number, home, then));
             return Status;
         }
 
@@ -54,7 +54,10 @@ namespace Drakepg.EditorTools
         /// Ranger's), "tugs4" (at the great one), "tugsgiant" (a giant hangs on it), "alone" (only one does), "noses", "blinded", "bound", and his scarf "scarf1" to "scarf3", "drags1" to "drags3" (hand 6 ties
         /// them first and then presses the smallest block there is of another one's),
         /// the Mammoth's "inhale" (its ring begins), "sneeze" (over the three; hand 0), "sneezeown" (its head is knocked round; hand 4), "sneezewall" (the wall sends it back; hand 3 with a team without
-        /// Ranger), "sneezefooled" (it wears or seeks the hyena's face) and "deflate" (only the air goes out; hand 1); number 10 = the mountain. Each comes once as a sheet of 5 by 4 small pictures,
+        /// Ranger), "sneezefooled" (it wears or seeks the hyena's face) and "deflate" (only the air goes out; hand 1); number 10 = the mountain;
+        /// what the raccoon brings "sack" (he comes into sight), "dropped" (he falls; with `step` 8 until its hero has it), and the three things out of it (hand 7 plays them as they are meant, first the
+        /// one of the two, then the other): "slap1" to "slap3" (they slide off in their ice), "kindled" (Fire sets the plants alight), "burning" (they spit fire), "board" (it sticks to one), "boardstands" (its
+        /// wearer has fallen), "darted1" to "darted3" (the first arrow of a block is in it), "boardoff" (it goes unused). Each comes once as a sheet of 5 by 4 small pictures,
         /// one every `step` frames, cut to `cut` (px of the 1280 by 720 view; with an x below 0 the cut stands round the one it is about); `wide` 640 or more: 3 by 3 pictures so wide.
         /// </summary>
         public static string Strips(string folder, string[] what, int step = 2, int hand = 2, float every = .8f, int seed = 7, float until = 200, Rect? cut = null, int number = 0, RoadGains start = null, int wide = 480)
@@ -153,13 +156,7 @@ namespace Drakepg.EditorTools
         {
             active = true;
             Status = "Starting";
-            int oldRate = Time.captureFramerate, made = 0;
-            string slow = "";
-            const int w = 480, h = 270, across = 5;
-            var rt = new RenderTexture(1920, 1080, 0);
-            var buffer = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
-            var half = new RenderTexture(w, h, 0);
-            var small = new Texture2D(w, h, TextureFormat.RGB24, false);
+            int oldRate = Time.captureFramerate;
             var wait = new WaitForEndOfFrame();
             try
             {
@@ -175,6 +172,30 @@ namespace Drakepg.EditorTools
                 var s = new RoadTown();
                 GameRoot.I.Go(s, 0);
                 while (GameRoot.I.Screen != s) yield return wait;
+                var slow = new List<string>();
+                // (Gone through by hand: what goes wrong in there ends this one too, and his own files are his again.)
+                var plays = Plays(folder, script, slow);
+                while (plays.MoveNext()) yield return plays.Current;
+                Status = $"Done town: {script.Length}, {(slow.Count == 0 ? "" : "longest frames: " + string.Join(", ", slow) + ", ")}on disk {JsonUtility.ToJson(RoadStore.Gains)}";
+            }
+            finally
+            {
+                Time.captureFramerate = oldRate;
+                GameRoot.I.StartCoroutine(Home());
+            }
+        }
+
+        /// <summary>The lines of a script, one after the other (Town says which there are), on whatever screen is open. `slow`: what took long.</summary>
+        static IEnumerator Plays(string folder, string[] script, List<string> slow)
+        {
+            const int w = 480, h = 270, across = 5;
+            var rt = new RenderTexture(1920, 1080, 0);
+            var buffer = new Texture2D(1920, 1080, TextureFormat.RGB24, false);
+            var half = new RenderTexture(w, h, 0);
+            var small = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var wait = new WaitForEndOfFrame();
+            try
+            {
                 foreach (string line in script)
                 {
                     var word = line.Split(' ');
@@ -191,7 +212,7 @@ namespace Drakepg.EditorTools
                     else if (word[0] == "key") { Key(word[1], true); yield return wait; Key(word[1], false); yield return wait; }
                     else if (word[0] == "point") { Point(GameRoot.I.Screen, word[1]); yield return wait; }
                     else if (word[0] == "off") { Leave(GameRoot.I.Screen, word[1]); yield return wait; }
-                    else if (word[0] == "keep") { yield return wait; File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), Grab(rt, buffer)); made++; }
+                    else if (word[0] == "keep") { yield return wait; File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), Grab(rt, buffer)); }
                     else if (word[0] == "strip")
                     {
                         int step = int.Parse(word[2]), n = int.Parse(word[3]), down = (n + across - 1) / across;
@@ -206,17 +227,13 @@ namespace Drakepg.EditorTools
                         sheet.Apply();
                         File.WriteAllBytes(Path.Combine(folder, word[1] + ".jpg"), sheet.EncodeToJPG(88));
                         Object.Destroy(sheet);
-                        made++;
                     }
                     if (word[0] != "wait") most = Time.realtimeSinceStartup - last;
-                    if (most > .025f && word[0] != "keep" && word[0] != "strip") slow += $"{line} {most * 1000:0} ms, ";
+                    if (most > .025f && word[0] != "keep" && word[0] != "strip") slow.Add($"{line} {most * 1000:0} ms");
                 }
-                Status = $"Done town: {made}, {(slow == "" ? "" : "longest frames: " + slow)}on disk {JsonUtility.ToJson(RoadStore.Gains)}";
             }
             finally
             {
-                Time.captureFramerate = oldRate;
-                GameRoot.I.StartCoroutine(Home());
                 foreach (var o in new Object[] { rt, buffer, half, small }) Object.Destroy(o);
             }
         }
@@ -305,7 +322,7 @@ namespace Drakepg.EditorTools
                 while (GameRoot.I.Screen != s) yield return wait;
                 var f = s.Fight;
                 float next = 1.2f;
-                int sent = 0, bursts = 0, bowled = 0, woken = 0, slapped = 0, flurry = 0, thread = -1, laid = 0, scarfed = 0, dragged = 0;
+                int sent = 0, bursts = 0, bowled = 0, woken = 0, slapped = 0, flurry = 0, thread = -1, laid = 0, scarfed = 0, dragged = 0, boards = 0;
                 double shared = 0;
                 RoadUnit about = null;
                 Vector2? place = null;
@@ -457,6 +474,30 @@ namespace Drakepg.EditorTools
                             if (f.Dragged > dragged) Start("drags" + Math.Max(1, scarfed));
                             (scarfed, dragged) = (scarf, f.Dragged);
                         }
+                        // What the raccoon has in his sack, and what the three things out of it do.
+                        if (f.Foes.Find(o => o.Sack && !o.Down) is RoadUnit thief)
+                        {
+                            var at = s.Stage.Hud(RoadStage.At(thief.Gx, thief.Gz).x, RoadStage.At(thief.Gx, thief.Gz).y);
+                            if (at.x > 90 && at.x < 1180) Start("sack", thief);
+                        }
+                        if (f.Found != null) Start("dropped", f.Foes.Find(o => o.Sack));
+                        if (f.Foes.Find(o => o.Puck) is RoadUnit puck) Start("slap" + Math.Max(1, f.Heroes.Find(o => o.Kind == RoadKits.Stone.Kind)?.Size ?? 1), null, RoadStage.At(puck.Gx, puck.Gz));
+                        foreach (var plant in f.Flowers)
+                        {
+                            if (!plant.Lit) continue;
+                            if (plant.Left > plant.Of - .05) Start("kindled", null, RoadStage.At(plant.X + 190, plant.Z));
+                            else if (plant.Left < plant.Of - 1) Start("burning", null, RoadStage.At(plant.X + 190, plant.Z));
+                        }
+                        foreach (var t in f.Boards)
+                        {
+                            var spot = RoadStage.At(t.X, t.Z);
+                            if (t.T < .05) Start("board", null, spot);
+                            if (t.On == 0) Start("boardstands", null, spot);
+                            if (t.Struck > 0) Start("darted" + Math.Max(1, f.Heroes.Find(o => o.Kind == 0)?.Size ?? 1), null, spot);
+                            place = now != null ? place : spot;
+                        }
+                        if (f.Boards.Count < boards && place != null) Start("boardoff", null, place);
+                        boards = f.Boards.Count;
                         foreach (var b in f.Bells)
                         {
                             var spot = RoadStage.At(b.X, b.Z);
@@ -644,6 +685,25 @@ namespace Drakepg.EditorTools
                 if (tied) return other;
                 return his >= 0 && crowd >= 6 ? his : f.Row.Count >= 8 ? other : -1;
             }
+            // The hand that uses a found weapon as it was made: first the one of the two, and as soon as that has done its work the other one's biggest block.
+            if (hand == 7)
+            {
+                RoadFind find = null;
+                foreach (var h in f.Heroes) find ??= RoadFinds.Of(h.Kind, h.Arm);
+                bool set = find != null && (find.Number == RoadFinds.Stick ? f.Foes.Exists(o => !o.Down && o.Ice > .3 && o.X - f.Heroes[0].X < 700)
+                    : find.Number == RoadFinds.Chilli ? f.Flowers.Exists(w => !w.Lit && w.Left < w.Of - .8) : f.Boards.Exists(t => t.T > .5 && t.Struck == 0));
+                int first = -1, then = -1, rest = -1;
+                for (int i = 0; i < f.Row.Count; i++)
+                {
+                    if (f.Row[i].Round) continue;
+                    int kind = f.Heroes[f.Row[i].Seat].Kind, size = f.PieceAt(i).size;
+                    if (find != null && kind == find.First) { if (first < 0 || size > f.PieceAt(first).size) first = i; }
+                    else if (find != null && kind == find.Then) { if (then < 0 || size > f.PieceAt(then).size) then = i; }
+                    else if (rest < 0) rest = i;
+                }
+                if (set) return then >= 0 ? then : rest;
+                return first >= 0 && then >= 0 && crowd >= 5 ? first : f.Row.Count >= 7 ? rest >= 0 ? rest : then >= 0 && first < 0 ? then : first : -1;
+            }
             for (int i = 0; i < f.Row.Count; i++)
             {
                 int kind = f.Heroes[f.Row[i].Seat].Kind, size = f.PieceAt(i).size;
@@ -671,7 +731,7 @@ namespace Drakepg.EditorTools
             return -1;
         }
 
-        static IEnumerator Loop(string folder, int hand, float every, int seed, float[] at, bool moments, float until, int point, bool real, bool safe, int width, int height, RoadGains start, int number, bool home)
+        static IEnumerator Loop(string folder, int hand, float every, int seed, float[] at, bool moments, float until, int point, bool real, bool safe, int width, int height, RoadGains start, int number, bool home, string[] then)
         {
             active = true;
             Status = "Starting";
@@ -767,6 +827,17 @@ namespace Drakepg.EditorTools
                     if (save != null && !real) { File.WriteAllBytes(Path.Combine(folder, save + ".jpg"), Grab(rt, buffer)); taken.Add(save); }
                     Status = $"{f.Time:0.0}s frame {frame} x {f.Heroes[0].X:0} team {string.Join("/", f.Heroes.ConvertAll(h => h.Hp.ToString("0")))} pressed {s.Row.Pressed[1]}/{s.Row.Pressed[2]}/{s.Row.Pressed[3]}+{s.Row.Pressed[4]}, paper {f.Paper}, fell {f.Fell}/{f.Many}, giant {(f.Boss != null ? f.Boss.Hp / f.Boss.MaxHp : 0):0.00}, heavy {f.Smashes}, held {f.Walled}, sent {f.Sent}, broken {f.Broken}, most {most}";
                     if (s.Over && due.TrueForAll(d => d.frame <= frame) && (!real || times.Count > 100)) break;
+                }
+                if (then != null && !real && s.Over)
+                {
+                    var plays = Plays(folder, then, new List<string>());
+                    while (plays.MoveNext()) yield return plays.Current;
+                }
+                // (What was in the raccoon's sack is asked before the fight's own board comes.)
+                if (home && !real && s.Over && Thing(s, "road-found") != null)
+                {
+                    Press(s, "road-found-later");
+                    for (int i = 0; i < 40; i++) yield return wait;
                 }
                 if (home && !real && s.Over)
                 {

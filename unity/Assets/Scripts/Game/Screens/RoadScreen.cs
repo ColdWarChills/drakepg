@@ -36,6 +36,8 @@ namespace Drakepg
         RoadSettings settings;
         readonly RoadGains gains;
         RoadEnd end;
+        /// <summary>What was in the raccoon's sack, before the board that says how it went.</summary>
+        RoadFound found;
         VisualElement hud;
         /// <summary>"Pause", and once the board is there "Menu".</summary>
         Label corner;
@@ -43,7 +45,7 @@ namespace Drakepg
         VisualElement esc;
         int priorRate;
         float over, lead;
-        bool leaving, ended, kept, priorLook, focused = true, held;
+        bool leaving, ended, kept, opened, priorLook, focused = true, held;
         // How far a blow had knocked the view when all was last put in its place.
         Vector2 seen;
         // The row as it lay when a number key was pressed last, and until when that counts.
@@ -67,7 +69,7 @@ namespace Drakepg
         {
             gains = RoadStore.Gains;
             Number = number < 0 ? gains.Next : Mathf.Min(number, gains.Next);
-            Fight = new RoadFight(gains.Three(), gains.Stop(Number), seed != 0 ? seed : Environment.TickCount, RoadTry.Steps(gains, Number), gains.Holds, fresh: gains.Newest, picks: gains.Picks, forks: gains.Forks);
+            Fight = new RoadFight(gains.Three(), gains.Stop(Number), seed != 0 ? seed : Environment.TickCount, RoadTry.Steps(gains, Number), gains.Holds, fresh: gains.Newest, picks: gains.Picks, forks: gains.Forks, find: gains.Sack);
         }
 
         public override void Enter()
@@ -84,7 +86,13 @@ namespace Drakepg
             Sfx.WarmUpNow();
             Root.AddToClassList(FeltPass.Keep);
             PaperMonster.Inked(true);
-            var kinds = Fight.Stop.Comes();
+            var kinds = new List<int>(Fight.Stop.Comes());
+            // (A raccoon with a sack comes where none of his kind would.)
+            if (Fight.Loot >= 0)
+            {
+                if (!kinds.Contains(RoadKits.Bandit)) kinds.Add(RoadKits.Bandit);
+                foreach (string art in RoadFx.SackArts(Fight.Loot)) Art.Preload(art);
+            }
             foreach (int k in kinds) RoadFoe.Preload(k);
             if (RoadKits.Foes[Fight.Stop.Face].Boss) Art.Preload(RoadStage.GateArt(Fight.Stop.Place));
             lead = (float)Fight.Heroes[0].X;
@@ -106,6 +114,7 @@ namespace Drakepg
             MakeHud();
             // (Where the banner goes after it: on, to the one he has reached, or to the first of the next climb.)
             RoadEnd.Ahead(Fight, Fight.Stop, gains.Stop(Mathf.Min(Number + 1, RoadKits.Road.Length - 1)), gains.Stop(gains.Next), RoadClimbs.Stop(0, gains.Climb + 1));
+            RoadFound.Ahead(Fight.Loot);
             Step(0);
             // What is no longer needed goes now, behind the black: in the middle of a fight the last step of it held one picture up to 37 ms in Unity's window.
             System.GC.Collect();
@@ -177,13 +186,14 @@ namespace Drakepg
             {
                 if (settings != null) settings.Close();
                 else if (menu != null) Back();
+                else if (found != null) found.No();
                 else if (end != null) { if (end.Ready) Home(); }
                 else Pause();
                 return;
             }
             if (menu != null || settings != null) return;
             // Alt and Enter together are the window's, not his answer.
-            if (!keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) { if (end != null && end.Ready) On(); return; }
+            if (!keys.altKey.isPressed && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame)) { if (found != null) found.Yes(); else if (end != null && end.Ready) On(); return; }
             // Two fingers at once: the second means the block that lay there before the first one's left the row.
             for (int i = 0; i < RoadFight.Places; i++)
             {
@@ -234,7 +244,9 @@ namespace Drakepg
             Profiler.EndSample();
             if (!Over) return;
             over += dt;
-            if (over > .5f && end == null) End();
+            // (If the sack has only just fallen open, one sees first what was in it, and to whom it goes.)
+            if (over > .5f && end == null && !scene.Fx.Spilling) End();
+            found?.Step(dt);
             end?.Step(dt);
         }
 
@@ -378,6 +390,16 @@ namespace Drakepg
         {
             if (!kept) { LoadLog.Mark(Fight.Won ? "a fight won" : "a fight lost"); Keep(); return; }
             if (!ended) { ended = true; PlayLog.RoadEnd(Fight, Row.Casts, Fight.Won ? "won" : "lost", Number, gains); return; }
+            if (Fight.Found != null && !opened)
+            {
+                opened = true;
+                Sfx.Play("page");
+                hud.style.display = corner.parent.style.display = DisplayStyle.None;
+                found = new RoadFound(Root, Fight.Found, gains, () => found = null, kind => Leave(new RoadTown(RoadPlace.Heroes, about: kind)));
+                return;
+            }
+            if (found != null) return;
+            corner.parent.style.display = DisplayStyle.Flex;
             end = new RoadEnd(Root, Fight, Number, Next, gains, Home, Team, On);
             Stage.Quick = Fight.Around ? 4 : 6;
             if (Fight.Around) Stage.Closer();

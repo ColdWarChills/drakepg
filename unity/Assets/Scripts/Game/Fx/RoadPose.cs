@@ -129,6 +129,8 @@ namespace Drakepg
         Move shown, carry;
         /// <summary>Ram with the chain: what hangs on it is not swung through the road.</summary>
         bool hooked;
+        /// <summary>Stone holds the hockey stick: long and light, its blade belongs on the road before him.</summary>
+        bool stick;
         float cut;
         RoadAct doing;
         double doneAt;
@@ -160,14 +162,14 @@ namespace Drakepg
         static int Big(RoadAct act, int size) => act == RoadAct.Skill ? Mathf.Clamp(size, 1, 3) : 0;
 
         /// <summary>He stands (0) or walks (1).</summary>
-        Move Rest(float walks) => kind == Stone ? new Move(-7 + 4 * walks, 0, 0) : kind == Hare ? new Move(HareArm, 0, 0) : new Move(0, 0, 0);
+        Move Rest(float walks) => stick ? new Move(Meets(new Move(0, 0, 0)) - 2 - 5 * walks, 0, 0) : kind == Stone ? new Move(-7 + 4 * walks, 0, 0) : kind == Hare ? new Move(HareArm, 0, 0) : new Move(0, 0, 0);
 
         /// <summary>In the town and on a card he stands in a way of his own (2026-12-25; all six with one arm straight ahead looked like stickers in a row):
         /// Ranger's bow and Ram's axe low, Stone's hammer down on the ground, Frost's sword, Fire's torch and Thorn's staff up. Chest out and chin up, for with
         /// both hanging they looked beaten. 0 to 1; it goes while he walks.</summary>
         public float Resting;
         /// <summary>So far down he holds it then, with this weapon (less than 0: up); his body leans back a little, his head more.</summary>
-        static float Holds(int kind, int arm) => kind == Stone ? arm > 0 ? 60 : 62 : kind == Ram ? arm == 1 ? 22 : 46 : kind == Frost ? arm == 1 ? -18 : -22 : kind == Fire ? arm == 1 ? -8 : -18 : kind == Thorn ? arm == 1 ? 22 : -16 : kind == Hyena ? arm == 1 ? 4 : 12 : kind == Hare ? HareArm : kind == Llama ? arm == 1 ? 8 : 14 : arm == 1 ? 42 : 46;
+        static float Holds(int kind, int arm) => kind == Stone ? arm == 3 ? 0 : arm > 0 ? 60 : 62 : kind == Ram ? arm == 1 ? 22 : 46 : kind == Frost ? arm == 1 ? -18 : -22 : kind == Fire ? arm == 1 ? -8 : -18 : kind == Thorn ? arm > 0 ? 22 : -16 : kind == Hyena ? arm > 0 ? 4 : 12 : kind == Hare ? HareArm : kind == Llama ? arm == 1 ? 8 : 14 : arm == 1 ? 42 : 46;
         static float Proud(int kind) => kind == Ram || kind == Fire ? -5 : kind == Stone ? -1 : -3;
         static float Chin(int kind) => kind == Stone || kind == Hare ? 0 : kind == Fire ? -6 : -5;
 
@@ -192,8 +194,8 @@ namespace Drakepg
         {
             if (kind == Stone)
             {
-                if (n == 0) return new Move(40, 12, 9, 4);
-                var m = new Move(0, 11 + 2 * n, 8 + 2 * n, 6 + 1.5f * n, 1 + .11f * n);
+                if (n == 0 && !stick) return new Move(40, 12, 9, 4);
+                var m = n == 0 ? new Move(0, 12, 9, 4) : new Move(0, 11 + 2 * n, 8 + 2 * n, 6 + 1.5f * n, 1 + .11f * n);
                 m.Arm = Meets(m);
                 return m;
             }
@@ -244,6 +246,13 @@ namespace Drakepg
                 Move out_ = new Move(34, 11, 10, 3, big), heave = new Move(-58, -12, -10, 0, big), slam = new Move(46, 14, 12, 6, big);
                 return t < up ? Between(out_, heave, (float)RoadCatch.Bites, up) : t < down ? Between(heave, slam, up + .05f, down) : Between(slam, rest, down + .03f, (float)of.Tail);
             }
+            if (stick)
+            {
+                // A slap shot: the blade is on the road as he is pressed, through, and far up before him; then he brings it down again.
+                int n = Mathf.Min(of.Size, 3);
+                Move hit = Low(n), through = new Move(-46 - 6 * n, 9 + 2 * n, 9 + 2 * n, 3, 1 + .05f * n);
+                return t < .17f ? Between(hit, through, .03f, .12f) : Between(through, rest, .22f, Mathf.Max(.42f, (float)of.Tail));
+            }
             if (kind == Stone && of.Arm == 2)
             {
                 // Low already as he is pressed, up out of the knees at once; there it waits for a blink, and he brings it down again.
@@ -253,8 +262,8 @@ namespace Drakepg
             if (kind == Hyena)
             {
                 int n = Mathf.Min(of.Size, 3);
-                // His box: from below out of the whole arm, up and off.
-                if (of.Arm == 1 && of.Size < RoadFight.Round)
+                // His box, or the dartboard: from below out of the whole arm, up and off.
+                if (of.Arm > 0 && of.Size < RoadFight.Round)
                 {
                     Move under = new Move(20, 4, 2, 3, big), off = new Move(-46 - 3 * n, 10 + n, 12, 0, big);
                     return t < .14f ? Between(under, off, .01f, .09f) : Between(off, rest, .18f, Mathf.Max(.40f, (float)of.Tail));
@@ -285,7 +294,8 @@ namespace Drakepg
         Move Now(float dt, RoadUnit of, float lit, float cheer, float walks)
         {
             hooked = kind == Ram && of.Arm == 1;
-            boxed = kind == Hyena && of.Arm == 1;
+            boxed = kind == Hyena && of.Arm > 0;
+            stick = kind == Stone && of.Arm == 3;
             var m = Rest(walks);
             float rests = Resting * (1 - walks);
             chin = Chin(kind) * rests;

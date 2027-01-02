@@ -59,6 +59,9 @@ namespace Drakepg.Rules
         internal bool bursts;
         internal double cool;
         public bool Bursts => bursts;
+        /// <summary>Grown from a chilli seed; set alight by a block of Fire's (RoadChilli.cs).</summary>
+        public bool Hot, Lit;
+        internal int litBy;
     }
 
     public sealed partial class RoadUnit
@@ -110,7 +113,7 @@ namespace Drakepg.Rules
         public readonly List<RoadFlower> Flowers = new List<RoadFlower>();
 
         /// <summary>His block does what the second weapon does (Ram, Frost, Thorn, the hyena: RoadFace.cs).</summary>
-        static bool Other(RoadUnit h, int size) => h.Arm == 1 && size < Round && (h.Kind == Ram || h.Kind == Frost || h.Kind == Thorn || h.Kind == Hyena);
+        static bool Other(RoadUnit h, int size) => size < Round && (h.Arm == 1 && (h.Kind == Ram || h.Kind == Frost || h.Kind == Thorn || h.Kind == Hyena) || h.Arm == 2 && h.Kind == Thorn);
 
         /// <summary>Seconds they are dazed in the heap.</summary>
         public static double Dazes(int size) => DazeTime[Math.Min(size, 3) - 1];
@@ -359,7 +362,7 @@ namespace Drakepg.Rules
                 if (Around)
                 {
                     var (x, z) = Plot(big);
-                    Flowers.Add(new RoadFlower { Id = ids++, By = h.Seat, Big = big, X = x, Z = z, Left = FlowerTime + .06 * i, Of = FlowerTime + .06 * i, Power = h.Might * (big ? SunSeedHits : SeedHits), cool = SpitFirst + .12 * i, bursts = h.Pick == 2 });
+                    Flowers.Add(new RoadFlower { Id = ids++, By = h.Seat, Big = big, X = x, Z = z, Left = FlowerTime + .06 * i, Of = FlowerTime + .06 * i, Power = h.Might * (big ? SunSeedHits : SeedHits), cool = SpitFirst + .12 * i, bursts = h.Pick == 2, Hot = h.Arm == 2 });
                     continue;
                 }
                 var spots = big ? SunAt : SmallAt;
@@ -375,7 +378,7 @@ namespace Drakepg.Rules
                 Flowers.Add(new RoadFlower
                 {
                     Id = ids++, By = h.Seat, Big = big, X = Line + at.x - out_, Lane = at.lane, Left = FlowerTime + .06 * i, Of = FlowerTime + .06 * i, Power = h.Might * (big ? SunSeedHits : SeedHits),
-                    cool = SpitFirst + .12 * i, bursts = h.Pick == 2
+                    cool = SpitFirst + .12 * i, bursts = h.Pick == 2, Hot = h.Arm == 2
                 });
             }
             Bed(h, size);
@@ -383,7 +386,7 @@ namespace Drakepg.Rules
 
         /// <summary>What a seed this hard takes from it.</summary>
         static double Feels(RoadUnit f, double power) => f.Of.HeavyEvery > 0 ? power * .5 : power;
-        static double Feels(RoadUnit f, RoadShot s) => s.Look == RoadLook.Seed && !s.whole ? Feels(f, s.Power) : s.Power;
+        static double Feels(RoadUnit f, RoadShot s) => (s.Look == RoadLook.Seed || s.Look == RoadLook.Pepper) && !s.whole ? Feels(f, s.Power) : s.Power;
 
         void Spit(RoadFlower w, RoadUnit t, bool whole, double wait)
         {
@@ -408,7 +411,7 @@ namespace Drakepg.Rules
                     Flowers.RemoveAt(i--);
                     if (!w.bursts || Won || Lost) continue;
                     var into = Biggest();
-                    for (int n = 0; n < Pods && into != null; n++) Spit(w, into, true, .05 * n);
+                    for (int n = 0; n < Pods && into != null; n++) if (w.Lit) Flares(w, into, .05 * n); else Spit(w, into, true, .05 * n);
                     continue;
                 }
                 if (Won || Lost || (w.cool -= dt) > 0) continue;
@@ -417,7 +420,7 @@ namespace Drakepg.Rules
                 if (t == null) { w.cool = .1; continue; }
                 w.cool = SpitEvery;
                 w.Spat++;
-                Spit(w, t, w.Big, 0);
+                if (w.Lit) Flares(w, t, 0); else Spit(w, t, w.Big, 0);
             }
         }
 

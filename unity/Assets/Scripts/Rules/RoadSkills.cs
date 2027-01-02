@@ -80,7 +80,7 @@ namespace Drakepg.Rules
         public static int Count(int kind, int size, int arm)
         {
             int n = Math.Min(size, 3) - 1;
-            return kind == Stone ? arm == 1 ? StormInto[n] : arm == 2 ? TossMany[n] : 1 : kind == Hare ? arm == 1 ? BellMany[n] : 1 : kind == Mosquito ? Pricks(size, arm) : kind == Llama ? arm == 1 ? 1 : Ties(size) : kind == Fire ? arm == 1 ? Flames[n] : 1 : kind == Bow ? arm == 1 ? BoltThrough[n] : Arrows[n] : kind == Thorn && arm == 1 ? n + 1 : kind == Hyena ? arm == 1 ? BoxMany[n] : FaceMany[n] : 1;
+            return kind == Stone ? arm == 1 ? StormInto[n] : arm == 2 ? TossMany[n] : arm == 3 ? PuckMany[n] : 1 : kind == Hare ? arm == 1 ? BellMany[n] : 1 : kind == Mosquito ? Pricks(size, arm) : kind == Llama ? arm == 1 ? 1 : Ties(size) : kind == Fire ? arm == 1 ? Flames[n] : 1 : kind == Bow ? arm == 1 ? BoltThrough[n] : Arrows[n] : kind == Thorn && arm > 0 ? n + 1 : kind == Hyena ? arm == 1 ? BoxMany[n] : FaceMany[n] : 1;
         }
 
         // --- Ram ---
@@ -298,11 +298,12 @@ namespace Drakepg.Rules
 
         void Bolt(RoadUnit h, int size)
         {
-            if (Around) h.Turn = Toward(h, size, BoltLane, Sight);
+            if (Around) h.Turn = BoltTurn(h, size);
             var s = Lob(h, RoadLook.Bolt, size, Ground(Line + Sight, h.Turn), (Line + Sight - h.X) / BoltSpeed, 0, h.Might * BoltHits[size - 1], 0);
             s.Y0 = s.Y = 92;
             s.Y1 = 64;
             s.left = BoltThrough[size - 1];
+            foreach (var t in OnWay(h.Turn)) { t.used = true; t.flying++; (s.boards ??= new List<RoadTarget>()).Add(t); }
         }
 
         /// <summary>A bolt this big gets as far as the one who draws back.</summary>

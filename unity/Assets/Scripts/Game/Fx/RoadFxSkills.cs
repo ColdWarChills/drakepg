@@ -263,6 +263,7 @@ namespace Drakepg
                 // Before it breaks it trembles.
                 p.At = f.Feet + new Vector2(f.Of.Ice < .35 ? Mathf.Sin(time * 80) * 2 : 0, 7 - f.Lift);
                 p.Order = f.Fig.Order + 5;
+                p.Turn = f.Leans;
                 p.Age = Mathf.Min(p.Age, .5f);
                 // Out of three raccoons it may be two meanwhile.
                 if (f.Of.Of.Coat > 0) (p.Size, p.Count) = Block(f, f.Stands);

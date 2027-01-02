@@ -335,6 +335,22 @@ namespace Drakepg
             Front(n);
         }
 
+        /// <summary>What has come out of the raccoon's sack: its name over it, in the colour of whom it is for, as long as it hangs there.</summary>
+        public void Found(Vector2 at, string text, int kind, float life)
+        {
+            var n = Next(true);
+            n.Sum = 0;
+            n.Foe = 0;
+            n.Kind = -4;
+            n.Size = 3;
+            n.Over = null;
+            n.Age = 0;
+            n.Text.Says = text;
+            Stand(n, text, Lost, RoadHue.Word(kind), at);
+            n.Life = life;
+            Front(n);
+        }
+
         static Vector2 Above(RoadHero hero) => new Vector2(hero.Place.x, hero.Place.y - hero.Side * .5f - 46 - hero.Ears);
 
         /// <summary>What one of them says himself, over his head, in his colour or in that of whoever has brought it about (`of`). As he leaps it goes along, and is gone before he comes down: left behind it hung over another one's head, as if

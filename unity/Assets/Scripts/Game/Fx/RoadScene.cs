@@ -338,7 +338,7 @@ namespace Drakepg
                     bool along = !again && dragged == e.Who;
                     dragged = 0;
                     if (!again && !along) foreach (var h in Heroes) if (h != hero) h.Yields();
-                    sore = strung = false;
+                    sore = strung = paired = false;
                     hero.Skill(e.Size, again);
                     Numbers?.Pressed(hero.Of.Kind, again || along);
                     Fx.Act(hero, e.Size, (float)e.Amount);
@@ -402,7 +402,8 @@ namespace Drakepg
                         // Ram's second card: it flies into the big one, and that is its end.
                         var into = FoeOf(Fx.Into(e.Who));
                         if (into != null && into.Made) foe.FlyInto(into, Fx.Flight());
-                        else foe.Fall(by, e.Size, e.By < 0 || (by == Hare ? e.Look == RoadLook.Stamp : Fight.Heroes[e.By].Arm == 0));
+                        // (A ball of fire from a chilli plant bursts nobody: whoever it fells burns up.)
+                        else foe.Fall(by, e.Size, e.By < 0 || e.Look != RoadLook.Pepper && (by == Hare ? e.Look == RoadLook.Stamp : Fight.Heroes[e.By].Arm == 0));
                     }
                     break;
                 // Stone's frying pan (RoadFxPan.cs, RoadFoePan.cs).
@@ -562,6 +563,32 @@ namespace Drakepg
                     // (With the third one down he goes twice himself.)
                     if (drags++ < FirstTurns) Numbers?.Give(e.Who == Fight.Heroes[e.By].Id ? "Twice!" : "Both go!", Llama);
                     break;
+                // The raccoon's sack, and what the three weapons in it do (RoadFxFinds.cs, RoadFxBoard.cs).
+                case RoadCue.Dropped:
+                    var find = RoadFinds.All[e.Size];
+                    var over = Fx.Dropped(e, find);
+                    Numbers?.Found(over, RoadTold.Weapon(find.Kind, find.Arm) + "!", find.Kind, RoadFx.NameStays);
+                    break;
+                case RoadCue.Pucked:
+                    if (foe == null || !foe.Made || !(HeroOf(Fight.Heroes[e.By].Id) is RoadHero sweeps_)) break;
+                    Fx.Shoots(sweeps_, foe, e);
+                    Pairs(sweeps_, Frost, "Slap shot!", ref shots);
+                    break;
+                case RoadCue.Lit:
+                    if (!(HeroOf(Fight.Heroes[e.By].Id) is RoadHero lights)) break;
+                    Fx.Kindled(lights, e);
+                    Pairs(Kind(Thorn), by, "On fire!", ref fires);
+                    break;
+                case RoadCue.Pinned:
+                    if (!(HeroOf(Fight.Heroes[e.By].Id) is RoadHero aims)) break;
+                    Fx.Pinned(e, aims);
+                    // (His whole volley goes to one board: said once for it, also if somebody else's block was pressed meanwhile.)
+                    if (e.Size <= 0 || pinned == e.Who) break;
+                    pinned = e.Who;
+                    paired = false;
+                    Pairs(aims, Hyena, "Bullseye!", ref eyes);
+                    break;
+                case RoadCue.Unpinned: Fx.Unpinned(e); break;
                 case RoadCue.Won: foreach (var h in Heroes) if (!h.Of.Down) h.Cheer(); break;
             }
         }
@@ -569,6 +596,26 @@ namespace Drakepg
         /// <summary>So often in a fight he says that he comes along: by then one knows him.</summary>
         const int FirstTurns = 3;
         int turns;
+
+        // The weapons made for two (Rules/RoadFinds.cs): it was said for this press already, which board his arrows have struck last, how often each has done it.
+        bool paired;
+        int pinned, shots, fires, eyes;
+
+        /// <summary>This one's block does more by what another one has done: that is seen round him in the other one's colour, once a press, and the first times a word says it.</summary>
+        void Pairs(RoadHero who, int with, string word, ref int said)
+        {
+            if (paired || who == null) return;
+            paired = true;
+            who.Given(with);
+            if (said++ < FirstTurns) Numbers?.Hey(who, word, with);
+        }
+
+        /// <summary>Who of those who still stand this is, by the mask's number; null: he is not here.</summary>
+        RoadHero Kind(int kind)
+        {
+            foreach (var h in Heroes) if (h.Of.Kind == kind && !h.Of.Down) return h;
+            return null;
+        }
 
         // The llama: this press has pulled at his thread already; so often one of them, or all of them, felt it; whom his scarf drags along right now, how often it was thrown and how often it did.
         bool strung;

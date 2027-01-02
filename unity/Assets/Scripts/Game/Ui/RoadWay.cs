@@ -36,6 +36,7 @@ namespace Drakepg
             for (int i = 0; i < n; i++)
             {
                 foreach (var (kind, many) in waves[i]) sum += many * RoadKits.Foes[kind].Share;
+                if (i == fight.SackWave) sum += RoadKits.Foes[RoadKits.Bandit].Share;
                 if (i < n - 1) marks[i] = sum;
             }
             whole = sum;

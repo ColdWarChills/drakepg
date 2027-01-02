@@ -27,7 +27,7 @@ namespace Drakepg.Rules
         const int LlamaCrowd = 14;
         int Fills => Stands == null ? Crowd : Stands.Kind == Hare ? HareCrowd : Stands.Kind == Mosquito ? MosquitoCrowd : Stands.Kind == Llama ? LlamaCrowd : Crowd;
         /// <summary>Whoever falls is followed at once.</summary>
-        bool Always => Stands.Kind == Hare || Stands.Kind == Mosquito || Stands.Kind == Llama || Stands.Kind == Stone && Stands.Arm == 2;
+        bool Always => Stands.Kind == Hare || Stands.Kind == Mosquito || Stands.Kind == Llama || Stands.Kind == Stone && Stands.Arm == 2 || PartnerOf(Stands.Kind, Stands.Arm) >= 0;
         /// <summary>px before him that are seen beside the page: nobody farther off is aimed at or struck. (Everybody in his place stands nearer.)</summary>
         const double YardSees = 560;
         /// <summary>And Ram runs no farther, his herd aside: he would be gone behind the right board. Everybody who has come stands nearer.</summary>
@@ -99,7 +99,10 @@ namespace Drakepg.Rules
             // Into the flames of the lantern they have walked already: those lie right before him.
             // The hyena's box comes down behind the one who draws back: there has to be some road left there.
             // The hare comes down in their middle: the nearer they stand, the more of his stamp is seen.
+            double near = room;
             room = kind == Stone ? 36 : kind == Fire && arm == 1 ? 50 : kind == Hyena && arm == 1 ? 0 : kind == Hare ? 30 : 60;
+            // (Who stands nearer, before the weapon he had until now, makes room.)
+            foreach (var f in Foes) f.gives = same && (room > near || room == near && f.gives);
             return Stands;
         }
 
@@ -131,13 +134,13 @@ namespace Drakepg.Rules
         }
 
         /// <summary>Whose blocks go off here beside this hero's, because without them he is nothing: Ranger's wake the hare and pull at the llama's thread, Frost's hold them still for the
-        /// mosquito. -1: nobody's.</summary>
-        public static int PartnerOf(int kind) => kind == Hare || kind == Llama ? Bow : kind == Mosquito ? Frost : -1;
+        /// mosquito; and with a weapon that is made for two (RoadFinds.cs) the other one's. -1: nobody's.</summary>
+        public static int PartnerOf(int kind, int arm) => RoadFinds.Of(kind, arm) is RoadFind f ? f.With : kind == Hare || kind == Llama ? Bow : kind == Mosquito ? Frost : -1;
 
         /// <summary>So many joined blocks of the other one's go off (PartnerOf).</summary>
         public void Partner(int size)
         {
-            var h = Stands == null ? null : Heroes.Find(o => o.Kind == PartnerOf(Stands.Kind));
+            var h = Stands == null ? null : Heroes.Find(o => o.Kind == PartnerOf(Stands.Kind, Stands.Arm));
             if (h == null) return;
             if (Time >= cast + Next) cast = Time;
             Lends(h, size, true);
@@ -169,6 +172,8 @@ namespace Drakepg.Rules
             for (int i = were; i < Shots.Count; i++)
             {
                 var s = Shots[i];
+                // (What a plant of Thorn's spits comes from the plant.)
+                if (s.Look == RoadLook.Pepper) continue;
                 double from = Stands.X - ArrowsFrom;
                 s.Time += (s.X0 - from) / 3400;
                 s.X0 = s.X = from;

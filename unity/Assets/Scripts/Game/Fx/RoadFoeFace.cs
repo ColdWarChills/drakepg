@@ -65,6 +65,8 @@ namespace Drakepg
         MaskClimbScreen.Spring posterTilt;
         float posterAge, posterWide, posterLeft, posterTurn, flail, sinceKnock = 9;
         Vector2 posterAt;
+        /// <summary>It is the hyena's dartboard, this one (RoadFxBoard.cs); 0: his face.</summary>
+        int boardOn;
 
         /// <summary>Where the face is that the poster covers, stage px, wherever its body has it now.</summary>
         public Vector2 FacePlace
@@ -82,15 +84,20 @@ namespace Drakepg
         /// <summary>After its own step: the poster goes with the body, or it was on its head a picture ago.</summary>
         void StepPoster(float dt)
         {
-            bool on = Of.Faced > 0;
+            // (His dartboard stays there when they have done with it.)
+            var board = fx.BoardOn(Of.Id);
+            float stays = (float)Of.Faced;
+            if (board != null) stays = Mathf.Max(stays, (float)(board.Time - board.T));
+            bool on = Of.Faced > 0 || board != null;
             // One more is slapped over the one it has.
-            bool anew = on && (poster == null || pasted || Of.Faced > posterLeft + .02);
+            bool anew = on && (poster == null || pasted || stays > posterLeft + .02f);
             pasted = false;
-            posterLeft = (float)Of.Faced;
+            posterLeft = stays;
             if (!on) { Unface(true); return; }
             if (anew)
             {
-                if (poster == null) poster = fx.Poster();
+                if (poster == null) poster = fx.Poster(board != null); else fx.Faces(poster, board != null);
+                boardOn = board?.Id ?? 0;
                 posterWide = FaceWide(Of.FacedSize);
                 posterAge = 0;
                 posterTilt = default;
@@ -107,9 +114,13 @@ namespace Drakepg
             // (Behind the far bank's edge one sees no more of it than of its wearer.)
             slap *= Peeks;
             fx.Hangs(poster, posterAt, posterTurn, posterWide * slap * Mathf.Clamp(Mathf.Abs(About), .3f, 1), posterWide * slap * (1 - .10f * crouched), Fig.Order + PosterOver);
+            if (boardOn != 0) fx.Worn(boardOn, posterAt, posterTurn, posterWide * slap, Fig.Order + PosterOver);
         }
         float Peeks => 1 - RoadStage.BehindRidge(Of.Gz);
         float crouched => Mathf.Clamp01(squash.Offset * .05f);
+
+        /// <summary>An arrow has struck what hangs there.</summary>
+        public void Shakes(float by) => posterTilt.Speed += by;
 
         bool pasted;
         /// <summary>A poster has come down on it just now: it slaps on, also over an old one.</summary>
@@ -122,6 +133,10 @@ namespace Drakepg
             var r = poster;
             poster = null;
             posterLeft = 0;
+            int id = boardOn;
+            boardOn = 0;
+            // (The board of one who is out stands on the road from then on, or it is in pieces already.)
+            if (id != 0 && fx.Stands(id, r, posterAt, posterTurn, posterWide)) return;
             if (falls) fx.Flutters(r, posterAt, posterTurn, posterWide * Peeks, Feet.y); else fx.PutAway(r);
         }
 

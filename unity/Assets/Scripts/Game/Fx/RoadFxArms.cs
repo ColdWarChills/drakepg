@@ -216,6 +216,8 @@ namespace Drakepg
             else if (kind == Hare) PaintHare();
             else if (kind == Mosquito) PaintMosquito();
             else if (kind == Llama) PaintLlama();
+            // (The other seeds: RoadFxFinds.cs.)
+            else if (kind == Thorn && arm == 2) { _ = StemArt; _ = Pods; _ = BigPods; }
             else if (arm != 1) return;
             else if (kind == Ram) { _ = Link; _ = LinkSide; _ = HookArt; }
             else if (kind == Frost) { _ = HookArt; _ = Cord; _ = Floater; }
@@ -238,6 +240,7 @@ namespace Drakepg
             while (arms && snips.Count < 60) Stow(NewSnip());
             while (bow && spare.Count < 60) Spare(NewShaft());
             AheadPan();
+            AheadFinds();
             AheadFaces();
             AheadHare();
             AheadMosquito();
@@ -333,7 +336,7 @@ namespace Drakepg
 
         // --- The press, and whoever is struck ---
 
-        bool Other(RoadUnit h, int size) => h.Arm == 1 && size < RoadFight.Round;
+        bool Other(RoadUnit h, int size) => (h.Arm == 1 || h.Kind == Thorn && h.Arm == 2) && size < RoadFight.Round;
 
         /// <summary>A block of the second weapon goes off.</summary>
         void Armed(RoadHero h, int size)
@@ -754,6 +757,8 @@ namespace Drakepg
             public float High, Look = 1, To = 1;
             public float T, Kick;
             public int Spat;
+            /// <summary>A chilli plant that Fire has set alight: what burns on its pods (RoadFxFinds.cs).</summary>
+            public readonly List<CutPiece> Flames = new List<CutPiece>();
         }
         readonly Dictionary<int, Bloom> blooms = new Dictionary<int, Bloom>();
         const float SmallHigh = 92, SunHigh = 214, Withers = .40f;
@@ -784,7 +789,7 @@ namespace Drakepg
                     high = Grows(w);
                     look = w.X < RoadFight.Start ? -1 : 1;
                 }
-                blooms[w.Id] = new Bloom { Of = w, Stem = Put(StemArt, order), Head = Put(w.Big ? SunHead : SmallHead, order + 1), At = new Vector2((float)w.X, y), High = high, Look = look, To = look };
+                blooms[w.Id] = new Bloom { Of = w, Stem = Put(StemArt, order), Head = Put(w.Hot ? w.Big ? BigPods : Pods : w.Big ? SunHead : SmallHead, order + 1), At = new Vector2((float)w.X, y), High = high, Look = look, To = look };
                 Dust((float)w.X, y, w.Big ? 5 : 3);
                 Shed((float)w.X, y - 10, w.Big ? 4 : 2, 0, 320, Leaves, Form.Leaf);
                 Glow(new Vector2((float)w.X, y), Light(Thorn), w.Big ? 1.1f : .7f, w.Big ? 320 : 170, .45f, 70);
@@ -809,19 +814,21 @@ namespace Drakepg
                 var top = b.At + new Vector2(s * high, -high * Mathf.Cos(sway * .35f * Mathf.Deg2Rad));
                 Set(b.Head, top + new Vector2((6 - 18 * Mathf.Sin(b.Kick * Mathf.PI)) * b.Look, 0), sway, .88f * up * hop * (1 - .4f * dry), up * hop * (1 - .4f * dry));
                 b.Head.color = b.Stem.color = Color.Lerp(Color.white, new Color(.62f, .50f, .40f), dry);
+                if (w.Hot) Burns(b, top, up, dry);
             }
             foreach (int id in gone)
             {
                 var b = blooms[id];
                 bool sun = b.Of.Big;
                 var at = b.At + new Vector2(0, -b.High * .45f);
-                Shed(at.x, at.y, sun ? 7 : 3, 0, 260, sun ? SunLeaves : PaleLeaves, Form.Leaf);
+                Shed(at.x, at.y, sun ? 7 : 3, 0, 260, b.Of.Hot ? PodBits : sun ? SunLeaves : PaleLeaves, Form.Leaf);
                 // With his second card it bursts, and three seeds more fly out of it.
                 if (b.Of.Bursts && b.Of.Left <= 0 && !fight.Lost && !fight.Won)
                 {
                     if (sun) Raise(PaperShape.Pow, at.x, at.y, 140, Gleam, .30f, b.Head.sortingOrder + 1, 10, Random.Range(0, 60f), more: new Vector4(.2f, .5f), down: 0); else Mark(Thorn, at.x, at.y, 86, .30f, b.Head.sortingOrder + 1);
                     Sfx.Once("explode", 1.7f, .04f);
                 }
+                Dies(b);
                 Stow(b.Stem);
                 Stow(b.Head);
                 blooms.Remove(id);

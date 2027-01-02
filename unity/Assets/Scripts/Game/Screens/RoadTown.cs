@@ -166,12 +166,22 @@ namespace Drakepg
                     if (k.Arms > 1) Art.Preload(RoadTold.WeaponArt(k.Kind, arm));
                 }
                 for (int i = 1; i < 5; i++) Art.Preload($"ui_talent_{key}_{i}");
+                if (RoadFinds.For(k.Kind) is RoadFind find)
+                {
+                    Art.Preload("hero_" + RoadBody.Name(k.Kind, find.Arm));
+                    Art.Preload(RoadTold.WeaponArt(k.Kind, find.Arm));
+                }
             }
             // The heroes' page lies in the wood; and the next fight, with whoever waits there.
             RoadStage.ReadIn(0);
             var next = gains.Stop(gains.Next);
             if (next.Place > 0) RoadStage.ReadIn(next.Place, next.Around);
             foreach (int kind in next.Comes()) RoadFoe.Preload(kind);
+            if (gains.Sack >= 0)
+            {
+                RoadFoe.Preload(RoadKits.Bandit);
+                foreach (string art in RoadFx.SackArts(gains.Sack)) Art.Preload(art);
+            }
             foreach (int k in RoadFight.YardFoes) RoadFoe.Preload(k);
             Art.Preload("bg_road_shop");
             Art.Preload("bg_road_map");
@@ -181,7 +191,7 @@ namespace Drakepg
             RoadCrowd.Ahead(gains.Waiting);
             // Stone's third weapon and both of the hyena's and of the hare's put things of their own on the road, on the heroes' page too.
             foreach (string thing in new[] { "road_pan", "road_face", "road_box", "road_box_open", "road_box_spring", "road_box_head",
-                "road_stamp_base", "road_stamp_grip", "road_stamp_print", "road_bell", "road_bell_leg", "road_plane", "road_plane_eyes" }) Art.Preload(thing);
+                "road_stamp_base", "road_stamp_grip", "road_stamp_print", "road_bell", "road_bell_leg", "road_plane", "road_plane_eyes", "road_darts" }) Art.Preload(thing);
             // The first time Unity looks for what is under the pointer takes .15 to .3 s in the editor: it is had here, before the picture is there.
             if (ran) return;
             ran = true;

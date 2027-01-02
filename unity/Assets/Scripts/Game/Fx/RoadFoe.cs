@@ -170,6 +170,7 @@ namespace Drakepg
         public void Step(float dt, bool seen)
         {
             if (!Made) return;
+            if (sack != null) sack.enabled = false;
             // (Eaten, tossed or stuck on somebody it wears no poster any more, and back on its feet it is not in the heap it was taken from: RoadFoeFace.cs.)
             if (on != null || cake != Cake.None || Of.Eaten != null)
             {
@@ -252,7 +253,8 @@ namespace Drakepg
 
             Lift = (float)Of.High;
             if (hoop != null) StepHoop(dt, stands, ref x, ref angle, ref up, ref crouch, ref grow, ref hit);
-            else if (Of.Rolls > 0 && !Of.RunsBack)
+            // (Sent off by the hockey stick it slides as it stands: RoadFoeSack.cs.)
+            else if (Of.Rolls > 0 && !Of.RunsBack && !Of.Puck)
             {
                 // Sent back by the wall: low over the road, over and over, the road's dust behind it. The pose of its blow runs out in the first .06 s.
                 rolling = Mathf.MoveTowards(rolling, 1, dt / .06f);
@@ -281,6 +283,7 @@ namespace Drakepg
                 crouch *= landing;
                 if (landing >= 1) { rolled = landing = 0; squash.Speed += 9; }
             }
+            StepGlide(dt, ref angle);
             if (Of.Rolls <= 0)
             {
                 rolling = 0;
@@ -365,6 +368,7 @@ namespace Drakepg
             StepCakes(dt);
             StepPoster(dt);
             StepHat(dt);
+            StepSack(dt, travel, seen);
             if (!seen) return;
             // In ice it does not breathe either, once its last step and the shudder of a blow have run out.
             if (Of.Ice <= 0 || frost < 1 || hurt > 0 || shook) Fig.Monster?.Pose(dt, travel, Tall, raise, hit, hurt, false);

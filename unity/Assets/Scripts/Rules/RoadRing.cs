@@ -85,7 +85,8 @@ namespace Drakepg.Rules
                 case Mosquito: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
                 // (Who gets a hat is seen on their heads.)
                 case Llama: return own ? (RoadSwath.All, all, 0) : (RoadSwath.None, 0, 0);
-                case Bow: return own ? (RoadSwath.None, 0, 0) : h.Arm == 1 ? (RoadSwath.Lane, BoltEnds(h), BoltLane) : h.Pick == 2 ? (RoadSwath.All, RainEnds(h), 0) : (RoadSwath.Arc, all, ArrowArc);
+                // (The dartboard shows itself where his arrows go.)
+                case Bow: return own || h.Arm == 0 && Shots.Exists(s => s.By == h.Seat && s.Size == size && s.board != null) ? (RoadSwath.None, 0, 0) : h.Arm == 1 ? (RoadSwath.Lane, BoltEnds(h), BoltLane) : h.Pick == 2 ? (RoadSwath.All, RainEnds(h), 0) : (RoadSwath.Arc, all, ArrowArc);
                 default: return (RoadSwath.None, 0, 0);
             }
         }

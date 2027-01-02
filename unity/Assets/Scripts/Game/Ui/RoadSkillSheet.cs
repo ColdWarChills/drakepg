@@ -19,7 +19,7 @@ namespace Drakepg
     internal sealed class RoadSkillSheet
     {
         public const float X = 868;
-        const float Y = 62, W = 392, H = 540, In = 20, Wide = W - 2 * In, PieceW = 46, PieceH = 58, TabX = 10, TabW = 120, TabGap = 6, TabH = 44,
+        const float Y = 62, W = 392, H = 540, In = 20, Wide = W - 2 * In, TabX = 10, TabW = 120, TabGap = 6, TabH = 44,
             BlockY = 84, BlockH = 86, BlockGap = 8, BlocksW = 150, SpecialY = 388, Disc = 68, ArmY = 18, ArmH = 96, ArmGap = 9,
             NodeY = 16, NodeH = 42, NodeGap = 12, CardW = (Wide - 8) * .5f, CardH = 146, CardGap = 34;
         /// <summary>So many weapons have room under each other.</summary>
@@ -99,7 +99,7 @@ namespace Drakepg
             (title, way, special, lines, hits, second, shaken) = (null, null, null, null, null, null, null);
             Single = leaf == RoadLeaf.Skill ? new Vector2(X + In + BlocksW * .5f, Y + TabH + BlockY + BlockH * .5f) : new Vector2(X + TabX + TabW * .5f, Y + TabH * .5f);
             if (leaf == RoadLeaf.Skill) Skills();
-            else if (leaf == RoadLeaf.Weapons) for (int i = 0; i < RoadKits.Of(kind).Arms; i++) arms.Add(new Arm(this, page, i, ArmY + i * (ArmH + ArmGap)));
+            else if (leaf == RoadLeaf.Weapons) for (int i = 0; i <= RoadFinds.Most(RoadKits.Of(kind)); i++) arms.Add(new Arm(this, page, i, ArmY + i * (ArmH + ArmGap)));
             else Talents();
             if (came > 0) choice[came - 1] = 0;
             Say(arm, steps, pick, fork);
@@ -230,6 +230,16 @@ namespace Drakepg
             var row = RoadKit.Row(slot, 0, 0, Wide - 16, BlockH, Justify.FlexEnd);
             row.Add(signs[n - 1] = RoadKit.SignIn("sword", 21));
             row.Add(numbers[n - 1] = RoadKit.In("", 25, RoadKit.Text, true, 8));
+        }
+
+        internal const float PieceW = 46, PieceH = 58;
+        /// <summary>One block of this hero's, so many times as big as it lies in the fight.</summary>
+        internal static void One(VisualElement on, float x, float y, float k, int kind)
+        {
+            var one = RoadCut.Part(on, x, y, PieceW, PieceH);
+            one.style.transformOrigin = new TransformOrigin(0, 0);
+            one.style.scale = new Scale(Vector3.one * k);
+            Blocks(one, 1, kind);
         }
 
         static void Blocks(VisualElement on, int n, int kind)
@@ -456,7 +466,7 @@ namespace Drakepg
             RoadKit.Right(special, 0, 7, Wide, "Special", 16, RoadKit.Dim);
             hits = RoadKit.Say(special, Beside, 29, RoadTold.SpecialDoes(kind, might), 17, RoadKit.Text);
             RoadCut.Fit(hits, Wide - Beside, 17);
-            Small(special, Beside, 50.5f, .31f);
+            One(special, Beside, 50.5f, .31f, kind);
             RoadKit.Say(special, Beside + 19, 50, $"comes after {RoadKits.Of(kind).Calls} of his blocks", 16, RoadKit.Dim);
             if (came) RoadShape.Turn(turns, dark, bright, .1f, "equip");
         }
@@ -467,15 +477,6 @@ namespace Drakepg
             var mid = new Vector2(s * .5f, s * .5f);
             RoadCut.Fill(ctx, RoadCut.Circle(mid, s * .5f - 1), Design.Hex(0x453d55));
             RoadCut.Fill(ctx, RoadCut.Circle(mid, s * .5f - 3), RoadKit.ShutDark);
-        }
-
-        /// <summary>One block of his, this small.</summary>
-        void Small(VisualElement on, float x, float y, float k)
-        {
-            var small = RoadCut.Part(on, x, y, PieceW, PieceH);
-            small.style.transformOrigin = new TransformOrigin(0, 0);
-            small.style.scale = new Scale(Vector3.one * k);
-            Blocks(small, 1, kind);
         }
 
         // --- His weapons ---
@@ -503,7 +504,7 @@ namespace Drakepg
                 state = RoadCut.Part(tile, 0, 0, Wide, ArmH);
             }
 
-            bool His => of.His && arm <= of.gains.Arms[of.kind];
+            bool His => of.His && of.gains.HasArm(of.kind, arm);
             /// <summary>It is not his, and nobody sells it yet: there is no shop, or the one before it comes first.</summary>
             bool Shut => !His && !(of.His && of.gains.Shops && of.gains.Ware(of.kind) == arm);
 
@@ -513,7 +514,8 @@ namespace Drakepg
             {
                 bool held = His && of.gains.Holds[of.kind] == arm;
                 tile.Look = held ? RoadKit.Slot.On : Shut ? RoadKit.Slot.Deep : RoadKit.Slot.Up;
-                int now = held ? 0 : His ? 1 : !Shut ? 2 : !of.His ? 3 : arm > of.gains.Arms[of.kind] + 1 ? 4 : 5;
+                // (One that nobody sells is found in a fight: RoadFinds.cs.)
+                int now = held ? 0 : His ? 1 : !Shut ? 2 : !of.His ? 3 : RoadFinds.Of(of.kind, arm) != null ? 6 : arm > of.gains.Arms[of.kind] + 1 ? 4 : 5;
                 if (now == said) return;
                 said = now;
                 dark.style.display = Shut ? DisplayStyle.Flex : DisplayStyle.None;
@@ -528,7 +530,7 @@ namespace Drakepg
                 {
                     var row = RoadKit.Row(state, At, ArmH - 31, Wide - At - 10, 20, Justify.FlexStart);
                     row.Add(RoadKit.MarkIn("lock", 17, RoadKit.Dim));
-                    row.Add(RoadKit.In(now == 3 ? "When he joins" : now == 4 ? "Later" : $"After {RoadGains.ShopFrom} fights", 16, RoadKit.Text, false, 6));
+                    row.Add(RoadKit.In(now == 3 ? "When he joins" : now == 6 ? "Found in fights" : now == 4 ? "Later" : $"After {RoadGains.ShopFrom} fights", 16, RoadKit.Text, false, 6));
                 }
                 else if (now > 0)
                 {
@@ -557,7 +559,7 @@ namespace Drakepg
         {
             lines = RoadCut.Part(page, 0, 0, W, H - TabH, PaintLines);
             var first = Node(NodeY, "road-node-1", 1, () => RoadTold.Skill(kind, arm), true, () => press(1), on => points(on ? 1 : 0));
-            Small(first, 14, 4, .58f);
+            One(first, 14, 4, .58f, kind);
             second = RoadCut.Part(page, 0, 0, W, 2 * NodeH + NodeY + NodeGap);
             for (int i = 0; i < 2; i++)
             {

@@ -130,7 +130,7 @@ namespace Drakepg
         {
             if (!Heads.TryGetValue(Fig.Look.Art[0], out var h)) h = new Vector2(0, .95f);
             // (Over and over it has no head to lie on.)
-            if (Of.Rolls > 0 && !Of.RunsBack || rolled != 0 || Mathf.Abs(shown) > 60) return new Vector2(Feet.x, Feet.y + sunk - Lift - Tall * h.y);
+            if (Of.Rolls > 0 && !Of.RunsBack && !Of.Puck || rolled != 0 || Mathf.Abs(shown) > 60) return new Vector2(Feet.x, Feet.y + sunk - Lift - Tall * h.y);
             return Design.FromWorld(Fig.ArtRoot.TransformPoint(new Vector3(h.x * Fig.DrawnWidth, h.y * Fig.DrawnHeight, 0) / Design.PixelsPerUnit));
         }
 
